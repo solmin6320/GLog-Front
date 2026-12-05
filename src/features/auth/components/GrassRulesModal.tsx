@@ -11,7 +11,7 @@ const RULES: { title: string; body: string }[] = [
   { title: '스쿼시 머지', body: '여러 날의 작업이 머지한 하루로 합쳐져요.' },
   { title: '포크 레포', body: '포크한 레포의 커밋은 표시되지 않아요.' },
   { title: '비공개 레포', body: 'GitHub 설정에서 비공개 기여 표시를 켜야 반영돼요.' },
-  { title: 'PR · 이슈', body: 'PR과 이슈 작성도 잔디 1칸으로 인정돼요.' },
+  { title: 'PR · 이슈', body: 'PR과 이슈 작성도 기여 1회로 인정돼요.' },
 ];
 
 export function GrassRulesModal({ open, onClose }: { open: boolean; onClose: () => void }) {
