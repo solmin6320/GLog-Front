@@ -23,7 +23,6 @@ describe('drawerActive — A1 3-2 활성 항목 매핑', () => {
     ['/notices', '', { group: 'notices', item: 'noticeList' }],
     ['/notices/3', '', { group: 'notices', item: 'noticeList' }],
     ['/profile/me', '', { group: 'profile', item: 'profileMe' }],
-    ['/profile/edit', '', { group: 'profile', item: 'profileMe' }],
     ['/admin', '?week=2026-09-21&fix=4', { group: 'admin', item: 'adminDashboard' }],
     ['/admin/warnings', '', { group: 'admin', item: 'adminWarnings' }],
     ['/admin/members', '?status=rejected', { group: 'admin', item: 'adminMembers' }],

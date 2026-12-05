@@ -123,8 +123,8 @@
   gap: 2px;
 }
 .lgScale > i {
-  width: 10px;
-  height: 1var(--radius-sm);
+  width: 12px;
+  height: 12px;
   border-radius: var(--radius-sm);
 }
 .lgToday,

@@ -38,7 +38,7 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
   const active = drawerActive(pathname, search);
   const groups = DRAWER_GROUPS.filter((g) => !g.adminOnly || isAdmin);
   const activeGroup = groups.find((g) => g.key === active?.group);
-  // 글쓰기 · 글 수정 · 프로필 수정 · 공지 상세는 소메뉴 대신 화면 이름 (이름을 아직 모르면 대메뉴까지만)
+  // 글쓰기 · 글 수정 · 공지 상세는 소메뉴 대신 화면 이름 (이름을 아직 모르면 대메뉴까지만)
   const leaf = useLeafLabel(pathname);
   const here = activeGroup
     ? {

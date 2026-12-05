@@ -23,15 +23,15 @@ export function levelOf(d: StripDay, fallbackLevel: number): number {
   return 0;
 }
 
-/** "9월 29일 화요일, 잔디 1칸, 기록글 1개, 인증됨" */
+/** "9월 29일 화요일, 기여 1회, 기록글 1개, 인증됨" */
 export function stripDayText(d: StripDay): string {
   const date = `${formatMonthDay(d.date)} ${weekdayLabel(d.date)}요일`;
   if (d.isFuture) return `${date}, 아직 오지 않은 날`;
   const parts = [date];
   if (d.isToday) parts.push('오늘');
   if (d.grassCount != null && d.grassCount > 0) parts.push(`기여 ${d.grassCount}회`);
-  else if (d.grassLevel != null && d.grassLevel > 0) parts.push('잔디 있음');
-  // 있을 때 "기여 N회"와 말을 맞춘다 (R2)
+  // 하루의 양은 "기여"로 말한다 — 수를 알면 "기여 N회", 단계만 알면(지난 주) "기여 있음", 없으면 "기여 없음" (QA 3-3)
+  else if (d.grassLevel != null && d.grassLevel > 0) parts.push('기여 있음');
   else parts.push('기여 없음');
   if (d.hasRecord) parts.push(d.recordCount ? `기록글 ${d.recordCount}개` : '기록글 있음');
   else parts.push('기록글 없음');

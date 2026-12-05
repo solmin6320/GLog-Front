@@ -152,7 +152,7 @@ export function drawerActive(pathname: string, search = ''): DrawerActive | null
 
     case 'profile':
       // /profile/:userId(타인)은 강조하지 않는다
-      return seg.length === 2 && (second === 'me' || second === 'edit') ? { group: 'profile', item: 'profileMe' } : null;
+      return seg.length === 2 && second === 'me' ? { group: 'profile', item: 'profileMe' } : null;
 
     case 'admin': {
       if (second === undefined) return { group: 'admin', item: 'adminDashboard' };
@@ -169,6 +169,5 @@ export function drawerActive(pathname: string, search = ''): DrawerActive | null
 export function leafLabel(pathname: string): string | null {
   if (/^\/posts\/new\/?$/.test(pathname)) return '글쓰기';
   if (/^\/posts\/[^/]+\/edit\/?$/.test(pathname)) return '글 수정';
-  if (/^\/profile\/edit\/?$/.test(pathname)) return '프로필 수정';
   return null;
 }

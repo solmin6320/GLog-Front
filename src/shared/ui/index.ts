@@ -5,7 +5,7 @@
 // 아이콘 · 버튼 · 링크
 export { Icon } from './Icon';
 export type { IconName } from './Icon';
-export { Button, LinkButton } from './Button';
+export { Button, ExternalLinkButton, LinkButton } from './Button';
 export { IconButton } from './IconButton';
 export { TextLink } from './TextLink';
 

@@ -25,7 +25,7 @@ export function Breadcrumb() {
   const teamMatch = /^\/teams\/([^/]+)(?:\/([^/]+))?\/?$/.exec(pathname);
   const teamId = teamMatch && isBigintId(teamMatch[1]) ? teamMatch[1] : null;
   const scope = useQuery(TeamScopeQuery, teamId ? { variables: { id: teamId }, fetchPolicy: 'cache-only' } : skipToken);
-  // 소메뉴 아래 화면(글쓰기 · 글 수정 · 프로필 수정 · 공지 상세)은 마지막 칸에 화면 이름을 덧붙인다
+  // 소메뉴 아래 화면(글쓰기 · 글 수정 · 공지 상세)은 마지막 칸에 화면 이름을 덧붙인다
   const leaf = useLeafLabel(pathname);
   if (!active || active.group === 'home') return null;
   const group = DRAWER_GROUPS.find((g) => g.key === active.group);

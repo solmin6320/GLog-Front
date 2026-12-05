@@ -68,6 +68,11 @@ describe('WeekStrip', () => {
     expect(squareFor('9월 21일 월요일, 기여 2회, 기록글 없음, 인증됨').style.background).toBe('var(--h2)');
   });
 
+  it('수는 모르고 단계만 아는 날은 "기여 있음" — 하루의 양은 "기여"로 말한다 (QA 3-3)', () => {
+    render(<WeekStrip days={[{ ...base, date: '2026-09-21', grassLevel: 2, grassCount: null, verified: true }]} />);
+    expect(screen.getByText('9월 21일 월요일, 기여 있음, 기록글 없음, 인증됨')).toBeInTheDocument();
+  });
+
   it('size 12는 라벨 없는 미니 스트립', () => {
     const { container } = render(<WeekStrip days={WEEK} size={12} />);
     expect(screen.getByRole('list')).toHaveClass('mini');
