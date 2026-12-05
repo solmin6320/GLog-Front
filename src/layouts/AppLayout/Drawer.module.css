@@ -48,15 +48,16 @@
 .here {
   margin: 0 0 12px;
   padding: 10px 12px;
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--green);
-  color: var(--surface);
+  background: var(--surface-2);
+  color: var(--ink);
 }
 .hereLabel {
   display: block;
   font-size: var(--fs-xs);
   font-weight: 600;
-  opacity: 0.8;
+  color: var(--ink-3);
 }
 .herePath {
   display: flex;
@@ -151,15 +152,16 @@ a.top:hover {
   color: var(--ink);
 }
 
-/* 지금 보고 있는 소메뉴: 채운 알약 */
+/* 지금 보고 있는 소메뉴: 흰 알약 + 초록 글자 (QA 2-5, design-a 2026-12-05-visual 7절).
+   흰 알약과 --green-tint의 대비가 1.10이라 굵기 700이 현재 소메뉴의 단서다 — 빼지 않는다 */
 .subOn {
-  background: var(--green);
-  color: var(--surface);
+  background: var(--surface);
+  color: var(--green);
   font-weight: 700;
 }
 .groupOn .subOn:hover {
-  background: var(--green-h);
-  color: var(--surface);
+  background: var(--surface);
+  color: var(--green);
 }
 
 .cnt {
