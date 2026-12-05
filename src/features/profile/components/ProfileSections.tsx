@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import type { ProfileHistoryQueryQuery, ProfileQueryQuery } from '@/gql/graphql';
 import { useClock, useSession } from '@/session';
 import type { PagedList } from '@/shared/api';
@@ -117,6 +117,23 @@ export function ActivityCounts({ member }: { member: Member }) {
   );
 }
 
+/** E-08 [다시 로그인] — 프로필 [로그아웃]과 같은 signOut 뒤 /login. 확인창 없음 (사용자 결정 Q2 2026-12-05) */
+function ReloginButton() {
+  const { signOut } = useSession();
+  const navigate = useNavigate();
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => {
+        void signOut().then(() => navigate(paths.login(), { replace: true }));
+      }}
+    >
+      {PROFILE_COPY.relogin}
+    </Button>
+  );
+}
+
 /** ⑦ GitHub 잔디 12개월 + 갱신 기준(M-15). E-32 빈 상태 + [다시 시도] · E-08 배너 · E-39 하단 안내(본인만) */
 export function GrassSection({
   member,
@@ -151,10 +168,15 @@ export function GrassSection({
       </Card>
     );
   } else if (grass.status === 'IDENTITY_MISMATCH') {
-    body = (
-      <InfoBox tone="warn" icon="alert" role="status">
+    // E-08 (QA 2026-12-05 1-4 · Q2): 본인만 안내 + [다시 로그인]. 남에게는 아이디 변경 사정을 드러내지 않고 제목만 (flow-copy 1-4 표)
+    body = isOwn ? (
+      <InfoBox tone="warn" icon="alert" role="status" action={<ReloginButton />}>
         {PROFILE_COPY.grassIdentity}
       </InfoBox>
+    ) : (
+      <Card>
+        <EmptyState title={PROFILE_COPY.grassFailed} />
+      </Card>
     );
   } else {
     body = (

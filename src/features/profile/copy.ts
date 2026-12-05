@@ -12,6 +12,8 @@ export const PROFILE_COPY = {
   /** ⑦ */
   grassFailed: 'GitHub 잔디를 불러오지 못했어요.', // E-32
   grassIdentity: 'GitHub 아이디가 바뀌었어요. 다시 로그인하면 잔디가 연결돼요.', // E-08
+  /** E-08 본인만 (Q2 2026-12-05) */
+  relogin: '다시 로그인',
   privateContribution: 'GitHub에서 비공개 기여 표시를 켜야 잔디가 반영돼요.', // E-39
   /** ⑧⑨ */
   penalty: '벌칙을 이행해야 경고가 사라져요. 지금은 차감되지 않아요.', // E-40
