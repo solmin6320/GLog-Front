@@ -55,7 +55,11 @@ const exchangeLoginCode: Op = async ({ code }, auth) => {
   if (r.errors?.some((e) => e.extensions?.code === 'ACCOUNT_REJECTED')) {
     return { exchangeLoginCode: { __typename: 'AuthPayload', status: 'REJECTED', accessToken: null, expiresAt: null, me: null } };
   }
-  if (r.errors?.length || !r.data) throw new BridgeError(r.errors ?? []);
+  // 만료 · 재사용 코드: 서버 AUTH_CODE_INVALID = 화면 계약 LOGIN_CODE_INVALID(E-05 · E-06). 이름만 다르다 (src/test/backend.ts:47 ErrorCode)
+  if (r.errors?.length) {
+    throw new BridgeError(r.errors.map((x) => (x.extensions?.code === 'AUTH_CODE_INVALID' ? { ...x, extensions: { ...x.extensions, code: 'LOGIN_CODE_INVALID' } } : x)));
+  }
+  if (!r.data) throw new BridgeError([]);
   const p = r.data.exchangeAuthCode;
   return {
     exchangeLoginCode: {

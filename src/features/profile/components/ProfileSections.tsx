@@ -14,6 +14,7 @@ import {
   CategoryChip,
   DataTable,
   EmptyState,
+  ExternalLinkButton,
   Foot,
   GrassHeatmap,
   Icon,
@@ -57,7 +58,10 @@ function SectionError({ message, onRetry }: { message: string; onRetry: () => vo
   );
 }
 
-/** ①~⑤ 사진 · 닉네임 · GitHub · [프로필 수정](본인) · [관리자 메뉴](본인 + 관리자) */
+/**
+ * ①~⑤ 사진 · 닉네임 · GitHub · [GitHub에서 바꾸기](본인) · [관리자 메뉴](본인 + 관리자).
+ * 프로필 수정 화면은 없앴다(QA 2026-12-05 1-3). 이름 · 사진은 GitHub 계정 값이라 GitHub 설정으로 보낸다.
+ */
 export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOwn: boolean; isAdmin: boolean }) {
   const { signOut } = useSession();
   return (
@@ -77,9 +81,9 @@ export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOw
         </a>
         {isOwn ? (
           <div className={s.actions}>
-            <LinkButton to={paths.profileEdit()} variant="outline" size="sm">
-              {PROFILE_COPY.edit}
-            </LinkButton>
+            <ExternalLinkButton href={PROFILE_COPY.editOnGithubUrl} variant="outline" size="sm">
+              {PROFILE_COPY.editOnGithub}
+            </ExternalLinkButton>
             {/* 관리자 메뉴 · 로그아웃은 보조 동작 — 테두리 없는 글자 버튼으로 무게를 낮춘다 */}
             {isAdmin ? (
               <LinkButton to={paths.admin()} variant="text" size="sm" icon="shield">

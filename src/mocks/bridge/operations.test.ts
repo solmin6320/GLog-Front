@@ -538,6 +538,12 @@ describe('로그인 코드 교환 (SessionExchangeLoginCode)', () => {
     });
   });
 
+  it('만료 · 재사용 코드: 서버 AUTH_CODE_INVALID → 화면 계약 LOGIN_CODE_INVALID (E-05 · E-06)', async () => {
+    on('exchangeAuthCode', fail('AUTH_CODE_INVALID'));
+    const r = await runBridged('SessionExchangeLoginCode', { code: 'x' }, null);
+    expect(r.errors?.[0]?.extensions?.code).toBe('LOGIN_CODE_INVALID');
+  });
+
   it('다른 오류는 그대로', async () => {
     on('exchangeAuthCode', fail('INVALID_AUTH_CODE'));
     const r = await runBridged('SessionExchangeLoginCode', { code: 'x' }, null);

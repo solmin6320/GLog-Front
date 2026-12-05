@@ -66,7 +66,7 @@ export function Segmented<T extends string>(p: { items: { value: T; label: strin
 export function Tabs(p: { items: { to: string; label: string; count?: number | null; end?: boolean }[]; ariaLabel: string }): JSX.Element; // NavLink 가로 탭 (.atabs), count>0이면 빨간 원 배지
 
 export function TextField(p: InputHTMLAttributes<HTMLInputElement> & { label: string; required?: boolean; optionalLabel?: string; hint?: ReactNode; error?: string | null; counter?: boolean; icon?: IconName }): JSX.Element; // forwardRef. id 자동, aria-describedby · aria-invalid
-export function TextArea(p: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; required?: boolean; optionalLabel?: string; hint?: ReactNode; error?: string | null; counter?: boolean; serif?: boolean }): JSX.Element; // forwardRef
+export function TextArea(p: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; required?: boolean; optionalLabel?: string; hint?: ReactNode; error?: string | null; counter?: boolean; long?: boolean }): JSX.Element; // forwardRef. long = 긴 글 줄 간격(line-height 1.7). 예전 이름 serif는 별칭(합친 뒤 지움, QA 2026-12-05 4-1)
 export function Select(p: SelectHTMLAttributes<HTMLSelectElement> & { label?: string; options: { value: string; label: string }[]; hint?: ReactNode; error?: string | null }): JSX.Element;
 export function SearchInput(p: { value: string; onChange: (v: string) => void; onSubmit: (v: string) => void; placeholder: string; maxLength?: number; ariaLabel: string; size?: 'md' | 'sm'; error?: string | null }): JSX.Element; // form role=search, 지우기(✕) 버튼
 export function RadioCard(p: { name: string; value: string; checked: boolean; onChange: (v: string) => void; title: ReactNode; description?: ReactNode; disabled?: boolean }): JSX.Element; // .radio-c, 실제 input[type=radio]

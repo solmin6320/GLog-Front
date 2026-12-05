@@ -79,7 +79,7 @@
 | 공지 | NT-01 공지 목록 | `/notices` | 2차 |
 | | NT-02 공지 상세 | `/notices/:noticeId` | 2차 |
 | 프로필 | PR-01 프로필 (본인/타인) | `/profile/me`, `/profile/:userId` | 1차 |
-| | PR-02 프로필 수정 | `/profile/edit` | 2차 |
+| | ~~PR-02 프로필 수정~~ (없앰, QA 2026-12-05 1-3 사용자 결정 — `/profile/me`로 넘김. 이름 · 사진은 GitHub 계정 값이라 PR-01 ④ "GitHub에서 바꾸기" 바깥 링크로 대신한다) | `/profile/edit` → `/profile/me` | — |
 | 관리자 | AD-01 대시보드 + 판정 결과 조회 | `/admin?week=&q=&result=` | 1차 |
 | | AD-01 가입 승인 탭 | `/admin/members?status=&q=` | 1차 |
 | | AD-01 공지 관리 탭 | `/admin/notices?editor=` | 1차 |
@@ -102,7 +102,7 @@ RootLayout                 세션 · Apollo · 토스트 · 확인 다이얼로�
 │   ├─ /teams/:teamId ─ TeamScope        (index) TM-05 · manage TM-06 · exemption TM-08 (RequireTeamLeader)
 │   ├─ /posts  /posts/new  /posts/:postId  /posts/:postId/edit
 │   ├─ /notices  /notices/:noticeId
-│   ├─ /profile/me  /profile/edit  /profile/:userId
+│   ├─ /profile/me  /profile/:userId   (/profile/edit → /profile/me 넘김)
 │   ├─ /admin ─ RequireAdmin ─ AdminLayout   (index) · warnings · members · exemptions · notices · posts · *
 │   └─ *                        CM-02 404 (헤더 유지)
 └─ *                            비로그인: 알려진 보호 경로 → /login, 미지 경로 → Bare 404
@@ -110,7 +110,7 @@ RootLayout                 세션 · Apollo · 토스트 · 확인 다이얼로�
 
 - **React Router 데이터 라우터**(`createBrowserRouter`)를 쓴다 — 이탈 확인(E-26), 라우트 오류 화면(CM-02), 스크롤 복원 때문이다.
 - `/admin/:tab` 동적 파라미터 대신 **자식 라우트 5개를 명시**한다. 탭별 코드 분할이 되고, 잘못된 탭이 404로 떨어진다.
-- 정적 경로(`/teams/new` · `/posts/new` · `/profile/me` · `/profile/edit`)가 동적 경로보다 먼저 매칭된다.
+- 정적 경로(`/teams/new` · `/posts/new` · `/profile/me` · `/profile/edit`)가 동적 경로보다 먼저 매칭된다. `/profile/edit`는 화면 없이 `/profile/me`로 넘기는 자리다(1-3).
 - **경로 · 쿼리는 한 모듈의 빌더 함수로만 만든다** — `paths.posts({ type, q, tag })`. 헤더 검색 · 드로어 · BD-01 · TM-05 · PR-01이 같은 계약을 쓴다.
 - URL은 소문자(`troubleshooting`), API enum은 대문자(`TROUBLESHOOTING`) — 변환은 빌더 한 곳에서.
 - 경로 파라미터 형식: `teamId` · `userId` · `noticeId` = 양의 정수, `postId` = 24자리 hex. **형식이 틀리면 API를 부르지 않고 404.**

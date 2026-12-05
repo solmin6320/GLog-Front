@@ -3,6 +3,8 @@
 > v1.0 · 2026-10-02 · 2단계(설계) 산출물
 > 입력: `docs/01-requirements.md` · `docs/api/schema.graphql` v0.1 · 목업 v2 (`docs/design/mockup-v2/*.png`, 참고 코드 `docs/design/mockup-v2.reference.{css,js}`)
 > 화면별 구성요소 · 문구 · 상태의 정본은 화면설계서 v0.7이다. 이 문서는 **코드를 어떻게 짜는지**만 정한다.
+>
+> **갱신 2026-12-05 (QA 5-4)** — 브라우저 안 목(MSW 워커 · 목 DB · DevToolbar · 페르소나 선택 · `VITE_API_MODE=mock`)은 2026-10-31에 지웠다(`docs/handoff-2026-10-30.md` 6절). 지금은 **bridge 모드**다. 화면 연산은 `src/mocks/bridge/operations.ts`의 `BRIDGED`를 거쳐 백엔드 GraphQL로 바뀌고, `BRIDGED`에 없는 연산은 `NOT_AVAILABLE`로 막는다. 배포는 **Vercel**이다(11장). ADR-03과 8장은 당시 설계 기록으로 남기되, 지금 구조와 다른 곳에 "(지움)"을 표시했다.
 
 ---
 
@@ -16,10 +18,10 @@
 | 라우팅 | React Router 데이터 라우터 | `react-router@^7.18` |
 | 데이터 | Apollo Client | `@apollo/client@^4` · `graphql@^16` · `rxjs@^7` |
 | 계약 타입 | GraphQL Code Generator client-preset (+ 목용 `typescript` 플러그인) | `@graphql-codegen/cli@^7` · `@graphql-codegen/client-preset@^6` |
-| 목 | MSW + 실행 가능한 SDL | `msw@^2` · `@graphql-tools/schema` |
+| 백엔드 연결 | bridge — 화면 계약(`docs/api/schema.graphql`) ↔ 백엔드 스키마 변환(`src/mocks/bridge`). 브라우저 목은 지움 | (의존성 없음) |
 | 스타일 | CSS Modules + 전역 토큰 CSS | (의존성 없음) |
-| 글꼴 | Pretendard(npm 자체 호스팅) · Noto Serif KR(Google Fonts, 글 본문만) | `pretendard` |
-| 테스트 | Vitest + jsdom + Testing Library + `msw/node` | `vitest@^4.1` |
+| 글꼴 | Pretendard(npm 자체 호스팅) 하나. 명조(Noto Serif KR)는 뺐다(QA 2026-12-05 4-1, 사용자 결정) | `pretendard` |
+| 테스트 | Vitest + jsdom + Testing Library + `msw/node`(가짜 백엔드 `src/test/backend.ts`, 테스트 전용) | `vitest@^4.1` |
 | 린트 | ESLint flat config + typescript-eslint + react-hooks | `eslint@^9` |
 | 런타임 | Node 24 · npm 11 | `.nvmrc`, `engines` |
 
@@ -29,7 +31,7 @@
 
 **ADR-02 Apollo Client 4.** 명세가 Apollo를 정했다(기능명세서 FC). 3.x는 마지막 마이너가 4.x 이전 경고를 쏟아낸다. 새 프로젝트이므로 4를 쓴다. 훅은 `@apollo/client/react`에서 가져온다.
 
-**ADR-03 목은 네트워크 계층(MSW) + 실행 가능한 SDL.** 목 서버가 `docs/api/schema.graphql`을 그대로 읽어 `makeExecutableSchema`로 실행한다. 목 리졸버가 계약과 다른 모양을 돌려주면 GraphQL 실행기가 바로 오류를 낸다. 화면 코드 · Apollo 설정은 목과 실서버에서 똑같다. 테스트도 같은 핸들러를 `msw/node`로 쓴다.
+**ADR-03 (지움, 2026-10-31 → bridge) 목은 네트워크 계층(MSW) + 실행 가능한 SDL.** 목 서버가 `docs/api/schema.graphql`을 그대로 읽어 `makeExecutableSchema`로 실행한다. 목 리졸버가 계약과 다른 모양을 돌려주면 GraphQL 실행기가 바로 오류를 낸다. 화면 코드 · Apollo 설정은 목과 실서버에서 똑같다. 테스트도 같은 핸들러를 `msw/node`로 쓴다.
 
 **ADR-04 CSS Modules + 토큰 변수.** 목업 v2가 순수 CSS 변수다. 1:1로 옮길 수 있고 런타임 비용이 없다. 앱(React Native)은 어차피 CSS를 못 쓰므로 공유 대상이 아니다. 앱이 재사용할 것은 `domain/`(라벨 · 규칙 표시)과 GraphQL 문서다.
 
@@ -159,7 +161,7 @@ new ApolloClient({ link: ApolloLink.from([errorLink, authLink, httpLink]), cache
 
 - 세션 사건은 이벤트로 내보낸다. 링크가 라우터 · 토스트를 직접 부르지 않는다.
 - 기본 `errorPolicy: 'none'` · `fetchPolicy: 'cache-and-network'`(조회 화면) — 화면에 들어올 때마다 최신 판정을 본다.
-- `API_MODE=mock`이어도 `API_ORIGIN`은 `''`(같은 출처)라 MSW가 `/graphql`을 가로챈다.
+- (지움) ~~`API_MODE=mock`이어도 `API_ORIGIN`은 `''`(같은 출처)라 MSW가 `/graphql`을 가로챈다.~~ 지금은 bridge 전송(`src/mocks/bridge/transport.ts`)이 Apollo의 fetch 자리에 꽂혀 같은 출처 `/__backend/graphql`로 보낸다.
 
 ### 3-2. 캐시 정책
 
@@ -230,7 +232,7 @@ type Session = { status; viewer?: { id; nickname; githubLogin; profileImageUrl; 
 - `signOut()`: `logout` 뮤테이션(실패해도 진행) → 토큰 삭제 → `client.clearStore()` → `/login`.
 - 만료(`expired` 이벤트): 토큰 삭제 → `clearStore` → `/login` + 토스트 "로그인이 만료됐어요. 다시 로그인해 주세요."
 - 로딩 중(`LOADING`)에는 가드가 아무것도 그리지 않는다(빈 캔버스, 300ms 넘으면 로고 바만).
-- 로그인 시작 URL: real = `${API_ORIGIN}/oauth2/authorization/github`, mock = `/auth/callback?code=mock-<persona>`.
+- 로그인 시작 URL: bridge = `${VITE_BRIDGE_ORIGIN}/oauth2/authorization/github`(로컬 개발에서 `VITE_DEV_LOGIN=1`이면 `/__dev-login`), real = `${API_ORIGIN}/oauth2/authorization/github`. (지움) ~~mock = `/auth/callback?code=mock-<persona>`~~
 
 ---
 
@@ -345,7 +347,9 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 
 ---
 
-## 8. 목(mock) 설계
+## 8. 목(mock) 설계 — (지움, 2026-10-31)
+
+> 이 장은 당시 설계 기록이다. MSW 워커 · 목 DB · `control.ts` · DevToolbar · 페르소나 선택은 코드에서 지웠다. 지금 남은 것은 `src/mocks/bridge/{backend,operations,transport}.ts`와 그 테스트다. 테스트 이름에 쓰는 회원(한동관 · 김철수 등)은 `src/test/personas.ts`의 테스트 로그인 사용자로만 남았다.
 
 ### 8-1. 구조
 
@@ -441,7 +445,7 @@ REST /api/members/me/profile-image ──MSW──▶ multipart 검사(5MB · �
 | NT-01 | `features/notices/pages/NoticeListPage.tsx` | `notices` | — |
 | NT-02 | `features/notices/pages/NoticeDetailPage.tsx` | `notice(id)` | — |
 | PR-01 | `features/profile/pages/ProfilePage.tsx` (me · :userId 공용) | `member(id)` | — |
-| PR-02 | `features/profile/pages/ProfileEditPage.tsx` | `me` | REST 업로드 · `resetProfileImage` |
+| ~~PR-02~~ | (없앰 — QA 2026-12-05 1-3. `/profile/edit` → `/profile/me`) | — | — |
 | AD 대시보드 | `features/admin/pages/AdminDashboardPage.tsx` | `adminDashboardSummary` · `adminJudgmentWeek` · `heldJudgments` · `judgmentCorrectionPreview` | `correctJudgment` · `rerunHeldJudgments` |
 | AD 경고 · 벌칙 | `features/admin/pages/AdminWarningsPage.tsx` | `penaltyTargets` · `deletedWarnings` · `restoreWarningPreview` | `fulfillPenalty` · `restoreWarning` |
 | AD 가입 승인 | `features/admin/pages/AdminMembersPage.tsx` | `adminMembers` | `approveMember` · `rejectMember` · `revertMemberToPending` |
@@ -461,7 +465,7 @@ REST /api/members/me/profile-image ──MSW──▶ multipart 검사(5MB · �
 | 화면 통합 | Vitest + RTL + `msw/node` | `renderRoute('/teams/1', { as: 'plain' })` — 실제 라우터 · Apollo · 목 핸들러. 수용 기준(ACC-*)을 테스트 이름에 적는다 |
 | 계약 | codegen + `graphql-tools` | 모든 operation이 SDL에 대해 유효 (`npm run codegen` 실패 = 계약 위반) |
 | 시간대 | `TZ=` 3종으로 `kst` · 주간 화면 테스트 반복 | ACC-KST |
-| 수동 | 브라우저 (목 모드) | 목업 대조 · 반응형 360/768/960/1280 · 키보드만으로 주요 흐름 |
+| 수동 | 브라우저 (bridge 모드 — 로컬 백엔드, README "로컬 백엔드 연결") | 목업 대조 · 반응형 360/768/960/1280 · 키보드만으로 주요 흐름 |
 
 스크립트: `dev` · `build` · `preview` · `typecheck` · `lint` · `test` · `test:tz` · `codegen` · `codegen:check` · `check`(= typecheck + lint + test + codegen:check).
 
@@ -471,13 +475,16 @@ REST /api/members/me/profile-image ──MSW──▶ multipart 검사(5MB · �
 
 | 변수 | 값 | 비고 |
 |---|---|---|
-| `VITE_API_MODE` | `mock` \| `real` | 기본 `mock` |
-| `VITE_API_ORIGIN` | `''` \| `https://api.example.com` | real일 때 백엔드 출처 |
-| `VITE_MOCK_NOW` | ISO | 목 기준 시각 기본값 덮어쓰기 |
+| `VITE_API_MODE` | `bridge` \| `real` | 기본 `bridge`(`real`이 아니면 모두 bridge, `src/shared/config/env.ts`). `mock`은 지웠다 |
+| `VITE_BRIDGE_ORIGIN` | 백엔드 출처 | bridge의 GitHub 로그인 시작 주소 · 개발 서버 프록시 대상. 기본 `http://localhost:8080` |
+| `VITE_API_ORIGIN` | `''` \| `https://api.example.com` | real일 때 백엔드 출처 (아직 쓰지 않음) |
+| `VITE_DEV_LOGIN` | `1` | 개발 서버에서만. GitHub 없이 시드 회원으로 로그인(`/__dev-login`) |
 
-- Render Static Site: 빌드 `npm ci && npm run build`, 게시 `dist`, 리라이트 `/* → /index.html`.
-- **백엔드가 생기기 전까지 Render에도 `mock`으로 올린다**(시연용). MSW 워커 파일 `public/mockServiceWorker.js`는 목 모드에서만 등록한다.
-- 연동 체크리스트: (1) `schema.graphql`을 백엔드 SDL로 교체 → `npm run codegen` 통과 (2) `VITE_API_MODE=real` (3) CORS · OAuth 콜백 URL (4) Nginx 업로드 한도(B-07).
+- **Vercel**(`vercel.json`): 빌드 `npm run build`, 게시 `dist`. 리라이트 `/__backend/*` → 백엔드 GraphQL 출처(브라우저 CORS를 거치지 않는다), 나머지 → `/index.html`. 보안 헤더(CSP 등)도 여기서 준다.
+- Vercel 환경 변수 `VITE_BRIDGE_ORIGIN`은 `vercel.json`의 `/__backend` 리라이트 대상과 같은 백엔드 출처다(배포 번들에서 확인, 2026-12-05).
+- 로컬 개발은 `vite.config.ts`의 `/__backend` 프록시가 같은 일을 한다.
+- (지움) ~~Render Static Site · Render에도 `mock`으로 올린다 · `public/mockServiceWorker.js`~~ — 배포는 Vercel로 옮겼고 목 워커는 지웠다.
+- 연동 체크리스트(real 모드로 바꿀 때): (1) `schema.graphql`을 백엔드 SDL로 교체 → `npm run codegen` 통과 (2) `VITE_API_MODE=real` (3) CORS · OAuth 콜백 URL (4) Nginx 업로드 한도(B-07).
 
 ---
 

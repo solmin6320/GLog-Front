@@ -26,13 +26,17 @@ function rowsOf(table: HTMLElement): string[] {
 }
 
 describe('PR-01 프로필', () => {
-  it('ACC-PR01-02: 본인 + 관리자 — [프로필 수정] · [관리자 메뉴]→/admin · 활동 수 · 잔디 갱신 기준', async () => {
+  it('ACC-PR01-02: 본인 + 관리자 — [GitHub에서 바꾸기](새 탭) · [관리자 메뉴]→/admin · 활동 수 · 잔디 갱신 기준', async () => {
     renderRoute('/profile/me');
     expect(await screen.findByRole('heading', { level: 1, name: '한동관' })).toBeInTheDocument();
     const gh = screen.getByRole('link', { name: /@handong-gwan/ });
     expect(gh).toHaveAttribute('href', 'https://github.com/handong-gwan');
     expect(gh).toHaveAttribute('target', '_blank');
-    expect(screen.getByRole('link', { name: '프로필 수정' })).toHaveAttribute('href', '/profile/edit');
+    // 1-3(2026-12-05): 프로필 수정 화면 대신 GitHub 설정으로 가는 바깥 링크
+    const edit = screen.getByRole('link', { name: /GitHub에서 바꾸기/ });
+    expect(edit).toHaveAttribute('href', 'https://github.com/settings/profile');
+    expect(edit).toHaveAttribute('target', '_blank');
+    expect(screen.queryByRole('link', { name: '프로필 수정' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: '관리자 메뉴' })).toHaveAttribute('href', '/admin');
     expect(screen.getAllByRole('term').map((t) => t.textContent)).toEqual(['게시글', '댓글']);
     expect(screen.getAllByRole('definition').map((d) => d.textContent)).toEqual(['12', '34']);
@@ -81,11 +85,11 @@ describe('PR-01 프로필', () => {
     expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
   });
 
-  it('ACC-PR01-01: 타인 — [프로필 수정] · [관리자 메뉴] 없음, 비공개 팀 카테고리는 "비공개 팀", 소속 팀에서 빠진다', async () => {
+  it('ACC-PR01-01: 타인 — [GitHub에서 바꾸기] · [관리자 메뉴] 없음, 비공개 팀 카테고리는 "비공개 팀", 소속 팀에서 빠진다', async () => {
     backend.on('myTeams', [myTeam('1', false)]);
     renderRoute('/profile/6', { as: 'plain' });
     expect(await screen.findByRole('heading', { level: 1, name: '박지훈' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: '프로필 수정' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /GitHub에서 바꾸기/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '관리자 메뉴' })).not.toBeInTheDocument();
     const warning = screen.getByRole('region', { name: '경고' });
     expect(within(warning).getByText('벌칙 대상')).toBeInTheDocument();
@@ -109,7 +113,13 @@ describe('PR-01 프로필', () => {
 
   it('/profile/<내 id>는 본인 화면', async () => {
     renderRoute('/profile/1');
-    expect(await screen.findByRole('link', { name: '프로필 수정' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /GitHub에서 바꾸기/ })).toBeInTheDocument();
+  });
+
+  it('1-3: 없앤 /profile/edit는 /profile/me로 넘어간다', async () => {
+    const r = renderRoute('/profile/edit');
+    expect(await screen.findByRole('heading', { level: 1, name: '한동관' })).toBeInTheDocument();
+    expect(r.router.state.location.pathname).toBe('/profile/me');
   });
 
   it('E-53: 형식이 틀린 userId는 조회 없이 404 · 없는 회원도 404', async () => {
