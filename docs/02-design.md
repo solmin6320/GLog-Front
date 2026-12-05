@@ -307,7 +307,7 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 
 ### 6-2. 접근성
 
-- 스트립 · 히트맵 칸마다 `VisuallyHidden`: "9월 29일 화요일, 잔디 1칸, 기록글 1개, 인증됨".
+- 스트립 · 히트맵 칸마다 `VisuallyHidden`: "9월 29일 화요일, 기여 1회, 기록글 1개, 인증됨".
 - 상태는 색 + 아이콘 + 글자 3중(배지가 보장).
 - 포커스 링 `:focus-visible { outline: 2px solid var(--green); outline-offset: 2px }`.
 - 대화상자: `role=dialog` · `aria-modal` · 첫 포커스 · 닫으면 여는 버튼으로 복귀.

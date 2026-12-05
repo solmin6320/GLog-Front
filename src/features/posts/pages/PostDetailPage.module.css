@@ -69,9 +69,9 @@
   margin-bottom: 10px;
 }
 .body {
-  font-family: var(--serif);
+  /* 명조 제거(QA 2026-12-05 4-1): body의 Pretendard 상속. 공지 본문(NoticeDetailPage.module.css)과 같은 16 / 1.85 (design-a 2026-12-05-visual 6절) */
   font-size: var(--fs-lg);
-  line-height: 1.95;
+  line-height: 1.85;
   color: var(--ink-2);
   white-space: pre-wrap;
 }

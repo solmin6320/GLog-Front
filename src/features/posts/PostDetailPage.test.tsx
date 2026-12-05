@@ -27,7 +27,7 @@ const demoteMemberToLeaderOnly = () => {
 };
 
 describe('BD-03 글 상세', () => {
-  it('W-12: 종류 배지 · 제목 · 작성자 · 날짜 · 태그 · 공개 팀 · 본문 3칸(serif) · 커밋 카드 · 댓글 3', async () => {
+  it('W-12: 종류 배지 · 제목 · 작성자 · 날짜 · 태그 · 공개 팀 · 본문 3칸 · 커밋 카드 · 댓글 3', async () => {
     renderRouteB(postPath('redisTtl'));
     expect(await title('Redis TTL이 적용되지 않던 문제')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '트러블슈팅' })).toHaveAttribute('href', '/posts?type=troubleshooting');

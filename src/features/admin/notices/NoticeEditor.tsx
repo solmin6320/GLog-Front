@@ -129,7 +129,7 @@ function NoticeForm({ id, isSystem = false, initial }: { id?: string; isSystem?:
           ref={contentRef}
           label="본문"
           required
-          serif
+          long
           rows={12}
           value={values.content}
           maxLength={CONTENT_MAX}

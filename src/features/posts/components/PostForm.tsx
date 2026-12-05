@@ -264,7 +264,7 @@ export function PostForm({
             id={fieldId(`section-${key}`)}
             label={SECTION_LABEL[key]}
             required
-            serif
+            long
             rows={5}
             placeholder={SECTION_PLACEHOLDER[key]}
             value={values.sections[key] ?? ''}
