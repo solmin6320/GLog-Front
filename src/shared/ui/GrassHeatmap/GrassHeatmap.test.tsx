@@ -26,4 +26,15 @@ describe('GrassHeatmap', () => {
     rerender(<GrassHeatmap days={full.slice(-14)} />);
     expect(container.querySelector('.legend')).toHaveTextContent('잔디 못 불러옴');
   });
+
+  it('마지막 열에는 월 라벨을 달지 않는다 — 라벨이 히트맵 밖으로 넘쳐 가로 스크롤이 생기지 않게 (QA 2026-12-08 D1)', () => {
+    // 2026-10-01(목)까지 1년: 마지막 열(9/28 주)에서 10월이 시작된다
+    const days = Array.from({ length: 365 }, (_, i) => ({ date: addDays('2025-10-02', i), count: 0, level: 0 }));
+    const { container } = render(<GrassHeatmap days={days} />);
+    const labels = [...container.querySelectorAll('.months > span')].map((el) => el.textContent);
+    expect(labels.at(-1)).toBe('');
+    expect(labels.at(-2)).toBe('');
+    // 끝에 오는 라벨은 9월 — 2026년 10월(마지막 열) 라벨은 없다
+    expect(labels.filter(Boolean).at(-1)).toBe('9월');
+  });
 });

@@ -26,7 +26,14 @@ function fillYear(days: Day[]): Cell[] {
   });
 }
 
-/** 열(주)마다 그 주에 처음 나오는 달을 라벨로. 같은 달이 이어지면 비운다 */
+/** 왼쪽 고정 요일 칸(26) + 간격(6). 스크롤 영역 왼쪽에서 이만큼 안쪽보다 왼쪽에 걸친 월 라벨은 숨긴다 (QA 2026-12-08 D1) */
+const STICKY_LEFT = 32;
+
+/**
+ * 열(주)마다 그 주에 처음 나오는 달을 라벨로. 같은 달이 이어지면 비운다.
+ * 라벨은 열 두 개(25px) 폭을 쓰므로 마지막 열에는 달지 않는다 — 가장 넓은 라벨(23px)이 히트맵 밖으로 넘쳐
+ * 가로 스크롤이 생기지 않게 (QA 2026-12-08 D1, design-a visual 10-2절)
+ */
 function monthLabels(days: Cell[], lead: number, columns: number): (string | null)[] {
   const labels: (string | null)[] = Array.from({ length: columns }, () => null);
   let last = -1;
@@ -35,7 +42,7 @@ function monthLabels(days: Cell[], lead: number, columns: number): (string | nul
     const month = Number(d.date.slice(5, 7));
     if (month !== last) {
       // 첫 열이 달 중간에서 시작하면 다음 달 라벨과 겹치지 않게 건너뛴다
-      if (!(col === 0 && Number(d.date.slice(8, 10)) > 20)) labels[col] = `${month}월`;
+      if (!(col === 0 && Number(d.date.slice(8, 10)) > 20) && col <= columns - 2) labels[col] = `${month}월`;
       last = month;
     }
   });
@@ -55,9 +62,33 @@ export function GrassHeatmap({ days: given }: { days: Day[] }) {
   const months = monthLabels(days, lead, columns);
   const hasMissing = days.some((d) => d.missing);
 
+  // 처음엔 오늘(오른쪽 끝)이 보이게. 넘칠 때는 왼쪽 고정 요일 칸 밑에 걸친 월 라벨을 숨긴다 — 반쯤 잘린 라벨이
+  // 보이지 않게 (칸은 숨기지 않는다). 스크롤을 맞춘 직후와 스크롤할 때(rAF 1회) 다시 잰다 (QA 2026-12-08 D1)
   useEffect(() => {
     const el = ref.current;
-    if (el) el.scrollLeft = el.scrollWidth;
+    if (!el) return;
+    el.scrollLeft = el.scrollWidth;
+    const hideCovered = () => {
+      const overflowing = el.scrollWidth > el.clientWidth;
+      const edge = el.getBoundingClientRect().left + STICKY_LEFT;
+      el.querySelectorAll<HTMLElement>('[data-month]').forEach((label) => {
+        label.style.visibility = overflowing && label.getBoundingClientRect().left < edge ? 'hidden' : '';
+      });
+    };
+    hideCovered();
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        hideCovered();
+      });
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(frame);
+    };
   }, [ref, days.length]);
 
   // 칸에 커서를 올리면 날짜와 기여 수를 띄운다. 스크롤 영역에 잘리지 않게 화면 기준(fixed)으로 그린다
@@ -82,7 +113,7 @@ export function GrassHeatmap({ days: given }: { days: Day[] }) {
             <span className={styles.corner} aria-hidden="true" />
             <div className={styles.months} style={cols} aria-hidden="true">
               {months.map((m, i) => (
-                <span key={i} className={styles.month}>
+                <span key={i} className={styles.month} data-month={m ? '' : undefined}>
                   {m}
                 </span>
               ))}
