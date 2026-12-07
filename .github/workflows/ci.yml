@@ -48,3 +48,42 @@ jobs:
         run: npm run build
         env:
           VITE_API_MODE: mock
+
+  # 운영 배포(CD) — main에 push되고 위 검사가 모두 통과했을 때만 Vercel 운영으로 올린다 (사용자 결정 2026-12-08).
+  # 빌드는 Vercel 프로젝트의 운영 환경 변수(VITE_API_MODE 등)와 vercel.json(프록시 · CSP)을 그대로 쓴다.
+  # 필요한 저장소 Secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID
+  deploy:
+    name: 운영 배포 (Vercel)
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://glog-front.vercel.app
+    # 배포 중에는 새 push가 와도 끊지 않고 차례로 올린다
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Vercel CLI 설치
+        run: npm install --global vercel@68
+
+      - name: 운영 환경 설정 받기
+        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: 운영 빌드
+        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: 운영 배포
+        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
