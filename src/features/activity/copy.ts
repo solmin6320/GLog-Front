@@ -38,7 +38,7 @@ export const WARNINGS_COPY = {
   noWarning: NO_WARNING_TEXT, // C12 세 화면 같은 문장
   /** 판정 보류가 남아 경고 수를 아직 셀 수 없을 때 (서버 onHold) */
   onHold: '판정을 확인하는 중이에요. 확인이 끝나면 경고 수를 보여 드려요.',
-  remaining: (n: number) => `벌칙까지 ${n}회 남았어요`,
+  remaining: (n: number) => `벌칙까지 ${n}회 남았어요.`, // C17 마침표
   /** ② (A2 2-4) */
   deductNext: '이번 주를 통과하면 경고 1개가 차감되고 연속 횟수는 0으로 돌아가요.',
   deductLater: '2주 연속 통과하면 가장 오래된 경고 1개가 차감돼요.',
