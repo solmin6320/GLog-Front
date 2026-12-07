@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { weekdayLabel } from '@/shared/lib/kst';
 import { cx } from '../cx';
 import { VisuallyHidden } from '../VisuallyHidden';
-import { type StripDay, levelOf, stripDayText } from './strip';
+import { type StripDay, isGrassUnknown, levelOf, stripDayText } from './strip';
 import styles from './WeekStrip.module.css';
 
 /**
@@ -32,8 +32,9 @@ export function WeekStrip({
   const items = days.map((d) => {
     const level = levelOf(d, fallbackLevel);
     const record = d.hasRecord && !d.isFuture;
-    const verified = d.verified && !d.isFuture;
-    const unknown = !!d.grassUnknown && !d.isFuture;
+    // verified null(알 수 없음)은 꺼진 밑줄 — !verified와 같은 모양
+    const verified = !!d.verified && !d.isFuture;
+    const unknown = isGrassUnknown(d);
     const filled = !d.isFuture && !unknown;
     const sq = (
       <span
@@ -88,7 +89,7 @@ export function WeekStrip({
         <StripLegend
           today={days.some((d) => d.isToday)}
           future={days.some((d) => d.isFuture)}
-          unknown={days.some((d) => d.grassUnknown && !d.isFuture)}
+          unknown={days.some(isGrassUnknown)}
         />
       ) : null}
     </div>
