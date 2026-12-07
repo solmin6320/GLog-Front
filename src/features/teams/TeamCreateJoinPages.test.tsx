@@ -163,6 +163,27 @@ describe('TM-04 받은 초대', () => {
     expect(screen.getByText('웹 프로젝트 B팀')).toBeInTheDocument();
   });
 
+  it('버튼 로딩(2026-12-08): 처리 중에는 누른 카드의 [거절]만 aria-busy · 다른 버튼은 disabled · 읽기 이름 그대로', async () => {
+    let release: () => void = () => {};
+    backend.on('declineTeamInvitation', async ({ invitationId }, ctx) => {
+      await new Promise<void>((r) => (release = r));
+      dropInvitation(world, me(ctx), invitationId);
+      return true;
+    });
+    const { user } = renderRoute('/teams/invitations', { bridge: true });
+    await user.click(await screen.findByRole('button', { name: '클라우드 인프라 스터디 초대 거절' }));
+    const pressed = screen.getByRole('button', { name: '클라우드 인프라 스터디 초대 거절' });
+    await waitFor(() => expect(pressed).toHaveAttribute('aria-busy', 'true'));
+    expect(pressed).toBeDisabled();
+    for (const name of ['클라우드 인프라 스터디 초대 수락', '웹 프로젝트 B팀 초대 수락', '웹 프로젝트 B팀 초대 거절']) {
+      const other = screen.getByRole('button', { name });
+      expect(other).toBeDisabled();
+      expect(other).not.toHaveAttribute('aria-busy');
+    }
+    release();
+    expect(await screen.findByText('거절했어요.')).toBeInTheDocument();
+  });
+
   it('ACC-TM04-04 수락 순간 팀이 삭제됨(E-18) → "없어진 팀이에요." + 카드 사라짐', async () => {
     const { user } = renderRoute('/teams/invitations', { bridge: true });
     await screen.findByRole('list', { name: '받은 초대' });

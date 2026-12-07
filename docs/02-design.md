@@ -212,7 +212,7 @@ normalizeError(err: unknown): AppError
 
 ### 3-6. 뮤테이션 규칙
 
-- 버튼은 진행 중 `disabled` + 라벨 유지(중복 제출 방지).
+- 버튼은 진행 중 `disabled` + `aria-busy`(중복 제출 방지). 300ms가 넘으면 라벨 자리에 점 3개를 보인다(라벨은 화면에서만 숨기고 읽기 이름은 그대로). 규격: design-a visual.md 10-1절(d24eb8b, 사용자 요청 2026-12-08). 서버 요청을 보내는 버튼은 모두 `loading`을 넘기고, 행마다 같은 버튼이 있으면 누른 행의 버튼에만 넘긴다(나머지는 `disabled`).
 - 성공 토스트 · 실패 토스트 문구는 `messages.ts`.
 - **재계산 조작 5종**(정정 · 소급 면제 · 경고 복구 · 이행 체크 · 개인 면제 승인): `refetchQueries`로 영향받는 쿼리를 다시 부르고 `awaitRefetchQueries: true`.
 - `expectedBasis`: 미리보기 응답의 `basis`를 그대로 실어 보낸다. `PREVIEW_STALE`이면 미리보기를 다시 부르고 문구를 띄운다.

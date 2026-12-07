@@ -38,6 +38,7 @@ export function InviteMemberSection({ teamId, pending }: { teamId: string; pendi
       },
     },
   );
+  const [cancelId, setCancelId] = useState<string | null>(null);
   const cancel = useAction(
     (invitationId: string) =>
       cancelInvitation({ variables: { invitationId }, refetchQueries: ['TeamManageQuery'], awaitRefetchQueries: true }),
@@ -96,8 +97,12 @@ export function InviteMemberSection({ teamId, pending }: { teamId: string; pendi
                   variant="text"
                   size="sm"
                   disabled={cancel.pending}
+                  loading={cancel.pending && cancelId === inv.id}
                   aria-label={`취소: @${inv.invitee.githubLogin} 초대`}
-                  onClick={() => void cancel.run(inv.id)}
+                  onClick={() => {
+                    setCancelId(inv.id);
+                    void cancel.run(inv.id);
+                  }}
                 >
                   취소
                 </Button>

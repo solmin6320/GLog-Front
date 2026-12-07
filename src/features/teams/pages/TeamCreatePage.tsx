@@ -114,7 +114,7 @@ function CreateForm({ onCreated }: { onCreated: (c: Created) => void }) {
               취소
             </LinkButton>
             <Button type="submit" loading={create.pending}>
-              {create.pending ? '만드는 중...' : '팀 만들기'}
+              팀 만들기
             </Button>
           </div>
         </form>

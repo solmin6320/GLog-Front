@@ -100,7 +100,7 @@ export default function AdminDashboardPage() {
             tone="red"
             icon="alert"
             action={
-              <Button variant="outline" size="sm" onClick={() => summaryQ.refetch().catch(() => undefined)}>
+              <Button variant="outline" size="sm" loading={summaryQ.loading} onClick={() => summaryQ.refetch().catch(() => undefined)}>
                 다시 시도
               </Button>
             }

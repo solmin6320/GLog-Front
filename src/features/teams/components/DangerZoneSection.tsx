@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useMutation } from '@apollo/client/react';
 import { useNavigate } from 'react-router';
 import { useAction } from '@/shared/api';
@@ -28,6 +29,8 @@ export function DangerZoneSection({ teamId, alone }: { teamId: string; alone: bo
     { success: TEAM_COPY.deleted },
   );
 
+  // 팀 나가기(혼자) · 팀 삭제가 같은 뮤테이션이다 — 누른 버튼에만 로딩 표시
+  const [via, setVia] = useState<'leave' | 'delete'>('delete');
   const removeAndLeave = async () => {
     const res = await remove.run();
     if (res === undefined) return;
@@ -42,7 +45,9 @@ export function DangerZoneSection({ teamId, alone }: { teamId: string; alone: bo
       confirmLabel: '팀 삭제',
       tone: 'danger',
     });
-    if (ok) await removeAndLeave();
+    if (!ok) return;
+    setVia('delete');
+    await removeAndLeave();
   };
 
   const onLeaveAlone = async () => {
@@ -52,7 +57,9 @@ export function DangerZoneSection({ teamId, alone }: { teamId: string; alone: bo
       confirmLabel: '나가고 삭제',
       tone: 'danger',
     });
-    if (ok) await removeAndLeave();
+    if (!ok) return;
+    setVia('leave');
+    await removeAndLeave();
   };
 
   return (
@@ -61,7 +68,7 @@ export function DangerZoneSection({ teamId, alone }: { teamId: string; alone: bo
       {alone ? (
         <div className={m.leaveRow}>
           <p className={m.note}>혼자 있는 팀이라 나가면 팀이 삭제돼요.</p>
-          <Button variant="outline" disabled={remove.pending} onClick={() => void onLeaveAlone()}>
+          <Button variant="outline" disabled={remove.pending} loading={remove.pending && via === 'leave'} onClick={() => void onLeaveAlone()}>
             팀 나가기
           </Button>
         </div>
@@ -73,7 +80,7 @@ export function DangerZoneSection({ teamId, alone }: { teamId: string; alone: bo
           <b className={m.dangerTitle}>팀 삭제</b>
           <p className={m.dangerBody}>되돌릴 수 없어요. 글은 남지만 팀 이름은 사라져요.</p>
         </div>
-        <Button variant="danger" loading={remove.pending} onClick={() => void onDelete()}>
+        <Button variant="danger" disabled={remove.pending} loading={remove.pending && via === 'delete'} onClick={() => void onDelete()}>
           팀 삭제
         </Button>
       </div>
