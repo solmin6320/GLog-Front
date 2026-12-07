@@ -5,7 +5,7 @@ import { GRASS_REFILL_LIVE, GRASS_RELOAD_DAILY, GRASS_RETRY_LATER } from '@/doma
 import { useClock, useSession } from '@/session';
 import type { PagedList } from '@/shared/api';
 import { asOfLabel, formatMonthDay, formatStamp, formatWeekRange } from '@/shared/lib/format';
-import { kstDateOf } from '@/shared/lib/kst';
+import { addDays, kstDateOf } from '@/shared/lib/kst';
 import { paths } from '@/shared/lib/paths';
 import {
   Avatar,
@@ -247,8 +247,10 @@ function labelText(label: TeamLabel): string {
  * 실제 기간을 쓴다. 합계가 짧은 기간의 합인데 '지난 1년 동안'이라고 쓰지 않기 위해서다 (QA 1-4 '짧은 범위', 동일성 ③)
  */
 function grassPeriodLabel(from: string | null | undefined, today: string): string {
+  // 짧은 범위는 길어야 14일이라 1년 전 + 7일 여유로 가른다. 정상 1년(브리지가 365일로 자름, from = 1년 전 다음 날)과 헷갈리지 않는다
+  // (design-b flow-copy 15절 e27fbb7)
   const oneYearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
-  return from && from > oneYearAgo ? `${formatMonthDay(from)}부터` : '지난 1년 동안';
+  return from && from > addDays(oneYearAgo, 7) ? `${formatMonthDay(from)}부터` : '지난 1년 동안';
 }
 
 /** ⑧ 경고 합계(사람 단위) + ⑨ 팀별 경고(중복 집계 + 안내문) */

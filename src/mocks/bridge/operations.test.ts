@@ -1,3 +1,4 @@
+import { addDays } from '@/shared/lib/kst';
 /**
  * 브리지 변환 단위 테스트. backend.ts의 callBackend · ask를 가짜로 바꿔
  * (가) 백엔드로 보낸 쿼리 · 변수와 (나) 프론트 계약 모양으로 바꾼 결과를 본다.
@@ -737,7 +738,7 @@ describe('프로필 (ProfileQuery)', () => {
           profileImageUrl: null,
           postCount: 4,
           commentCount: 7,
-          grass: { fetchedAt: '2026-10-01T09:00:00+09:00', totalContributions: 13, days: [{ date: '2026-09-29', count: 0 }, { date: '2026-09-30', count: 3 }, { date: '2026-10-01', count: 10 }] },
+          grass: { from: '2026-09-29', to: '2026-10-01', fetchedAt: '2026-10-01T09:00:00+09:00', totalContributions: 13, days: [{ date: '2026-09-29', count: 0 }, { date: '2026-09-30', count: 3 }, { date: '2026-10-01', count: 10 }] },
           warning: { onHold: false, warningCount: 2, penaltyTarget: false },
           teams: [{ id: '3', name: '알고리즘' }, { id: '4', name: '웹' }, { id: '5', name: '남의 팀' }],
           teamWarnings: { onHold: false, teams: [{ name: '알고리즘', count: 1 }, { name: '비공개 팀', count: 1 }] },
@@ -756,6 +757,7 @@ describe('프로필 (ProfileQuery)', () => {
       __typename: 'GrassCalendar',
       status: 'OK',
       updatedAt: '2026-10-01T09:00:00+09:00',
+      from: '2026-09-29', // 받은 범위의 첫 날 — 총 기여 줄 기간에 쓴다 (1-4 짧은 범위)
       totalContributions: 13,
       days: [
         { __typename: 'GrassDay', date: '2026-09-29', count: 0, level: 0 },
@@ -809,6 +811,31 @@ describe('프로필 (ProfileQuery)', () => {
     expect(m.grassCalendar).toMatchObject({ status: 'FAILED', updatedAt: null, totalContributions: 0, days: [] });
     expect(m.warningState).toMatchObject({ activeCount: 0, isPenaltyTarget: false, byCategory: [] });
     expect((r.data as { grassRuleNotice: unknown }).grassRuleNotice).toBeNull();
+  });
+
+  it('D2: 전체 이력 캐시(가입일부터 여러 해)는 최근 365일로 자른다 — 달력 칸 · 총 기여 · from이 같은 구간', async () => {
+    // 2024-10-02 ~ 2026-10-01 (730일), 날마다 1회
+    const days = Array.from({ length: 730 }, (_, i) => ({ date: addDays('2024-10-02', i), count: 1 }));
+    on(
+      'profile',
+      ok({
+        profile: {
+          id: '2', nickname: '김철수', githubLogin: 'kim', profileImageUrl: null, postCount: 0, commentCount: 0,
+          grass: { from: '2024-10-02', to: '2026-10-01', fetchedAt: '2026-10-01T06:00:00+09:00', days },
+          warning: { onHold: false, warningCount: 0, penaltyTarget: false },
+          teams: [],
+          teamWarnings: { onHold: false, teams: [] },
+        },
+      }),
+    );
+    onMe({ id: '1', role: 'MEMBER' });
+    on('notices', ok({ notices: { items: [], nextCursor: null } }));
+    const r = await runBridged('ProfileQuery', { id: '2' }, AUTH);
+    const g = (r.data as { member: { grassCalendar: { from: string; totalContributions: number; days: { date: string }[] } } }).member.grassCalendar;
+    expect(g.days).toHaveLength(365);
+    expect(g.days[0]!.date).toBe('2025-10-02');
+    expect(g.from).toBe('2025-10-02');
+    expect(g.totalContributions).toBe(365);
   });
 });
 

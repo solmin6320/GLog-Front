@@ -26,6 +26,12 @@ function rowsOf(table: HTMLElement): string[] {
 }
 
 describe('PR-01 프로필', () => {
+  it('1-4 정상 1년: from이 1년 전 다음 날(2025-10-02)이어도 "지난 1년 동안 기여 N회" (1년 전 + 7일 여유)', async () => {
+    renderRoute('/profile/2');
+    const grass = await screen.findByRole('region', { name: 'GitHub 잔디' });
+    expect(within(grass).getByText(/동안 기여|부터 기여/)).toHaveTextContent(/^지난 1년 동안 기여 \d/);
+  });
+
   it('1-4 짧은 범위: 받은 잔디가 1년보다 짧으면 "9월 21일부터 기여 N회" — 1년이면 "지난 1년 동안"', async () => {
     all['1']!.grass = grassShort();
     renderRoute('/profile/me');
