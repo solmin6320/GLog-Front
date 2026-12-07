@@ -13,7 +13,8 @@ import { skipToken, useQuery } from '@apollo/client/react';
 export type PagedConnection<TNode> = {
   nodes: TNode[];
   pageInfo: { hasNextPage: boolean; endCursor?: string | null };
-  totalCount?: number;
+  /** null = 서버가 총건수를 주지 않아 모름 (QA 1-8) */
+  totalCount?: number | null;
 };
 
 export type PagedList<TData, TNode> = {
