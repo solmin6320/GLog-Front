@@ -49,7 +49,7 @@ npm run dev -- --port 5180    # 백엔드 CORS 허용 출처에 맞춘 포트(vi
 | `npm run codegen:check` | 생성 타입이 최신인지 확인 (CI). 생성 파일은 `.gitattributes`로 LF 고정(QA 5-3) |
 | `npm run check` | typecheck + lint + test + codegen:check |
 
-CI(`.github/workflows/ci.yml`)는 PR마다 `npm ci` → typecheck → lint → test:tz → codegen:check → build를 돌립니다.
+CI(`.github/workflows/ci.yml`)는 PR마다 `npm ci` → typecheck → lint → test:tz → codegen:check → build를 돌립니다. `main`에 머지되면 CI가 통과한 뒤 Vercel 운영(https://glog-front.vercel.app)에 자동 배포합니다(deploy 작업, 2026-12-08).
 
 ## 환경 변수
 
@@ -110,11 +110,20 @@ it('ACC-TM05-01 팀원이 현황판을 본다', async () => {
 
 ## 문서
 
+### 명세는 공용 폴더 하나만 본다
+
+기능 · 화면 · 데이터 · 디자인 규칙은 **백엔드와 함께 보는 공용 명세 폴더 하나**가 기준입니다(2026-12-08 사용자 결정). 이 저장소에는 명세 사본을 두지 않습니다.
+
+- 원본: `D:\GLog-specs\`. 로컬에서는 `docs/명세서/` 연결 폴더(junction, git에 올리지 않음)로 엽니다. 백엔드 저장소의 `docs/`도 같은 폴더를 가리킵니다.
+- 파일: 기능명세서 · DB명세서 · 화면설계서 · 화면정의서(웹 배포본) · 디자인_시각규격 · 디자인_흐름문구 · 디자인_페르소나유스케이스 · 전체 문서(자동 묶음, 손으로 고치지 않음).
+- 고치는 사람: 기능명세서 · DB명세서 · 화면설계서는 백엔드 PM, 화면정의서 · 디자인 문서는 프론트. 상대 몫은 고칠 문장을 상대에게 보냅니다. 고친 뒤 그 폴더에서 `python _build.py`.
+- 예전 요구사항 정의서(`docs/01-requirements.md`)와 분석 문서(`docs/analysis/A1~A5`)는 지웠습니다(기능명세서 v1.9 기준이라 지금 명세와 달랐음). 코드 주석의 "요구사항 n-n" · "A1~A5"는 이 옛 문서를 가리키며, 내용은 git 이력(`8a97ac3`)에서 볼 수 있습니다. 규칙의 기준은 위 공용 명세입니다.
+
+### 이 저장소의 문서 (코드를 어떻게 짜는지)
+
 | 문서 | 내용 |
 |---|---|
-| [`docs/01-requirements.md`](docs/01-requirements.md) | 요구사항 정의서 — 범위 · 라우트 · 권한 · 수용 기준 |
 | [`docs/02-design.md`](docs/02-design.md) | 설계서 — 기술 스택 · 폴더 · 데이터 계층 · 목 · 테스트 · 배포 |
 | [`docs/03-implementation-contracts.md`](docs/03-implementation-contracts.md) | 구현 계약서 — 모듈별 export 이름과 시그니처 |
 | [`docs/api/schema.graphql`](docs/api/schema.graphql) | API 계약(GraphQL SDL) — 목과 실서버의 공통 계약 |
-| [`docs/analysis/`](docs/analysis/) | 분석 문서 A1 화면 · 라우트, A2 도메인 규칙, A3 API 계약, A4 디자인 시스템, A5 범위 · 위험 · 수용 기준 |
 | [`docs/design/`](docs/design/) | 목업 v2 스크린샷과 참고 CSS · JS |

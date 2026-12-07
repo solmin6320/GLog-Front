@@ -1,7 +1,7 @@
 # GLog-Front 설계서
 
 > v1.0 · 2026-10-02 · 2단계(설계) 산출물
-> 입력: `docs/01-requirements.md` · `docs/api/schema.graphql` v0.1 · 목업 v2 (`docs/design/mockup-v2/*.png`, 참고 코드 `docs/design/mockup-v2.reference.{css,js}`)
+> 입력: 공용 명세(`docs/명세서/`, 2026-12-08부터 유일한 기준. 처음 입력이던 `docs/01-requirements.md`는 지웠다) · `docs/api/schema.graphql` v0.1 · 목업 v2 (`docs/design/mockup-v2/*.png`, 참고 코드 `docs/design/mockup-v2.reference.{css,js}`)
 > 화면별 구성요소 · 문구 · 상태의 정본은 화면설계서 v0.7이다. 이 문서는 **코드를 어떻게 짜는지**만 정한다.
 >
 > **갱신 2026-12-05 (QA 5-4)** — 브라우저 안 목(MSW 워커 · 목 DB · DevToolbar · 페르소나 선택 · `VITE_API_MODE=mock`)은 2026-10-31에 지웠다(`docs/handoff-2026-10-30.md` 6절). 지금은 **bridge 모드**다. 화면 연산은 `src/mocks/bridge/operations.ts`의 `BRIDGED`를 거쳐 백엔드 GraphQL로 바뀌고, `BRIDGED`에 없는 연산은 `NOT_AVAILABLE`로 막는다. 배포는 **Vercel**이다(11장). ADR-03과 8장은 당시 설계 기록으로 남기되, 지금 구조와 다른 곳에 "(지움)"을 표시했다.
@@ -52,7 +52,7 @@ src/
   app/                    진입점 · 프로바이더 · 라우터
     main.tsx              목 모드면 MSW 워커를 먼저 켜고 렌더
     App.tsx               ApolloProvider · SessionProvider · ToastProvider · ConfirmProvider · RouterProvider
-    router.tsx            라우트 트리 전체 (01-requirements 3-2)
+    router.tsx            라우트 트리 전체 (화면정의서 1 · 2절)
   shared/
     config/env.ts         API_MODE · API_ORIGIN · 목 기본 시각
     api/
@@ -507,7 +507,7 @@ REST /api/members/me/profile-image ──MSW──▶ multipart 검사(5MB · �
 
 ### 12-2. 에이전트 공통 규칙
 
-- 읽을 것: 이 문서 · `01-requirements.md` · 화면설계서의 자기 화면 절 · `schema.graphql`의 관련 타입 · 해당 목업 PNG. 분석 문서(A1~A5)는 필요한 절만.
+- 읽을 것: 이 문서 · 공용 명세(`docs/명세서/`)의 기능명세서 · 화면정의서 · 화면설계서의 자기 화면 절 · `schema.graphql`의 관련 타입 · 해당 목업 PNG. (옛 분석 문서 A1~A5는 2026-12-08에 지웠다.)
 - 고칠 수 있는 곳: 자기 `features/` 폴더 · 자기 `mocks/resolvers/` 파일 · 자기 테스트. **그 밖의 파일은 고치지 않고 보고한다.**
 - 끝내기 전: `npm run typecheck && npm run lint && npm run test -- <영역>` 녹색.
 - 보고: 만든 화면 · 남은 것 · 명세와 다르게 한 것과 이유 · 승격 후보 · 다른 영역에 필요한 변경.
