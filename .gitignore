@@ -11,3 +11,6 @@ coverage
 !.vscode/extensions.json
 *.tsbuildinfo
 .vercel
+
+# 공용 명세 연결 폴더(junction). 원본은 저장소 밖 공용 폴더 (README 문서 절)
+docs/명세서/
