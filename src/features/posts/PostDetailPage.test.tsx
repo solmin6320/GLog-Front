@@ -30,7 +30,8 @@ describe('BD-03 글 상세', () => {
   it('W-12: 종류 배지 · 제목 · 작성자 · 날짜 · 태그 · 공개 팀 · 본문 3칸 · 커밋 카드 · 댓글 3', async () => {
     renderRouteB(postPath('redisTtl'));
     expect(await title('Redis TTL이 적용되지 않던 문제')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '트러블슈팅' })).toHaveAttribute('href', '/posts?type=troubleshooting');
+    // 경로 표시(main 밖 nav '현재 위치')에도 같은 이름 링크가 있다 — 본문 안으로 좁힌다 (front-a d94bde1 C3)
+    expect(within(screen.getByRole('main')).getByRole('link', { name: '트러블슈팅' })).toHaveAttribute('href', '/posts?type=troubleshooting');
     expect(screen.getAllByRole('link', { name: '한동관' })[0]).toHaveAttribute('href', '/profile/me');
     expect(screen.getByText('9/29 14:20')).toBeInTheDocument();
     // 서버는 태그를 소문자로 정규화해 준다 (post.graphqls Post.tags)

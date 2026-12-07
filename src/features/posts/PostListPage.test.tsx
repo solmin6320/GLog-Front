@@ -88,7 +88,7 @@ describe('BD-01 게시판 목록', () => {
   it('ACC-HS-07 · ACC-BD01-04 헤더 검색 Enter → q가 채워진 BD-01 · 탭별 건수 3 / 1 · 결과 요약 · <mark> 강조', async () => {
     const { user, router } = open('/posts');
     await list();
-    await user.click(screen.getByRole('button', { name: /를 눌러 글 검색/ }));
+    await user.click(screen.getAllByRole('button', { name: '글 검색' })[0]!);
     await user.type(screen.getByRole('combobox', { name: '글 검색' }), 'Redis{Enter}');
     await waitFor(() => expect(search(router)).toEqual({ type: 'troubleshooting', q: 'Redis' }));
     expect(router.state.location.pathname).toBe('/posts');
@@ -107,7 +107,7 @@ describe('BD-01 게시판 목록', () => {
   it('ACC-HS-08 헤더 검색 태그 줄 → ?tag=Redis 목록 · 걸린 태그는 ✕로 푼다', async () => {
     const { user, router } = open('/posts');
     await list();
-    await user.click(screen.getByRole('button', { name: /를 눌러 글 검색/ }));
+    await user.click(screen.getAllByRole('button', { name: '글 검색' })[0]!);
     await user.type(screen.getByRole('combobox', { name: '글 검색' }), 'Redis');
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     await waitFor(() => expect(search(router)).toEqual({ tag: 'Redis' }));
