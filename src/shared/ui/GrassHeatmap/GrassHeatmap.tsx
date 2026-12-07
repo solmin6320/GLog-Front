@@ -11,7 +11,7 @@ const LEVELS = [0, 1, 2, 3, 4] as const;
 const ROW_LABELS = ['월', '', '수', '', '금', '', ''] as const;
 
 type Day = { date: string; count: number; level: number };
-/** 서버가 값을 주지 않은 날(빈 칸으로 그린다) */
+/** 서버가 값을 주지 않은 날 — "잔디 못 불러옴" 칸으로 그린다 */
 type Cell = Day & { missing?: boolean };
 
 /** 늘 1년(365일)을 그린다. 서버가 2주치만 줘도 칸 크기가 1년 달력과 같게 마지막 날 기준으로 앞을 빈 날로 채운다 */
@@ -97,17 +97,19 @@ export function GrassHeatmap({ days: given }: { days: Day[] }) {
               ))}
               {days.map((d) => {
                 const level = clampLevel(d.level);
+                const date = `${formatMonthDay(d.date)} ${weekdayLabel(d.date)}요일`;
+                // 값을 모르는 날은 "기여 없음"(--h0 채움)과 다르게 그린다: 채움 없음 + 안쪽 실선 (QA 1-5 · 9절 ③, design-a 6-1절)
+                // 하루의 양은 "기여 N회", 모르는 날은 "잔디 못 불러옴" — 툴팁과 화면 읽기가 같은 말을 쓴다 (QA 3-3)
+                const amount = d.missing ? '잔디 못 불러옴' : d.count > 0 ? `기여 ${d.count}회` : '기여 없음';
                 return (
                   <li
                     key={d.date}
-                    className={styles.cell}
-                    style={{ background: `var(--h${level})` }}
-                    data-level={level}
-                    data-tip={`${formatMonthDay(d.date)} ${weekdayLabel(d.date)}요일 · ${d.missing ? '아직 불러오지 않음' : `기여 ${d.count}건`}`}
+                    className={d.missing ? `${styles.cell} ${styles.missing}` : styles.cell}
+                    style={d.missing ? undefined : { background: `var(--h${level})` }}
+                    data-level={d.missing ? undefined : level}
+                    data-tip={`${date} · ${amount}`}
                   >
-                    <VisuallyHidden>
-                      {`${formatMonthDay(d.date)} ${weekdayLabel(d.date)}요일, ${d.missing ? '아직 불러오지 않음' : d.count > 0 ? `기여 ${d.count}회` : '기여 없음'}`}
-                    </VisuallyHidden>
+                    <VisuallyHidden>{`${date}, ${amount}`}</VisuallyHidden>
                   </li>
                 );
               })}
