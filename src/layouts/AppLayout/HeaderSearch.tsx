@@ -269,7 +269,7 @@ export function HeaderSearch() {
             onClick={openSearch}
           >
             <Icon name="search" size={16} />
-            <span>
+            <span className={s.slashHint}>
               <Kbd>/</Kbd>를 눌러 글 검색
             </span>
           </button>

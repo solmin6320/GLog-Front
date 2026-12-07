@@ -53,7 +53,7 @@ export default function LoginPage() {
         </Button>
 
 
-        <p className={s.hint}>GitHub 계정으로 로그인하면 바로 시작할 수 있어요</p>
+        <p className={s.hint}>처음 로그인하면 관리자 승인 뒤에 이용할 수 있어요.</p>
 
         <button type="button" className={s.rulesLink} onClick={() => setRulesOpen(true)}>
           잔디 인정 규칙 보기

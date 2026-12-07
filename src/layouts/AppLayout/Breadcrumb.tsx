@@ -1,12 +1,10 @@
-import { skipToken, useQuery } from '@apollo/client/react';
 import { Link, useLocation } from 'react-router';
-import { TeamScopeQuery } from '@/guards/api';
 import { isBigintId } from '@/shared/lib/ids';
 import { paths } from '@/shared/lib/paths';
 import { Icon } from '@/shared/ui';
 import { DRAWER_GROUPS } from './drawerNav';
 import { useLeafLabel } from './useLeafLabel';
-import { useDrawerActive } from './usePostScope';
+import { useDrawerActive, useTeamScope } from './usePostScope';
 import s from './Breadcrumb.module.css';
 
 /**
@@ -19,13 +17,22 @@ const TEAM_STATIC = new Set(['new', 'join', 'invitations']);
 /** 팀 하위 화면 이름 (현황판은 팀 이름만) */
 const TEAM_SUB: Record<string, string> = { manage: '팀 관리', exemption: '개인 면제 요청' };
 
+/** 칸 사이 꺾쇠 — 꾸밈이라 읽지 않는다 */
+function Sep() {
+  return (
+    <li className={s.sep} aria-hidden="true">
+      <Icon name="chevR" size={14} />
+    </li>
+  );
+}
+
 export function Breadcrumb() {
   const { pathname, search } = useLocation();
   const active = useDrawerActive(pathname, search);
   // /teams/:id/** 는 "팀 › {팀 이름} › {하위 화면}". 팀 이름은 TeamScope가 이미 받아 둔 캐시에서만 읽는다
   const teamMatch = /^\/teams\/([^/]+)(?:\/([^/]+))?\/?$/.exec(pathname);
   const teamId = teamMatch && isBigintId(teamMatch[1]) ? teamMatch[1] : null;
-  const scope = useQuery(TeamScopeQuery, teamId ? { variables: { id: teamId }, fetchPolicy: 'cache-only' } : skipToken);
+  const team = useTeamScope(pathname);
   // 소메뉴 아래 화면(글쓰기 · 글 상세 · 글 수정 · 공지 상세)은 마지막 칸에 화면 이름을 덧붙인다
   const leaf = useLeafLabel(pathname);
   if (!active || active.group === 'home') return null;
@@ -33,8 +40,9 @@ export function Breadcrumb() {
   if (!group) return null;
   const item = group.items.find((i) => i.key === active.item);
   if (teamId || (teamMatch && !TEAM_STATIC.has(teamMatch[1] ?? ''))) {
-    const team = scope.data?.team;
     const sub = teamMatch?.[2] ? TEAM_SUB[teamMatch[2]] : undefined;
+    // 내가 속한 팀이면 "팀 › 내 팀 › {팀 이름}". 팀원이 아닌 관리자(viewerRole null)는 '내 팀' 없이 (design-b flow-copy 16절 C3-2)
+    const mine = item && team?.viewerRole ? item : null;
     return (
       <nav className={s.bar} aria-label="현재 위치">
         <ol className={s.list}>
@@ -44,9 +52,7 @@ export function Breadcrumb() {
               홈
             </Link>
           </li>
-          <li className={s.sep} aria-hidden="true">
-            <Icon name="chevR" size={14} />
-          </li>
+          <Sep />
           <li>
             <Link to={paths.teams()} className={s.link}>
               {group.label}
@@ -54,10 +60,19 @@ export function Breadcrumb() {
           </li>
           {team ? (
             <>
-              <li className={s.sep} aria-hidden="true">
-                <Icon name="chevR" size={14} />
-              </li>
-              <li>
+              {mine ? (
+                <>
+                  <Sep />
+                  <li>
+                    <Link to={mine.to} className={s.link}>
+                      {mine.label}
+                    </Link>
+                  </li>
+                </>
+              ) : null}
+              <Sep />
+              {/* 팀 이름은 사용자 글자라 먼저 줄인다 (design-a visual 10-3절) */}
+              <li className={s.fit}>
                 {sub ? (
                   <Link to={paths.team(team.id)} className={s.link}>
                     {team.name}
@@ -70,9 +85,7 @@ export function Breadcrumb() {
               </li>
               {sub ? (
                 <>
-                  <li className={s.sep} aria-hidden="true">
-                    <Icon name="chevR" size={14} />
-                  </li>
+                  <Sep />
                   <li>
                     <span className={s.here} aria-current="page">
                       {sub}
@@ -132,10 +145,9 @@ export function Breadcrumb() {
         ) : null}
         {leaf ? (
           <>
-            <li className={s.sep} aria-hidden="true">
-              <Icon name="chevR" size={14} />
-            </li>
-            <li>
+            <Sep />
+            {/* 글 제목은 사용자 글자라 먼저 줄인다 (design-a visual 10-3절) */}
+            <li className={/^\/posts\/(?!new\/?$)[^/]+\/?$/.test(pathname) ? s.fit : undefined}>
               <span className={s.here} aria-current="page">
                 {leaf}
               </span>
