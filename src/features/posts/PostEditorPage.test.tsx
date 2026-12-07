@@ -193,11 +193,11 @@ describe('BD-04 글쓰기', () => {
   it('ACC-BD04-15 E-27 일요일 23:31(KST)에는 배너, 23:29에는 없다', async () => {
     const late = renderRoute('/posts/new', { now: '2026-10-04T23:31:00+09:00' });
     await heading('글쓰기');
-    expect(screen.getByText('이번 주는 곧 끝나요. 자정 전에 올려야 이번 주로 들어가요.')).toBeInTheDocument();
+    expect(screen.getByText('일요일 자정 전에 올려야 이번 주 인증으로 들어가요.')).toBeInTheDocument();
     late.unmount();
     renderRoute('/posts/new', { now: '2026-10-04T23:29:00+09:00' });
     await heading('글쓰기');
-    expect(screen.queryByText('이번 주는 곧 끝나요. 자정 전에 올려야 이번 주로 들어가요.')).not.toBeInTheDocument();
+    expect(screen.queryByText('일요일 자정 전에 올려야 이번 주 인증으로 들어가요.')).not.toBeInTheDocument();
   });
 
   it('ACC-BD04-19 저장 중 연결이 끊기면 입력이 남고 버튼이 돌아오며 "인터넷 연결을 확인해 주세요."', async () => {
@@ -231,7 +231,7 @@ describe('BD-04 글 수정', () => {
     expect(screen.getByRole('combobox', { name: '소속 팀' })).toHaveValue('1');
     expect(screen.getByRole('button', { name: '#redis 태그 지우기' })).toBeInTheDocument();
     expect(progress()).toHaveTextContent('필수 항목을 다 채웠어요. 이 글은 인증에 들어가요');
-    expect(screen.queryByText('이미 끝난 주의 인증 결과는 바뀌지 않아요.')).not.toBeInTheDocument();
+    expect(screen.queryByText('확정된 판정은 글을 고쳐도 바뀌지 않아요.')).not.toBeInTheDocument();
     expect(screen.queryByText(/팀 글을 수정하고 있어요/)).not.toBeInTheDocument();
 
     await user.clear(field(/^제목/));
@@ -243,10 +243,10 @@ describe('BD-04 글 수정', () => {
     expect(screen.getByText('9/29 14:20 (수정됨)')).toBeInTheDocument();
   });
 
-  it('E-28 끝난 주의 글을 고칠 때 "이미 끝난 주의 인증 결과는 바뀌지 않아요."', async () => {
+  it('E-28 끝난 주의 글을 고칠 때 "확정된 판정은 글을 고쳐도 바뀌지 않아요."', async () => {
     renderRoute(editPath('dockerCompose'));
     await heading('글 수정');
-    expect(screen.getByText('이미 끝난 주의 인증 결과는 바뀌지 않아요.')).toBeInTheDocument();
+    expect(screen.getByText('확정된 판정은 글을 고쳐도 바뀌지 않아요.')).toBeInTheDocument();
   });
 
   it('ACC-BD04-16 팀장이 팀원 글을 고치면 ②⑨ 비활성 + 배너 · 삭제 버튼 없음', async () => {

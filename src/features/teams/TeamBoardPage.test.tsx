@@ -125,7 +125,7 @@ describe('TM-05 팀 현황판', () => {
     // E-32: 잔디를 못 불러온 팀원은 서버가 인증일 null
     teamA().board!.rows[0]!.verifiedDays = null;
     renderRoute('/teams/1', { bridge: true });
-    expect(await screen.findByText('잔디를 아직 못 불러왔어요. 곧 다시 확인할게요.')).toBeInTheDocument();
+    expect(await screen.findByText('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.')).toBeInTheDocument();
     const rows = await boardRows();
     expect(rows[0]?.[1]).toBe('—');
   });

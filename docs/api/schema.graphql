@@ -164,7 +164,7 @@ enum LiveWeekStatus {
 
 """
 잔디 조회 상태 (제안). 실패를 오류가 아니라 데이터로 내려 화면 일부만 대체한다.
-FAILED = E-32 "잔디를 아직 못 불러왔어요" / IDENTITY_MISMATCH = E-08 "GitHub 아이디가 바뀌었어요"
+FAILED = E-32 "잔디를 불러오지 못했어요" / IDENTITY_MISMATCH = E-08 "GitHub 아이디가 바뀌었어요"
 """
 enum GrassFetchStatus {
   OK
@@ -620,7 +620,7 @@ type Post {
   isRecord: Boolean!
   "주차 귀속 날짜(KST, 서버 저장 시각 기준 E-27) [Q-11: 작성일 기준인지 필수 항목을 다 채운 날 기준인지 미정]"
   writtenDate: Date!
-  "writtenDate가 속한 주가 이미 판정 확정됐으면 true. E-28 '이미 끝난 주의 인증 결과는 바뀌지 않아요' 안내 판단용. 월요일 00:00~판정 실행 사이 · 보류 주는 false (M-03, 제안)"
+  "writtenDate가 속한 주가 이미 판정 확정됐으면 true. E-28 '확정된 판정은 글을 지워도(고쳐도) 바뀌지 않아요' 안내 판단용. 월요일 00:00~판정 실행 사이 · 보류 주는 false (M-03, 제안)"
   inFinalizedWeek: Boolean!
   createdAt: DateTime!
   "값이 있으면 '(수정됨)'(BD-03 ③ 제안)"

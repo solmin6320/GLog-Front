@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { ProfileHistoryQueryQuery, ProfileQueryQuery } from '@/gql/graphql';
+import { GRASS_REFILL_LIVE, GRASS_RELOAD_DAILY, GRASS_RETRY_LATER } from '@/domain/banner';
 import { useClock, useSession } from '@/session';
 import type { PagedList } from '@/shared/api';
 import { asOfLabel, formatStamp, formatWeekRange } from '@/shared/lib/format';
@@ -150,15 +151,16 @@ export function GrassSection({
   const grass = member.grassCalendar;
   const asOf = asOfLabel(grass.updatedAt, clock.now);
   let body: ReactNode;
+  const retryable = isOwn && GRASS_REFILL_LIVE;
   if (grass.status === 'FAILED') {
     body = (
       <Card>
         <EmptyState
           title={PROFILE_COPY.grassFailed}
-          body={isOwn ? undefined : '잔디는 매일 아침 다시 불러와요.'}
+          body={retryable ? GRASS_RETRY_LATER : `잔디는 ${GRASS_RELOAD_DAILY}`}
           action={
-            // 남의 프로필에서 다시 눌러도 저장된 값을 다시 읽을 뿐이라 본인에게만 둔다
-            isOwn ? (
+            // 남의 프로필은 캐시만 읽어 다시 눌러도 같다. 본인도 바로 채움 배포 전에는 같다(flow-copy 1-4)
+            retryable ? (
               <Button variant="outline" size="sm" icon="refresh" onClick={onRetry}>
                 다시 시도
               </Button>

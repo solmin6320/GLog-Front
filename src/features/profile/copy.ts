@@ -27,7 +27,7 @@ export const PROFILE_COPY = {
   /** ⑩ */
   noHistory: '아직 판정 기록이 없어요.', // EX-PR01-03
   historyFailed: '판정 이력을 불러오지 못했어요.',
-  holdNote: '확인 중인 주는 잔디를 아직 못 불러왔어요. 곧 다시 확인할게요.', // M-05 + E-32
+  holdNote: '확인 중인 주는 잔디를 불러오지 못해 판정을 미뤘어요. 다시 판정하면 결과가 나와요.', // M-05 + E-32
   /** ⑫ */
   noPublicTeams: '공개된 소속 팀이 없어요.', // EX-PR01-02
 } as const;

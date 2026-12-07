@@ -102,11 +102,11 @@ export function failKpiLabel(latestJudgedWeekStart: string | null | undefined, c
 
 /**
  * 판정이 아직 없는 주의 안내 (5-4-9). 이번 주는 '다음 월요일 오전에 실행'.
- * 지난 주는 이번 주 월요일 오전에 판정하므로, 오늘이 그 월요일일 때만 '오늘 오전에 실행'이고 화요일부터는 결과 없음이다.
+ * 지난 주는 이번 주 월요일 오전에 판정하므로, 오늘이 그 월요일일 때만 '월요일 오전에 실행'이고(요일은 브라우저 시계 추정이라 '오늘'이라고 쓰지 않는다, QA 1-7) 화요일부터는 결과 없음이다.
  */
 export function notExecutedText(weekStart: string, currentWeekStart: string, today: string): string {
   if (weekStart === currentWeekStart) return '이번 주 판정은 다음 월요일 오전에 실행돼요.';
-  if (weekStart === addDays(currentWeekStart, -7) && today === currentWeekStart) return '지난 주 판정은 오늘 오전에 실행돼요.';
+  if (weekStart === addDays(currentWeekStart, -7) && today === currentWeekStart) return '지난 주 판정은 월요일 오전에 실행돼요.';
   return COPY.emptyWeek;
 }
 

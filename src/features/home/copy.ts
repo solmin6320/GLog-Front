@@ -7,7 +7,7 @@ export const HOME_COPY = {
   /** ① 팀 미소속 (제안) */
   greetingTeamless: (nickname: string) => `${nickname}님, 환영해요`,
   /** ④ 경고 0 */
-  noWarning: '받은 경고가 없어요',
+  noWarning: '받은 경고가 없어요.',
   /** 판정 보류가 남아 경고 수를 아직 셀 수 없을 때 (서버 onHold) */
   onHold: '판정을 확인하는 중이에요. 확인이 끝나면 경고 수를 보여 드려요.',
   /** E-40 — ④ 카드 하단 */

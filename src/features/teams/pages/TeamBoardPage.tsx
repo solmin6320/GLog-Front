@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { Link, useNavigate } from 'react-router';
 import type { TeamBoardQueryQuery } from '@/gql/graphql';
+import { GRASS_RELOAD_DAILY } from '@/domain/banner';
 import { useTeamScope } from '@/guards';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock } from '@/session';
@@ -96,7 +97,7 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
       {grassMissing ? (
         <div className={s.block}>
           <InfoBox tone="warn" icon="alert" role="status">
-            잔디를 아직 못 불러왔어요. 곧 다시 확인할게요.
+            {`잔디를 불러오지 못했어요. ${GRASS_RELOAD_DAILY}`}
           </InfoBox>
         </div>
       ) : null}
