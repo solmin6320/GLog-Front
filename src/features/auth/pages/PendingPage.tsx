@@ -59,7 +59,7 @@ export default function PendingPage() {
         <p className={s.sub}>동아리 관리자에게 문의해 주세요.</p>
         {githubLogin ? <p className={s.account}>@{githubLogin}</p> : null}
         <div className={s.actions}>
-          <Button variant="outline" size="lg" onClick={signOut} disabled={leaving}>
+          <Button variant="outline" size="lg" onClick={signOut} loading={leaving}>
             로그아웃
           </Button>
         </div>
@@ -77,7 +77,7 @@ export default function PendingPage() {
         <p className={s.sub}>동아리 관리자에게 문의해 주세요.</p>
         {account}
         <div className={s.actions}>
-          <Button variant="outline" size="lg" onClick={signOut} disabled={leaving}>
+          <Button variant="outline" size="lg" onClick={signOut} loading={leaving}>
             로그아웃
           </Button>
         </div>
@@ -97,7 +97,7 @@ export default function PendingPage() {
         <Button variant="outline" size="lg" fullWidth onClick={check} loading={checking} disabled={leaving}>
           승인됐는지 확인
         </Button>
-        <Button variant="text" onClick={signOut} disabled={leaving}>
+        <Button variant="text" onClick={signOut} loading={leaving}>
           로그아웃
         </Button>
       </div>
