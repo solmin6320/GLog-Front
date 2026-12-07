@@ -53,6 +53,7 @@ export function GrassHeatmap({ days: given }: { days: Day[] }) {
   const lead = first ? weekdayIndex(first.date) : 0;
   const columns = Math.max(1, Math.ceil((lead + days.length) / 7));
   const months = monthLabels(days, lead, columns);
+  const hasMissing = days.some((d) => d.missing);
 
   useEffect(() => {
     const el = ref.current;
@@ -121,7 +122,14 @@ export function GrassHeatmap({ days: given }: { days: Day[] }) {
           {LEVELS.map((l) => (
             <span key={l} className={styles.swatch} style={{ background: `var(--h${l})` }} />
           ))}
-          <span>많음</span>
+          <span className={styles.more}>많음</span>
+          {/* 그 달력에 값을 모르는 칸이 있을 때만 — 주간 범례와 같은 견본 · 같은 말 (design-a visual 6-1절) */}
+          {hasMissing ? (
+            <>
+              <span className={styles.missingSwatch} />
+              <span>잔디 못 불러옴</span>
+            </>
+          ) : null}
         </div>
       </div>
       {tip ? (

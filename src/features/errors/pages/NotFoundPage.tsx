@@ -1,4 +1,5 @@
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
+import { useSession } from '@/session';
 import { paths } from '@/shared/lib/paths';
 import { FullState, LinkButton, PageContainer } from '@/shared/ui';
 
@@ -22,7 +23,14 @@ export function NotFoundContent() {
   );
 }
 
+/**
+ * 미지 경로(`*`) 404. 로그인이면 AppLayout 본문 폭(PageContainer) 안에 그린다.
+ * 비로그인(BareLayout, UnknownRouteLayout)은 PageContainer 없이 그린다 — 위 여백(32 · 24)이 Bare 본문 여백 위에 더해지지 않아
+ * 아이콘 높이가 로그인 실패 화면과 같다 (QA 2-6, design-a visual 3-3절).
+ */
 export default function NotFoundPage() {
+  const { status } = useSession();
+  if (status !== 'ACTIVE') return <NotFoundContent />;
   return (
     <PageContainer>
       <NotFoundContent />

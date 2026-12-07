@@ -18,4 +18,12 @@ describe('GrassHeatmap', () => {
     expect(cells[364]?.getAttribute('data-tip')).toContain('기여 3회');
     expect(cells[364]).toHaveTextContent('기여 3회');
   });
+
+  it('범례의 "잔디 못 불러옴" 견본은 그런 칸이 있을 때만 (design-a 6-1절)', () => {
+    const full = Array.from({ length: 365 }, (_, i) => ({ date: addDays('2025-10-01', i), count: 0, level: 0 }));
+    const { container, rerender } = render(<GrassHeatmap days={full} />);
+    expect(container.querySelector('.legend')).not.toHaveTextContent('잔디 못 불러옴');
+    rerender(<GrassHeatmap days={full.slice(-14)} />);
+    expect(container.querySelector('.legend')).toHaveTextContent('잔디 못 불러옴');
+  });
 });

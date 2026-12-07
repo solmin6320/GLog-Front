@@ -39,6 +39,18 @@ describe('FullState', () => {
     }
   });
 
+  it('홈(/)에서는 server · network의 [홈으로]를 빼고 [다시 시도]만 (design-a 3-2절 버튼 예외)', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<FullState kind="server" onRetry={() => {}} />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('link', { name: '홈으로' })).toBeNull();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+  });
+
   it('body={null}이면 기본 보조 문장을 그리지 않는다', () => {
     renderAt(<FullState kind="notFound" title="찾는 페이지가 없어요." body={null} />);
     expect(screen.queryByText('삭제됐을 수 있어요.')).toBeNull();

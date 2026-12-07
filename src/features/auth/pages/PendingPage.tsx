@@ -94,7 +94,7 @@ export default function PendingPage() {
       <p className={s.sub}>관리자가 승인하면 바로 이용할 수 있어요.</p>
       {account}
       <div className={s.stack}>
-        <Button variant="primary" size="lg" fullWidth onClick={check} disabled={checking || leaving}>
+        <Button variant="outline" size="lg" fullWidth onClick={check} disabled={checking || leaving}>
           {checking ? '확인 중...' : '승인됐는지 확인'}
         </Button>
         <Button variant="text" onClick={signOut} disabled={leaving}>

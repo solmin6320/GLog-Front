@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { paths } from '@/shared/lib/paths';
 import { Button, LinkButton } from '../Button';
 import { Icon, type IconName } from '../Icon';
@@ -21,7 +21,7 @@ const COPY: Record<FullStateKind, { title: string; body?: string; icon: IconName
 
 /**
  * 권한 없음 · 없음 · 서버 오류 · 연결 끊김 · 삭제된 글 — 본문 전체를 바꾸는 상태 화면.
- * 기본 버튼: forbidden [홈으로] · notFound [뒤로](히스토리 없으면 홈) · server/network [홈으로][다시 시도] · deleted [목록으로].
+ * 기본 버튼: forbidden [홈으로] · notFound [뒤로](히스토리 없으면 홈) · server/network [홈으로][다시 시도](홈에서는 [다시 시도]만) · deleted [목록으로].
  * action을 주면 기본 버튼 대신 그린다. onRetry가 없으면 [다시 시도]는 페이지를 새로 고친다.
  * 버튼은 모두 테두리(outline) md다 — 채운 초록은 [글쓰기] · 폼 제출에만 쓴다 (design-a visual 3-2절, Q-1).
  * body를 생략하면 종류별 기본 보조 문장을 쓰고, null이면 보조 문장을 그리지 않는다.
@@ -40,6 +40,7 @@ export function FullState({
   action?: ReactNode;
 }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const copy = COPY[kind];
   const shownBody = body === undefined ? copy.body : body;
 
@@ -51,11 +52,15 @@ export function FullState({
   const retry = onRetry ?? (() => window.location.reload());
 
   // 두 개면 [이동] 왼쪽, [다시 시도] 오른쪽 — 주 동작을 오른쪽 끝에 둔다 (design-a visual 3-2절, A4 C-20)
+  // 지금 주소가 홈이면 [홈으로]는 지금 화면으로 가는 링크라 빼고 [다시 시도]만 둔다 (design-a visual 3-2절 버튼 예외)
+  const atHome = pathname === paths.home();
   const retryActions = (
     <>
-      <LinkButton to={paths.home()} variant="outline">
-        홈으로
-      </LinkButton>
+      {atHome ? null : (
+        <LinkButton to={paths.home()} variant="outline">
+          홈으로
+        </LinkButton>
+      )}
       <Button variant="outline" icon="refresh" onClick={retry}>
         다시 시도
       </Button>
