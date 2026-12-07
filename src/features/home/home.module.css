@@ -128,9 +128,6 @@
 .teamless {
   margin-top: 4px;
 }
-.teamlessBody p + p {
-  margin-top: 2px;
-}
 
 @media (max-width: 767px) {
   .top {
@@ -178,14 +175,6 @@
   .banner {
     margin-top: 40px;
   }
-}
-
-/* 팀 미소속 안내 안의 "기록글 쓰기" 글자 링크 */
-.teamlessLink {
-  color: var(--green);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 /* ⑧ 전체보기: 글자 높이(17px)보다 넓게 눌리도록 — 최소 24px (WCAG 2.5.8) */

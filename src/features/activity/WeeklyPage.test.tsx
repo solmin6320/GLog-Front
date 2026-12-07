@@ -144,6 +144,12 @@ describe('AC-01 주간 활동', () => {
     renderRoute('/weekly', { as: 'noteam' });
     const card = await screen.findByRole('region', { name: '이번 주 판정' });
     expect(within(card).getByText('팀에 참가해야 판정이 시작돼요')).toBeInTheDocument();
+    // 2-1: 홈 ⑨와 같은 두 줄 + [기록글 쓰기] · [팀 만들기] [팀 참가]
+    expect(within(card).getByText(/기록글은 지금도 쓸 수 있어요\./)).toBeInTheDocument();
+    expect(within(card).getByText('처음 팀에 들어간 주는 판정하지 않아요.')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: '기록글 쓰기' })).toHaveAttribute('href', '/posts/new');
+    expect(within(card).getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
+    expect(within(card).getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
     expect(within(card).queryByText(/인증하면 통과/)).not.toBeInTheDocument();
     expect(screen.getByRole('table', { name: '날짜별 인증' })).toBeInTheDocument();
     // 서연: 9/21 주가 첫 참가

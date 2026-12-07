@@ -20,9 +20,7 @@ export const WEEKLY_COPY = {
   /** ④ (A2 2-4) */
   conditionMet: '이번 주는 통과 예정이에요.',
   confirmMonday: '월요일 오전 판정에서 확정돼요.',
-  /** ④ 팀 미소속 (5-2-7 재사용) */
-  teamlessTitle: '팀에 참가해야 판정이 시작돼요',
-  teamlessBody: '기록글은 지금도 쓸 수 있어요. 처음 팀에 들어간 주는 판정하지 않아요.',
+  /** ④ 팀 미소속 문구는 TEAMLESS_COPY(@/features/teams/components/Teamless) — 홈 ⑨와 같은 글자 (2-1) */
   /** ⑤ */
   noHistory: '아직 판정 기록이 없어요.',
   historyFailed: '지난 판정을 불러오지 못했어요.',

@@ -18,6 +18,7 @@ import {
   type Column,
   type StripDay,
 } from '@/shared/ui';
+import { TEAMLESS_COPY, TeamlessActions, TeamlessBody } from '@/features/teams/components/Teamless';
 import { WEEKLY_COPY } from '../copy';
 import s from '../activity.module.css';
 
@@ -147,8 +148,11 @@ function ThisWeekCard({ week }: { week: Week }) {
       </h2>
       {teamless ? (
         <>
-          <p className={s.message}>{WEEKLY_COPY.teamlessTitle}</p>
-          <p className={s.teamlessBody}>{WEEKLY_COPY.teamlessBody}</p>
+          <p className={s.message}>{TEAMLESS_COPY.title}</p>
+          <TeamlessBody className={s.teamlessBody} />
+          <div className={s.teamlessActions}>
+            <TeamlessActions />
+          </div>
         </>
       ) : (
         <>

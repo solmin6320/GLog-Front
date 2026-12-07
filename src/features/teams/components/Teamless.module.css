@@ -1,0 +1,12 @@
+/* 팀 미소속 안내 (홈 ⑨ · 주간 활동 ④ 공용) */
+.body p + p {
+  margin-top: 2px;
+}
+
+/* "기록글 쓰기" 글자 링크 */
+.link {
+  color: var(--green);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
