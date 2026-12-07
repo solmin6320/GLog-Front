@@ -1,0 +1,57 @@
+import { skipToken, useFragment, useQuery } from '@apollo/client/react';
+import { TeamScopeQuery } from '@/guards/api';
+import { graphql } from '@/gql';
+import { isBigintId, isObjectId } from '@/shared/lib/ids';
+import { type PostTypeParam, postTypeFromEnum } from '@/shared/lib/paths';
+import { type DrawerActive, drawerActive } from './drawerNav';
+
+/** 글 상세 · 수정 화면이 받아 둔 글(Post 캐시 항목)에서 종류 · 제목만 읽는다 */
+const PostScopeFragment = graphql(`
+  fragment PostScope on Post {
+    id
+    type
+    title
+  }
+`);
+
+/**
+ * /posts/:id · /posts/:id/edit 의 글 종류와 제목. 상세(PostDetailQuery) · 수정(PostEditorPostQuery)이 받아 둔
+ * 캐시에서만 읽는다(따로 요청하지 않는다). 아직 없으면 null (QA 2026-12-08 C3, design-b flow-copy 16절).
+ */
+export function usePostScope(pathname: string): { type: PostTypeParam; title: string } | null {
+  const m = /^\/posts\/([^/]+)(?:\/edit)?\/?$/.exec(pathname);
+  const id = m && isObjectId(m[1]) ? m[1] : null;
+  const post = useFragment({ fragment: PostScopeFragment, from: id ? { __typename: 'Post', id } : null });
+  if (!id || !post.complete) return null;
+  return { type: postTypeFromEnum(post.data.type), title: post.data.title };
+}
+
+/** /teams/:id/** 의 팀 id (팀 목록 쪽 고정 경로는 아님) */
+export function teamIdOf(pathname: string): string | null {
+  const m = /^\/teams\/([^/]+)(?:\/[^/]+)?\/?$/.exec(pathname);
+  return m && isBigintId(m[1]) ? m[1] : null;
+}
+
+/**
+ * /teams/:id/** 의 팀 이름 · 내 역할. TeamScope 가드가 받아 둔 캐시에서만 읽는다. 아직 없으면 null.
+ * viewerRole이 null이면 팀원이 아닌 관리자다 — 경로 표시 · 드로어에 '내 팀'을 넣지 않는다 (design-b flow-copy 16절 C3-2)
+ */
+export function useTeamScope(pathname: string) {
+  const id = teamIdOf(pathname);
+  const scope = useQuery(TeamScopeQuery, id ? { variables: { id }, fetchPolicy: 'cache-only' } : skipToken);
+  return id ? (scope.data?.team ?? null) : null;
+}
+
+/**
+ * drawerActive + 글 상세 · 수정의 소메뉴. 글 종류는 주소에 없어 캐시에 글이 있을 때만 채운다
+ * (경로 표시 "홈 › 게시판 › 트러블슈팅 › …" · 드로어 "지금 위치"가 같이 쓴다).
+ */
+export function useDrawerActive(pathname: string, search: string): DrawerActive | null {
+  const active = drawerActive(pathname, search);
+  const post = usePostScope(pathname);
+  const team = useTeamScope(pathname);
+  if (active?.group === 'posts' && active.item === null && post) return { group: 'posts', item: post.type };
+  // 팀 현황판 · 하위 화면은 내가 속한 팀일 때만 '내 팀' 아래다(팀원이 아닌 관리자 · 아직 모름 → 대메뉴만)
+  if (active?.group === 'teams' && teamIdOf(pathname) && !team?.viewerRole) return { group: 'teams', item: null };
+  return active;
+}

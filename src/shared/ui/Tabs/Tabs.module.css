@@ -1,13 +1,29 @@
-/* 목업 .atabs */
-.nav {
+/* 목업 .atabs. 밑줄 · 바깥 여백은 감싼 칸에 — 넘친 쪽 흐림(mask)이 밑줄까지 지우지 않게 (QA 2026-12-08 U5) */
+.wrap {
   margin: 22px 0;
   border-bottom: 1px solid var(--line);
+}
+.nav {
+  position: relative;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
 }
 .nav::-webkit-scrollbar {
   display: none;
+}
+/* 넘친 쪽 32px을 흐리게 — 화살표 버튼은 두지 않는다 (design-a visual 10-2절) */
+.nav[data-more='right'] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+}
+.nav[data-more='left'] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+}
+.nav[data-more='both'] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
 }
 .list {
   display: flex;

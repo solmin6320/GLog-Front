@@ -75,3 +75,20 @@
     margin-top: 36px;
   }
 }
+
+/* 767 이하 누름 영역 44: 혼자 선 글자 링크는 보이는 모양을 두고 ::after로 넓힌다 (QA 2026-12-08 U3, design-a visual 5 · 10-2절).
+   front-b tapTarget.module.css의 .tap과 같은 규칙 — 그 파일은 이 브랜치에 없어 같은 값을 둔다 */
+@media (max-width: 767px) {
+  .rulesLink {
+    position: relative;
+  }
+  .rulesLink::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, var(--tap));
+    height: max(100%, var(--tap));
+    transform: translate(-50%, -50%);
+  }
+}

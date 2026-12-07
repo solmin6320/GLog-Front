@@ -47,12 +47,13 @@ export default function LoginPage() {
       <p className={s.sub}>꾸준함과 기록을 남기는 곳</p>
 
       <div className={s.cta}>
-        <Button variant="dark" size="lg" icon="github" fullWidth disabled={redirecting} onClick={login}>
-          {redirecting ? '이동 중...' : 'GitHub으로 로그인'}
+        {/* 이동하는 동안 라벨 자리는 점 3개(300ms 뒤), 화면 읽기 이름은 그대로 (design-a visual 10-1절) */}
+        <Button variant="dark" size="lg" icon="github" fullWidth loading={redirecting} onClick={login}>
+          GitHub으로 로그인
         </Button>
 
 
-        <p className={s.hint}>GitHub 계정으로 로그인하면 바로 시작할 수 있어요</p>
+        <p className={s.hint}>처음 로그인하면 관리자 승인 뒤에 이용할 수 있어요.</p>
 
         <button type="button" className={s.rulesLink} onClick={() => setRulesOpen(true)}>
           잔디 인정 규칙 보기

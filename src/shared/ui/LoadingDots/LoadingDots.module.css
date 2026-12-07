@@ -1,0 +1,71 @@
+/* 점 3개 진행 표시 (design-a visual 10-1절). 버튼 로딩 · 로그인 처리 중이 함께 쓴다.
+   점 색은 currentColor — 감싼 요소의 글자색을 따른다 */
+.dots {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dot-gap);
+}
+.dots i {
+  display: block;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
+  transform: scale(0.7);
+  animation: dot 1.2s ease-in-out infinite;
+}
+.dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+/* 버튼 xs · sm */
+.sm {
+  --dot: 5px;
+  --dot-gap: 3px;
+}
+/* 버튼 md · lg */
+.md {
+  --dot: 6px;
+  --dot-gap: 4px;
+}
+/* 버튼 밖 화면 전체 진행 표시(로그인 처리 중): 42 × 10 */
+.page {
+  --dot: 10px;
+  --dot-gap: 6px;
+}
+
+@keyframes dot {
+  0%,
+  66%,
+  100% {
+    opacity: 0.7;
+    transform: scale(0.7);
+  }
+  33% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 움직임 줄이기: 크기 변화 없이 투명도만 0.7 ↔ 1, 주기 2.4s(지연은 같다) */
+@keyframes dotFade {
+  0%,
+  66%,
+  100% {
+    opacity: 0.7;
+  }
+  33% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dots i {
+    transform: none;
+    animation-name: dotFade;
+    animation-duration: 2.4s;
+  }
+}

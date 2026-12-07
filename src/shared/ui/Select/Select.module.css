@@ -25,3 +25,9 @@
 .compact + .chev {
   right: 12px;
 }
+/* 767 이하 누름 영역 44: 입력칸은 보이는 크기를 키운다 (QA 2026-12-08 U3, design-a visual 10-2절) */
+@media (max-width: 767px) {
+  .compact {
+    height: var(--tap);
+  }
+}
