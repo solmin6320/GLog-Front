@@ -81,6 +81,26 @@ describe('AC-01 주간 활동', () => {
     expect(screen.queryByText('이 주의 잔디를 불러오지 못했어요. 기록글만 보여 드려요.')).not.toBeInTheDocument();
   });
 
+  it('2-2 · Q5: 이어진 같은 제외 주는 한 행 "8/24 ~ 9/20 (4주)", 통과 주는 그대로 한 행', async () => {
+    const excluded = (weekStart: string) => ({ weekStart, weekEnd: weekStart, status: 'EXCLUDED', skipReason: 'NO_TEAM', holdReason: null, verifiedDays: null, recordCount: null, corrected: false });
+    backend.on(
+      'myJudgmentHistory',
+      judgmentHistory([
+        { weekStart: '2026-09-21', weekEnd: '2026-09-27', status: 'PASS', skipReason: null, holdReason: null, verifiedDays: 3, recordCount: 1, corrected: false },
+        excluded('2026-09-14'),
+        excluded('2026-09-07'),
+        excluded('2026-08-31'),
+        excluded('2026-08-24'),
+      ] as never),
+    );
+    renderRoute('/weekly');
+    const history = await screen.findByRole('table', { name: '지난 판정' });
+    const rows = within(history).getAllByRole('row');
+    expect(rows).toHaveLength(3); // 머리 1 + 통과 1 + 묶음 1
+    expect(rows[2]).toHaveTextContent('8/24 ~ 9/20 (4주)');
+    expect(within(rows[2]!).getByText('8월 24일부터 9월 20일까지 4주')).toBeInTheDocument();
+  });
+
   it('ACC-AC01-02: ‹ 로 9/21 주 — ④ 없음 · 판정 때 저장한 값(단계 없음) · › 로 돌아오면 › 비활성', async () => {
     const { user, router } = renderRoute('/weekly');
     await screen.findByRole('table', { name: '날짜별 인증' });

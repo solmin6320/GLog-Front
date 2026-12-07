@@ -1,24 +1,39 @@
 import type { ReactNode } from 'react';
 import type { WeeklyHistoryQueryQuery } from '@/gql/graphql';
 import type { PagedList } from '@/shared/api';
-import { formatWeekRange } from '@/shared/lib/format';
-import { DataTable, EmptyState, Foot, LoadMore, SectionHeader, StatusBadge, TableSkeleton, type Column } from '@/shared/ui';
+import { groupJudgmentWeeks, type JudgmentGroup } from '@/domain/weekly';
+import { formatMD, formatMonthDay, formatWeekRange } from '@/shared/lib/format';
+import { addDays } from '@/shared/lib/kst';
+import { DataTable, EmptyState, Foot, LoadMore, SectionHeader, StatusBadge, TableSkeleton, VisuallyHidden, type Column } from '@/shared/ui';
 import { WEEKLY_COPY } from '../copy';
 import s from '../activity.module.css';
 import { SectionError } from './SectionError';
 
 type Row = NonNullable<WeeklyHistoryQueryQuery['member']>['judgmentHistory']['nodes'][number];
+type Group = JudgmentGroup<Row>;
 
-const COLUMNS: Column<Row>[] = [
-  { key: 'week', header: '주차', width: '36%', render: (r) => formatWeekRange(r.weekStart) },
-  // 판정 제외 · 면제 · 보류 주는 서버가 null → '—'
-  { key: 'days', header: '인증일', render: (r) => (r.verifiedDays == null ? '—' : `${r.verifiedDays}일`) },
-  { key: 'records', header: '기록글', render: (r) => (r.recordCount == null ? '—' : `${r.recordCount}개`) },
+/** 주차 칸. 묶음이면 '11/2 ~ 12/6 (5주)', 화면 읽기는 '11월 2일부터 12월 6일까지 5주' (2-2) */
+function weekCell(g: Group): ReactNode {
+  if (g.weeks.length === 1) return formatWeekRange(g.firstWeekStart);
+  const end = addDays(g.lastWeekStart, 6);
+  return (
+    <>
+      <span aria-hidden="true">{`${formatMD(g.firstWeekStart)} ~ ${formatMD(end)} (${g.weeks.length}주)`}</span>
+      <VisuallyHidden>{`${formatMonthDay(g.firstWeekStart)}부터 ${formatMonthDay(end)}까지 ${g.weeks.length}주`}</VisuallyHidden>
+    </>
+  );
+}
+
+const COLUMNS: Column<Group>[] = [
+  { key: 'week', header: '주차', width: '36%', render: weekCell },
+  // 판정 제외 · 면제 · 보류 주는 서버가 null → '—'. 묶음은 모두 null인 주만 묶는다
+  { key: 'days', header: '인증일', render: ({ weeks: [r] }) => (r!.verifiedDays == null ? '—' : `${r!.verifiedDays}일`) },
+  { key: 'records', header: '기록글', render: ({ weeks: [r] }) => (r!.recordCount == null ? '—' : `${r!.recordCount}개`) },
   {
     key: 'result',
     header: '결과',
     // 통과 · 미달 · 면제 · 첫 참가 · 제외 · 확인 중(HOLD, M-05)
-    render: (r) => <StatusBadge kind="judgment" status={r.status} skipReason={r.skipReason} context="member" />,
+    render: ({ weeks: [r] }) => <StatusBadge kind="judgment" status={r!.status} skipReason={r!.skipReason} context="member" />,
   },
 ];
 
@@ -34,7 +49,8 @@ export function JudgmentHistory({ list }: { list: PagedList<WeeklyHistoryQueryQu
   } else {
     body = (
       <>
-        <DataTable caption="지난 판정" columns={COLUMNS} rows={list.nodes} rowKey={(r) => r.id} />
+        {/* 이어진 같은 제외 · 면제 주는 한 행으로 (Q5 = A). [더 보기]는 서버 페이지(묶기 전 행 수) 그대로 */}
+        <DataTable caption="지난 판정" columns={COLUMNS} rows={groupJudgmentWeeks(list.nodes)} rowKey={(g) => g.key} />
         <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.loadMoreError} onLoadMore={list.loadMore} endText={null} />
         {list.nodes.some((r) => r.status === 'HOLD') ? <Foot>{WEEKLY_COPY.holdNote}</Foot> : null}
       </>
