@@ -55,6 +55,11 @@
 @media screen and (max-width: 767px) {
   .list {
     max-width: calc(var(--crumb-w, var(--w-lg)) + 32px);
+    min-height: var(--tap);
     padding: 0 16px;
+  }
+  /* 누름 영역 44 — 보이는 크기를 키운다(바 40 → 44) (QA 3-4, design-a visual 5절) */
+  .link {
+    min-height: var(--tap);
   }
 }
