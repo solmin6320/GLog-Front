@@ -200,9 +200,14 @@ function RequestsSection({
     },
   );
 
+  // 누른 행만 로딩 표시 (다른 행은 disabled로 중복 요청을 막는다)
+  const [directId, setDirectId] = useState<string | null>(null);
   const onApprove = (r: RequestRow) => {
     if (r.isRetroactive) onApproveRetro(r);
-    else void direct.run(r.id);
+    else {
+      setDirectId(r.id);
+      void direct.run(r.id);
+    }
   };
 
   const columns: Column<RequestRow>[] = [
@@ -249,7 +254,7 @@ function RequestsSection({
         const target = `${r.member.nickname} ${formatWeekRange(r.weekStart)}`;
         return (
           <span className={s.actions}>
-            <Button size="xs" disabled={direct.pending} aria-label={`승인: ${target}`} onClick={() => onApprove(r)}>
+            <Button size="xs" disabled={direct.pending} loading={direct.pending && directId === r.id} aria-label={`승인: ${target}`} onClick={() => onApprove(r)}>
               승인
             </Button>
             <Button size="xs" variant="outline" disabled={direct.pending} aria-label={`거절: ${target}`} onClick={() => onReject(r)}>

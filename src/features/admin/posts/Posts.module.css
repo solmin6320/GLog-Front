@@ -101,3 +101,12 @@
     max-width: 28ch;
   }
 }
+
+/* QA 2026-12-08 U3 (design-a visual.md 10-2 e28ef7f) */
+/* 767 이하 검색 입력 44 · 16px — 셀렉트 .compact 44, 공용 입력 16과 짝 */
+@media (max-width: 767px) {
+  .search input[type='search'] {
+    height: var(--tap);
+    font-size: var(--fs-lg);
+  }
+}

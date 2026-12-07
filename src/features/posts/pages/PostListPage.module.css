@@ -26,3 +26,10 @@
   display: block;
   margin-top: 6px;
 }
+
+/* U7: 이 쪽 목록에 '인증 미포함' 배지가 하나라도 있을 때만 */
+.notRecordFoot {
+  margin-top: 12px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}

@@ -31,6 +31,7 @@
   flex: none;
 }
 .noticeLink {
+  composes: tap from '../../tapTarget.module.css'; /* U3 */
   font-weight: 600;
   color: var(--ink);
 }

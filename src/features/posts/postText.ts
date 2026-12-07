@@ -32,7 +32,7 @@ export const REQUIRED_SECTIONS: Record<PostType, PostSectionKey[]> = {
 };
 
 /** E-25 · BD-01 ⑩ 툴팁 */
-export const NOT_RECORD_TIP = '필수 항목을 다 채우면 인증에 들어가요.';
+export const NOT_RECORD_TIP = '필수 항목이 비어 인증에 들어가지 않는 글이에요.';
 
 /** 공백만 있는 칸은 빈 칸이다 (ACC-BD04-04) */
 export const isFilled = (v: string | null | undefined) => (v ?? '').trim().length > 0;

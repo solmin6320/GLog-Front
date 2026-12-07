@@ -1,3 +1,4 @@
+import { NO_WARNING_TEXT } from '@/domain/weekly';
 /**
  * PR-01 문구 (화면설계서 5-1-9 · 5-4-9 · A2 7-6). PR-02 프로필 수정은 없앴다(QA 2026-12-05 1-3). 해요체 · 한 문장 40자 이내.
  * E-40 · 빈 상태 문구는 CM-01 · AC-01 · AC-02와 같은 글자 — 승격 후보(@/domain/messages).
@@ -17,7 +18,7 @@ export const PROFILE_COPY = {
   privateContribution: 'GitHub에서 비공개 기여 표시를 켜야 잔디가 반영돼요.', // E-39
   /** ⑧⑨ */
   penalty: '벌칙을 이행해야 경고가 사라져요. 지금은 차감되지 않아요.', // E-40
-  noWarning: '받은 경고가 없어요. 잘하고 있어요.', // EX-PR01-01
+  noWarning: NO_WARNING_TEXT, // C12 세 화면 같은 문장
   /** 판정 보류가 남아 경고 수를 아직 셀 수 없을 때 (서버 onHold) */
   onHold: '판정을 확인하는 중이에요. 확인이 끝나면 경고 수를 보여 드려요.',
   privateTeam: '비공개 팀',

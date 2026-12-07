@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { ProfileHistoryQueryQuery, ProfileQueryQuery } from '@/gql/graphql';
 import { GRASS_REFILL_LIVE, GRASS_RELOAD_DAILY, GRASS_RETRY_LATER } from '@/domain/banner';
 import { useClock, useSession } from '@/session';
 import type { PagedList } from '@/shared/api';
 import { asOfLabel, formatMonthDay, formatStamp, formatWeekRange } from '@/shared/lib/format';
-import { kstDateOf } from '@/shared/lib/kst';
+import { addDays, kstDateOf } from '@/shared/lib/kst';
 import { paths } from '@/shared/lib/paths';
 import {
   Avatar,
@@ -67,6 +67,8 @@ function SectionError({ message, onRetry }: { message: string; onRetry: () => vo
  */
 export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOwn: boolean; isAdmin: boolean }) {
   const { signOut } = useSession();
+  // logout 뮤테이션이 끝나면 /login으로 바뀌므로 되돌리지 않는다
+  const [signingOut, setSigningOut] = useState(false);
   return (
     <div className={s.head}>
       <Avatar name={member.nickname} imageUrl={member.profileImageUrl} size={88} />
@@ -94,7 +96,16 @@ export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOw
               </LinkButton>
             ) : null}
             {/* 로그아웃은 여기 한 곳 — 헤더 · 드로어에서는 뺐다 (되돌릴 수 없는 동작이라 자주 쓰는 메뉴와 떨어뜨린다) */}
-            <Button variant="text" size="sm" icon="logout" onClick={() => void signOut()}>
+            <Button
+              variant="text"
+              size="sm"
+              icon="logout"
+              loading={signingOut}
+              onClick={() => {
+                setSigningOut(true);
+                void signOut();
+              }}
+            >
               로그아웃
             </Button>
           </div>
@@ -124,11 +135,14 @@ export function ActivityCounts({ member }: { member: Member }) {
 function ReloginButton() {
   const { signOut } = useSession();
   const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
   return (
     <Button
       variant="outline"
       size="sm"
+      loading={busy}
       onClick={() => {
+        setBusy(true);
         void signOut().then(() => navigate(paths.login(), { replace: true }));
       }}
     >
@@ -233,8 +247,10 @@ function labelText(label: TeamLabel): string {
  * 실제 기간을 쓴다. 합계가 짧은 기간의 합인데 '지난 1년 동안'이라고 쓰지 않기 위해서다 (QA 1-4 '짧은 범위', 동일성 ③)
  */
 function grassPeriodLabel(from: string | null | undefined, today: string): string {
+  // 짧은 범위는 길어야 14일이라 1년 전 + 7일 여유로 가른다. 정상 1년(브리지가 365일로 자름, from = 1년 전 다음 날)과 헷갈리지 않는다
+  // (design-b flow-copy 15절 e27fbb7)
   const oneYearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
-  return from && from > oneYearAgo ? `${formatMonthDay(from)}부터` : '지난 1년 동안';
+  return from && from > addDays(oneYearAgo, 7) ? `${formatMonthDay(from)}부터` : '지난 1년 동안';
 }
 
 /** ⑧ 경고 합계(사람 단위) + ⑨ 팀별 경고(중복 집계 + 안내문) */

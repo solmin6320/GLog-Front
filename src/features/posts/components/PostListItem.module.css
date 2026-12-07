@@ -103,3 +103,15 @@
     row-gap: 12px;
   }
 }
+
+/* U7 글 상세: 배지 바로 뒤 설명 글자 */
+.notRecordExplain {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.notRecordText {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}

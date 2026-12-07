@@ -28,13 +28,13 @@ describe('AC-01 주간 활동', () => {
     const tue = rowOf(table, '9/29 화');
     expect(tue).toHaveTextContent('1회');
     expect(within(tue).getByText('기록글 1개')).toBeInTheDocument();
-    expect(within(tue).getByText('1일')).toBeInTheDocument();
+    expect(within(tue).getByText('인증됨')).toBeInTheDocument(); // U1 하루 행은 '인증됨' · '안 됨'
     expect(tue).toHaveTextContent('기여 1회 + 기록글 1개');
 
     expect(rowOf(table, '9/28 월')).toHaveTextContent('기여 3회');
     expect(rowOf(table, '9/30 수')).toHaveTextContent('활동 없음');
     const today = rowOf(table, '10/1 목');
-    expect(today).toHaveTextContent('0일');
+    expect(today).toHaveTextContent('안 됨');
     expect(today).toHaveTextContent('오늘');
     for (const d of ['10/2 금', '10/3 토', '10/4 일']) {
       expect(rowOf(table, d)).toHaveTextContent('아직 오지 않은 날이에요');
@@ -67,9 +67,9 @@ describe('AC-01 주간 활동', () => {
     const mon = rowOf(table, '9/7 월');
     expect(mon).toHaveTextContent('못 불러옴');
     expect(mon).toHaveTextContent('잔디 못 불러옴');
-    expect(mon).not.toHaveTextContent('0일');
+    expect(mon).not.toHaveTextContent('안 됨');
     const tue = rowOf(table, '9/8 화');
-    expect(tue).toHaveTextContent('1일');
+    expect(tue).toHaveTextContent('인증됨');
     expect(tue).toHaveTextContent('기록글 1개');
     expect(table).not.toHaveTextContent('활동 없음');
     expect(table).not.toHaveTextContent('기여 없음');
@@ -112,7 +112,7 @@ describe('AC-01 주간 활동', () => {
     const table = await screen.findByRole('table', { name: '날짜별 인증' });
     const mon = rowOf(table, '9/21 월');
     expect(mon).toHaveTextContent('있음');
-    expect(mon).toHaveTextContent('1일');
+    expect(mon).toHaveTextContent('인증됨');
     expect(table).not.toHaveTextContent(/기여 [0-9]+회/); // 지난 주는 기여 수를 모른다(B-03)
     expect(table).not.toHaveTextContent('아직 오지 않은 날이에요');
     const days = screen.getByRole('region', { name: '날짜별 인증' });

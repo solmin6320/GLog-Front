@@ -110,7 +110,7 @@ function RestorePreviewDetails({ p, warning }: { p: RestorePreview | undefined; 
           </dd>
         </div>
         <div className={s.previewRow}>
-          <dt>복구 후 카테고리</dt>
+          <dt>복구 후 팀</dt>
           <dd>
             <TeamNames teams={warning.restoreCategories} emptyText={COPY.deletedTeam} />
           </dd>

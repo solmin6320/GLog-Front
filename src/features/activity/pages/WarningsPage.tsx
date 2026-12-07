@@ -46,7 +46,7 @@ const COLUMNS: Column<Row>[] = [
     header: '사유',
     render: (r) => (r.verifiedDays == null ? '—' : `인증일 ${r.verifiedDays}일 · 기록글 ${r.recordCount ?? 0}개`),
   },
-  { key: 'teams', header: '팀 카테고리', render: (r) => categoryText(r.categories) },
+  { key: 'teams', header: '받은 팀', render: (r) => categoryText(r.categories) },
   // 유효 · 차감됨 · 이행 완료(Q-13 A)
   { key: 'standing', header: '상태', render: (r) => <StatusBadge kind="warning" standing={r.standing} /> },
 ];

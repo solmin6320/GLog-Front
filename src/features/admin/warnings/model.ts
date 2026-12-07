@@ -22,7 +22,7 @@ export const PENALTY_CHANGE_LABEL: Record<PenaltyChange, string> = { RELEASE: '�
 export const COPY = {
   /** W-16 각주 */
   privateNote: '벌칙을 누구에게 통보할지 판단할 수 있도록, 이 화면에서만 비공개 팀 이름도 그대로 보여요.',
-  deletedHint: '추방 · 팀 삭제로 카테고리가 모두 빠진 경고',
+  deletedHint: '추방 · 팀 삭제로 붙은 팀이 모두 빠진 경고',
   retractedNote: '판정 정정이나 소급 면제로 회수된 경고는 여기에 나오지 않아요.',
   /** 5-4-9 */
   emptyPenalty: '벌칙 대상이 없어요.',

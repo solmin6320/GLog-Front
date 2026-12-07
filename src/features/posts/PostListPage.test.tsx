@@ -57,7 +57,9 @@ describe('BD-01 게시판 목록', () => {
     const items = within(ul).getAllByRole('listitem');
     const n1 = items[1] as HTMLElement;
     const badge = within(n1).getByText('인증 미포함');
-    expect(badge.closest('[title]')).toHaveAttribute('title', '필수 항목을 다 채우면 인증에 들어가요.');
+    expect(badge.closest('[title]')).toHaveAttribute('title', '필수 항목이 비어 인증에 들어가지 않는 글이에요.');
+    // U7: 이 쪽에 배지가 있으면 목록 아래 설명 한 줄
+    expect(screen.getByText('인증 미포함: 필수 항목이 비어 인증에 들어가지 않는 글이에요.')).toBeInTheDocument();
     expect(within(items[0] as HTMLElement).queryByText('인증 미포함')).not.toBeInTheDocument();
   });
 
@@ -86,7 +88,7 @@ describe('BD-01 게시판 목록', () => {
   it('ACC-HS-07 · ACC-BD01-04 헤더 검색 Enter → q가 채워진 BD-01 · 탭별 건수 3 / 1 · 결과 요약 · <mark> 강조', async () => {
     const { user, router } = open('/posts');
     await list();
-    await user.click(screen.getByRole('button', { name: /를 눌러 글 검색/ }));
+    await user.click(screen.getAllByRole('button', { name: '글 검색' })[0]!);
     await user.type(screen.getByRole('combobox', { name: '글 검색' }), 'Redis{Enter}');
     await waitFor(() => expect(search(router)).toEqual({ type: 'troubleshooting', q: 'Redis' }));
     expect(router.state.location.pathname).toBe('/posts');
@@ -105,7 +107,7 @@ describe('BD-01 게시판 목록', () => {
   it('ACC-HS-08 헤더 검색 태그 줄 → ?tag=Redis 목록 · 걸린 태그는 ✕로 푼다', async () => {
     const { user, router } = open('/posts');
     await list();
-    await user.click(screen.getByRole('button', { name: /를 눌러 글 검색/ }));
+    await user.click(screen.getAllByRole('button', { name: '글 검색' })[0]!);
     await user.type(screen.getByRole('combobox', { name: '글 검색' }), 'Redis');
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     await waitFor(() => expect(search(router)).toEqual({ tag: 'Redis' }));

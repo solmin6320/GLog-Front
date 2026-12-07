@@ -308,7 +308,7 @@ export function PostForm({
             취소
           </Button>
           <Button type="submit" loading={save.pending}>
-            {save.pending ? '저장 중...' : mode === 'new' ? '등록' : '수정'}
+            {mode === 'new' ? '등록' : '수정'}
           </Button>
         </div>
       </form>

@@ -60,10 +60,10 @@ describe('TM-02 팀 생성', () => {
     await user.click(screen.getByRole('radio', { name: '비공개' }));
     await user.click(screen.getByRole('button', { name: '팀 만들기' }));
 
-    expect(await screen.findByRole('heading', { name: '팀을 만들었어요' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '팀을 만들었어요.' })).toBeInTheDocument(); // C16 h1 마침표
     const code = screen.getByTestId('invite-code').textContent ?? '';
     expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-    expect(screen.getByText('팀원 관리 화면에서 언제든 다시 볼 수 있어요.')).toBeInTheDocument();
+    expect(screen.getByText('팀 관리 화면에서 언제든 다시 볼 수 있어요.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '초대코드 복사' }));
     expect(await screen.findByText('복사했어요.')).toBeInTheDocument();
@@ -161,6 +161,27 @@ describe('TM-04 받은 초대', () => {
     expect(await screen.findByText('거절했어요.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('클라우드 인프라 스터디')).not.toBeInTheDocument());
     expect(screen.getByText('웹 프로젝트 B팀')).toBeInTheDocument();
+  });
+
+  it('버튼 로딩(2026-12-08): 처리 중에는 누른 카드의 [거절]만 aria-busy · 다른 버튼은 disabled · 읽기 이름 그대로', async () => {
+    let release: () => void = () => {};
+    backend.on('declineTeamInvitation', async ({ invitationId }, ctx) => {
+      await new Promise<void>((r) => (release = r));
+      dropInvitation(world, me(ctx), invitationId);
+      return true;
+    });
+    const { user } = renderRoute('/teams/invitations', { bridge: true });
+    await user.click(await screen.findByRole('button', { name: '클라우드 인프라 스터디 초대 거절' }));
+    const pressed = screen.getByRole('button', { name: '클라우드 인프라 스터디 초대 거절' });
+    await waitFor(() => expect(pressed).toHaveAttribute('aria-busy', 'true'));
+    expect(pressed).toBeDisabled();
+    for (const name of ['클라우드 인프라 스터디 초대 수락', '웹 프로젝트 B팀 초대 수락', '웹 프로젝트 B팀 초대 거절']) {
+      const other = screen.getByRole('button', { name });
+      expect(other).toBeDisabled();
+      expect(other).not.toHaveAttribute('aria-busy');
+    }
+    release();
+    expect(await screen.findByText('거절했어요.')).toBeInTheDocument();
   });
 
   it('ACC-TM04-04 수락 순간 팀이 삭제됨(E-18) → "없어진 팀이에요." + 카드 사라짐', async () => {

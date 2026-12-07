@@ -69,14 +69,14 @@ describe('AD-01 ②-1 진입', () => {
     expect(screen.getByText('벌칙을 누구에게 통보할지 판단할 수 있도록, 이 화면에서만 비공개 팀 이름도 그대로 보여요.')).toBeInTheDocument();
   });
 
-  it('ACC-PEN-05: 삭제된 경고 2건 — 부여 주차 · 사유(추방 / 팀 삭제) · 복구 후 카테고리(팀 / 삭제된 팀) · 각주', async () => {
+  it('ACC-PEN-05: 삭제된 경고 2건 — 부여 주차 · 사유(추방 / 팀 삭제) · 복구 후 팀(팀 / 삭제된 팀) · 각주', async () => {
     renderRoute('/admin/warnings');
     await ready();
     await waitFor(() => expect(within(table('삭제된 경고')).getAllByRole('row')).toHaveLength(3));
-    expect(headersOf('삭제된 경고')).toEqual(['회원', '부여 주차', '삭제 사유', '복구 후 카테고리', '처리']);
+    expect(headersOf('삭제된 경고')).toEqual(['회원', '부여 주차', '삭제 사유', '복구 후 팀', '처리']);
     expect(rowIn('삭제된 경고', '이영희')).toHaveTextContent(/9\/14 ~ 9\/20\s*추방\s*웹 프로젝트 B팀\s*복구/);
     expect(rowIn('삭제된 경고', '최유진')).toHaveTextContent(/8\/31 ~ 9\/6\s*팀 삭제\s*삭제된 팀\s*복구/);
-    expect(screen.getByText('추방 · 팀 삭제로 카테고리가 모두 빠진 경고')).toBeInTheDocument();
+    expect(screen.getByText('추방 · 팀 삭제로 붙은 팀이 모두 빠진 경고')).toBeInTheDocument();
     expect(screen.getByText('판정 정정이나 소급 면제로 회수된 경고는 여기에 나오지 않아요.')).toBeInTheDocument();
   });
 

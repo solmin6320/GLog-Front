@@ -30,7 +30,8 @@ describe('BD-03 글 상세', () => {
   it('W-12: 종류 배지 · 제목 · 작성자 · 날짜 · 태그 · 공개 팀 · 본문 3칸 · 커밋 카드 · 댓글 3', async () => {
     renderRouteB(postPath('redisTtl'));
     expect(await title('Redis TTL이 적용되지 않던 문제')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '트러블슈팅' })).toHaveAttribute('href', '/posts?type=troubleshooting');
+    // 경로 표시(main 밖 nav '현재 위치')에도 같은 이름 링크가 있다 — 본문 안으로 좁힌다 (front-a d94bde1 C3)
+    expect(within(screen.getByRole('main')).getByRole('link', { name: '트러블슈팅' })).toHaveAttribute('href', '/posts?type=troubleshooting');
     expect(screen.getAllByRole('link', { name: '한동관' })[0]).toHaveAttribute('href', '/profile/me');
     expect(screen.getByText('9/29 14:20')).toBeInTheDocument();
     // 서버는 태그를 소문자로 정규화해 준다 (post.graphqls Post.tags)
@@ -98,7 +99,9 @@ describe('BD-03 글 상세', () => {
     renderRouteB(postPath('graphqlN1'), { as: 'plain' });
     await title('GraphQL N+1을 @BatchMapping으로 해결하기');
     expect(screen.getByText('작성되지 않음')).toBeInTheDocument();
-    expect(screen.getByText('인증 미포함').closest('[title]')).toHaveAttribute('title', '필수 항목을 다 채우면 인증에 들어가요.');
+    // U7: 글 상세는 배지 뒤 보이는 설명 — 툴팁 · 숨은 글자 없이 한 번만 읽힌다
+    expect(screen.getByText('인증 미포함').closest('[title]')).toBeNull();
+    expect(screen.getAllByText('필수 항목이 비어 인증에 들어가지 않는 글이에요.')).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 2, name: '댓글 0' })).toBeInTheDocument();
     expect(screen.getByText('첫 댓글을 남겨보세요.')).toBeInTheDocument();
   });

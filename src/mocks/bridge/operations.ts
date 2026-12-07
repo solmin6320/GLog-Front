@@ -599,7 +599,7 @@ type BackendProfile = {
   profileImageUrl: string | null;
   postCount: number;
   commentCount: number;
-  grass: { from: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
+  grass: { from: string; to: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
   teams: { id: string; name: string }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
@@ -614,12 +614,26 @@ function relativeLevel(count: number, days: { count: number }[]): number {
 
 const labelKind = (name: string) => (name === '비공개 팀' ? 'PRIVATE' : name === '삭제된 팀' ? 'DELETED' : 'PUBLIC');
 
+/**
+ * 프로필 잔디를 화면 계약의 '최근 12개월'로 자른다 (QA 2026-12-08 D2).
+ * 백엔드 profile.grass는 두 캐시 중 하나다(GLog-Backend ProfileService.grass):
+ * - 전체 이력 캐시: from = GitHub 가입일 → 여러 해 (GrassHistoryCacheService.refresh)
+ * - 매일 캐시: from = 지난 주 월요일 → 8~14일 (GrassCacheService.defaultFrom)
+ * 그대로 넘기면 달력이 여러 해를 그리고 총 기여가 모든 해의 합이 된다. 마지막 날 기준 365일(GrassHeatmap과 같은 칸)만 남긴다.
+ */
+const GRASS_WINDOW_DAYS = 365;
+function lastYearGrass(g: { from: string; to: string; days: { date: string; count: number }[] }) {
+  const windowStart = addDays(g.to, -(GRASS_WINDOW_DAYS - 1));
+  const days = g.days.filter((d) => d.date >= windowStart);
+  return { from: g.from > windowStart ? g.from : windowStart, days };
+}
+
 const profileQuery: Op = async ({ id }, auth) => {
   const [d, v, notices] = await Promise.all([
     ask<{ profile: BackendProfile }>(
       `query($id: ID!) { profile(memberId: $id) {
         id nickname githubLogin profileImageUrl postCount commentCount
-        grass { from fetchedAt days { date count } }
+        grass { from to fetchedAt days { date count } }
         warning { onHold warningCount penaltyTarget }
         teams { id name }
         teamWarnings { onHold teams { name count } } } }`,
@@ -631,6 +645,7 @@ const profileQuery: Op = async ({ id }, auth) => {
   ]);
   const p = d.profile;
   const rule = notices.find((n) => n.isSystem);
+  const year = p.grass ? lastYearGrass(p.grass) : null;
   return {
     member: {
       __typename: 'Member',
@@ -644,10 +659,10 @@ const profileQuery: Op = async ({ id }, auth) => {
         __typename: 'GrassCalendar',
         status: p.grass ? 'OK' : 'FAILED',
         updatedAt: p.grass?.fetchedAt ?? null,
-        from: p.grass?.from ?? null,
-        // 배포 서버에는 총합 필드가 없어 날짜별 기여 수를 더한다
-        totalContributions: (p.grass?.days ?? []).reduce((sum, g) => sum + g.count, 0),
-        days: (p.grass?.days ?? []).map((g) => ({ __typename: 'GrassDay', date: g.date, count: g.count, level: relativeLevel(g.count, p.grass?.days ?? []) })),
+        from: year?.from ?? null,
+        // 배포 서버에는 총합 필드가 없어 날짜별 기여 수를 더한다 — 달력과 같은 최근 365일만
+        totalContributions: (year?.days ?? []).reduce((sum, g) => sum + g.count, 0),
+        days: (year?.days ?? []).map((g) => ({ __typename: 'GrassDay', date: g.date, count: g.count, level: relativeLevel(g.count, year?.days ?? []) })),
         privateContributionSuspected: false,
       },
       warningState: {

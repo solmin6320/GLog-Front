@@ -165,7 +165,7 @@ function LeaderMenu({ teamId }: { teamId: string }) {
         팀장 전용
       </span>
       <LinkButton to={paths.teamManage(teamId)} variant="outline">
-        팀원 관리
+        팀 관리
       </LinkButton>
       <LinkButton to={paths.teamExemption(teamId)} variant="outline">
         개인 면제 요청

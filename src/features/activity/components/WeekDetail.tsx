@@ -102,17 +102,17 @@ const DAY_COLUMNS: Column<Day>[] = [
   { key: 'record', header: '기록글', render: (d) => (d.isFuture ? null : <RecordCell d={d} />) },
   {
     key: 'verified',
-    header: '인증일',
+    header: '인증',
     render: (d) => {
       if (d.isFuture) return null;
       // 잔디와 기록글이 둘 다 있어도 1일 (서버 verified). 기록글이 없고 잔디를 모르면 null → '—' (QA 1-5)
       if (d.verified == null) return <span className={s.dash}>—</span>;
       return d.verified ? (
         <Pill tone="ok" icon="check">
-          1일
+          인증됨
         </Pill>
       ) : (
-        <span className={s.zero}>0일</span>
+        <span className={s.zero}>안 됨</span>
       );
     },
   },

@@ -217,3 +217,12 @@
     row-gap: 20px;
   }
 }
+
+/* QA 2026-12-08 U3 (design-a visual.md 10-2 e28ef7f) */
+/* sm 32 버튼 두 줄 · 위 @아이디 링크의 ::after 44가 겹치지 않게 */
+@media (max-width: 767px) {
+  .actions {
+    row-gap: 12px;
+    margin-top: 18px;
+  }
+}

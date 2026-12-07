@@ -26,6 +26,12 @@ function rowsOf(table: HTMLElement): string[] {
 }
 
 describe('PR-01 프로필', () => {
+  it('1-4 정상 1년: from이 1년 전 다음 날(2025-10-02)이어도 "지난 1년 동안 기여 N회" (1년 전 + 7일 여유)', async () => {
+    renderRoute('/profile/2');
+    const grass = await screen.findByRole('region', { name: 'GitHub 잔디' });
+    expect(within(grass).getByText(/동안 기여|부터 기여/)).toHaveTextContent(/^지난 1년 동안 기여 \d/);
+  });
+
   it('1-4 짧은 범위: 받은 잔디가 1년보다 짧으면 "9월 21일부터 기여 N회" — 1년이면 "지난 1년 동안"', async () => {
     all['1']!.grass = grassShort();
     renderRoute('/profile/me');
@@ -66,13 +72,13 @@ describe('PR-01 프로필', () => {
     expect(screen.queryByText(/알고리즘 스터디/)).not.toBeInTheDocument();
   });
 
-  it('ACC-PR01-04: 주간 판정 이력 — 첫 줄 "진행 중", 경고가 살아 있는 미달은 "미달 (경고)"', async () => {
+  it('ACC-PR01-04: 주간 판정 이력 — 첫 줄 "진행 중", 미달은 프로필도 "미달"(QA 2026-12-08 C2)', async () => {
     renderRoute('/profile/me');
     const table = await screen.findByRole('table', { name: '주간 판정 이력' });
     expect(rowsOf(table)).toEqual([
       '9/28 ~ 10/42일1개진행 중',
       '9/21 ~ 9/274일1개통과',
-      '9/14 ~ 9/201일0개미달 (경고)',
+      '9/14 ~ 9/201일0개미달',
       '9/7 ~ 9/13——면제',
       '8/31 ~ 9/63일2개통과',
       '8/24 ~ 8/30——첫 참가',
