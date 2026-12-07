@@ -74,6 +74,9 @@ describe('AC-02 내 경고 · 벌칙', () => {
     renderRoute('/warnings', { as: 'plain' });
     const total = await screen.findByRole('region', { name: '누적 경고' });
     expect(within(total).getByText('받은 경고가 없어요. 잘하고 있어요.')).toBeInTheDocument();
+    // 2-4: 0회도 숫자 '0 / 3회' + 게이지(모두 꺼짐) — 홈 · 프로필과 같은 모양
+    expect(total).toHaveTextContent(/0\s*\/\s*3회/);
+    expect(within(total).getByText('경고 3회 중 0회')).toBeInTheDocument();
     expect(screen.queryByRole('table', { name: '경고 이력' })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: '경고가 쌓이는 기준' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: '벌칙 대상이 되면' })).toBeInTheDocument();

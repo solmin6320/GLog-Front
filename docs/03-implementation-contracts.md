@@ -48,7 +48,7 @@ export function Logo(p: { to?: string }): JSX.Element; // 2×2 마크 + '잔디�
 export type StripDay = { date: string; grassLevel?: number | null; grassCount?: number | null; hasRecord: boolean; recordCount?: number | null; verified: boolean; isToday: boolean; isFuture: boolean };
 export function WeekStrip(p: { days: StripDay[]; size?: 12 | 32 | 46 | 54; showLabels?: boolean; legend?: boolean; fallbackLevel?: number; className?: string }): JSX.Element;
 //   size 12 = 표 안 미니(mstrip, 라벨 없음). grassLevel이 null이고 hasGrass면 fallbackLevel(기본 3)로 칠한다(M-17 지난 주).
-//   칸마다 VisuallyHidden: "9월 29일 화요일, 잔디 1칸, 기록글 1개, 인증됨" / "아직 오지 않은 날"
+//   칸마다 VisuallyHidden: "9월 29일 화요일, 기여 1회, 기록글 1개, 인증됨" / "아직 오지 않은 날"
 export function GrassHeatmap(p: { days: { date: string; count: number; level: number }[]; cell?: number; gap?: number }): JSX.Element; // 열=주(월~일 행)
 export function WarningGauge(p: { count: number; max?: number }): JSX.Element; // .wbar
 export function BigStat(p: { label: ReactNode; value: ReactNode; unit?: ReactNode; check?: boolean; size?: 'md' | 'lg' }): JSX.Element; // .kl + .big
@@ -66,7 +66,7 @@ export function Segmented<T extends string>(p: { items: { value: T; label: strin
 export function Tabs(p: { items: { to: string; label: string; count?: number | null; end?: boolean }[]; ariaLabel: string }): JSX.Element; // NavLink 가로 탭 (.atabs), count>0이면 빨간 원 배지
 
 export function TextField(p: InputHTMLAttributes<HTMLInputElement> & { label: string; required?: boolean; optionalLabel?: string; hint?: ReactNode; error?: string | null; counter?: boolean; icon?: IconName }): JSX.Element; // forwardRef. id 자동, aria-describedby · aria-invalid
-export function TextArea(p: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; required?: boolean; optionalLabel?: string; hint?: ReactNode; error?: string | null; counter?: boolean; serif?: boolean }): JSX.Element; // forwardRef
+export function TextArea(p: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; required?: boolean; optionalLabel?: string; hint?: ReactNode; error?: string | null; counter?: boolean; long?: boolean }): JSX.Element; // forwardRef. long = 긴 글 줄 간격(line-height 1.7). 예전 이름 serif는 별칭(합친 뒤 지움, QA 2026-12-05 4-1)
 export function Select(p: SelectHTMLAttributes<HTMLSelectElement> & { label?: string; options: { value: string; label: string }[]; hint?: ReactNode; error?: string | null }): JSX.Element;
 export function SearchInput(p: { value: string; onChange: (v: string) => void; onSubmit: (v: string) => void; placeholder: string; maxLength?: number; ariaLabel: string; size?: 'md' | 'sm'; error?: string | null }): JSX.Element; // form role=search, 지우기(✕) 버튼
 export function RadioCard(p: { name: string; value: string; checked: boolean; onChange: (v: string) => void; title: ReactNode; description?: ReactNode; disabled?: boolean }): JSX.Element; // .radio-c, 실제 input[type=radio]

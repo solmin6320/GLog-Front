@@ -12,17 +12,20 @@ export const WEEKLY_COPY = {
   future: '아직 오지 않은 날이에요',
   today: '오늘',
   noActivity: '활동 없음',
+  /** 잔디를 모르는 날(hasGrass null) — '기여 없음' · '활동 없음'으로 쓰지 않는다 (QA 1-5, flow-copy 0절) */
+  grassUnknown: '잔디 못 불러옴',
+  grassUnknownCell: '못 불러옴',
+  /** 잔디를 못 받은 지난 주(grassStatus FAILED · 판정 없음) ① 안내 */
+  grassUnknownWeek: '이 주의 잔디를 불러오지 못했어요. 기록글만 보여 드려요.',
   /** ④ (A2 2-4) */
   conditionMet: '이번 주는 통과 예정이에요.',
   confirmMonday: '월요일 오전 판정에서 확정돼요.',
-  /** ④ 팀 미소속 (5-2-7 재사용) */
-  teamlessTitle: '팀에 참가해야 판정이 시작돼요',
-  teamlessBody: '기록글은 지금도 쓸 수 있어요. 처음 팀에 들어간 주는 판정하지 않아요.',
+  /** ④ 팀 미소속 문구는 TEAMLESS_COPY(@/features/teams/components/Teamless) — 홈 ⑨와 같은 글자 (2-1) */
   /** ⑤ */
   noHistory: '아직 판정 기록이 없어요.',
   historyFailed: '지난 판정을 불러오지 못했어요.',
   /** 보류(HOLD) 주 — '확인 중' 배지 + E-32 (M-05) */
-  holdNote: '확인 중인 주는 잔디를 아직 못 불러왔어요. 곧 다시 확인할게요.',
+  holdNote: '확인 중인 주는 잔디를 불러오지 못해 판정을 미뤘어요. 다시 판정하면 결과가 나와요.',
   /** ⑥ */
   immutable: '확정된 판정은 글을 지워도 바뀌지 않아요. 관리자 정정으로만 바꿀 수 있어요.',
 } as const;
@@ -59,6 +62,6 @@ export const WARNINGS_COPY = {
   penaltyGuide: [
     '경고가 3회가 되면 벌칙 대상이 돼요.',
     '그 뒤로는 연속 통과해도 경고가 차감되지 않아요.',
-    '운영진이 오프라인에서 벌칙 이행을 확인하고 체크하면 경고가 초기화돼요.',
+    '관리자가 오프라인에서 벌칙 이행을 확인하면 경고가 초기화돼요.',
   ],
 } as const;

@@ -19,7 +19,7 @@ describe('CM-01 홈', () => {
     renderRoute('/', { bridge: true });
     const progress = await progressRegion();
     expect(screen.getByRole('heading', { level: 1, name: '한동관님, 이번 주도 잔디 심어볼까요' })).toBeInTheDocument();
-    expect(within(progress).getByText('9/28 월 ~ 10/4 일')).toBeInTheDocument();
+    expect(within(progress).getByText('9/28 ~ 10/4')).toBeInTheDocument();
     expect(progress).toHaveTextContent(/인증일\s*2\s*\/\s*3일/);
     expect(within(progress).getByText('오늘 오전 6시 기준')).toBeInTheDocument();
     expect(progress).toHaveTextContent(/기록글\s*채웠어요\s*1\s*\/\s*1개/);
@@ -33,7 +33,7 @@ describe('CM-01 홈', () => {
     renderRoute('/', { bridge: true });
     await progressRegion();
     const warning = screen.getByRole('region', { name: '내 경고' });
-    expect(warning).toHaveTextContent(/1\s*\/\s*3/);
+    expect(warning).toHaveTextContent(/1\s*\/\s*3회/); // 2-4: 세 화면 같은 단위
     expect(within(warning).getByText('경고 3회 중 1회')).toBeInTheDocument();
     expect(within(warning).getByRole('link', { name: '자세히' })).toHaveAttribute('href', '/warnings');
     expect(within(warning).queryByText('벌칙 대상')).not.toBeInTheDocument();
@@ -47,6 +47,11 @@ describe('CM-01 홈', () => {
     await progressRegion();
     expect(screen.queryByText(/받은 초대/)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '보러 가기' })).not.toBeInTheDocument();
+    // 2-4: 경고 0도 숫자 '0 / 3회' + 게이지 + "받은 경고가 없어요." (내 경고 · 프로필과 같은 모양)
+    const warning = screen.getByRole('region', { name: '내 경고' });
+    expect(warning).toHaveTextContent(/0\s*\/\s*3회/);
+    expect(within(warning).getByText('경고 3회 중 0회')).toBeInTheDocument();
+    expect(within(warning).getByText('받은 경고가 없어요.')).toBeInTheDocument();
   });
 
   it('ACC-HOME-02: 팀 미소속 — ②③④ 없이 "팀에 참가해야 판정이 시작돼요" + [팀 만들기] [팀 참가]', async () => {
@@ -88,7 +93,7 @@ describe('CM-01 홈', () => {
       weeklyActivity(currentWeek({ banner: 'GRASS_NOT_LOADED', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null })),
     );
     renderRoute('/', { bridge: true });
-    expect(await screen.findByText('잔디를 아직 못 불러왔어요. 곧 다시 확인할게요.')).toBeInTheDocument();
+    expect(await screen.findByText('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.')).toBeInTheDocument();
     expect(screen.queryByText('이번 주는 면제 주간이에요.')).not.toBeInTheDocument();
     // 잔디를 못 불러오면 인증일은 서버가 비워 준다 → '—'
     expect(screen.getByRole('region', { name: '이번 주 진행' })).toHaveTextContent(/인증일\s*—/);
@@ -153,6 +158,6 @@ describe('CM-01 홈', () => {
     const warning = screen.getByRole('region', { name: '내 경고' });
     expect(within(warning).getByText('확인 중')).toBeInTheDocument();
     expect(within(warning).getByText('판정을 확인하는 중이에요. 확인이 끝나면 경고 수를 보여 드려요.')).toBeInTheDocument();
-    expect(within(warning).queryByText('받은 경고가 없어요')).not.toBeInTheDocument();
+    expect(within(warning).queryByText('받은 경고가 없어요.')).not.toBeInTheDocument();
   });
 });

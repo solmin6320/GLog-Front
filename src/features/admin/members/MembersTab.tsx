@@ -216,7 +216,7 @@ function MemberCell({ row }: { row: Row }) {
       <a className={s.gh} href={`https://github.com/${encodeURIComponent(member.githubLogin)}`} target="_blank" rel="noopener noreferrer">
         @{member.githubLogin}
         <Icon name="ext" size={12} />
-        <VisuallyHidden>(새 탭에서 열림)</VisuallyHidden>
+        <VisuallyHidden>, 새 탭에서 열려요</VisuallyHidden>
       </a>
     </span>
   );

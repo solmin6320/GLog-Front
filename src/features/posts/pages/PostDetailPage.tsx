@@ -138,7 +138,7 @@ function PostView({
         <>
           <p>삭제한 글은 되돌릴 수 없어요.</p>
           {/* E-28 · ACC-BD03-04 — 확정 판정은 다시 계산하지 않는다 */}
-          {post.inFinalizedWeek ? <p>이미 끝난 주의 인증 결과는 바뀌지 않아요.</p> : null}
+          {post.inFinalizedWeek ? <p>확정된 판정은 글을 지워도 바뀌지 않아요. 판정 전에 지우면 판정에서 빠져요.</p> : null}
         </>
       ),
       confirmLabel: '삭제',

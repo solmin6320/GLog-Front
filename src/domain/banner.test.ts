@@ -20,7 +20,7 @@ describe('pickHomeBanner (CM-01 ⑥, ACC-HOME-05)', () => {
     expect(pickHomeBanner({ ...all, privateContributionSuspected: false })).toEqual({
       key: 'grassFailed',
       tone: 'warn',
-      text: '잔디를 아직 못 불러왔어요. 곧 다시 확인할게요.',
+      text: '잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.',
     });
   });
 

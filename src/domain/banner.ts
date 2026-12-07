@@ -28,9 +28,20 @@ export type HomeBanner = {
   text: string;
 };
 
+/**
+ * 잔디 캐시 '바로 채움'(본인 화면에서 캐시가 비면 GitHub에서 바로 채움)이 운영에 배포됐는지.
+ * 배포 전에는 다시 시도해도 결과가 같으므로 [다시 시도]를 두지 않고 '매일 아침 다시 불러와요.'라고 쓴다.
+ * 백엔드 feature/grass-status(be-dev1) 운영 배포를 확인하면 true로 바꾼다(QA 2026-12-05 1-4, flow-copy 1-4).
+ */
+export const GRASS_REFILL_LIVE = false;
+
+/** 잔디를 못 불러왔을 때 다음 갱신 안내. 남의 잔디 · 팀원 잔디는 캐시만 읽어서 배포 뒤에도 이 문장이다 */
+export const GRASS_RELOAD_DAILY = '매일 아침 다시 불러와요.';
+export const GRASS_RETRY_LATER = '잠시 뒤 다시 시도해 주세요.';
+
 export const BANNER_TEXT = {
   privateContribution: 'GitHub에서 비공개 기여 표시를 켜야 잔디가 반영돼요.', // E-39
-  grassFailed: '잔디를 아직 못 불러왔어요. 곧 다시 확인할게요.', // E-32
+  grassFailed: `잔디를 불러오지 못했어요. ${GRASS_REFILL_LIVE ? GRASS_RETRY_LATER : GRASS_RELOAD_DAILY}`, // E-32
   grassIdentity: 'GitHub 아이디가 바뀌었어요. 다시 로그인하면 잔디가 연결돼요.', // E-08
   firstWeek: '이번 주는 첫 주라 인증하지 않아도 괜찮아요.', // E-36
   exempt: '이번 주는 면제 주간이에요.', // E-46

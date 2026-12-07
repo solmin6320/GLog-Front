@@ -561,7 +561,7 @@ AC-01 날짜별 표의 "GitHub 잔디" 칸(W-06)은 **칸 수만큼 같은 단�
 
 | 변형 (v2 클래스) | 기본 | hover | 비활성 | 쓰인 곳 |
 |---|---|---|---|---|
-| `primary` (`btn-p`) | `brand.primary` 배경 · 흰 글자 | `brand.primaryHover` | `brand.primaryDisabled` 배경 · `not-allowed` | 글쓰기 · 팀 만들기 · 등록 · 초대 · 이행 완료 · 정정하고 재계산 |
+| `primary` (`btn-p`) | `brand.primary` 배경 · 흰 글자 | `brand.primaryHover` | `brand.primaryDisabled` 배경 · `not-allowed` | 글쓰기 · 팀 만들기 · 등록 · 초대 · 이행 완료 · 정정하고 재계산 — **2026-12-05 Q-1 · A(사용자 결정)**: 채움은 헤더 [글쓰기]와 폼 제출(저장 · 등록 · 만들기 · 수락)에만. 빈 상태 · 안내 · 예외 화면 · 페이지 머리의 이동 버튼(내 팀 [팀 만들기], 팀 현황판 [이 팀으로 글쓰기] 등)은 `outline` |
 | `inverse` (`btn-dark`) | `neutral.inverse` · 흰 | **목업 없음** → 밝기 −8% **(제안)** | | **GitHub 로그인 한 곳만** (W-01) · 현재 페이지 번호 |
 | `outline` (`btn-o`) | 흰 · 1px `border.default` · `text.primary` | 테두리 `border.strong` | **목업 없음** **(제안: 글자 `text.disabled`)** | 보러 가기 · 자세히 · 초대코드 입력 · 수정 · 복구 · 더 보기 · 팀장 넘기기 |
 | `danger-outline` (`btn-dg`) | 흰 · 1px `danger.border` · `danger.fg` | **목업 없음** → `danger.bg` 배경 **(제안)** | | 추방 · 글 삭제 · 팀 삭제 |

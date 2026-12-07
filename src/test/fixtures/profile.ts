@@ -15,7 +15,7 @@ export type ProfileFx = {
   profileImageUrl: string | null;
   postCount: number;
   commentCount: number;
-  grass: { fetchedAt: string; days: { date: string; count: number }[] } | null;
+  grass: { from: string; to: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
   teams: { id: string; name: string }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
@@ -32,8 +32,18 @@ const week = (weekStart: string, result: ProfileWeek['result'], verifiedDays: nu
 
 /** 1년치 잔디 (오늘 오전 6시 갱신) */
 const grassYear = () => ({
+  from: '2025-10-02',
+  to: '2026-10-01',
   fetchedAt: '2026-10-01T06:00:00',
   days: Array.from({ length: 365 }, (_, i) => ({ date: addDays('2025-10-02', i), count: i % 3 === 0 ? 2 : i % 7 === 0 ? 5 : 0 })),
+});
+
+/** 본인 바로 채움 직후의 짧은 범위 — 지난 주 월요일(9/21) ~ 오늘 (QA 1-4 '짧은 범위') */
+export const grassShort = () => ({
+  from: '2026-09-21',
+  to: '2026-10-01',
+  fetchedAt: '2026-10-01T10:00:00',
+  days: Array.from({ length: 11 }, (_, i) => ({ date: addDays('2026-09-21', i), count: i === 1 ? 3 : i === 8 ? 8 : 0 })),
 });
 
 const base = (p: TestPersona) => ({ id: p.id, nickname: p.nickname, githubLogin: p.githubLogin, profileImageUrl: p.profileImageUrl });

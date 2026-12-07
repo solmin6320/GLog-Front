@@ -70,6 +70,15 @@
   font-size: var(--fs-lg);
   font-weight: 700;
 }
+/* ④ 게이지 · 상태 문장 — 내 경고 · 프로필과 같은 10px · fs-md · ink-3 (QA 2-4) */
+.warnGauge {
+  margin-top: 10px;
+}
+.warnNote {
+  margin-top: 10px;
+  font-size: var(--fs-md);
+  color: var(--ink-3);
+}
 .penalty {
   margin-top: 14px;
   display: flex;
@@ -128,9 +137,6 @@
 .teamless {
   margin-top: 4px;
 }
-.teamlessBody p + p {
-  margin-top: 2px;
-}
 
 @media (max-width: 767px) {
   .top {
@@ -178,14 +184,6 @@
   .banner {
     margin-top: 40px;
   }
-}
-
-/* 팀 미소속 안내 안의 "기록글 쓰기" 글자 링크 */
-.teamlessLink {
-  color: var(--green);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 /* ⑧ 전체보기: 글자 높이(17px)보다 넓게 눌리도록 — 최소 24px (WCAG 2.5.8) */

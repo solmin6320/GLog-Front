@@ -4,6 +4,7 @@ import type { TeamListQueryQuery } from '@/gql/graphql';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { paths } from '@/shared/lib/paths';
 import { CardSkeleton, EmptyState, Icon, InfoBox, LinkButton, PageContainer, PageTitle, QueryBoundary, StatusBadge } from '@/shared/ui';
+import { TeamlessActions } from '../components/Teamless';
 import { TeamListQuery } from '../api';
 import s from './TeamPages.module.css';
 
@@ -15,7 +16,9 @@ function TopActions() {
       <LinkButton to={paths.teamJoin()} variant="outline">
         팀 참가
       </LinkButton>
-      <LinkButton to={paths.teamNew()} icon="plus">팀 만들기</LinkButton>
+      <LinkButton to={paths.teamNew()} variant="outline" icon="plus">
+        팀 만들기
+      </LinkButton>
     </>
   );
 }
@@ -107,14 +110,7 @@ export default function TeamListPage() {
                 icon="users"
                 title="아직 참가한 팀이 없어요."
                 body="팀을 만들거나 초대코드로 참가해 보세요."
-                action={
-                  <>
-                    <LinkButton to={paths.teamNew()} icon="plus">팀 만들기</LinkButton>
-                    <LinkButton to={paths.teamJoin()} variant="outline">
-                      팀 참가
-                    </LinkButton>
-                  </>
-                }
+                action={<TeamlessActions />}
               />
             ) : (
               <ul className={s.cardList} aria-label="내 팀">

@@ -56,6 +56,7 @@ export const WeeklyHistoryQuery = graphql(`
           skipReason
           verifiedDays
           recordCount
+          corrected
         }
         pageInfo {
           hasNextPage

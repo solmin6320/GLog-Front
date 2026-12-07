@@ -1,11 +1,12 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { Link, useNavigate } from 'react-router';
 import type { TeamBoardQueryQuery } from '@/gql/graphql';
+import { GRASS_RELOAD_DAILY } from '@/domain/banner';
 import { useTeamScope } from '@/guards';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock } from '@/session';
 import { useAction } from '@/shared/api';
-import { asOfLabel, formatDateTimeMD, formatWeekRangeWithDay } from '@/shared/lib/format';
+import { asOfLabel, formatDateTimeMD, formatWeekRange } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
 import {
   Avatar,
@@ -88,7 +89,7 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
         id="team-week-heading"
         title={
           <>
-            이번 주 <span className={s.weekRange}>({formatWeekRangeWithDay(board.weekStart)})</span>
+            이번 주 <span className={s.weekRange}>({formatWeekRange(board.weekStart)})</span>
           </>
         }
         right={asOf ? `인증일은 ${asOf}이에요` : undefined}
@@ -96,7 +97,7 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
       {grassMissing ? (
         <div className={s.block}>
           <InfoBox tone="warn" icon="alert" role="status">
-            잔디를 아직 못 불러왔어요. 곧 다시 확인할게요.
+            {`잔디를 불러오지 못했어요. ${GRASS_RELOAD_DAILY}`}
           </InfoBox>
         </div>
       ) : null}
@@ -106,7 +107,7 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
             icon="calendar"
             title="이번 주 활동이 아직 없어요."
             action={
-              <LinkButton to={paths.postNew({ team: teamId })} icon="pencil">
+              <LinkButton to={paths.postNew({ team: teamId })} variant="outline" icon="pencil">
                 기록 쓰러 가기
               </LinkButton>
             }
@@ -226,7 +227,8 @@ export default function TeamBoardPage() {
         meta={<StatusBadge kind="visibility" isPublic={team.isPublic} />}
         actions={
           <div className={s.titleActions}>
-            <LinkButton to={paths.postNew({ team: team.id })} icon="pencil">
+            {/* 글쓰기 진입이지만 헤더 [글쓰기]와 한 화면에 있어 테두리 (design-a Q-1 · A) */}
+            <LinkButton to={paths.postNew({ team: team.id })} variant="outline" icon="pencil">
               이 팀으로 글쓰기
             </LinkButton>
             {isLeader ? <LeaderMenu teamId={team.id} /> : <LeaveButton teamId={team.id} />}

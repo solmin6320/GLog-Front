@@ -27,7 +27,7 @@ const demoteMemberToLeaderOnly = () => {
 };
 
 describe('BD-03 글 상세', () => {
-  it('W-12: 종류 배지 · 제목 · 작성자 · 날짜 · 태그 · 공개 팀 · 본문 3칸(serif) · 커밋 카드 · 댓글 3', async () => {
+  it('W-12: 종류 배지 · 제목 · 작성자 · 날짜 · 태그 · 공개 팀 · 본문 3칸 · 커밋 카드 · 댓글 3', async () => {
     renderRouteB(postPath('redisTtl'));
     expect(await title('Redis TTL이 적용되지 않던 문제')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '트러블슈팅' })).toHaveAttribute('href', '/posts?type=troubleshooting');
@@ -129,7 +129,7 @@ describe('BD-03 글 상세', () => {
     await title('Docker Compose로 로컬 DB 통일');
     await user.click(screen.getByRole('button', { name: '삭제' }));
     const dialog = await screen.findByRole('dialog', { name: '이 글을 삭제할까요?' });
-    expect(within(dialog).getByText('이미 끝난 주의 인증 결과는 바뀌지 않아요.')).toBeInTheDocument();
+    expect(within(dialog).getByText('확정된 판정은 글을 지워도 바뀌지 않아요. 판정 전에 지우면 판정에서 빠져요.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '삭제' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/posts'));
     expect(await screen.findByText('삭제했어요.')).toBeInTheDocument();
@@ -144,7 +144,7 @@ describe('BD-03 글 상세', () => {
     await title('Redis TTL이 적용되지 않던 문제');
     await user.click(screen.getByRole('button', { name: '삭제' }));
     const dialog = await screen.findByRole('dialog', { name: '이 글을 삭제할까요?' });
-    expect(within(dialog).queryByText('이미 끝난 주의 인증 결과는 바뀌지 않아요.')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('확정된 판정은 글을 지워도 바뀌지 않아요. 판정 전에 지우면 판정에서 빠져요.')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '취소' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(router.state.location.pathname).toBe(postPath('redisTtl'));

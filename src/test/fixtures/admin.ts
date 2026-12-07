@@ -27,15 +27,34 @@ export const PEOPLE = {
 } as const;
 
 /**
- * 관리자 레이아웃 배지(AdminLayoutCountsQuery)가 묻는 세 목록의 기본값.
- * bridge의 요약은 adminMembers{totalCount} · adminPenaltyTargets{totalCount} · personalExemptionRequests{items}를 따로 묻는다.
+ * 가짜 서버 adminDashboardSummary가 세는 값. 실서버처럼 목록 상태에서 센다 — 설치 함수(installAdminMembers ·
+ * installExemptions)가 자기 목록을 세는 함수로 바꿔 끼운다. 승인 · 처리 뒤 배지가 줄어드는 것을 이 값으로 확인한다.
+ */
+const summarySource = {
+  pendingMembers: () => 0,
+  penaltyTargets: () => 0,
+  pendingExemptions: () => 0,
+};
+
+/**
+ * 관리자 레이아웃 배지(AdminLayoutCountsQuery)의 기본값.
+ * bridge는 배지 · 탭 · 대시보드 요약을 모두 서버 adminDashboardSummary(+ adminJudgmentHolds) 한 번으로 묻는다 (QA 1-8).
  */
 export function adminBaseline() {
+  summarySource.pendingMembers = () => 0;
+  summarySource.penaltyTargets = () => 0;
+  summarySource.pendingExemptions = () => 0;
   backend
     .on('adminMembers', { items: [], nextCursor: null, totalCount: 0 })
     .on('adminPenaltyTargets', { items: [], nextCursor: null, totalCount: 0 })
     .on('personalExemptionRequests', { items: [], nextCursor: null })
-    .on('adminDashboardSummary', { judgedWeekStart: '2026-09-21', pendingMembers: 0, failedMembers: 0, penaltyTargets: 0, pendingExemptions: 0 })
+    .on('adminDashboardSummary', () => ({
+      judgedWeekStart: '2026-09-21',
+      pendingMembers: summarySource.pendingMembers(),
+      failedMembers: 0,
+      penaltyTargets: summarySource.penaltyTargets(),
+      pendingExemptions: summarySource.pendingExemptions(),
+    }))
     .on('adminJudgmentHolds', { items: [], nextCursor: null, totalCount: 0, identityMismatchCount: 0 });
 }
 
@@ -172,6 +191,7 @@ export function installAdminMembers(initial: AdminMember[] = seedAdminMembers())
     .on('rejectMember', change({ status: 'REJECTED' }))
     .on('revertMemberToPending', change({ status: 'PENDING' }))
     .on('promoteMemberToAdmin', change({ role: 'ADMIN' }));
+  summarySource.pendingMembers = () => rows.filter((m) => m.status === 'PENDING').length;
   return rows;
 }
 
@@ -647,5 +667,6 @@ export function installExemptions(ew: ExemptionWorld = exemptionWorld()) {
       Object.assign(r, { status: 'REJECTED', rejectReason: reason });
       return requestOut(r);
     }));
+  summarySource.pendingExemptions = () => ew.requests.filter((r) => r.status === 'PENDING').length;
   return ew;
 }

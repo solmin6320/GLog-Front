@@ -7,6 +7,7 @@
  * 시간대는 `npm run test:tz`가 TZ 환경변수로 바꿔 가며 돌린다 — 여기서 고정하지 않는다.
  */
 import '@testing-library/jest-dom/vitest';
+import { configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { backend } from './backend';
 import { server } from './server';
@@ -45,6 +46,11 @@ if (!('ResizeObserver' in window)) {
 if (!('IntersectionObserver' in window)) {
   Object.defineProperty(window, 'IntersectionObserver', { configurable: true, writable: true, value: NoopObserver });
 }
+
+/* ---------- 비동기 대기 (QA 2026-12-05 5-2) ---------- */
+// findBy · waitFor 기본 대기 1초는 전체 병렬 실행(워커 11)에서 첫 렌더(Apollo + 브리지 + msw)가 늦을 때 모자란다.
+// 측정은 PM 보고 · 커밋 메시지에 있다. 진짜로 안 나타나는 요소는 3초 뒤에도 똑같이 실패한다.
+configure({ asyncUtilTimeout: 3000 });
 
 /* ---------- 목 서버 ---------- */
 

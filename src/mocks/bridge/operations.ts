@@ -55,7 +55,11 @@ const exchangeLoginCode: Op = async ({ code }, auth) => {
   if (r.errors?.some((e) => e.extensions?.code === 'ACCOUNT_REJECTED')) {
     return { exchangeLoginCode: { __typename: 'AuthPayload', status: 'REJECTED', accessToken: null, expiresAt: null, me: null } };
   }
-  if (r.errors?.length || !r.data) throw new BridgeError(r.errors ?? []);
+  // 만료 · 재사용 코드: 서버 AUTH_CODE_INVALID = 화면 계약 LOGIN_CODE_INVALID(E-05 · E-06). 이름만 다르다 (src/test/backend.ts:47 ErrorCode)
+  if (r.errors?.length) {
+    throw new BridgeError(r.errors.map((x) => (x.extensions?.code === 'AUTH_CODE_INVALID' ? { ...x, extensions: { ...x.extensions, code: 'LOGIN_CODE_INVALID' } } : x)));
+  }
+  if (!r.data) throw new BridgeError([]);
   const p = r.data.exchangeAuthCode;
   return {
     exchangeLoginCode: {
@@ -114,6 +118,12 @@ function levelOf(count: number | null): number | null {
   return 4;
 }
 
+/** 인증일인가. 기록글이 있으면 잔디와 상관없이 인증, 없는데 잔디를 모르면 null(알 수 없음) */
+function verifiedOf(hasGrass: boolean | null, hasRecord: boolean): boolean | null {
+  if (hasRecord || hasGrass === true) return true;
+  return hasGrass === null ? null : false;
+}
+
 function toWeek(w: BackendWeek) {
   const today = todayKst();
   const needDays = Math.max(0, w.requiredVerifiedDays - (w.verifiedDays ?? 0));
@@ -136,18 +146,17 @@ function toWeek(w: BackendWeek) {
       date: d.date,
       grassCount: d.grassCount,
       grassLevel: levelOf(d.grassCount),
-      hasGrass: d.hasGrass ?? false,
+      // null(잔디 모름)은 null로 넘긴다 — false로 바꾸면 '기여 없음'처럼 보인다 (QA 2026-12-05 1-5)
+      hasGrass: d.hasGrass,
       recordCount: d.recordCount,
       hasRecord: d.hasRecord,
-      verified: (d.hasGrass ?? false) || d.hasRecord,
+      verified: verifiedOf(d.hasGrass, d.hasRecord),
       isFuture: d.date > today,
       isToday: d.date === today,
     })),
-    // 판정 없는 지난 주는 서버가 인증일을 0으로 줄 때가 있어(B3) 날짜별 값으로 다시 센다
-    verifiedDays:
-      !w.currentWeek && !w.judgment
-        ? w.days.filter((d) => d.hasGrass === true || d.hasRecord).length
-        : w.verifiedDays,
+    // 서버 값 그대로. 잔디를 모르는 주는 null('—'). B3 우회(날짜별로 다시 세기)는 지웠다 — 백엔드 회귀 테스트로
+    // 서버 값이 (hasGrass || hasRecord)인 날 수와 같음을 확인했고, 다시 세면 null(모름)이 기록글 수로 바뀐다 (QA 1-5, B3)
+    verifiedDays: w.verifiedDays,
     recordCount: w.recordCount,
     live,
     judgment: w.judgment
@@ -560,29 +569,14 @@ const adminMembersQuery: Op = async ({ filter, search, after }, auth) => {
   };
 };
 
-/** 탭 배지 · 패널 건수. 백엔드에 요약 쿼리가 없어 목록 건수로 모은다 (실패한 칸은 0) */
-const adminDashboardSummary: Op = async (_v, auth) => {
-  const safe = async <T,>(q: string, pick: (d: T) => number) => {
-    const r = await callBackend<T>(q, {}, auth);
-    return r.data ? pick(r.data) : 0;
-  };
-  const [pendingMemberCount, penaltyTargetCount, pendingExemptionRequestCount] = await Promise.all([
-    safe<{ adminMembers: { totalCount: number } }>(`{ adminMembers { totalCount } }`, (d) => d.adminMembers.totalCount),
-    safe<{ adminPenaltyTargets: { totalCount: number } }>(`{ adminPenaltyTargets { totalCount } }`, (d) => d.adminPenaltyTargets.totalCount),
-    safe<{ personalExemptionRequests: { items: unknown[] } }>(`{ personalExemptionRequests { items { id } } }`, (d) => d.personalExemptionRequests.items.length),
-  ]);
-  return {
-    adminDashboardSummary: {
-      __typename: 'AdminDashboardSummary',
-      pendingMemberCount,
-      penaltyTargetCount,
-      pendingExemptionRequestCount,
-      latestWeekFailCount: 0,
-      latestJudgedWeekStart: null,
-      heldJudgmentCount: 0,
-    },
-  };
-};
+/**
+ * 서버가 총건수를 주지 않는 목록의 totalCount. 다음 쪽이 없으면 받은 건수가 곧 총건수이고, 있으면 모른다(null).
+ * 첫 페이지 건수(최대 20)를 총건수처럼 보이지 않게 한다 (QA 2026-12-05 1-8, flow-copy 1-8).
+ */
+function knownTotal(items: readonly unknown[], nextCursor: string | null, after: unknown): number | null {
+  // 두 번째 쪽부터는 받은 건수가 그 쪽 건수일 뿐이다. 더 보기는 totalCount를 새 값으로 덮어쓰므로 모름으로 둔다
+  return after == null && nextCursor === null ? items.length : null;
+}
 
 /** 화면 계약의 뮤테이션 이름 → 배포 서버 이름 (승격만 이름이 다르다) */
 const memberAction =
@@ -605,7 +599,7 @@ type BackendProfile = {
   profileImageUrl: string | null;
   postCount: number;
   commentCount: number;
-  grass: { fetchedAt: string; days: { date: string; count: number }[] } | null;
+  grass: { from: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
   teams: { id: string; name: string }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
@@ -625,7 +619,7 @@ const profileQuery: Op = async ({ id }, auth) => {
     ask<{ profile: BackendProfile }>(
       `query($id: ID!) { profile(memberId: $id) {
         id nickname githubLogin profileImageUrl postCount commentCount
-        grass { fetchedAt days { date count } }
+        grass { from fetchedAt days { date count } }
         warning { onHold warningCount penaltyTarget }
         teams { id name }
         teamWarnings { onHold teams { name count } } } }`,
@@ -650,6 +644,7 @@ const profileQuery: Op = async ({ id }, auth) => {
         __typename: 'GrassCalendar',
         status: p.grass ? 'OK' : 'FAILED',
         updatedAt: p.grass?.fetchedAt ?? null,
+        from: p.grass?.from ?? null,
         // 배포 서버에는 총합 필드가 없어 날짜별 기여 수를 더한다
         totalContributions: (p.grass?.days ?? []).reduce((sum, g) => sum + g.count, 0),
         days: (p.grass?.days ?? []).map((g) => ({ __typename: 'GrassDay', date: g.date, count: g.count, level: relativeLevel(g.count, p.grass?.days ?? []) })),
@@ -874,10 +869,11 @@ const teamBoardQuery: Op = async ({ id }, auth) => {
             date: d.date,
             grassCount: null,
             grassLevel: d.hasGrass ? 3 : d.hasGrass === false ? 0 : null,
-            hasGrass: d.hasGrass ?? false,
+            hasGrass: d.hasGrass,
             recordCount: null,
             hasRecord: d.hasRecord,
-            verified: d.verified ?? false,
+            // 서버도 '둘 다 없는데 잔디를 모르면 null'이다 — 모름을 '인증 안 됨'으로 바꾸지 않는다 (QA 1-5)
+            verified: d.verified,
             isFuture: d.date > today,
             isToday: d.date === today,
           })),
@@ -1230,7 +1226,7 @@ const adminDashboardWeekQuery: Op = async ({ weekStart, filter, search, after },
           canCorrect: r.status !== 'HOLD',
         })),
         pageInfo: cursorPage(p.nextCursor),
-        totalCount: p.items.length,
+        totalCount: knownTotal(p.items, p.nextCursor, after),
       },
     },
   };
@@ -1358,7 +1354,7 @@ const adminDeletedWarningsQuery: Op = async ({ after }, auth) => {
         restoreCategories: w.restoreTeams.map(teamLabel),
       })),
       pageInfo: cursorPage(p.nextCursor),
-      totalCount: p.items.length,
+      totalCount: knownTotal(p.items, p.nextCursor, after),
     },
   };
 };
@@ -1477,7 +1473,7 @@ const adminRequestsQuery: Op = async ({ status, after }, auth) => {
       __typename: 'PersonalExemptionRequestConnection',
       nodes: p.items.map(toRequest),
       pageInfo: cursorPage(p.nextCursor),
-      totalCount: p.items.length,
+      totalCount: knownTotal(p.items, p.nextCursor, after),
     },
   };
 };
@@ -1532,7 +1528,7 @@ const adminPostsQuery: Op = async ({ filter, search, after }, auth) => {
         createdAt: c.createdAt,
       })),
       pageInfo: cursorPage(p.nextCursor),
-      totalCount: p.items.length,
+      totalCount: knownTotal(p.items, p.nextCursor, after),
     },
   };
 };
@@ -1689,8 +1685,10 @@ export const BRIDGED: Record<string, Op> = {
   ProfileQuery: profileQuery,
   ProfileHistoryQuery: profileHistoryQuery,
   AdminMembersQuery: adminMembersQuery,
-  AdminMembersSummaryQuery: adminDashboardSummary,
-  AdminLayoutCountsQuery: adminDashboardSummary,
+  // 배지 · 탭 · 대시보드 요약이 모두 서버 adminDashboardSummary 한 곳에서 온다. 셋은 Apollo 캐시의 같은 객체
+  // (ROOT_QUERY.adminDashboardSummary, id 없음)에 쓰므로, 출처가 다르면 마지막에 돈 쿼리 값으로 화면마다 숫자가 바뀐다 (1-8, 동일성 ③)
+  AdminMembersSummaryQuery: adminDashboardSummaryQuery,
+  AdminLayoutCountsQuery: adminDashboardSummaryQuery,
   AdminDashboardSummaryQuery: adminDashboardSummaryQuery,
   AdminDashboardWeekQuery: adminDashboardWeekQuery,
   AdminDashboardCorrectionPreviewQuery: adminCorrectionPreview,

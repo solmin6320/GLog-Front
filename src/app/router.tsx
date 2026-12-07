@@ -1,9 +1,10 @@
 /**
  * 라우트 트리 전체 (요구사항 3-2). 화면은 `lazy`로 나눠 받는다 — 화면 파일은 기본 export 컴포넌트.
  * 정적 경로(`/teams/new` · `/posts/new` · `/profile/me` · `/profile/edit`)는 랭킹상 동적 경로보다 먼저 맞는다.
+ * `/profile/edit`는 화면을 없앴다(QA 2026-12-05 1-3, 사용자 결정) — 예전 링크 · 즐겨찾기를 위해 `/profile/me`로 넘긴다.
  */
 import type { ComponentType } from 'react';
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import ErrorPage from '@/features/errors/pages/ErrorPage';
 import {
   PendingOnly,
@@ -18,6 +19,7 @@ import { AppLayout } from '@/layouts/AppLayout';
 import { BareLayout } from '@/layouts/BareLayout';
 import { BootShell } from '@/layouts/BootShell';
 import { RootLayout } from '@/layouts/RootLayout';
+import { paths } from '@/shared/lib/paths';
 import { UnknownRouteLayout } from './UnknownRouteLayout';
 
 type PageModule = { default: ComponentType };
@@ -59,7 +61,7 @@ const memberRoutes: RouteObject[] = [
   { path: 'notices/:noticeId', lazy: page(() => import('@/features/notices/pages/NoticeDetailPage')) },
 
   { path: 'profile/me', lazy: page(() => import('@/features/profile/pages/ProfilePage')) },
-  { path: 'profile/edit', lazy: page(() => import('@/features/profile/pages/ProfileEditPage')) },
+  { path: 'profile/edit', element: <Navigate to={paths.profileMe()} replace /> },
   { path: 'profile/:userId', lazy: page(() => import('@/features/profile/pages/ProfilePage')) },
 
   {

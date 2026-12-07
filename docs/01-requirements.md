@@ -9,6 +9,12 @@
 
 ---
 
+## 0. 프로젝트 목적 (사용자 지시 2026-12-05)
+
+GitHub(꾸준함: 잔디로 매일의 개발 확인)와 Slack(기록: 팀이 함께 보는 공간에 경험과 해결 과정을 남김)을 참고했다. 사용자가 여러 사이트를 돌아다니지 않고 한 사이트에서 자주 쓰는 기능을 쓰게 하는 것이 목표다. 기능을 더하거나 바꿀 때 이 목적으로 판단한다.
+
+> 현재 상태(2026-12): 아래 1-1 목표 2 · S-3의 "목(mock) API"는 지웠다. 배포는 Vercel + bridge(`src/mocks/bridge`)이고, MSW는 테스트의 가짜 백엔드로만 쓴다(README, `docs/02-design.md` 11장, QA 2026-12-05 5-4).
+
 ## 1. 목표와 범위
 
 ### 1-1. 목표
@@ -79,7 +85,7 @@
 | 공지 | NT-01 공지 목록 | `/notices` | 2차 |
 | | NT-02 공지 상세 | `/notices/:noticeId` | 2차 |
 | 프로필 | PR-01 프로필 (본인/타인) | `/profile/me`, `/profile/:userId` | 1차 |
-| | PR-02 프로필 수정 | `/profile/edit` | 2차 |
+| | ~~PR-02 프로필 수정~~ (없앰, QA 2026-12-05 1-3 사용자 결정 — `/profile/me`로 넘김. 이름 · 사진은 GitHub 계정 값이라 PR-01 ④ "GitHub에서 바꾸기" 바깥 링크로 대신한다) | `/profile/edit` → `/profile/me` | — |
 | 관리자 | AD-01 대시보드 + 판정 결과 조회 | `/admin?week=&q=&result=` | 1차 |
 | | AD-01 가입 승인 탭 | `/admin/members?status=&q=` | 1차 |
 | | AD-01 공지 관리 탭 | `/admin/notices?editor=` | 1차 |
@@ -102,7 +108,7 @@ RootLayout                 세션 · Apollo · 토스트 · 확인 다이얼로�
 │   ├─ /teams/:teamId ─ TeamScope        (index) TM-05 · manage TM-06 · exemption TM-08 (RequireTeamLeader)
 │   ├─ /posts  /posts/new  /posts/:postId  /posts/:postId/edit
 │   ├─ /notices  /notices/:noticeId
-│   ├─ /profile/me  /profile/edit  /profile/:userId
+│   ├─ /profile/me  /profile/:userId   (/profile/edit → /profile/me 넘김)
 │   ├─ /admin ─ RequireAdmin ─ AdminLayout   (index) · warnings · members · exemptions · notices · posts · *
 │   └─ *                        CM-02 404 (헤더 유지)
 └─ *                            비로그인: 알려진 보호 경로 → /login, 미지 경로 → Bare 404
@@ -110,7 +116,7 @@ RootLayout                 세션 · Apollo · 토스트 · 확인 다이얼로�
 
 - **React Router 데이터 라우터**(`createBrowserRouter`)를 쓴다 — 이탈 확인(E-26), 라우트 오류 화면(CM-02), 스크롤 복원 때문이다.
 - `/admin/:tab` 동적 파라미터 대신 **자식 라우트 5개를 명시**한다. 탭별 코드 분할이 되고, 잘못된 탭이 404로 떨어진다.
-- 정적 경로(`/teams/new` · `/posts/new` · `/profile/me` · `/profile/edit`)가 동적 경로보다 먼저 매칭된다.
+- 정적 경로(`/teams/new` · `/posts/new` · `/profile/me` · `/profile/edit`)가 동적 경로보다 먼저 매칭된다. `/profile/edit`는 화면 없이 `/profile/me`로 넘기는 자리다(1-3).
 - **경로 · 쿼리는 한 모듈의 빌더 함수로만 만든다** — `paths.posts({ type, q, tag })`. 헤더 검색 · 드로어 · BD-01 · TM-05 · PR-01이 같은 계약을 쓴다.
 - URL은 소문자(`troubleshooting`), API enum은 대문자(`TROUBLESHOOTING`) — 변환은 빌더 한 곳에서.
 - 경로 파라미터 형식: `teamId` · `userId` · `noticeId` = 양의 정수, `postId` = 24자리 hex. **형식이 틀리면 API를 부르지 않고 404.**
@@ -184,7 +190,7 @@ RootLayout                 세션 · Apollo · 토스트 · 확인 다이얼로�
 - **비공개 팀**: 글의 팀 이름표는 영역째 숨김 · PR-01 ⑨와 AC-02 ③은 "비공개 팀" 문자열 · PR-01 ⑫ 소속 팀 목록은 항목 제외. 실명이 보이는 곳은 본인 소속 목록·현황판·글쓰기 셀렉트·초대 카드와 AD-01 경고 복구·벌칙 탭뿐이다.
 - **잔디 갱신 기준 문구 (M-15)**: "오늘 오전 6시 기준"을 고정 문자열로 넣지 않는다. 서버 `asOf`로 "오늘/어제/{M/D} 오전 {H}시 기준"을 만든다. 갱신 시각 06:00 자체가 명세상 (제안)이다.
 - **"이번 주"와 오늘 날짜는 서버 `clock`** 으로 정한다. 브라우저 시계는 E-27 배너(일요일 23:30 이후)를 띄울 때만 쓴다.
-- **팀 미소속 회원**(5-2-7): CM-01은 진행·경고 카드 대신 "팀에 참가해야 판정이 시작돼요" + [팀 만들기] [초대코드 입력].
+- **팀 미소속 회원**(5-2-7): CM-01은 진행·경고 카드 대신 "팀에 참가해야 판정이 시작돼요" + [팀 만들기] [초대코드 입력] (→ 화면은 [팀 참가]로 통일, 화면정의서 6절 "명칭" · QA 2026-12-05 C8). AC-01 ④도 같은 글자 · 같은 버튼을 쓴다(2-1, `features/teams/components/Teamless.tsx` 공용).
 - **진행 중인 주의 "미달"은 쓰지 않는다**: TM-05 상태는 통과 / 아직 / 제외. TM-01 ⑧ 요약은 **"통과 n · 아직 n"** 두 값만(M-06, 제안 — 목업 W-08의 "미달 0명"은 정의상 늘 0).
 - **보류(HOLD) 회원 표시 (M-05)**: 관리자 화면은 "보류". 회원 화면(PR-01 ⑩ · AC-01 지난 판정)은 "**확인 중**" 배지 + E-32 문구 (제안 — 인수인계 확정 규칙 "보류 건은 관리자 대시보드에서만 보인다"와 맞춤).
 - **CM-01 상태 배너**는 하나만: E-39 → E-32 → E-36 → E-46 순.

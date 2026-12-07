@@ -56,6 +56,12 @@
 .dash {
   color: var(--ink-3);
 }
+/* 잔디 못 불러옴 — 흐린 글자 (QA 1-5, flow-copy 1-5 ④) */
+.unknown {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
 .zero {
   font-size: var(--fs-sm);
   color: var(--ink-3);
@@ -111,6 +117,13 @@
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
+/* [팀 만들기] [팀 참가] — 홈 ⑨ EmptyState .action과 같은 간격(12 · 8) */
+.teamlessActions {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 
 /* ⑤ 지난 판정 */
 .history {
@@ -132,10 +145,11 @@
 .gauge {
   margin-top: 10px;
 }
+/* 게이지 아래 상태 문장 — 홈 · 프로필과 같은 10px · fs-md · ink-3 · 400 (design-a visual.md 2절) */
 .lead {
-  margin-top: 14px;
+  margin-top: 10px;
   font-size: var(--fs-md);
-  font-weight: 700;
+  color: var(--ink-3);
 }
 .calm {
   font-size: var(--fs-lg);

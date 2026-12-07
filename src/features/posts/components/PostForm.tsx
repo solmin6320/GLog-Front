@@ -214,7 +214,7 @@ export function PostForm({
       <div className={s.banners}>
         {mode === 'new' && isSundayLate(serverNow) ? (
           <InfoBox tone="warn" icon="clock" role="status">
-            이번 주는 곧 끝나요. 자정 전에 올려야 이번 주로 들어가요.
+            일요일 자정 전에 올려야 이번 주 인증으로 들어가요.
           </InfoBox>
         ) : null}
         {lockTeam ? (
@@ -224,7 +224,7 @@ export function PostForm({
         ) : null}
         {mode === 'edit' && finalizedWeek ? (
           <InfoBox tone="mute" icon="info">
-            이미 끝난 주의 인증 결과는 바뀌지 않아요.
+            확정된 판정은 글을 고쳐도 바뀌지 않아요.
           </InfoBox>
         ) : null}
         {postGone ? (
@@ -264,7 +264,7 @@ export function PostForm({
             id={fieldId(`section-${key}`)}
             label={SECTION_LABEL[key]}
             required
-            serif
+            long
             rows={5}
             placeholder={SECTION_PLACEHOLDER[key]}
             value={values.sections[key] ?? ''}
