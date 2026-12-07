@@ -4,8 +4,9 @@ import { Link, useLocation } from 'react-router';
 import { useIsAdmin, useViewer } from '@/session';
 import { Icon, IconButton, Logo } from '@/shared/ui';
 import { AdminLayoutCountsQuery } from '../api';
-import { DRAWER_GROUPS, drawerActive, type DrawerBadgeKey } from './drawerNav';
+import { DRAWER_GROUPS, type DrawerBadgeKey } from './drawerNav';
 import { useLeafLabel } from './useLeafLabel';
+import { useDrawerActive } from './usePostScope';
 import s from './Drawer.module.css';
 
 export const DRAWER_ID = 'app-drawer';
@@ -35,10 +36,10 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
     pendingExemptions: summary?.pendingExemptionRequestCount ?? 0,
   };
 
-  const active = drawerActive(pathname, search);
+  const active = useDrawerActive(pathname, search);
   const groups = DRAWER_GROUPS.filter((g) => !g.adminOnly || isAdmin);
   const activeGroup = groups.find((g) => g.key === active?.group);
-  // 글쓰기 · 글 수정 · 공지 상세는 소메뉴 대신 화면 이름 (이름을 아직 모르면 대메뉴까지만)
+  // 글쓰기 · 글 상세 · 글 수정 · 공지 상세는 소메뉴 대신 화면 이름 (이름을 아직 모르면 대메뉴까지만)
   const leaf = useLeafLabel(pathname);
   const here = activeGroup
     ? {

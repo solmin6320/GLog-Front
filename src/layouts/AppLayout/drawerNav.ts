@@ -142,7 +142,7 @@ export function drawerActive(pathname: string, search = ''): DrawerActive | null
         const { type } = parsePostsSearch(new URLSearchParams(search));
         return { group: 'posts', item: type };
       }
-      // 글 상세 · 수정은 글 종류를 불러오기 전엔 모른다 → 대메뉴만
+      // 글 상세 · 수정은 주소에 글 종류가 없다 → 대메뉴만. 캐시에 글이 있으면 useDrawerActive가 소메뉴를 채운다
       if (seg.length === 2 || (seg.length === 3 && third === 'edit')) return { group: 'posts', item: null };
       return null;
     }

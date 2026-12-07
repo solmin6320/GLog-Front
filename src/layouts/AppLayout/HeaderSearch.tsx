@@ -259,10 +259,18 @@ export function HeaderSearch() {
         </>
       ) : (
         <>
-          <button ref={triggerRef} type="button" className={s.trigger} aria-keyshortcuts="/" onClick={openSearch}>
+          {/* 읽기 이름은 좁은 화면 돋보기 버튼과 같은 "글 검색" — 단축키는 aria-keyshortcuts가 알린다 (QA 2026-12-08 U8) */}
+          <button
+            ref={triggerRef}
+            type="button"
+            className={s.trigger}
+            aria-label="글 검색"
+            aria-keyshortcuts="/"
+            onClick={openSearch}
+          >
             <Icon name="search" size={16} />
             <span>
-              <Kbd>/</Kbd> 를 눌러 글 검색
+              <Kbd>/</Kbd>를 눌러 글 검색
             </span>
           </button>
           <span ref={mobileTriggerRef} className={s.mobileTrigger}>

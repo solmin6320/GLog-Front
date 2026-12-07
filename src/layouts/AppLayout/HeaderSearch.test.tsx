@@ -37,7 +37,8 @@ function setup(path = '/') {
   return { user, router, url };
 }
 
-const trigger = () => screen.getByRole('button', { name: /를 눌러 글 검색/ });
+// 넓은 화면 검색창 버튼 · 좁은 화면 돋보기 버튼 모두 이름이 "글 검색" (QA 2026-12-08 U8) — DOM 순서상 검색창이 먼저
+const trigger = () => screen.getAllByRole('button', { name: '글 검색' })[0]!;
 const combobox = () => screen.getByRole('combobox', { name: '글 검색' });
 const options = () => screen.getAllByRole('option');
 const selected = () => screen.getByRole('option', { selected: true });
@@ -48,10 +49,11 @@ async function openAndType(user: ReturnType<typeof userEvent.setup>, text: strin
 }
 
 describe('HeaderSearch — 열기 · 닫기', () => {
-  it('닫힘: "/ 를 눌러 글 검색" 검색창, 콤보박스 없음 (W-02)', () => {
+  it('닫힘: "/를 눌러 글 검색" 검색창(읽기 이름 "글 검색"), 콤보박스 없음 (W-02)', () => {
     setup();
     expect(screen.getByRole('search')).toBeInTheDocument();
     expect(trigger()).toHaveAttribute('aria-keyshortcuts', '/');
+    expect(trigger()).toHaveTextContent(/^\/를 눌러 글 검색$/);
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
@@ -75,7 +77,7 @@ describe('HeaderSearch — 열기 · 닫기', () => {
 
   it('좁은 화면용 돋보기 버튼으로도 열린다 (ACC-HS-15)', async () => {
     const { user } = setup();
-    await user.click(screen.getByRole('button', { name: '글 검색' }));
+    await user.click(screen.getAllByRole('button', { name: '글 검색' })[1]!);
     expect(combobox()).toHaveFocus();
   });
 
