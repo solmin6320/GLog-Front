@@ -70,10 +70,10 @@ describe('TM-05 팀 현황판', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/profile/2'));
   });
 
-  it('ACC-TM05-08 팀장: "팀장 전용" [팀원 관리] [개인 면제 요청], [팀 나가기] 없음', async () => {
+  it('ACC-TM05-08 팀장: "팀장 전용" [팀 관리](QA C1) [개인 면제 요청], [팀 나가기] 없음', async () => {
     renderRoute('/teams/1', { bridge: true });
     const group = await screen.findByRole('group', { name: '팀장 전용' });
-    expect(within(group).getByRole('link', { name: '팀원 관리' })).toHaveAttribute('href', '/teams/1/manage');
+    expect(within(group).getByRole('link', { name: '팀 관리' })).toHaveAttribute('href', '/teams/1/manage');
     expect(within(group).getByRole('link', { name: '개인 면제 요청' })).toHaveAttribute('href', '/teams/1/exemption');
     expect(screen.queryByRole('button', { name: '팀 나가기' })).not.toBeInTheDocument();
   });

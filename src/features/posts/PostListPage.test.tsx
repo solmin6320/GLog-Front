@@ -57,7 +57,9 @@ describe('BD-01 게시판 목록', () => {
     const items = within(ul).getAllByRole('listitem');
     const n1 = items[1] as HTMLElement;
     const badge = within(n1).getByText('인증 미포함');
-    expect(badge.closest('[title]')).toHaveAttribute('title', '필수 항목을 다 채우면 인증에 들어가요.');
+    expect(badge.closest('[title]')).toHaveAttribute('title', '필수 항목이 비어 인증에 들어가지 않는 글이에요.');
+    // U7: 이 쪽에 배지가 있으면 목록 아래 설명 한 줄
+    expect(screen.getByText('인증 미포함: 필수 항목이 비어 인증에 들어가지 않는 글이에요.')).toBeInTheDocument();
     expect(within(items[0] as HTMLElement).queryByText('인증 미포함')).not.toBeInTheDocument();
   });
 

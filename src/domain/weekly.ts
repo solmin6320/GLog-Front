@@ -35,6 +35,9 @@ export function liveProgressText(live: LiveInput | null): string | null {
 }
 
 /** E-41 "다음 차감까지 n주 남았어요." — 서버가 null을 주면(벌칙 대상 · 경고 0) 숨긴다 */
+/** 경고 0회 문장 — 홈 · 내 경고 · 프로필이 같은 문장을 쓴다 (동일성 ①, design-b flow-copy 12절 C12 6c50b72) */
+export const NO_WARNING_TEXT = '받은 경고가 없어요. 잘하고 있어요.';
+
 export function deductionText(weeksUntilDeduction: number | null | undefined): string | null {
   if (weeksUntilDeduction == null || weeksUntilDeduction <= 0) return null;
   return `다음 차감까지 ${weeksUntilDeduction}주 남았어요.`;

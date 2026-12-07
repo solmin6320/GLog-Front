@@ -94,7 +94,7 @@
 | 의미 토큰 묶음 (제안) | fg | bg | 테두리 | 쓰는 상태 |
 |---|---|---|---|---|
 | `status.pass` | `#1E6B3C` | `#E6F3EA` | — | 통과 · 차감됨 · 인증 1일 |
-| `status.fail` | `#B42318` | `#FDECEA` | — | 미달 · 미달 (경고) |
+| `status.fail` | `#B42318` | `#FDECEA` | — | 미달 (~~미달 (경고)~~ 2026-12-08 QA C2) |
 | `status.exempt` | `#2A4AA8` | `#E7EDF8` | — | 면제 · (W-06) 기록글 n개 |
 | `status.neutral` | `#3F4A44` | `#ECEFED` | — | 첫 참가 · 아직 · 진행 중 · 인증 미포함 · 제외 |
 | `status.warning` | `#9C4A0A` | `#FCEFE2` | — | 유효 · 보류 **(제안 — v1도 보류를 warn 계열로 둠)** |
@@ -454,7 +454,7 @@ AC-01 날짜별 표의 "GitHub 잔디" 칸(W-06)은 **칸 수만큼 같은 단�
 |---|---|---|---|---|---|---|
 | `judgment.pass` | 통과 | `status.pass` | check | W-06 · W-09 · W-14 · W-15 | AC-01 ⑤ · TM-05 ⑥ · PR-01 ⑩ · AD-01 ⑦ | `weekly_judgment.status = PASS` · TM-05 이번 주는 **계산값** |
 | `judgment.fail` | 미달 | `status.fail` | x | W-06 · W-15 | AC-01 ⑤ · AD-01 ⑦ · TM-05(주가 끝난 뒤만) | `FAIL` |
-| `judgment.failWarned` | 미달 (경고) | `status.fail` | x | W-14 | PR-01 ⑩ | `FAIL` (PR-01 맥락) |
+| ~~`judgment.failWarned`~~ (지움 2026-12-08 사용자 결정 QA C2 — 프로필도 `미달`) | ~~미달 (경고)~~ | `status.fail` | x | W-14 | PR-01 ⑩ | `FAIL` (PR-01 맥락) |
 | `judgment.exempt` | 면제 | `status.exempt` | half(반원) | W-06 · W-14 | AC-01 ⑤ · PR-01 ⑩ | `EXEMPT` + `skip_reason ∈ {EXEMPTION_PERIOD, PERSONAL_EXEMPTION}` |
 | `judgment.firstWeek` | 첫 참가 | `status.neutral` | minus | W-06 · W-15 | AC-01 ⑤ "제외 중 첫 참가 주는 '첫 참가'" | `EXCLUDED` + `FIRST_WEEK` |
 | `judgment.excluded` | 제외 | `status.neutral` | **목업 없음** → `circle-dashed` **(제안)** | — | PR-01 ⑩ · TM-05 "제외" (제안) | `EXCLUDED` + `NO_TEAM` |
@@ -468,7 +468,7 @@ AC-01 날짜별 표의 "GitHub 잔디" 칸(W-06)은 **칸 수만큼 같은 단�
 | `warning.deducted` | 차감됨 | `status.pass` | check | W-07 | AC-02 ③ | 재계산 결과 **(추측)** |
 | `warning.fulfilled` | 이행 완료 | **목업 없음** | — | — | Q-13 A안일 때만 | `penalty_fulfillment` |
 | `penalty` | 벌칙 대상 | `status.penalty`(채움) | alert | W-15 · W-16 | CM-01 ④ · PR-01 ⑧ · AC-02 ① · AD-01 · **TM-05엔 절대 표시 안 함** (§5-1-5) | 살아 있는 경고 3 |
-| `post.notRecord` | 인증 미포함 | `status.neutral` · 500 · **아이콘 없음** | — | W-11 | BD-01 ⑩ · BD-03 E-25 · 툴팁 "필수 항목을 다 채우면 인증에 들어가요." | `post_index.is_record = false` — 아이콘 `circle-slash` 추가 **(제안)** |
+| `post.notRecord` | 인증 미포함 | `status.neutral` · 500 · **아이콘 없음** | — | W-11 | BD-01 ⑩ · BD-03 E-25 · 툴팁 (2026-12-08 QA U7 → "필수 항목이 비어 인증에 들어가지 않는 글이에요.", 글 상세는 배지 뒤 보이는 글자 · 목록은 아래 한 줄) ~~"필수 항목을 다 채우면 인증에 들어가요."~~ | `post_index.is_record = false` — 아이콘 `circle-slash` 추가 **(제안)** |
 | `row.correcting` | 정정 중 | 텍스트 `color.link` 600 + 행 `row.editing` | 없음 | W-15 | 인수인계 4-2 "색 단독 의존 제거" | UI 상태 |
 | `member.pending` | 승인 대기 | `status.warning` **(제안)** | clock | — (v1 b-warn) | AD-01 ②-2 ⑥ | `member.status = PENDING` |
 | `member.rejected` | 거절됨 | `status.fail` **(제안)** | x | — (v1 b-bad) | AD-01 ②-2 ⑥ | `REJECTED` |
@@ -479,7 +479,7 @@ AC-01 날짜별 표의 "GitHub 잔디" 칸(W-06)은 **칸 수만큼 같은 단�
 | `team.private` | 비공개 | `status.outline` | lock | W-08 | TM-01 ⑥ | `is_public = false` |
 | `notice.pinned` | 고정 | 핀 아이콘 `color.pin` (목록에선 아이콘만) | pin | W-02 | CM-01 ⑦ · NT-01 ① · NT-02 ① ("📌 고정" → 이모지 대신 아이콘, 6장 R-08) | `notice.is_pinned` |
 
-> **구조 제안 — 매핑은 한 파일에 둔다.** `toBadge(domain, value, context)` 하나가 DB enum(`PASS` · `EXCLUDED`+`FIRST_WEEK` …)을 위 표의 키로 바꾼다. 같은 `FAIL`이 PR-01에서는 "미달 (경고)", AC-01에서는 "미달"인 것처럼 **맥락에 따라 라벨이 달라지므로** 화면 컴포넌트가 enum 문자열을 직접 비교하지 않게 한다. "아직 · 진행 중 · 통과(이번 주)"는 DB에 없는 계산값이라 **서버가 계산해 내려줄지, 프론트가 계산할지**를 API 담당과 먼저 정해야 한다(판정 규칙이 프론트에 복제되는 위험).
+> **구조 제안 — 매핑은 한 파일에 둔다.** `toBadge(domain, value, context)` 하나가 DB enum(`PASS` · `EXCLUDED`+`FIRST_WEEK` …)을 위 표의 키로 바꾼다. 같은 enum이 **맥락에 따라 라벨이 달라질 수 있으므로**(예전 예: PR-01 "미달 (경고)" — 2026-12-08 QA C2로 프로필도 "미달") 화면 컴포넌트가 enum 문자열을 직접 비교하지 않게 한다. "아직 · 진행 중 · 통과(이번 주)"는 DB에 없는 계산값이라 **서버가 계산해 내려줄지, 프론트가 계산할지**를 API 담당과 먼저 정해야 한다(판정 규칙이 프론트에 복제되는 위험).
 
 ### 4-8. 작은 표시 요소
 

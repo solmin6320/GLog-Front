@@ -72,13 +72,13 @@ describe('PR-01 프로필', () => {
     expect(screen.queryByText(/알고리즘 스터디/)).not.toBeInTheDocument();
   });
 
-  it('ACC-PR01-04: 주간 판정 이력 — 첫 줄 "진행 중", 경고가 살아 있는 미달은 "미달 (경고)"', async () => {
+  it('ACC-PR01-04: 주간 판정 이력 — 첫 줄 "진행 중", 미달은 프로필도 "미달"(QA 2026-12-08 C2)', async () => {
     renderRoute('/profile/me');
     const table = await screen.findByRole('table', { name: '주간 판정 이력' });
     expect(rowsOf(table)).toEqual([
       '9/28 ~ 10/42일1개진행 중',
       '9/21 ~ 9/274일1개통과',
-      '9/14 ~ 9/201일0개미달 (경고)',
+      '9/14 ~ 9/201일0개미달',
       '9/7 ~ 9/13——면제',
       '8/31 ~ 9/63일2개통과',
       '8/24 ~ 8/30——첫 참가',

@@ -6,6 +6,7 @@ import type { PostFilter } from '@/gql/graphql';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { DEFAULT_PAGE_SIZE, usePagedList } from '@/shared/api';
 import { parsePostsSearch, paths, postTypeToEnum, type PostTypeParam } from '@/shared/lib/paths';
+import { NOT_RECORD_TIP } from '../postText';
 import { EmptyState, LinkButton, LoadMore, PageContainer, PageTitle, QueryBoundary, Segmented, TextLink } from '@/shared/ui';
 import { PostListQuery, PostTagsQuery, PostTypeCountsQuery } from '../api';
 import { BoardSearch } from '../components/BoardSearch';
@@ -130,6 +131,7 @@ export default function PostListPage() {
                       <PostListItem key={post.id} post={post} q={q} type={type} />
                     ))}
                   </ul>
+                  {list.nodes.some((p) => !p.isRecord) ? <p className={s.notRecordFoot}>{`인증 미포함: ${NOT_RECORD_TIP}`}</p> : null}
                   <LoadMore
                     hasMore={list.hasMore}
                     loading={list.loadingMore}

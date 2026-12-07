@@ -160,7 +160,7 @@ function PostView({
       ) : null}
       <div className={s.titleRow}>
         <h1 className={s.title}>{post.title}</h1>
-        {post.isRecord ? null : <NotRecordBadge />}
+        {post.isRecord ? null : <NotRecordBadge explain />}
       </div>
 
       <div className={s.byline}>

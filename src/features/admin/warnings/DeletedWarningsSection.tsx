@@ -33,7 +33,7 @@ export function DeletedWarningsSection() {
     },
     { key: 'week', header: '부여 주차', render: (w) => <span className={s.nowrap}>{formatWeekRange(w.weekStart)}</span> },
     { key: 'reason', header: '삭제 사유', render: (w) => DELETE_REASON_LABEL[w.deleteReason] },
-    { key: 'category', header: '복구 후 카테고리', render: (w) => <TeamNames teams={w.restoreCategories} emptyText={COPY.deletedTeam} /> },
+    { key: 'category', header: '복구 후 팀', render: (w) => <TeamNames teams={w.restoreCategories} emptyText={COPY.deletedTeam} /> },
     {
       key: 'action',
       header: '처리',

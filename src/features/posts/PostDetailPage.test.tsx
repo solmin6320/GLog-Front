@@ -98,7 +98,9 @@ describe('BD-03 글 상세', () => {
     renderRouteB(postPath('graphqlN1'), { as: 'plain' });
     await title('GraphQL N+1을 @BatchMapping으로 해결하기');
     expect(screen.getByText('작성되지 않음')).toBeInTheDocument();
-    expect(screen.getByText('인증 미포함').closest('[title]')).toHaveAttribute('title', '필수 항목을 다 채우면 인증에 들어가요.');
+    // U7: 글 상세는 배지 뒤 보이는 설명 — 툴팁 · 숨은 글자 없이 한 번만 읽힌다
+    expect(screen.getByText('인증 미포함').closest('[title]')).toBeNull();
+    expect(screen.getAllByText('필수 항목이 비어 인증에 들어가지 않는 글이에요.')).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 2, name: '댓글 0' })).toBeInTheDocument();
     expect(screen.getByText('첫 댓글을 남겨보세요.')).toBeInTheDocument();
   });

@@ -5,7 +5,7 @@ const cases: [string, BadgeArgs, BadgeSpec | null][] = [
   ['PASS', { kind: 'judgment', status: 'PASS', context: 'member' }, { tone: 'ok', icon: 'check', label: '통과' }],
   ['FAIL member', { kind: 'judgment', status: 'FAIL', context: 'member' }, { tone: 'bad', icon: 'x', label: '미달' }],
   ['FAIL admin', { kind: 'judgment', status: 'FAIL', context: 'admin' }, { tone: 'bad', icon: 'x', label: '미달' }],
-  ['FAIL profile', { kind: 'judgment', status: 'FAIL', context: 'profile' }, { tone: 'bad', icon: 'x', label: '미달 (경고)' }],
+  ['FAIL profile', { kind: 'judgment', status: 'FAIL', context: 'profile' }, { tone: 'bad', icon: 'x', label: '미달' }], // QA 2026-12-08 C2
   ['EXEMPT', { kind: 'judgment', status: 'EXEMPT', context: 'member' }, { tone: 'info', icon: 'half', label: '면제' }],
   ['EXCLUDED FIRST_WEEK', { kind: 'judgment', status: 'EXCLUDED', skipReason: 'FIRST_WEEK', context: 'member' }, { tone: 'mute', icon: 'minus', label: '첫 참가' }],
   ['EXCLUDED NO_TEAM', { kind: 'judgment', status: 'EXCLUDED', skipReason: 'NO_TEAM', context: 'profile' }, { tone: 'mute', icon: 'minus', label: '팀 없음' }],

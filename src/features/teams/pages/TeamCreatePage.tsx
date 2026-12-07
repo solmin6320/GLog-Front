@@ -132,11 +132,11 @@ function CreatedView({ created }: { created: Created }) {
   return (
     <>
       <div ref={headRef} tabIndex={-1} className={s.focusTarget}>
-        <PageTitle title="팀을 만들었어요" sub={created.name} />
+        <PageTitle title="팀을 만들었어요." sub={created.name} />
       </div>
       <Card>
         <SectionHeader title="초대코드" />
-        <InviteCodeBox code={created.inviteCode} note="팀원 관리 화면에서 언제든 다시 볼 수 있어요." />
+        <InviteCodeBox code={created.inviteCode} note="팀 관리 화면에서 언제든 다시 볼 수 있어요." />
         <div className={s.formActions}>
           <LinkButton to={paths.team(created.teamId)}>팀 보러 가기</LinkButton>
         </div>

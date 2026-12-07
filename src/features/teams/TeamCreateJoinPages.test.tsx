@@ -60,10 +60,10 @@ describe('TM-02 팀 생성', () => {
     await user.click(screen.getByRole('radio', { name: '비공개' }));
     await user.click(screen.getByRole('button', { name: '팀 만들기' }));
 
-    expect(await screen.findByRole('heading', { name: '팀을 만들었어요' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '팀을 만들었어요.' })).toBeInTheDocument(); // C16 h1 마침표
     const code = screen.getByTestId('invite-code').textContent ?? '';
     expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-    expect(screen.getByText('팀원 관리 화면에서 언제든 다시 볼 수 있어요.')).toBeInTheDocument();
+    expect(screen.getByText('팀 관리 화면에서 언제든 다시 볼 수 있어요.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '초대코드 복사' }));
     expect(await screen.findByText('복사했어요.')).toBeInTheDocument();

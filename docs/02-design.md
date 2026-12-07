@@ -293,7 +293,7 @@ type Session = { status; viewer?: { id; nickname; githubLogin; profileImageUrl; 
 
 ```ts
 type BadgeSpec = { tone: PillTone; icon: IconName; label: string };
-toBadge('judgment', 'FAIL', 'profile')   // { tone:'bad', icon:'x', label:'미달 (경고)' }
+toBadge('judgment', 'FAIL', 'profile')   // { tone:'bad', icon:'x', label:'미달' } — 프로필도 '미달'(2026-12-08 사용자 결정, QA C2)
 toBadge('judgment', 'FAIL', 'activity')  // { tone:'bad', icon:'x', label:'미달' }
 toBadge('judgment', 'HOLD', 'member')    // { tone:'mute', icon:'clock', label:'확인 중' }   (M-05)
 toBadge('judgment', 'HOLD', 'admin')     // { tone:'warn', icon:'clock', label:'보류' }

@@ -35,7 +35,7 @@ function judgment(a: Extract<BadgeArgs, { kind: 'judgment' }>): BadgeSpec | null
     case 'PASS':
       return spec('ok', 'check', '통과');
     case 'FAIL':
-      return spec('bad', 'x', a.context === 'profile' ? '미달 (경고)' : '미달');
+      return spec('bad', 'x', '미달'); // 프로필도 '미달' (QA 2026-12-08 C2, design-b 5944f92)
     case 'EXEMPT':
       return spec('info', 'half', '면제');
     case 'EXCLUDED':

@@ -134,7 +134,7 @@ export type BadgeArgs =
   | { kind: 'notRecord' }                                        // '인증 미포함' (mute)
   | { kind: 'corrected' };                                       // '정정됨' (info)
 export function toBadge(a: BadgeArgs): BadgeSpec | null;   // 모르는 값 → null
-// judgment: PASS 통과(ok,check) · FAIL '미달'(bad,x) — context 'profile'이면 '미달 (경고)' · EXEMPT 면제(info,half)
+// judgment: PASS 통과(ok,check) · FAIL '미달'(bad,x) — 프로필도 '미달'(2026-12-08 사용자 결정, QA C2. 예전 '미달 (경고)' 지움) · EXEMPT 면제(info,half)
 //   EXCLUDED + FIRST_WEEK '첫 참가'(mute,minus) · EXCLUDED + NO_TEAM '팀 없음'(mute,minus) · EXCLUDED 기타 '제외'
 //   HOLD: admin '보류'(warn,clock) · member/profile '확인 중'(mute,clock) (M-05)
 ```
