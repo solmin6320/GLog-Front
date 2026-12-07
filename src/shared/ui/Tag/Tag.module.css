@@ -47,3 +47,26 @@ a.active:hover {
   background: var(--seg-bg);
   color: var(--ink);
 }
+
+/* 767 이하 누름 영역 (QA 3-4, design-a visual 5절 질문 4 → B)
+   - 모든 칩의 보이는 높이 26 → 32(링크가 아닌 칩도 같게, 동일성 ①)
+   - 링크 칩 · 지우기 버튼만 ::after로 누름 영역 44. 칩이 감기는 목록은 row-gap 12로 위아래 영역이 맞닿게 둔다 */
+@media (max-width: 767px) {
+  .tag {
+    height: 32px;
+  }
+  a.tag,
+  .remove {
+    position: relative;
+  }
+  a.tag::after,
+  .remove::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, var(--tap));
+    height: max(100%, var(--tap));
+    transform: translate(-50%, -50%);
+  }
+}

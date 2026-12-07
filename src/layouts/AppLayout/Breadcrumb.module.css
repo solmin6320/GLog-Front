@@ -60,6 +60,17 @@
   }
   /* 누름 영역 44 — 보이는 크기를 키운다(바 40 → 44) (QA 3-4, design-a visual 5절) */
   .link {
+    position: relative;
     min-height: var(--tap);
+  }
+  /* 폭이 44보다 좁은 링크('홈' · '팀')는 누름 영역만 44로 넓힌다. 이웃 링크와는 꺾쇠(14) + gap(4 × 2)만큼 떨어져 겹치지 않는다 */
+  .link::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: max(100%, var(--tap));
+    height: 100%;
+    transform: translateX(-50%);
   }
 }
