@@ -354,8 +354,10 @@ type GrassCalendar {
   status: GrassFetchStatus!
   "갱신 기준 시각. 화면에 '오늘 오전 6시 기준'으로 표기(5-2-6). 한 번도 성공 못 했으면 null"
   updatedAt: DateTime
-  "최근 12개월(53주 × 7일) (PR-01 ⑦)"
+  "최근 12개월(53주 × 7일) (PR-01 ⑦). from보다 앞 날짜는 들어 있지 않다 → 달력은 '잔디 못 불러옴' 칸"
   days: [GrassDay!]!
+  "받은 잔디가 덮는 첫 날(백엔드 ProfileGrass.from). 본인 화면 바로 채움 직후에는 지난 주 월요일이라 1년보다 짧다. 잔디가 없으면 null (QA 2026-12-05 1-4 '짧은 범위')"
+  from: Date
   "지난 1년 기여 수 합계 (GitHub 프로필의 contributions in the last year)"
   totalContributions: Int!
   "E-39 비공개 기여 꺼짐 추정: 총 기여 0인데 기록글만 있음 (추측 — 감지 기간 미정)"

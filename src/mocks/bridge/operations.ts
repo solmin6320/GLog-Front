@@ -599,7 +599,7 @@ type BackendProfile = {
   profileImageUrl: string | null;
   postCount: number;
   commentCount: number;
-  grass: { fetchedAt: string; days: { date: string; count: number }[] } | null;
+  grass: { from: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
   teams: { id: string; name: string }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
@@ -619,7 +619,7 @@ const profileQuery: Op = async ({ id }, auth) => {
     ask<{ profile: BackendProfile }>(
       `query($id: ID!) { profile(memberId: $id) {
         id nickname githubLogin profileImageUrl postCount commentCount
-        grass { fetchedAt days { date count } }
+        grass { from fetchedAt days { date count } }
         warning { onHold warningCount penaltyTarget }
         teams { id name }
         teamWarnings { onHold teams { name count } } } }`,
@@ -644,6 +644,7 @@ const profileQuery: Op = async ({ id }, auth) => {
         __typename: 'GrassCalendar',
         status: p.grass ? 'OK' : 'FAILED',
         updatedAt: p.grass?.fetchedAt ?? null,
+        from: p.grass?.from ?? null,
         // 배포 서버에는 총합 필드가 없어 날짜별 기여 수를 더한다
         totalContributions: (p.grass?.days ?? []).reduce((sum, g) => sum + g.count, 0),
         days: (p.grass?.days ?? []).map((g) => ({ __typename: 'GrassDay', date: g.date, count: g.count, level: relativeLevel(g.count, p.grass?.days ?? []) })),

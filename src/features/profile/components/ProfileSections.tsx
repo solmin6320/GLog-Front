@@ -4,7 +4,8 @@ import type { ProfileHistoryQueryQuery, ProfileQueryQuery } from '@/gql/graphql'
 import { GRASS_REFILL_LIVE, GRASS_RELOAD_DAILY, GRASS_RETRY_LATER } from '@/domain/banner';
 import { useClock, useSession } from '@/session';
 import type { PagedList } from '@/shared/api';
-import { asOfLabel, formatStamp, formatWeekRange } from '@/shared/lib/format';
+import { asOfLabel, formatMonthDay, formatStamp, formatWeekRange } from '@/shared/lib/format';
+import { kstDateOf } from '@/shared/lib/kst';
 import { paths } from '@/shared/lib/paths';
 import {
   Avatar,
@@ -185,7 +186,7 @@ export function GrassSection({
     body = (
       <Card padding={18}>
         <p className={s.total}>
-          지난 1년 동안 기여 <strong>{grass.totalContributions.toLocaleString('ko-KR')}</strong>회
+          {grassPeriodLabel(grass.from, kstDateOf(clock.now))} 기여 <strong>{grass.totalContributions.toLocaleString('ko-KR')}</strong>회
         </p>
         <GrassHeatmap days={grass.days} />
         {grass.updatedAt ? (
@@ -225,6 +226,15 @@ function labelText(label: TeamLabel): string {
   if (label.kind === 'PRIVATE') return PROFILE_COPY.privateTeam;
   if (label.kind === 'DELETED') return PROFILE_COPY.deletedTeam;
   return label.name ?? PROFILE_COPY.deletedTeam;
+}
+
+/**
+ * 총 기여 줄의 기간. 받은 잔디가 1년보다 짧으면(본인 바로 채움 직후 — 지난 주 월요일부터) '9월 21일부터'로
+ * 실제 기간을 쓴다. 합계가 짧은 기간의 합인데 '지난 1년 동안'이라고 쓰지 않기 위해서다 (QA 1-4 '짧은 범위', 동일성 ③)
+ */
+function grassPeriodLabel(from: string | null | undefined, today: string): string {
+  const oneYearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  return from && from > oneYearAgo ? `${formatMonthDay(from)}부터` : '지난 1년 동안';
 }
 
 /** ⑧ 경고 합계(사람 단위) + ⑨ 팀별 경고(중복 집계 + 안내문) */

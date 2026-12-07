@@ -3,7 +3,7 @@ import { beforeEach } from 'vitest';
 import { addDays } from '@/shared/lib/kst';
 import { backend } from '@/test/backend';
 import { installHome, myTeam } from '@/test/fixtures/home';
-import { installProfiles, profiles, profileWeek, type ProfileFx } from '@/test/fixtures/profile';
+import { grassShort, installProfiles, profiles, profileWeek, type ProfileFx } from '@/test/fixtures/profile';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
 
 // bridge + 가짜 백엔드 (profile · profile-history · profile-warning.graphqls)
@@ -26,6 +26,14 @@ function rowsOf(table: HTMLElement): string[] {
 }
 
 describe('PR-01 프로필', () => {
+  it('1-4 짧은 범위: 받은 잔디가 1년보다 짧으면 "9월 21일부터 기여 N회" — 1년이면 "지난 1년 동안"', async () => {
+    all['1']!.grass = grassShort();
+    renderRoute('/profile/me');
+    const grass = await screen.findByRole('region', { name: 'GitHub 잔디' });
+    expect(within(grass).getByText(/9월 21일부터 기여/)).toHaveTextContent('9월 21일부터 기여 11회');
+    expect(within(grass).queryByText(/지난 1년 동안/)).not.toBeInTheDocument();
+  });
+
   it('ACC-PR01-02: 본인 + 관리자 — [GitHub에서 바꾸기](새 탭) · [관리자 메뉴]→/admin · 활동 수 · 잔디 갱신 기준', async () => {
     renderRoute('/profile/me');
     expect(await screen.findByRole('heading', { level: 1, name: '한동관' })).toBeInTheDocument();

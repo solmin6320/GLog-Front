@@ -16,6 +16,7 @@ export const ProfileQuery = graphql(`
       grassCalendar {
         status
         updatedAt
+        from
         totalContributions
         days {
           date
