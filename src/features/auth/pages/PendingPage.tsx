@@ -55,7 +55,7 @@ export default function PendingPage() {
         <span className={`${s.illust} ${s.illustBad}`} aria-hidden="true">
           <Icon name="lock" size={30} />
         </span>
-        <h1 className={s.title}>이용이 정지된 계정이에요</h1>
+        <h1 className={s.title}>이용이 정지된 계정이에요.</h1>
         <p className={s.sub}>동아리 관리자에게 문의해 주세요.</p>
         {githubLogin ? <p className={s.account}>@{githubLogin}</p> : null}
         <div className={s.actions}>
@@ -73,7 +73,7 @@ export default function PendingPage() {
         <span className={`${s.illust} ${s.illustBad}`} aria-hidden="true">
           <Icon name="alert" size={30} />
         </span>
-        <h1 className={s.title}>가입이 승인되지 않았어요</h1>
+        <h1 className={s.title}>가입이 승인되지 않았어요.</h1>
         <p className={s.sub}>동아리 관리자에게 문의해 주세요.</p>
         {account}
         <div className={s.actions}>
@@ -90,8 +90,8 @@ export default function PendingPage() {
       <span className={s.illust} aria-hidden="true">
         <Icon name="clock" size={30} />
       </span>
-      <h1 className={s.title}>가입 승인을 기다리는 중이에요</h1>
-      <p className={s.sub}>관리자가 승인하면 바로 이용할 수 있어요</p>
+      <h1 className={s.title}>가입 승인을 기다리는 중이에요.</h1>
+      <p className={s.sub}>관리자가 승인하면 바로 이용할 수 있어요.</p>
       {account}
       <div className={s.stack}>
         <Button variant="primary" size="lg" fullWidth onClick={check} disabled={checking || leaving}>
