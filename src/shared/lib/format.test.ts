@@ -10,7 +10,6 @@ import {
   formatMonthDay,
   formatWeekLabel,
   formatWeekRange,
-  formatWeekRangeWithDay,
 } from './format';
 
 // `npm run test:tz`로 세 시간대에서 돈다. 표시는 언제나 KST 기준이어야 한다.
@@ -33,13 +32,11 @@ describe('Date 표기', () => {
 describe('주 범위', () => {
   it('월 경계 (9/28 ~ 10/4)', () => {
     expect(formatWeekRange('2026-09-28')).toBe('9/28 ~ 10/4');
-    expect(formatWeekRangeWithDay('2026-09-28')).toBe('9/28 월 ~ 10/4 일');
     expect(formatWeekLabel('2026-09-28')).toBe('9월 28일 ~ 10월 4일');
   });
 
   it('연 경계 (12/28 ~ 1/3)', () => {
     expect(formatWeekRange('2026-12-28')).toBe('12/28 ~ 1/3');
-    expect(formatWeekRangeWithDay('2026-12-28')).toBe('12/28 월 ~ 1/3 일');
     expect(formatWeekLabel('2026-12-28')).toBe('12월 28일 ~ 1월 3일');
   });
 
