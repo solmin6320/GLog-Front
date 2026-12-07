@@ -107,7 +107,7 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
             icon="calendar"
             title="이번 주 활동이 아직 없어요."
             action={
-              <LinkButton to={paths.postNew({ team: teamId })} icon="pencil">
+              <LinkButton to={paths.postNew({ team: teamId })} variant="outline" icon="pencil">
                 기록 쓰러 가기
               </LinkButton>
             }
@@ -227,7 +227,8 @@ export default function TeamBoardPage() {
         meta={<StatusBadge kind="visibility" isPublic={team.isPublic} />}
         actions={
           <div className={s.titleActions}>
-            <LinkButton to={paths.postNew({ team: team.id })} icon="pencil">
+            {/* 글쓰기 진입이지만 헤더 [글쓰기]와 한 화면에 있어 테두리 (design-a Q-1 · A) */}
+            <LinkButton to={paths.postNew({ team: team.id })} variant="outline" icon="pencil">
               이 팀으로 글쓰기
             </LinkButton>
             {isLeader ? <LeaderMenu teamId={team.id} /> : <LeaveButton teamId={team.id} />}
