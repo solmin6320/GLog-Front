@@ -12,6 +12,11 @@ export const WEEKLY_COPY = {
   future: '아직 오지 않은 날이에요',
   today: '오늘',
   noActivity: '활동 없음',
+  /** 잔디를 모르는 날(hasGrass null) — '기여 없음' · '활동 없음'으로 쓰지 않는다 (QA 1-5, flow-copy 0절) */
+  grassUnknown: '잔디 못 불러옴',
+  grassUnknownCell: '못 불러옴',
+  /** 잔디를 못 받은 지난 주(grassStatus FAILED · 판정 없음) ① 안내 */
+  grassUnknownWeek: '이 주의 잔디를 불러오지 못했어요. 기록글만 보여 드려요.',
   /** ④ (A2 2-4) */
   conditionMet: '이번 주는 통과 예정이에요.',
   confirmMonday: '월요일 오전 판정에서 확정돼요.',

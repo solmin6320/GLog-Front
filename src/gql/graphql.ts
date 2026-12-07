@@ -76,7 +76,7 @@ export type ExemptionPeriodInput = {
 
 /**
  * 잔디 조회 상태 (제안). 실패를 오류가 아니라 데이터로 내려 화면 일부만 대체한다.
- * FAILED = E-32 "잔디를 아직 못 불러왔어요" / IDENTITY_MISMATCH = E-08 "GitHub 아이디가 바뀌었어요"
+ * FAILED = E-32 "잔디를 불러오지 못했어요" / IDENTITY_MISMATCH = E-08 "GitHub 아이디가 바뀌었어요"
  */
 export type GrassFetchStatus =
   | 'FAILED'
@@ -245,7 +245,7 @@ export type WeeklyQueryQueryVariables = Exact<{
 }>;
 
 
-export type WeeklyQueryQuery = { myWeek: { weekStart: string, isCurrentWeek: boolean, verifiedDays: number | null, recordCount: number | null, grassStatus: GrassFetchStatus, grassUpdatedAt: string | null, privateContributionSuspected: boolean, days: Array<{ date: string, grassCount: number | null, grassLevel: number | null, hasGrass: boolean, recordCount: number | null, hasRecord: boolean, verified: boolean, isFuture: boolean, isToday: boolean }>, live: { status: LiveWeekStatus, skipReason: SkipReason | null, verifiedDaysNeeded: number, recordsNeeded: number } | null, judgment: { id: string, status: JudgmentStatus, skipReason: SkipReason | null } | null }, grassRuleNotice: { id: string } | null };
+export type WeeklyQueryQuery = { myWeek: { weekStart: string, isCurrentWeek: boolean, verifiedDays: number | null, recordCount: number | null, grassStatus: GrassFetchStatus, grassUpdatedAt: string | null, privateContributionSuspected: boolean, days: Array<{ date: string, grassCount: number | null, grassLevel: number | null, hasGrass: boolean | null, recordCount: number | null, hasRecord: boolean, verified: boolean | null, isFuture: boolean, isToday: boolean }>, live: { status: LiveWeekStatus, skipReason: SkipReason | null, verifiedDaysNeeded: number, recordsNeeded: number } | null, judgment: { id: string, status: JudgmentStatus, skipReason: SkipReason | null } | null }, grassRuleNotice: { id: string } | null };
 
 export type WeeklyHistoryQueryQueryVariables = Exact<{
   memberId: string | number;
@@ -540,7 +540,7 @@ export type AdminWarningsRestoreWarningMutation = { restoreWarning: { member: { 
 export type HomeQueryQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type HomeQueryQuery = { myWeek: { weekStart: string, verifiedDays: number | null, recordCount: number | null, grassStatus: GrassFetchStatus, grassUpdatedAt: string | null, privateContributionSuspected: boolean, days: Array<{ date: string, grassCount: number | null, grassLevel: number | null, hasGrass: boolean, recordCount: number | null, hasRecord: boolean, verified: boolean, isFuture: boolean, isToday: boolean }>, live: { status: LiveWeekStatus, skipReason: SkipReason | null, verifiedDaysNeeded: number, recordsNeeded: number } | null }, myWarnings: { state: { isOnHold: boolean, activeCount: number, isPenaltyTarget: boolean, weeksUntilDeduction: number | null } }, grassRuleNotice: { id: string } | null };
+export type HomeQueryQuery = { myWeek: { weekStart: string, verifiedDays: number | null, recordCount: number | null, grassStatus: GrassFetchStatus, grassUpdatedAt: string | null, privateContributionSuspected: boolean, days: Array<{ date: string, grassCount: number | null, grassLevel: number | null, hasGrass: boolean | null, recordCount: number | null, hasRecord: boolean, verified: boolean | null, isFuture: boolean, isToday: boolean }>, live: { status: LiveWeekStatus, skipReason: SkipReason | null, verifiedDaysNeeded: number, recordsNeeded: number } | null }, myWarnings: { state: { isOnHold: boolean, activeCount: number, isPenaltyTarget: boolean, weeksUntilDeduction: number | null } }, grassRuleNotice: { id: string } | null };
 
 export type HomeNoticesQueryQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -708,7 +708,7 @@ export type TeamBoardQueryQueryVariables = Exact<{
 }>;
 
 
-export type TeamBoardQueryQuery = { team: { id: string, currentWeekBoard: { weekStart: string, weekEnd: string, grassUpdatedAt: string | null, rows: Array<{ isViewer: boolean, verifiedDays: number | null, recordCount: number, teamWarningCount: number, status: LiveWeekStatus, grassStatus: GrassFetchStatus, member: { id: string, nickname: string, profileImageUrl: string | null }, days: Array<{ date: string, grassCount: number | null, grassLevel: number | null, hasGrass: boolean, recordCount: number | null, hasRecord: boolean, verified: boolean, isFuture: boolean, isToday: boolean }> }> }, recentPosts: Array<{ id: string, type: PostType, title: string, createdAt: string, author: { id: string, nickname: string } }> } | null };
+export type TeamBoardQueryQuery = { team: { id: string, currentWeekBoard: { weekStart: string, weekEnd: string, grassUpdatedAt: string | null, rows: Array<{ isViewer: boolean, verifiedDays: number | null, recordCount: number, teamWarningCount: number, status: LiveWeekStatus, grassStatus: GrassFetchStatus, member: { id: string, nickname: string, profileImageUrl: string | null }, days: Array<{ date: string, grassCount: number | null, grassLevel: number | null, hasGrass: boolean | null, recordCount: number | null, hasRecord: boolean, verified: boolean | null, isFuture: boolean, isToday: boolean }> }> }, recentPosts: Array<{ id: string, type: PostType, title: string, createdAt: string, author: { id: string, nickname: string } }> } | null };
 
 export type TeamLeaveMutationVariables = Exact<{
   teamId: string | number;

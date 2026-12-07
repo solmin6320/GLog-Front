@@ -30,6 +30,9 @@ type Day = Week['days'][number];
  */
 const PAST_GRASS_LEVEL = 3;
 
+/** 잔디를 모르는 지난 날(못 불러옴 · 캐시 범위 밖). 미래 날은 따로 그린다 */
+const grassUnknown = (d: Day) => d.hasGrass === null && !d.isFuture;
+
 function toStripDays(days: Day[]): StripDay[] {
   return days.map((d) => ({ ...d, grassLevel: d.grassLevel ?? (d.hasGrass ? PAST_GRASS_LEVEL : null) }));
 }
@@ -37,6 +40,7 @@ function toStripDays(days: Day[]): StripDay[] {
 /** 내역 칸 — 이번 주는 개수, 지난 주는 있음/없음만 */
 function dayDetail(d: Day): string {
   const parts: string[] = [];
+  if (grassUnknown(d) && !d.hasRecord) return d.isToday ? `${WEEKLY_COPY.today} · ${WEEKLY_COPY.grassUnknown}` : WEEKLY_COPY.grassUnknown;
   if (d.grassCount != null) {
     if (d.grassCount > 0) parts.push(`기여 ${d.grassCount}회`);
   } else if (d.hasGrass) parts.push('잔디');
@@ -49,6 +53,7 @@ function dayDetail(d: Day): string {
 }
 
 function GrassCell({ d }: { d: Day }) {
+  if (grassUnknown(d)) return <span className={s.unknown}>{WEEKLY_COPY.grassUnknownCell}</span>;
   if (d.grassCount != null && d.grassCount > 0) {
     const level = Math.max(1, Math.min(4, d.grassLevel ?? PAST_GRASS_LEVEL));
     return (
@@ -99,7 +104,8 @@ const DAY_COLUMNS: Column<Day>[] = [
     header: '인증일',
     render: (d) => {
       if (d.isFuture) return null;
-      // 잔디와 기록글이 둘 다 있어도 1일 (서버 verified)
+      // 잔디와 기록글이 둘 다 있어도 1일 (서버 verified). 기록글이 없고 잔디를 모르면 null → '—' (QA 1-5)
+      if (d.verified == null) return <span className={s.dash}>—</span>;
       return d.verified ? (
         <Pill tone="ok" icon="check">
           1일
@@ -223,6 +229,13 @@ export function WeekDetail({ week, ruleNoticeId }: { week: Week; ruleNoticeId: s
               ) : undefined
             }
           />
+          {!current && !week.judgment && week.grassStatus !== 'OK' ? (
+            <div className={s.banner}>
+              <InfoBox tone="mute" icon="info" role="status">
+                {WEEKLY_COPY.grassUnknownWeek}
+              </InfoBox>
+            </div>
+          ) : null}
           <div className={s.strip}>
             <WeekStrip days={toStripDays(week.days)} size={54} fallbackLevel={PAST_GRASS_LEVEL} />
           </div>

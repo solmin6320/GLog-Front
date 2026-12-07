@@ -56,6 +56,12 @@
 .dash {
   color: var(--ink-3);
 }
+/* 잔디 못 불러옴 — 흐린 글자 (QA 1-5, flow-copy 1-5 ④) */
+.unknown {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
 .zero {
   font-size: var(--fs-sm);
   color: var(--ink-3);

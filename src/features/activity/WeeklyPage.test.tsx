@@ -58,6 +58,29 @@ describe('AC-01 주간 활동', () => {
     expect(within(card).getByText('월요일 오전 판정에서 확정돼요.')).toBeInTheDocument();
   });
 
+  it('1-5: 잔디를 못 받은 지난 주 — 주 안내 · "못 불러옴" · 기록글 없는 날 인증일 "—" · "활동 없음"을 쓰지 않는다', async () => {
+    renderRoute('/weekly?week=2026-09-07');
+    const table = await screen.findByRole('table', { name: '날짜별 인증' });
+    const days = screen.getByRole('region', { name: '날짜별 인증' });
+    expect(within(days).getByText('이 주의 잔디를 불러오지 못했어요. 기록글만 보여 드려요.')).toBeInTheDocument();
+
+    const mon = rowOf(table, '9/7 월');
+    expect(mon).toHaveTextContent('못 불러옴');
+    expect(mon).toHaveTextContent('잔디 못 불러옴');
+    expect(mon).not.toHaveTextContent('0일');
+    const tue = rowOf(table, '9/8 화');
+    expect(tue).toHaveTextContent('1일');
+    expect(tue).toHaveTextContent('기록글 1개');
+    expect(table).not.toHaveTextContent('활동 없음');
+    expect(table).not.toHaveTextContent('기여 없음');
+  });
+
+  it('1-5: 잔디를 받은 주에는 주 안내가 없다', async () => {
+    renderRoute('/weekly?week=2026-09-21');
+    await screen.findByRole('table', { name: '날짜별 인증' });
+    expect(screen.queryByText('이 주의 잔디를 불러오지 못했어요. 기록글만 보여 드려요.')).not.toBeInTheDocument();
+  });
+
   it('ACC-AC01-02: ‹ 로 9/21 주 — ④ 없음 · 판정 때 저장한 값(단계 없음) · › 로 돌아오면 › 비활성', async () => {
     const { user, router } = renderRoute('/weekly');
     await screen.findByRole('table', { name: '날짜별 인증' });

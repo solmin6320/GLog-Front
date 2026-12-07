@@ -118,6 +118,12 @@ function levelOf(count: number | null): number | null {
   return 4;
 }
 
+/** 인증일인가. 기록글이 있으면 잔디와 상관없이 인증, 없는데 잔디를 모르면 null(알 수 없음) */
+function verifiedOf(hasGrass: boolean | null, hasRecord: boolean): boolean | null {
+  if (hasRecord || hasGrass === true) return true;
+  return hasGrass === null ? null : false;
+}
+
 function toWeek(w: BackendWeek) {
   const today = todayKst();
   const needDays = Math.max(0, w.requiredVerifiedDays - (w.verifiedDays ?? 0));
@@ -140,18 +146,17 @@ function toWeek(w: BackendWeek) {
       date: d.date,
       grassCount: d.grassCount,
       grassLevel: levelOf(d.grassCount),
-      hasGrass: d.hasGrass ?? false,
+      // null(잔디 모름)은 null로 넘긴다 — false로 바꾸면 '기여 없음'처럼 보인다 (QA 2026-12-05 1-5)
+      hasGrass: d.hasGrass,
       recordCount: d.recordCount,
       hasRecord: d.hasRecord,
-      verified: (d.hasGrass ?? false) || d.hasRecord,
+      verified: verifiedOf(d.hasGrass, d.hasRecord),
       isFuture: d.date > today,
       isToday: d.date === today,
     })),
-    // 판정 없는 지난 주는 서버가 인증일을 0으로 줄 때가 있어(B3) 날짜별 값으로 다시 센다
-    verifiedDays:
-      !w.currentWeek && !w.judgment
-        ? w.days.filter((d) => d.hasGrass === true || d.hasRecord).length
-        : w.verifiedDays,
+    // 서버 값 그대로. 잔디를 모르는 주는 null('—'). B3 우회(날짜별로 다시 세기)는 지웠다 — 백엔드 회귀 테스트로
+    // 서버 값이 (hasGrass || hasRecord)인 날 수와 같음을 확인했고, 다시 세면 null(모름)이 기록글 수로 바뀐다 (QA 1-5, B3)
+    verifiedDays: w.verifiedDays,
     recordCount: w.recordCount,
     live,
     judgment: w.judgment
@@ -878,10 +883,11 @@ const teamBoardQuery: Op = async ({ id }, auth) => {
             date: d.date,
             grassCount: null,
             grassLevel: d.hasGrass ? 3 : d.hasGrass === false ? 0 : null,
-            hasGrass: d.hasGrass ?? false,
+            hasGrass: d.hasGrass,
             recordCount: null,
             hasRecord: d.hasRecord,
-            verified: d.verified ?? false,
+            // 서버도 '둘 다 없는데 잔디를 모르면 null'이다 — 모름을 '인증 안 됨'으로 바꾸지 않는다 (QA 1-5)
+            verified: d.verified,
             isFuture: d.date > today,
             isToday: d.date === today,
           })),
