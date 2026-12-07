@@ -16,7 +16,7 @@ describe('정지된 계정', () => {
 
     expect(await screen.findByRole('heading', { name: '이용이 정지된 계정이에요' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/pending');
-    expect(screen.getByText('동아리 운영진에게 문의해 주세요.')).toBeInTheDocument();
+    expect(screen.getByText('동아리 관리자에게 문의해 주세요.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '로그아웃' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '승인됐는지 확인' })).not.toBeInTheDocument();
   });

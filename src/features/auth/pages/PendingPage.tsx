@@ -56,7 +56,7 @@ export default function PendingPage() {
           <Icon name="lock" size={30} />
         </span>
         <h1 className={s.title}>이용이 정지된 계정이에요</h1>
-        <p className={s.sub}>동아리 운영진에게 문의해 주세요.</p>
+        <p className={s.sub}>동아리 관리자에게 문의해 주세요.</p>
         {githubLogin ? <p className={s.account}>@{githubLogin}</p> : null}
         <div className={s.actions}>
           <Button variant="outline" size="lg" onClick={signOut} disabled={leaving}>
@@ -74,7 +74,7 @@ export default function PendingPage() {
           <Icon name="alert" size={30} />
         </span>
         <h1 className={s.title}>가입이 승인되지 않았어요</h1>
-        <p className={s.sub}>동아리 운영진에게 문의해 주세요.</p>
+        <p className={s.sub}>동아리 관리자에게 문의해 주세요.</p>
         {account}
         <div className={s.actions}>
           <Button variant="outline" size="lg" onClick={signOut} disabled={leaving}>
@@ -91,7 +91,7 @@ export default function PendingPage() {
         <Icon name="clock" size={30} />
       </span>
       <h1 className={s.title}>가입 승인을 기다리는 중이에요</h1>
-      <p className={s.sub}>운영진이 승인하면 바로 이용할 수 있어요</p>
+      <p className={s.sub}>관리자가 승인하면 바로 이용할 수 있어요</p>
       {account}
       <div className={s.stack}>
         <Button variant="primary" size="lg" fullWidth onClick={check} disabled={checking || leaving}>
