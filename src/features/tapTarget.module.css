@@ -1,0 +1,19 @@
+/*
+ * 3-4 누름 영역 (767 이하): 혼자 선 글자 링크는 보이는 모양은 두고 누름 영역만 44 × 44로 늘린다.
+ * design-a visual.md 5절 '혼자 선 글자 링크'(공용 TextLink와 같은 규칙). 문장 안 링크에는 쓰지 않는다(WCAG 2.5.8 inline 예외).
+ * 쓰는 쪽: `.author { composes: tap from '<상대 경로>/tapTarget.module.css'; }`
+ */
+@media (max-width: 767px) {
+  .tap {
+    position: relative;
+  }
+  .tap::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, var(--tap));
+    height: max(100%, var(--tap));
+    transform: translate(-50%, -50%);
+  }
+}

@@ -180,6 +180,7 @@
 }
 
 .member {
+  composes: tap from '../../tapTarget.module.css';
   display: inline-flex;
   align-items: center;
   gap: 9px;

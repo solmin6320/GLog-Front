@@ -30,6 +30,7 @@
   flex-wrap: wrap;
 }
 .author {
+  composes: tap from '../../tapTarget.module.css';
   font-weight: 700;
   color: var(--ink);
 }

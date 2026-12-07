@@ -41,6 +41,7 @@
 
 /* ④ 팀원 */
 .memberName {
+  composes: tap from '../../tapTarget.module.css';
   font-weight: 700;
   color: var(--ink);
   text-decoration: none;
