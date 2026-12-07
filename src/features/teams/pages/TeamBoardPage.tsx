@@ -5,7 +5,7 @@ import { useTeamScope } from '@/guards';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock } from '@/session';
 import { useAction } from '@/shared/api';
-import { asOfLabel, formatDateTimeMD, formatWeekRangeWithDay } from '@/shared/lib/format';
+import { asOfLabel, formatDateTimeMD, formatWeekRange } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
 import {
   Avatar,
@@ -88,7 +88,7 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
         id="team-week-heading"
         title={
           <>
-            이번 주 <span className={s.weekRange}>({formatWeekRangeWithDay(board.weekStart)})</span>
+            이번 주 <span className={s.weekRange}>({formatWeekRange(board.weekStart)})</span>
           </>
         }
         right={asOf ? `인증일은 ${asOf}이에요` : undefined}

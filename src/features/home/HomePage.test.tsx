@@ -19,7 +19,7 @@ describe('CM-01 홈', () => {
     renderRoute('/', { bridge: true });
     const progress = await progressRegion();
     expect(screen.getByRole('heading', { level: 1, name: '한동관님, 이번 주도 잔디 심어볼까요' })).toBeInTheDocument();
-    expect(within(progress).getByText('9/28 월 ~ 10/4 일')).toBeInTheDocument();
+    expect(within(progress).getByText('9/28 ~ 10/4')).toBeInTheDocument();
     expect(progress).toHaveTextContent(/인증일\s*2\s*\/\s*3일/);
     expect(within(progress).getByText('오늘 오전 6시 기준')).toBeInTheDocument();
     expect(progress).toHaveTextContent(/기록글\s*채웠어요\s*1\s*\/\s*1개/);

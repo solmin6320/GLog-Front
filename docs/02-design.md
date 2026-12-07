@@ -240,6 +240,7 @@ type Session = { status; viewer?: { id; nickname; githubLogin; profileImageUrl; 
 
 - 기준 시각은 서버 `clock { now, currentWeekStart, currentWeekEnd }`. 앱 시작 때 한 번 받고 `useClock()`으로 읽는다. 브라우저 시계와의 차이(offset)를 저장해 E-27 배너 시각 계산에만 쓴다.
 - `Date` 스칼라는 문자열 그대로 다룬다. `kst.ts`: `addDays(d, n)` · `weekdayOf(d)`(월=0) · `mondayOf(d)` · `isSameDate` · `formatMD(d)` → `9/28` · `formatWeekRange(start)` → `9/28 ~ 10/4` · `formatWeekLabel(start)` → `9월 28일 ~ 10월 4일` · `formatDateTime(iso)` → `9/29 14:20`.
+- 주간 표기는 두 가지만 쓴다(QA 2026-12-05 Q-2 · B). 주 이동이 있는 화면 제목은 제목형 `formatWeekLabel`, 표 · 목록 · 섹션 머리(홈 ② '이번 주 진행', 팀 현황판 '이번 주 (…)')는 표형 `formatWeekRange`. 요일형 `9/28 월 ~ 10/4 일`은 쓰지 않는다.
 - `DateTime`을 표시할 때만 `Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', ... })`.
 - 갱신 기준 문구 `asOfLabel(updatedAt, now)` → "오늘 오전 6시 기준" / "어제 오전 6시 기준" / "9/29 오전 6시 기준". `updatedAt`이 null이면 문구 생략.
 - 테스트는 `TZ=UTC`, `Asia/Seoul`, `America/Los_Angeles` 세 번 돈다(`npm run test:tz`).

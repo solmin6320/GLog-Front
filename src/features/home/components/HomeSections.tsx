@@ -4,7 +4,7 @@ import type { HomeBanner } from '@/domain/banner';
 import { deductionText, liveProgressText } from '@/domain/weekly';
 import type { HomeNoticesQueryQuery, HomeQueryQuery } from '@/gql/graphql';
 import { useClock } from '@/session';
-import { asOfLabel, formatDotDate, formatWeekRangeWithDay } from '@/shared/lib/format';
+import { asOfLabel, formatDotDate, formatWeekRange } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
 import {
   BigStat,
@@ -40,7 +40,7 @@ export function WeekProgress({ week, weeksUntilDeduction }: { week: Week; weeksU
   const deduction = deductionText(weeksUntilDeduction);
   return (
     <section className={s.progress} aria-labelledby="home-progress-title">
-      <SectionHeader id="home-progress-title" title="이번 주 진행" right={formatWeekRangeWithDay(week.weekStart)} />
+      <SectionHeader id="home-progress-title" title="이번 주 진행" right={formatWeekRange(week.weekStart)} />
       <div className={s.progressBody}>
         <div className={s.strip}>
           <WeekStrip days={week.days} size={46} legend />

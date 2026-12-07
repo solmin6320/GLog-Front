@@ -29,7 +29,7 @@ describe('TM-05 팀 현황판', () => {
   it('ACC-TM05-03 · 04 · 06 W-09 A팀: 머리 · 갱신 기준 · 5개 칸 · 본인 행 강조 · 이 팀 경고만 · 미달 없음', async () => {
     renderRoute('/teams/1', { bridge: true });
     expect(await screen.findByRole('heading', { level: 1, name: '사이드 프로젝트 A팀' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: '이번 주 (9/28 월 ~ 10/4 일)' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '이번 주 (9/28 ~ 10/4)' })).toBeInTheDocument();
     expect(screen.getByText('인증일은 오늘 오전 6시 기준이에요')).toBeInTheDocument();
 
     const table = screen.getByRole('table', { name: '이번 주 팀원 현황' });
