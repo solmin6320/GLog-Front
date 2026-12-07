@@ -7,7 +7,7 @@
 공통 규칙
 
 - 경로 별칭 `@/` = `src/`. 스타일은 CSS Modules(`X.module.css`) + `src/shared/styles/tokens.css` 변수. 색 하드코딩 금지(토큰에 없으면 tokens.css에 추가를 보고).
-- 문구는 해요체 · 기술 용어 금지(요구사항 5-4). 오류 문구는 `@/domain/messages`에서.
+- 문구는 해요체 · 기술 용어 금지(화면설계서 5-2-8 문구 작성 규칙). 오류 문구는 `@/domain/messages`에서.
 - 날짜는 `@/shared/lib/kst` · `@/shared/lib/format`만. 화면에서 `new Date()`로 오늘을 정하지 않는다(`useClock()`).
 - 경로는 `@/shared/lib/paths`의 `paths.*`로만 만든다.
 - GraphQL 문서는 `import { graphql } from '@/gql'`로 쓰고 `npm run codegen`으로 타입을 만든다. 연산 이름은 전역 유일(`<영역><이름>` 예: `TeamBoardQuery`).
@@ -242,7 +242,7 @@ mutation SessionLogout { logout }
 
 ```ts
 // app/router.tsx
-export const routes: RouteObject[];           // 요구사항 3-2 트리 전체. 화면은 `lazy: () => import(...)` (Component 기본 export)
+export const routes: RouteObject[];           // 화면정의서 1 · 2절의 라우트 트리 전체. 화면은 `lazy: () => import(...)` (Component 기본 export)
 export function createAppRouter(): Router;    // createBrowserRouter(routes)
 // app/AppProviders.tsx
 export function AppProviders(p: { client: ApolloClient; children: ReactNode }): JSX.Element;

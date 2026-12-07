@@ -3,10 +3,10 @@
 # ---------------------------------------------------------------------
 # 상태     : 팀 확정 초안 (2026-10-02). 백엔드 리뷰 전. 3주차 말 스키마 동결 전에 백엔드와 합의한다.
 # 기준 문서: 기능명세서 v1.9 · 화면설계서 v0.7 · DB명세서 v0.4 · 목업 v2
-# 출발점   : docs/analysis/A3-schema.draft.graphql (A3 API 계약 분석가 초안)
-# 설명 문서: docs/01-requirements.md 6장 · docs/analysis/A3-api-contract.md
+# 출발점   : A3 API 계약 분석가 초안(docs/analysis, 2026-12-08에 지움. git 이력에 있음)
+# 명세 기준: 공용 명세 docs/명세서/ (기능명세서 · DB명세서 · 화면정의서). 이 파일은 화면 계약이다.
 #
-# v0.1에서 초안에 반영한 회의 결과 (docs/01-requirements.md 11장)
+# v0.1에서 초안에 반영한 회의 결과 (옛 요구사항 정의서 11장, git 이력)
 #   - M-03  Post.inFinalizedWeek 추가 — E-28 "끝난 주의 글 삭제" 안내를 서버 플래그로 판단한다.
 #           클라이언트가 writtenDate < currentWeekStart 로 계산하면 월요일 00:00~판정 실행 사이와
 #           보류(HOLD) 주에 틀린 안내가 나간다.
@@ -22,7 +22,7 @@
 #   - 엔드포인트: POST /graphql 하나. 예외는 프로필 이미지 업로드 REST 1개(기능명세서 8장).
 #   - 인증: Authorization: Bearer <JWT>. 비로그인 허용 필드는 clock, me, exchangeLoginCode 뿐 (제안)
 #   - 권한: 서버 메서드 단위 @PreAuthorize (기능명세서 10장). 화면 가드는 1차 방어일 뿐.
-#   - 오류: errors[].extensions.code 에 도메인 코드 (제안). 코드표는 docs/01-requirements.md 6-4.
+#   - 오류: errors[].extensions.code 에 도메인 코드 (제안). 화면 처리는 src/shared/api/errors.ts.
 #   - 예상 가능한 상태(잔디 조회 실패, 삭제된 글, 거절 계정 등)는 오류가 아니라 데이터로 내려준다.
 #   - 비공개 팀 이름 마스킹은 서버가 한다. 마스킹된 표기는 id 없는 값 객체(TeamLabel)로만 내려
 #     Apollo 정규화 캐시에서 실명 Team 객체와 섞이지 않게 한다.
