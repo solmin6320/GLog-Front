@@ -231,7 +231,7 @@ type Session = { status; viewer?: { id; nickname; githubLogin; profileImageUrl; 
 - `completeLogin(code)`: `exchangeLoginCode` → 토큰 저장 → 캐시 초기화 → `me` 재조회. **같은 code에 대한 Promise를 모듈 Map에 보관**(StrictMode 이중 실행 대비).
 - `signOut()`: `logout` 뮤테이션(실패해도 진행) → 토큰 삭제 → `client.clearStore()` → `/login`.
 - 만료(`expired` 이벤트): 토큰 삭제 → `clearStore` → `/login` + 토스트 "로그인이 만료됐어요. 다시 로그인해 주세요."
-- 로딩 중(`LOADING`)에는 가드가 아무것도 그리지 않는다(빈 캔버스, 300ms 넘으면 로고 바만).
+- 로딩 중(`LOADING`)에는 index.html 정적 로고 바와 같은 바를 바로 그린다(지연 없음). 가드 LOADING · 라우터 `HydrateFallback` · `UnknownRouteLayout`이 같은 `BootShell`을 쓴다(front-a 97a39a6, design-a visual 4-3절, 동일성 ④).
 - 로그인 시작 URL: bridge = `${VITE_BRIDGE_ORIGIN}/oauth2/authorization/github`(로컬 개발에서 `VITE_DEV_LOGIN=1`이면 `/__dev-login`), real = `${API_ORIGIN}/oauth2/authorization/github`. (지움) ~~mock = `/auth/callback?code=mock-<persona>`~~
 
 ---
