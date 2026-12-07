@@ -63,6 +63,7 @@
   gap: 2px;
 }
 .contentTitle {
+  composes: tap from '../../tapTarget.module.css'; /* U3 */
   font-weight: 600;
   color: var(--ink);
   text-decoration: none;

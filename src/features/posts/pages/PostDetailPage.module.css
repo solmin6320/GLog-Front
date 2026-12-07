@@ -3,6 +3,7 @@
   min-width: 0;
 }
 .typeLink {
+  composes: tap from '../../tapTarget.module.css'; /* U3 */
   display: inline-flex;
 }
 .typeLink:hover span {
