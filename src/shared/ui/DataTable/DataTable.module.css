@@ -91,6 +91,10 @@
     /* 값 칸의 배지 · 칩이 줄 끝까지 늘어나지 않게 */
     justify-items: start;
   }
+  /* 버튼이 든 값 행은 44 — 위아래 행 버튼의 누름 영역(::after 44)이 겹치지 않고 맞닿는다 (QA 2026-12-08 U3) */
+  .table td[data-label]:not(:first-child):has(button) {
+    min-height: var(--tap);
+  }
   .table td[data-label]:not(:first-child)::before {
     content: attr(data-label);
     font-size: var(--fs-xs);
