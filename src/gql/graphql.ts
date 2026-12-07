@@ -275,7 +275,7 @@ export type AdminDashboardWeekQueryQueryVariables = Exact<{
 }>;
 
 
-export type AdminDashboardWeekQueryQuery = { adminJudgmentWeek: { weekStart: string, weekEnd: string, executedAt: string | null, counts: { pass: number, fail: number, exempt: number, firstWeek: number, hold: number }, rows: { totalCount: number, nodes: Array<{ activeWarningCount: number, isPenaltyTarget: boolean, canRetry: boolean, canCorrect: boolean, judgment: { id: string, weekStart: string, weekEnd: string, status: JudgmentStatus, skipReason: SkipReason | null, holdReason: HoldReason | null, verifiedDays: number | null, recordCount: number | null, corrected: boolean }, member: { id: string, nickname: string, githubLogin: string, profileImageUrl: string | null } }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } } };
+export type AdminDashboardWeekQueryQuery = { adminJudgmentWeek: { weekStart: string, weekEnd: string, executedAt: string | null, counts: { pass: number, fail: number, exempt: number, firstWeek: number, hold: number }, rows: { totalCount: number | null, nodes: Array<{ activeWarningCount: number, isPenaltyTarget: boolean, canRetry: boolean, canCorrect: boolean, judgment: { id: string, weekStart: string, weekEnd: string, status: JudgmentStatus, skipReason: SkipReason | null, holdReason: HoldReason | null, verifiedDays: number | null, recordCount: number | null, corrected: boolean }, member: { id: string, nickname: string, githubLogin: string, profileImageUrl: string | null } }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } } };
 
 export type AdminDashboardCorrectionPreviewQueryQueryVariables = Exact<{
   judgmentId: string | number;
@@ -346,7 +346,7 @@ export type AdminExemptionsRequestsQueryQueryVariables = Exact<{
 }>;
 
 
-export type AdminExemptionsRequestsQueryQuery = { personalExemptionRequests: { totalCount: number, nodes: Array<{ id: string, weekStart: string, weekEnd: string, reason: string, status: PersonalExemptionStatus, rejectReason: string | null, createdAt: string, respondedAt: string | null, overlapsExemptionPeriod: boolean, isRetroactive: boolean, member: { id: string, nickname: string, profileImageUrl: string | null }, requestedBy: { id: string, nickname: string } }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } };
+export type AdminExemptionsRequestsQueryQuery = { personalExemptionRequests: { totalCount: number | null, nodes: Array<{ id: string, weekStart: string, weekEnd: string, reason: string, status: PersonalExemptionStatus, rejectReason: string | null, createdAt: string, respondedAt: string | null, overlapsExemptionPeriod: boolean, isRetroactive: boolean, member: { id: string, nickname: string, profileImageUrl: string | null }, requestedBy: { id: string, nickname: string } }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } };
 
 export type AdminExemptionsApprovalPreviewQueryQueryVariables = Exact<{
   requestId: string | number;
@@ -486,7 +486,7 @@ export type AdminPostsQueryQueryVariables = Exact<{
 }>;
 
 
-export type AdminPostsQueryQuery = { adminContents: { totalCount: number, nodes: Array<{ kind: ContentKind, targetId: string, postId: string, postType: PostType, title: string, createdAt: string, author: { id: string, nickname: string } }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } };
+export type AdminPostsQueryQuery = { adminContents: { totalCount: number | null, nodes: Array<{ kind: ContentKind, targetId: string, postId: string, postType: PostType, title: string, createdAt: string, author: { id: string, nickname: string } }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } };
 
 export type AdminPostsDeletePostMutationVariables = Exact<{
   id: string | number;
@@ -513,7 +513,7 @@ export type AdminWarningsDeletedQueryQueryVariables = Exact<{
 }>;
 
 
-export type AdminWarningsDeletedQueryQuery = { deletedWarnings: { totalCount: number, nodes: Array<{ id: string, weekStart: string, weekEnd: string, deleteReason: WarningDeleteReason, deletedAt: string, member: { id: string, nickname: string, profileImageUrl: string | null }, restoreCategories: Array<{ teamId: string, name: string, isPublic: boolean, isDeleted: boolean }> }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } };
+export type AdminWarningsDeletedQueryQuery = { deletedWarnings: { totalCount: number | null, nodes: Array<{ id: string, weekStart: string, weekEnd: string, deleteReason: WarningDeleteReason, deletedAt: string, member: { id: string, nickname: string, profileImageUrl: string | null }, restoreCategories: Array<{ teamId: string, name: string, isPublic: boolean, isDeleted: boolean }> }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } };
 
 export type AdminWarningsRestorePreviewQueryQueryVariables = Exact<{
   warningId: string | number;
@@ -731,7 +731,7 @@ export type TeamManagedContentsQueryQueryVariables = Exact<{
 }>;
 
 
-export type TeamManagedContentsQueryQuery = { team: { id: string, managedContents: { totalCount: number, nodes: Array<{ kind: ContentKind, targetId: string, postId: string, postType: PostType, title: string, createdAt: string, author: { id: string, nickname: string } }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } } | null };
+export type TeamManagedContentsQueryQuery = { team: { id: string, managedContents: { totalCount: number | null, nodes: Array<{ kind: ContentKind, targetId: string, postId: string, postType: PostType, title: string, createdAt: string, author: { id: string, nickname: string } }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } } | null };
 
 export type TeamInviteMemberMutationVariables = Exact<{
   teamId: string | number;

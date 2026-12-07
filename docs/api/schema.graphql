@@ -707,7 +707,8 @@ type ContentRow {
 type ContentRowConnection {
   nodes: [ContentRow!]!
   pageInfo: PageInfo!
-  totalCount: Int!
+  "서버가 총건수를 주지 않는다. 다음 쪽이 없으면 받은 건수, 있으면 null(모름) — 첫 페이지 건수를 총건수처럼 보이지 않게 (QA 2026-12-05 1-8)"
+  totalCount: Int
 }
 
 
@@ -778,7 +779,8 @@ type PersonalExemptionRequest {
 type PersonalExemptionRequestConnection {
   nodes: [PersonalExemptionRequest!]!
   pageInfo: PageInfo!
-  totalCount: Int!
+  "서버가 총건수를 주지 않는다. 다음 쪽이 없으면 받은 건수, 있으면 null(모름) — 첫 페이지 건수를 총건수처럼 보이지 않게 (QA 2026-12-05 1-8)"
+  totalCount: Int
 }
 
 
@@ -831,7 +833,8 @@ type AdminJudgmentRow {
 type AdminJudgmentConnection {
   nodes: [AdminJudgmentRow!]!
   pageInfo: PageInfo!
-  totalCount: Int!
+  "서버가 총건수를 주지 않는다. 다음 쪽이 없으면 받은 건수, 있으면 null(모름) — 첫 페이지 건수를 총건수처럼 보이지 않게 (QA 2026-12-05 1-8)"
+  totalCount: Int
 }
 
 "AD-01 ⑥⑦ 한 주차의 판정 결과"
@@ -907,7 +910,8 @@ type DeletedWarning {
 type DeletedWarningConnection {
   nodes: [DeletedWarning!]!
   pageInfo: PageInfo!
-  totalCount: Int!
+  "서버가 총건수를 주지 않는다. 다음 쪽이 없으면 받은 건수, 있으면 null(모름) — 첫 페이지 건수를 총건수처럼 보이지 않게 (QA 2026-12-05 1-8)"
+  totalCount: Int
 }
 
 "AD-01 ②-2 가입 승인 행. status는 이 타입에서만 노출"

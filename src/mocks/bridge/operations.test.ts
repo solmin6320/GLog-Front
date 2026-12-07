@@ -811,3 +811,35 @@ describe('프로필 (ProfileQuery)', () => {
     expect((r.data as { grassRuleNotice: unknown }).grassRuleNotice).toBeNull();
   });
 });
+
+describe('관리자 건수 (QA 2026-12-05 1-8)', () => {
+  const summary = { judgedWeekStart: '2026-09-21', pendingMembers: 1, failedMembers: 2, penaltyTargets: 3, pendingExemptions: 25 };
+
+  it('레이아웃 배지 · 회원 탭 요약 · 대시보드가 같은 서버 adminDashboardSummary에서 온다 — 목록 건수 · 고정 0을 쓰지 않는다', async () => {
+    expect(BRIDGED.AdminLayoutCountsQuery).toBe(BRIDGED.AdminDashboardSummaryQuery);
+    expect(BRIDGED.AdminMembersSummaryQuery).toBe(BRIDGED.AdminDashboardSummaryQuery);
+    on('adminDashboardSummary', ok({ adminDashboardSummary: summary, adminJudgmentHolds: { items: [], totalCount: 4 } }));
+    const r = await runBridged('AdminLayoutCountsQuery', {}, AUTH);
+    expect((r.data as { adminDashboardSummary: unknown }).adminDashboardSummary).toEqual({
+      __typename: 'AdminDashboardSummary',
+      pendingMemberCount: 1,
+      latestWeekFailCount: 2,
+      latestJudgedWeekStart: '2026-09-21',
+      penaltyTargetCount: 3,
+      pendingExemptionRequestCount: 25,
+      heldJudgmentCount: 4,
+    });
+    expect(callsOf('personalExemptionRequests')).toHaveLength(0);
+  });
+
+  it('총건수를 주지 않는 목록: 첫 쪽이고 다음 쪽이 없을 때만 건수, 그 밖에는 null(모름)', async () => {
+    const reply = (nextCursor: string | null) => ok({ adminPosts: { items: [], nextCursor } });
+    on('adminPosts', reply('c2'));
+    const first = await runBridged('AdminPostsQuery', {}, AUTH);
+    const total = (d: unknown) => Object.values(d as Record<string, { totalCount: unknown }>)[0]!.totalCount;
+    expect(total(first.data)).toBeNull();
+    on('adminPosts', reply(null));
+    expect(total((await runBridged('AdminPostsQuery', {}, AUTH)).data)).toBe(0);
+    expect(total((await runBridged('AdminPostsQuery', { after: 'c2' }, AUTH)).data)).toBeNull();
+  });
+});

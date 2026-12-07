@@ -569,29 +569,14 @@ const adminMembersQuery: Op = async ({ filter, search, after }, auth) => {
   };
 };
 
-/** 탭 배지 · 패널 건수. 백엔드에 요약 쿼리가 없어 목록 건수로 모은다 (실패한 칸은 0) */
-const adminDashboardSummary: Op = async (_v, auth) => {
-  const safe = async <T,>(q: string, pick: (d: T) => number) => {
-    const r = await callBackend<T>(q, {}, auth);
-    return r.data ? pick(r.data) : 0;
-  };
-  const [pendingMemberCount, penaltyTargetCount, pendingExemptionRequestCount] = await Promise.all([
-    safe<{ adminMembers: { totalCount: number } }>(`{ adminMembers { totalCount } }`, (d) => d.adminMembers.totalCount),
-    safe<{ adminPenaltyTargets: { totalCount: number } }>(`{ adminPenaltyTargets { totalCount } }`, (d) => d.adminPenaltyTargets.totalCount),
-    safe<{ personalExemptionRequests: { items: unknown[] } }>(`{ personalExemptionRequests { items { id } } }`, (d) => d.personalExemptionRequests.items.length),
-  ]);
-  return {
-    adminDashboardSummary: {
-      __typename: 'AdminDashboardSummary',
-      pendingMemberCount,
-      penaltyTargetCount,
-      pendingExemptionRequestCount,
-      latestWeekFailCount: 0,
-      latestJudgedWeekStart: null,
-      heldJudgmentCount: 0,
-    },
-  };
-};
+/**
+ * 서버가 총건수를 주지 않는 목록의 totalCount. 다음 쪽이 없으면 받은 건수가 곧 총건수이고, 있으면 모른다(null).
+ * 첫 페이지 건수(최대 20)를 총건수처럼 보이지 않게 한다 (QA 2026-12-05 1-8, flow-copy 1-8).
+ */
+function knownTotal(items: readonly unknown[], nextCursor: string | null, after: unknown): number | null {
+  // 두 번째 쪽부터는 받은 건수가 그 쪽 건수일 뿐이다. 더 보기는 totalCount를 새 값으로 덮어쓰므로 모름으로 둔다
+  return after == null && nextCursor === null ? items.length : null;
+}
 
 /** 화면 계약의 뮤테이션 이름 → 배포 서버 이름 (승격만 이름이 다르다) */
 const memberAction =
@@ -1240,7 +1225,7 @@ const adminDashboardWeekQuery: Op = async ({ weekStart, filter, search, after },
           canCorrect: r.status !== 'HOLD',
         })),
         pageInfo: cursorPage(p.nextCursor),
-        totalCount: p.items.length,
+        totalCount: knownTotal(p.items, p.nextCursor, after),
       },
     },
   };
@@ -1368,7 +1353,7 @@ const adminDeletedWarningsQuery: Op = async ({ after }, auth) => {
         restoreCategories: w.restoreTeams.map(teamLabel),
       })),
       pageInfo: cursorPage(p.nextCursor),
-      totalCount: p.items.length,
+      totalCount: knownTotal(p.items, p.nextCursor, after),
     },
   };
 };
@@ -1487,7 +1472,7 @@ const adminRequestsQuery: Op = async ({ status, after }, auth) => {
       __typename: 'PersonalExemptionRequestConnection',
       nodes: p.items.map(toRequest),
       pageInfo: cursorPage(p.nextCursor),
-      totalCount: p.items.length,
+      totalCount: knownTotal(p.items, p.nextCursor, after),
     },
   };
 };
@@ -1542,7 +1527,7 @@ const adminPostsQuery: Op = async ({ filter, search, after }, auth) => {
         createdAt: c.createdAt,
       })),
       pageInfo: cursorPage(p.nextCursor),
-      totalCount: p.items.length,
+      totalCount: knownTotal(p.items, p.nextCursor, after),
     },
   };
 };
@@ -1699,8 +1684,10 @@ export const BRIDGED: Record<string, Op> = {
   ProfileQuery: profileQuery,
   ProfileHistoryQuery: profileHistoryQuery,
   AdminMembersQuery: adminMembersQuery,
-  AdminMembersSummaryQuery: adminDashboardSummary,
-  AdminLayoutCountsQuery: adminDashboardSummary,
+  // 배지 · 탭 · 대시보드 요약이 모두 서버 adminDashboardSummary 한 곳에서 온다. 셋은 Apollo 캐시의 같은 객체
+  // (ROOT_QUERY.adminDashboardSummary, id 없음)에 쓰므로, 출처가 다르면 마지막에 돈 쿼리 값으로 화면마다 숫자가 바뀐다 (1-8, 동일성 ③)
+  AdminMembersSummaryQuery: adminDashboardSummaryQuery,
+  AdminLayoutCountsQuery: adminDashboardSummaryQuery,
   AdminDashboardSummaryQuery: adminDashboardSummaryQuery,
   AdminDashboardWeekQuery: adminDashboardWeekQuery,
   AdminDashboardCorrectionPreviewQuery: adminCorrectionPreview,
