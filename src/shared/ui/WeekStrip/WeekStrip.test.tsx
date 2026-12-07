@@ -73,6 +73,32 @@ describe('WeekStrip', () => {
     expect(screen.getByText('9월 21일 월요일, 기여 있음, 기록글 없음, 인증됨')).toBeInTheDocument();
   });
 
+  it('잔디를 모르는 날(grassUnknown)은 "잔디 못 불러옴" 칸 — 채움 없음 · 큰 칸 "—" · 범례는 그 주에 있을 때만 (QA 1-5)', () => {
+    const days: StripDay[] = [
+      { ...base, date: '2026-11-23', grassUnknown: true },
+      { ...base, date: '2026-11-24', grassUnknown: true, hasRecord: true, recordCount: 1, verified: true },
+      { ...base, date: '2026-11-25', grassLevel: 0, grassCount: 0 },
+    ];
+    const { rerender } = render(<WeekStrip days={days} />);
+    const mon = squareFor('11월 23일 월요일, 잔디 못 불러옴, 기록글 없음, 인증 알 수 없음');
+    expect(mon).toHaveClass('unknown');
+    expect(mon).not.toHaveAttribute('data-level');
+    expect(mon.style.background).toBe('');
+    expect(mon).toHaveTextContent('—');
+    expect(squareFor('11월 24일 화요일, 잔디 못 불러옴, 기록글 1개, 인증됨')).toHaveClass('unknown');
+    // 기여 없음은 그대로 --h0 채움
+    expect(squareFor('11월 25일 수요일, 기여 없음, 기록글 없음, 인증 안 됨')).toHaveAttribute('data-level', '0');
+    expect(screen.getByText('잔디 못 불러옴')).toBeInTheDocument();
+
+    rerender(<WeekStrip days={[days[2]!]} />);
+    expect(screen.queryByText('잔디 못 불러옴')).toBeNull();
+
+    rerender(<WeekStrip days={days} size={12} />);
+    const mini = squareFor('11월 23일 월요일, 잔디 못 불러옴, 기록글 없음, 인증 알 수 없음');
+    expect(mini).toHaveClass('unknown');
+    expect(mini).not.toHaveTextContent('—');
+  });
+
   it('size 12는 라벨 없는 미니 스트립', () => {
     const { container } = render(<WeekStrip days={WEEK} size={12} />);
     expect(screen.getByRole('list')).toHaveClass('mini');

@@ -33,13 +33,18 @@ export function WeekStrip({
     const level = levelOf(d, fallbackLevel);
     const record = d.hasRecord && !d.isFuture;
     const verified = d.verified && !d.isFuture;
+    const unknown = !!d.grassUnknown && !d.isFuture;
+    const filled = !d.isFuture && !unknown;
     const sq = (
       <span
-        className={cx(styles.sq, d.isToday && styles.today, d.isFuture && styles.future, record && styles.record)}
-        style={d.isFuture ? undefined : { background: `var(--h${level})` }}
-        data-level={d.isFuture ? undefined : level}
+        className={cx(styles.sq, unknown && styles.unknown, d.isToday && styles.today, d.isFuture && styles.future, record && styles.record)}
+        style={filled ? { background: `var(--h${level})` } : undefined}
+        data-level={filled ? level : undefined}
+        data-unknown={unknown || undefined}
         aria-hidden="true"
       >
+        {/* 큰 칸만 가운데 "—". 미니 칸은 글자 없이 테두리만 (design-a visual 6-1절) */}
+        {unknown && !mini ? <b className={styles.dash}>—</b> : null}
         {record ? <i className={styles.rc} /> : null}
       </span>
     );
@@ -80,14 +85,18 @@ export function WeekStrip({
         {items}
       </ul>
       {(legend ?? size >= 46) ? (
-        <StripLegend today={days.some((d) => d.isToday)} future={days.some((d) => d.isFuture)} />
+        <StripLegend
+          today={days.some((d) => d.isToday)}
+          future={days.some((d) => d.isFuture)}
+          unknown={days.some((d) => d.grassUnknown && !d.isFuture)}
+        />
       ) : null}
     </div>
   );
 }
 
-/** 칸에 쓰인 표시만 설명한다. 오늘 · 남은 날은 그 주에 있을 때만 */
-function StripLegend({ today, future }: { today: boolean; future: boolean }) {
+/** 칸에 쓰인 표시만 설명한다. 오늘 · 남은 날 · 잔디 못 불러옴은 그 주에 있을 때만 */
+function StripLegend({ today, future, unknown }: { today: boolean; future: boolean; unknown: boolean }) {
   return (
     <div className={styles.legend}>
       <span>
@@ -116,6 +125,12 @@ function StripLegend({ today, future }: { today: boolean; future: boolean }) {
         <span>
           <i className={styles.lgFuture} aria-hidden="true" />
           남은 날
+        </span>
+      ) : null}
+      {unknown ? (
+        <span>
+          <i className={styles.lgUnknown} aria-hidden="true" />
+          잔디 못 불러옴
         </span>
       ) : null}
     </div>
