@@ -8,10 +8,12 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  max-width: var(--w-xl);
+  /* 본문 열과 같은 폭 · 같은 좌우 padding 24(767 이하 16) — 시작선을 헤더 가장자리와 본문 열 둘로 줄인다
+     (QA 2-7, design-a visual 4-1절). --crumb-w는 AppLayout .shell이 그 화면 PageContainer 폭으로 정한다 */
+  max-width: calc(var(--crumb-w, var(--w-lg)) + 48px);
   min-height: 40px;
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 24px;
   font-size: var(--fs-sm);
   color: var(--ink-3);
   overflow-x: auto;
@@ -45,8 +47,14 @@
   color: var(--ink);
 }
 
+/* 첫 칸(홈 링크)의 안쪽 padding 6px만큼 당겨 홈 아이콘 왼쪽 끝을 h1 왼쪽 끝에 맞춘다 */
+.list > li:first-child .link {
+  margin-left: -6px;
+}
+
 @media screen and (max-width: 767px) {
   .list {
-    padding: 0 12px;
+    max-width: calc(var(--crumb-w, var(--w-lg)) + 32px);
+    padding: 0 16px;
   }
 }

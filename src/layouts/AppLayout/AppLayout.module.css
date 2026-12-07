@@ -1,11 +1,20 @@
 /* 목업 W-02 .wf-top · .ib · .logo · .me · .top-sep */
 
 .shell {
+  /* 경로 표시 줄의 콘텐츠 폭 = 그 화면 PageContainer 폭 (QA 2-7, design-a visual 4-1절). 기본 lg */
+  --crumb-w: var(--w-lg);
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--canvas);
+}
+
+.shell:has(main [data-page-width='md']) {
+  --crumb-w: var(--w-md);
+}
+.shell:has(main [data-page-width='xl']) {
+  --crumb-w: var(--w-xl);
 }
 
 .header {
