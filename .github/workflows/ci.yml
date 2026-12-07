@@ -65,9 +65,6 @@ jobs:
     concurrency:
       group: deploy-production
       cancel-in-progress: false
-    env:
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v5
 
@@ -79,8 +76,18 @@ jobs:
       - name: Vercel CLI 설치
         run: npm install --global vercel@68
 
+      # 프로젝트는 Project ID로 찾고, 빌드 · 배포의 소속(orgId)은 Vercel이 내려준 .vercel/project.json 값을 쓴다.
+      # (2026-12-08 첫 배포: pull은 됐지만 deploy가 Secret의 org ID로 프로젝트를 찾지 못했다)
       - name: 운영 환경 설정 받기
         run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+      - name: 소속 ID 확인 (값은 앞 5자만)
+        run: node -e "const p=require('./.vercel/project.json');console.log('orgId 앞부분', String(p.orgId).slice(0,5), '| Secret과', p.orgId===process.env.SECRET_ORG?'같음':'다름')"
+        env:
+          SECRET_ORG: ${{ secrets.VERCEL_ORG_ID }}
 
       - name: 운영 빌드
         run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
