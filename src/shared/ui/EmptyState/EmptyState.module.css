@@ -21,14 +21,12 @@
   padding: 24px 16px;
   gap: 4px;
 }
+/* 빈 상태는 원 배경 없이 아이콘만 26px --ink-4 (A4 4-16, 사용자 결정 Q-3 A).
+   예외 화면(FullState)은 상태 종류를 알리는 아이콘이라 원을 유지한다 */
 .icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--mute-bg);
-  color: var(--ink-3);
+  color: var(--ink-4);
   margin-bottom: 6px;
 }
 .title {
