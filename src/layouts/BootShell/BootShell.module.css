@@ -27,3 +27,9 @@
     padding-left: 64px;
   }
 }
+/* 359 이하 AppLayout: 헤더 gap 4 → padding 12 + ☰ 44 + gap 4 = 60 (design-a visual 4-4절) */
+@media screen and (max-width: 359px) {
+  .app {
+    padding-left: 60px;
+  }
+}

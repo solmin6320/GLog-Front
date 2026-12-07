@@ -106,3 +106,18 @@
     padding: 0;
   }
 }
+
+/* 359 이하(320 폭): 헤더 항목 합이 329.4라 아바타가 잘린다 → gap 8 → 4, 빈 칸(grow)을 빼고
+   로고 뒤를 auto 여백으로 밀어 오른쪽 묶음을 끝에 붙인다. 아이콘 44 · 로고 · 구분선 · padding 12는 그대로
+   (design-a visual 4-4절). grow 바로 뒤 HeaderNav는 767 이하에서 숨겨져 있어, grow 바로 앞(로고)에 여백을 준다 */
+@media screen and (max-width: 359px) {
+  .header {
+    gap: 4px;
+  }
+  .header > :has(+ .grow) {
+    margin-right: auto;
+  }
+  .grow {
+    display: none;
+  }
+}
