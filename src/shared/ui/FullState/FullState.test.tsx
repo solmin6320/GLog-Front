@@ -17,15 +17,31 @@ function renderAt(ui: React.ReactNode, path = '/x') {
 
 describe('FullState', () => {
   it.each([
-    ['forbidden', '이 페이지에 들어올 권한이 없어요.', '홈으로'],
-    ['notFound', '찾는 내용이 없어요. 삭제됐을 수 있어요.', '뒤로'],
-    ['server', '잠시 문제가 생겼어요. 조금 뒤에 다시 시도해 주세요.', '다시 시도'],
-    ['network', '인터넷 연결을 확인해 주세요.', '다시 시도'],
-    ['deleted', '삭제된 글이에요.', '목록으로'],
-  ] as const)('%s 기본 문구와 버튼', (kind, title, action) => {
-    renderAt(<FullState kind={kind} onRetry={() => {}} />);
+    ['forbidden', '이 페이지에 들어올 권한이 없어요.', null, ['홈으로']],
+    ['notFound', '찾는 내용이 없어요.', '삭제됐을 수 있어요.', ['뒤로']],
+    ['server', '잠시 문제가 생겼어요.', '조금 뒤에 다시 시도해 주세요.', ['홈으로', '다시 시도']],
+    ['network', '인터넷 연결을 확인해 주세요.', '연결된 뒤 다시 시도해 주세요.', ['홈으로', '다시 시도']],
+    ['deleted', '삭제된 글이에요.', null, ['목록으로']],
+  ] as const)('%s 기본 h1 · 보조 문장 · 버튼(순서대로)', (kind, title, body, actions) => {
+    const { container } = renderAt(<FullState kind={kind} onRetry={() => {}} />);
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
-    expect(screen.getByRole(kind === 'forbidden' || kind === 'deleted' ? 'link' : 'button', { name: action })).toBeInTheDocument();
+    if (body) expect(screen.getByText(body)).toBeInTheDocument();
+    else expect(container.querySelector('section')?.children).toHaveLength(3);
+    const controls = [...container.querySelectorAll('section a, section button')].map((el) => el.textContent);
+    expect(controls).toEqual(actions);
+  });
+
+  it('버튼은 모두 테두리 — 채운 초록(primary)을 쓰지 않는다 (design-a 3-2절)', () => {
+    for (const kind of ['forbidden', 'notFound', 'server', 'network', 'deleted'] as const) {
+      const { container, unmount } = renderAt(<FullState kind={kind} onRetry={() => {}} />);
+      for (const el of container.querySelectorAll('section a, section button')) expect(el.className).not.toMatch(/primary/);
+      unmount();
+    }
+  });
+
+  it('body={null}이면 기본 보조 문장을 그리지 않는다', () => {
+    renderAt(<FullState kind="notFound" title="찾는 페이지가 없어요." body={null} />);
+    expect(screen.queryByText('삭제됐을 수 있어요.')).toBeNull();
   });
 
   it('server [다시 시도] → onRetry', async () => {

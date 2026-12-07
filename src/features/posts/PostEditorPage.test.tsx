@@ -270,7 +270,7 @@ describe('BD-04 글 수정', () => {
     expect(await heading('삭제된 글이에요.')).toBeInTheDocument();
     deleted.unmount();
     renderRoute('/posts/000000000000000000000000/edit');
-    expect(await heading('찾는 내용이 없어요. 삭제됐을 수 있어요.')).toBeInTheDocument();
+    expect(await heading('찾는 내용이 없어요.')).toBeInTheDocument();
   });
 
   it('EX-BD04-02 고치는 중에 글이 지워지면 "삭제된 글이에요." + [목록으로], 입력은 남는다', async () => {

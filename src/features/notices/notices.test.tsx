@@ -107,12 +107,12 @@ describe('NT-02 공지 상세', () => {
     expect(body.querySelector('b')).toBeNull();
   });
 
-  it('ACC-NT02-03 없는 noticeId · 형식이 틀린 id → "찾는 내용이 없어요. 삭제됐을 수 있어요." + [뒤로]', async () => {
+  it('ACC-NT02-03 없는 noticeId · 형식이 틀린 id → "찾는 내용이 없어요." · "삭제됐을 수 있어요." + [뒤로]', async () => {
     const missing = renderRoute('/notices/999999');
-    expect(await screen.findByRole('heading', { level: 1, name: '찾는 내용이 없어요. 삭제됐을 수 있어요.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: '찾는 내용이 없어요.' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '뒤로' })).toBeInTheDocument();
     missing.unmount();
     renderRoute('/notices/abc');
-    expect(await screen.findByRole('heading', { level: 1, name: '찾는 내용이 없어요. 삭제됐을 수 있어요.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: '찾는 내용이 없어요.' })).toBeInTheDocument();
   });
 });

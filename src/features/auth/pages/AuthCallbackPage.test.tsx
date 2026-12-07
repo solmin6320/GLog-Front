@@ -7,7 +7,12 @@ describe('AU-02 로그인 콜백 실패 화면', () => {
   it('OAuth 화면에서 취소(E-04) → "로그인 취소" + h1 + [로그인으로]', async () => {
     renderRoute('/auth/callback?error=access_denied', { as: null });
     expect(await screen.findByRole('heading', { level: 1, name: '로그인이 취소됐어요.' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '로그인으로' })).toHaveAttribute('href', '/login');
+    const toLogin = screen.getByRole('link', { name: '로그인으로' });
+    expect(toLogin).toHaveAttribute('href', '/login');
+    // 예외 화면 버튼은 테두리(design-a visual 3-2절), 취소에는 보조 문장이 없다(기본 문장도 붙지 않음)
+    expect(toLogin.className).toMatch(/outline/);
+    expect(toLogin.className).not.toMatch(/primary/);
+    expect(screen.queryByText('조금 뒤에 다시 시도해 주세요.')).toBeNull();
     await waitFor(() => expect(document.title).toMatch(/^로그인 취소/));
   });
 

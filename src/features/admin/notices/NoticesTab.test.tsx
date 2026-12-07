@@ -132,7 +132,7 @@ describe('AD-01 ②-4 공지 관리 탭', () => {
 
   it('없는 공지를 열면 찾을 수 없음 · 공지 0건이면 "등록된 공지가 없어요." + [공지 작성]', async () => {
     const first = renderRoute('/admin/notices?editor=999', { bridge: true });
-    expect(await screen.findByText('찾는 내용이 없어요. 삭제됐을 수 있어요.')).toBeInTheDocument();
+    expect(await screen.findByText('찾는 내용이 없어요.')).toBeInTheDocument();
     first.unmount();
 
     installNotices([]);

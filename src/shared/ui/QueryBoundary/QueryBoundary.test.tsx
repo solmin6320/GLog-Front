@@ -33,9 +33,9 @@ describe('QueryBoundary', () => {
 
   it.each([
     [{ code: 'FORBIDDEN', category: 'forbidden' }, '이 페이지에 들어올 권한이 없어요.'],
-    [{ code: 'NOT_FOUND', category: 'notFound' }, '찾는 내용이 없어요. 삭제됐을 수 있어요.'],
+    [{ code: 'NOT_FOUND', category: 'notFound' }, '찾는 내용이 없어요.'],
     [{ code: 'NETWORK', category: 'network' }, '인터넷 연결을 확인해 주세요.'],
-    [{ code: 'INTERNAL', category: 'server' }, '잠시 문제가 생겼어요. 조금 뒤에 다시 시도해 주세요.'],
+    [{ code: 'INTERNAL', category: 'server' }, '잠시 문제가 생겼어요.'],
     [{ code: 'POST_DELETED', category: 'notFound' }, '삭제된 글이에요.'],
   ])('오류 %o → FullState', (error, title) => {
     renderQB({ loading: false, error, data: undefined, onRetry: () => {} });
@@ -44,6 +44,6 @@ describe('QueryBoundary', () => {
 
   it('데이터 null · 오류 없음 → notFound', () => {
     renderQB({ loading: false, data: null });
-    expect(screen.getByRole('heading', { name: '찾는 내용이 없어요. 삭제됐을 수 있어요.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '찾는 내용이 없어요.' })).toBeInTheDocument();
   });
 });

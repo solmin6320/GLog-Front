@@ -73,12 +73,13 @@ export default function AuthCallbackPage() {
   if (copy) {
     return (
       <div role="alert">
+        {/* 연결 끊김(E-51)은 오프라인과 같은 info, 그 밖은 alert (design-a visual 3-3절). 문구는 모두 덮어쓰고 버튼은 테두리 */}
         <FullState
           kind={failure === 'network' ? 'network' : 'server'}
           title={copy.title}
-          body={copy.body}
+          body={copy.body ?? null}
           action={
-            <LinkButton to={paths.login()} variant="primary">
+            <LinkButton to={paths.login()} variant="outline">
               로그인으로
             </LinkButton>
           }

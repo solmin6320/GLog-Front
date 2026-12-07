@@ -118,7 +118,7 @@ describe('TM-05 팀 현황판', () => {
 
   it('ACC-TM05-02 없는 teamId → 404', async () => {
     renderRoute('/teams/999', { bridge: true });
-    expect(await screen.findByText('찾는 내용이 없어요. 삭제됐을 수 있어요.')).toBeInTheDocument();
+    expect(await screen.findByText('찾는 내용이 없어요.')).toBeInTheDocument();
   });
 
   it('ACC-TM05-12 잔디 조회 실패: 인증일 "—" + 배너', async () => {

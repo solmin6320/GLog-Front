@@ -141,7 +141,7 @@ describe('CM-01 홈', () => {
       return MEMBER_WARNINGS;
     });
     const { user } = renderRoute('/', { bridge: true });
-    expect(await screen.findByRole('heading', { name: '잠시 문제가 생겼어요. 조금 뒤에 다시 시도해 주세요.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '잠시 문제가 생겼어요.' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '다시 시도' }));
     expect(await progressRegion()).toBeInTheDocument();
   });

@@ -114,13 +114,13 @@ describe('PR-01 프로필', () => {
 
   it('E-53: 형식이 틀린 userId는 조회 없이 404 · 없는 회원도 404', async () => {
     const bad = renderRoute('/profile/abc');
-    expect(await screen.findByRole('heading', { name: '찾는 내용이 없어요. 삭제됐을 수 있어요.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '찾는 내용이 없어요.' })).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 30));
     expect(backend.calls('me').length).toBeGreaterThan(0);
     expect(backend.calls('profile')).toHaveLength(0);
     bad.unmount();
     renderRoute('/profile/999');
-    expect(await screen.findByRole('heading', { name: '찾는 내용이 없어요. 삭제됐을 수 있어요.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '찾는 내용이 없어요.' })).toBeInTheDocument();
   });
 
   it('E-32: 잔디 캐시가 없으면(grass: null) ⑦ 빈 상태 + 본인에게 [다시 시도]', async () => {
