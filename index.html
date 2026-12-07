@@ -21,9 +21,35 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="잔디로그 아이콘(3×3 잔디 칸)과 이름, 소개 문구" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- QA 2-3 정적 앱 뼈대: JS를 받기 전에도 로고 바를 그린다(design-a visual 4-3절). 토큰이 있는지만 보고 값은 쓰지 않는다.
+         이 스크립트를 한 글자라도 바꾸면 vercel.json CSP script-src의 sha256도 다시 계산한다. -->
+    <script>try{if(localStorage.getItem('glog.token'))document.documentElement.setAttribute('data-shell','app')}catch(e){}</script>
+    <style>
+      html { overflow-y: scroll; scrollbar-gutter: stable; }
+      body { margin: 0; background: #f4f6f3; }
+      .boot { min-height: 100vh; min-height: 100dvh; background: #f4f6f3; }
+      .boot-bar { box-sizing: border-box; height: 58px; display: flex; align-items: center; padding: 0 20px; background: #ffffff; border-bottom: 1px solid #dce2de; }
+      html[data-shell='app'] .boot-bar { padding-left: 74px; }
+      .boot-logo { display: inline-flex; align-items: center; gap: 9px; font-family: 'Pretendard Variable', 'Pretendard', 'Noto Sans KR', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-size: 16px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.5; color: #17201b; white-space: nowrap; -webkit-font-smoothing: antialiased; }
+      .boot-mark { display: grid; grid-template-columns: repeat(2, 8px); gap: 2px; }
+      .boot-mark i { display: block; width: 8px; height: 8px; border-radius: 4px; background: #c0e3cd; }
+      .boot-mark i:nth-child(1), .boot-mark i:nth-child(4) { background: #3a9a5e; }
+      .boot-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+      @media screen and (max-width: 767px) {
+        .boot-bar { padding: 0 16px; }
+        html[data-shell='app'] .boot-bar { padding-left: 64px; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot">
+        <div class="boot-bar" role="status">
+          <span class="boot-logo"><span class="boot-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>잔디로그</span>
+          <span class="boot-sr">불러오는 중이에요.</span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>

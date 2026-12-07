@@ -16,6 +16,7 @@ import {
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { AppLayout } from '@/layouts/AppLayout';
 import { BareLayout } from '@/layouts/BareLayout';
+import { BootShell } from '@/layouts/BootShell';
 import { RootLayout } from '@/layouts/RootLayout';
 import { UnknownRouteLayout } from './UnknownRouteLayout';
 
@@ -89,8 +90,8 @@ export const routes: RouteObject[] = [
   {
     id: 'root',
     Component: RootLayout,
-    // 첫 화면 코드를 받는 동안은 빈 캔버스 (세션 LOADING과 같은 규칙)
-    HydrateFallback: () => null,
+    // 첫 화면 코드를 받는 동안은 로고 바 — index.html 정적 뼈대 · 세션 LOADING과 같은 모양 (QA 2-3)
+    HydrateFallback: BootShell,
     // 전역 CM-02 — 레이아웃까지 깨졌을 때. 로고 바만 남긴다
     errorElement: (
       <BareLayout>
