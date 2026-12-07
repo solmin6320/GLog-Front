@@ -70,6 +70,15 @@
   font-size: var(--fs-lg);
   font-weight: 700;
 }
+/* ④ 게이지 · 상태 문장 — 내 경고 · 프로필과 같은 10px · fs-md · ink-3 (QA 2-4) */
+.warnGauge {
+  margin-top: 10px;
+}
+.warnNote {
+  margin-top: 10px;
+  font-size: var(--fs-md);
+  color: var(--ink-3);
+}
 .penalty {
   margin-top: 14px;
   display: flex;

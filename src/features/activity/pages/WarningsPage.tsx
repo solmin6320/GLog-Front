@@ -96,7 +96,8 @@ function WarningsBody({ data }: { data: MyWarnings }) {
               <StatusBadge kind="judgment" status="HOLD" context="member" />
               <p className={s.calm}>{WARNINGS_COPY.onHold}</p>
             </>
-          ) : state.activeCount > 0 ? (
+          ) : (
+            // 0회도 숫자 · 게이지를 그린다 — 홈 · 프로필과 같은 모양 (design-a visual.md 2절, QA 2-4)
             <>
               <BigStat label="누적 경고" value={state.activeCount} unit="/ 3회" />
               <div className={s.gauge}>
@@ -106,14 +107,11 @@ function WarningsBody({ data }: { data: MyWarnings }) {
                 <div className={s.penaltyBadge}>
                   <StatusBadge kind="penalty" />
                 </div>
+              ) : state.activeCount === 0 ? (
+                <p className={s.lead}>{WARNINGS_COPY.noWarning}</p>
               ) : left > 0 ? (
                 <p className={s.lead}>{WARNINGS_COPY.remaining(left)}</p>
               ) : null}
-            </>
-          ) : (
-            <>
-              <p className={s.label}>누적 경고</p>
-              <p className={s.calm}>{WARNINGS_COPY.noWarning}</p>
             </>
           )}
         </section>

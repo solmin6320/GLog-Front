@@ -83,6 +83,12 @@
 .warnBig + * {
   margin-top: 14px;
 }
+.warnBig + .warnGauge {
+  margin-top: 10px;
+}
+.warnGauge + .penaltyText {
+  margin-top: 14px;
+}
 .penaltyText {
   margin: 0 0 14px;
   font-size: var(--fs-sm);

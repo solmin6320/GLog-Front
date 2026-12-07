@@ -33,7 +33,7 @@ describe('CM-01 홈', () => {
     renderRoute('/', { bridge: true });
     await progressRegion();
     const warning = screen.getByRole('region', { name: '내 경고' });
-    expect(warning).toHaveTextContent(/1\s*\/\s*3/);
+    expect(warning).toHaveTextContent(/1\s*\/\s*3회/); // 2-4: 세 화면 같은 단위
     expect(within(warning).getByText('경고 3회 중 1회')).toBeInTheDocument();
     expect(within(warning).getByRole('link', { name: '자세히' })).toHaveAttribute('href', '/warnings');
     expect(within(warning).queryByText('벌칙 대상')).not.toBeInTheDocument();
@@ -47,6 +47,11 @@ describe('CM-01 홈', () => {
     await progressRegion();
     expect(screen.queryByText(/받은 초대/)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '보러 가기' })).not.toBeInTheDocument();
+    // 2-4: 경고 0도 숫자 '0 / 3회' + 게이지 + "받은 경고가 없어요." (내 경고 · 프로필과 같은 모양)
+    const warning = screen.getByRole('region', { name: '내 경고' });
+    expect(warning).toHaveTextContent(/0\s*\/\s*3회/);
+    expect(within(warning).getByText('경고 3회 중 0회')).toBeInTheDocument();
+    expect(within(warning).getByText('받은 경고가 없어요.')).toBeInTheDocument();
   });
 
   it('ACC-HOME-02: 팀 미소속 — ②③④ 없이 "팀에 참가해야 판정이 시작돼요" + [팀 만들기] [팀 참가]', async () => {

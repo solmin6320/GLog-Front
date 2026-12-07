@@ -29,6 +29,7 @@ import {
   StatusBadge,
   TableSkeleton,
   VisuallyHidden,
+  WarningGauge,
   type Column,
 } from '@/shared/ui';
 import { PROFILE_COPY } from '../copy';
@@ -251,8 +252,12 @@ function WarningNumbers({ ws }: { ws: Member['warningState'] }) {
   return (
     <>
       <div className={s.warnBig}>
-        <BigStat label={<VisuallyHidden>누적 경고</VisuallyHidden>} value={ws.activeCount} unit="/ 3" size="md" />
+        <BigStat label={<VisuallyHidden>누적 경고</VisuallyHidden>} value={ws.activeCount} unit="/ 3회" size="md" />
         {ws.isPenaltyTarget ? <StatusBadge kind="penalty" /> : null}
+      </div>
+      {/* 게이지 — 홈 · 내 경고와 같은 모양 (QA 2-4) */}
+      <div className={s.warnGauge}>
+        <WarningGauge count={ws.activeCount} />
       </div>
       {ws.isPenaltyTarget ? <p className={s.penaltyText}>{PROFILE_COPY.penalty}</p> : null}
       {ws.activeCount === 0 ? (

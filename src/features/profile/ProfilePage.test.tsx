@@ -108,7 +108,11 @@ describe('PR-01 프로필', () => {
     expect(within(teams).getByText('사이드 프로젝트 A팀')).toBeInTheDocument();
     expect(within(teams).queryByRole('link')).not.toBeInTheDocument();
     // 경고 0 (EX-PR01-01)
-    expect(within(screen.getByRole('region', { name: '경고' })).getByText('받은 경고가 없어요. 잘하고 있어요.')).toBeInTheDocument();
+    const warning = screen.getByRole('region', { name: '경고' });
+    expect(within(warning).getByText('받은 경고가 없어요. 잘하고 있어요.')).toBeInTheDocument();
+    // 2-4: 숫자 단위 '/ 3회' + 게이지 — 홈 · 내 경고와 같은 모양
+    expect(warning).toHaveTextContent(/0\s*\/\s*3회/);
+    expect(within(warning).getByText('경고 3회 중 0회')).toBeInTheDocument();
   });
 
   it('/profile/<내 id>는 본인 화면', async () => {

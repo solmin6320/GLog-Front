@@ -101,13 +101,15 @@ export function WarningSummary({ state }: { state: WarningState }) {
         <div className={s.warnMain}>
           {state.isOnHold ? (
             <HoldNotice text={HOME_COPY.onHold} />
-          ) : state.activeCount > 0 ? (
-            <>
-              <BigStat label={<VisuallyHidden>누적 경고</VisuallyHidden>} value={state.activeCount} unit="/ 3" size="md" />
-              <WarningGauge count={state.activeCount} />
-            </>
           ) : (
-            <p className={s.noWarning}>{HOME_COPY.noWarning}</p>
+            // 0회도 숫자 · 게이지 — 내 경고 · 프로필과 같은 모양 · 같은 단위 '/ 3회' (QA 2-4)
+            <>
+              <BigStat label={<VisuallyHidden>누적 경고</VisuallyHidden>} value={state.activeCount} unit="/ 3회" size="md" />
+              <div className={s.warnGauge}>
+                <WarningGauge count={state.activeCount} />
+              </div>
+              {state.activeCount === 0 ? <p className={s.warnNote}>{HOME_COPY.noWarning}</p> : null}
+            </>
           )}
         </div>
         <TextLink to={paths.warnings()} className={s.more}>

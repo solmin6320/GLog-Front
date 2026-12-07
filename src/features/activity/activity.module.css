@@ -145,10 +145,11 @@
 .gauge {
   margin-top: 10px;
 }
+/* 게이지 아래 상태 문장 — 홈 · 프로필과 같은 10px · fs-md · ink-3 · 400 (design-a visual.md 2절) */
 .lead {
-  margin-top: 14px;
+  margin-top: 10px;
   font-size: var(--fs-md);
-  font-weight: 700;
+  color: var(--ink-3);
 }
 .calm {
   font-size: var(--fs-lg);
