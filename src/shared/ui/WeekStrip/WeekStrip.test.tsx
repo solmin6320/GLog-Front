@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { WeekStrip } from './WeekStrip';
-import type { StripDay } from './strip';
+import { type StripDay, stripDayText } from './strip';
 
 const base = { hasRecord: false, verified: false, isToday: false, isFuture: false };
 const WEEK: StripDay[] = [
@@ -25,14 +25,14 @@ describe('WeekStrip', () => {
     render(<WeekStrip days={WEEK} />);
     expect(screen.getByText('9월 29일 화요일, 기여 1회, 기록글 1개, 인증됨')).toBeInTheDocument();
     expect(screen.getByText('9월 30일 수요일, 기여 없음, 기록글 없음, 인증 안 됨')).toBeInTheDocument();
-    expect(screen.getByText('10월 1일 목요일, 오늘, 기여 없음, 기록글 없음, 인증 안 됨')).toBeInTheDocument();
+    expect(screen.getByText('10월 1일 목요일, 오늘, 기여 없음, 기록글 없음, 아직 인증 전')).toBeInTheDocument();
     expect(screen.getByText('10월 2일 금요일, 아직 오지 않은 날')).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(7);
   });
 
   it('오늘 · 미래 · 기록글 · 인증일 표시', () => {
     render(<WeekStrip days={WEEK} size={54} />);
-    const today = squareFor('10월 1일 목요일, 오늘, 기여 없음, 기록글 없음, 인증 안 됨');
+    const today = squareFor('10월 1일 목요일, 오늘, 기여 없음, 기록글 없음, 아직 인증 전');
     expect(today).toHaveClass('today');
     expect(today).not.toHaveClass('future');
 
@@ -54,6 +54,21 @@ describe('WeekStrip', () => {
     const wedItem = squareFor('9월 30일 수요일, 기여 없음, 기록글 없음, 인증 안 됨').closest('li') as HTMLElement;
     expect(wedItem.querySelector('.ul')).toHaveClass('off');
     expect(wedItem.querySelector('.dl')).toHaveTextContent('수');
+  });
+
+  it('오늘 칸의 인증 안 됨(false)만 "아직 인증 전" — 지난 날 · true · null은 그대로 (H-01)', () => {
+    const today = { ...base, date: '2026-10-01', grassLevel: 0, grassCount: 0, isToday: true };
+    // T1
+    expect(stripDayText(today)).toBe('10월 1일 목요일, 오늘, 기여 없음, 기록글 없음, 아직 인증 전');
+    // T2
+    expect(stripDayText({ ...base, date: '2026-09-30', grassLevel: 0, grassCount: 0 })).toBe(
+      '9월 30일 수요일, 기여 없음, 기록글 없음, 인증 안 됨',
+    );
+    // T3
+    expect(stripDayText({ ...today, hasRecord: true, recordCount: 1, verified: true })).toMatch(/, 인증됨$/);
+    expect(stripDayText({ ...today, hasGrass: null, grassLevel: null, grassCount: null, verified: null })).toMatch(
+      /, 인증 알 수 없음$/,
+    );
   });
 
   it('단계를 모르는 지난 주는 fallbackLevel로 칠한다 (M-17)', () => {
