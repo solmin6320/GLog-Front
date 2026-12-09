@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useViewer } from '@/session';
 import { parsePostsSearch, paths } from '@/shared/lib/paths';
@@ -27,13 +27,32 @@ function writePath(pathname: string, search: string): string {
   return paths.postNew({ type: onBoard ? parsePostsSearch(new URLSearchParams(search)).type : 'devlog' });
 }
 
+/**
+ * 이름 말풍선 Esc 닫기 (WCAG 1.4.13, design-a visual 10-6). 포인터가 새로 들어오거나 포커스가 옮겨지면 다시 보인다.
+ * 768~1279에서 잘라 숨긴 이름(.label)을 호버 · 키보드 포커스 동안 말풍선으로 보이므로, title 툴팁을 쓰지 않는다 (흐름문구 18절 T2)
+ */
+function useTipDismiss() {
+  const [off, setOff] = useState(false);
+  useEffect(() => {
+    if (off) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOff(true); // 이벤트는 막지 않는다 (열린 검색칸의 Esc 닫기와 함께 동작)
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [off]);
+  const reset = () => setOff(false);
+  return { tipOff: off ? '' : undefined, reset };
+}
+
 export function HeaderNav() {
   const { pathname, search } = useLocation();
   const viewer = useViewer();
   const active = drawerActive(pathname, search)?.group ?? null;
   const descId = useId();
+  const { tipOff, reset } = useTipDismiss();
   return (
-    <nav className={s.nav} aria-label="핵심 메뉴">
+    <nav className={s.nav} aria-label="핵심 메뉴" data-tip-off={tipOff}>
       <ul className={s.list}>
         {ITEMS.map((it) => {
           const on = it.group === active;
@@ -46,7 +65,8 @@ export function HeaderNav() {
                 className={`${s.item} ${on ? s.on : ''}`}
                 aria-current={on ? 'page' : undefined}
                 aria-describedby={badge > 0 ? `${descId}-${it.group}` : undefined}
-                title={it.label}
+                onPointerEnter={reset}
+                onFocus={reset}
               >
                 <Icon name={it.icon} size={18} />
                 <span className={s.label}>{it.label}</span>
@@ -75,8 +95,9 @@ export function HeaderNav() {
  */
 export function HeaderWrite() {
   const { pathname, search } = useLocation();
+  const { tipOff, reset } = useTipDismiss();
   return (
-    <Link to={writePath(pathname, search)} className={s.write}>
+    <Link to={writePath(pathname, search)} className={s.write} data-tip-off={tipOff} onPointerEnter={reset} onFocus={reset}>
       <Icon name="pencil" size={16} />
       <span className={s.label}>글쓰기</span>
     </Link>

@@ -135,3 +135,83 @@
     padding: 0 10px;
   }
 }
+
+/* 768~1279: 잘라 숨긴 이름(.label)을 호버 · 키보드 포커스 동안 아이콘 아래 말풍선으로 보인다.
+   새 글자를 만들지 않으므로 읽기 이름은 그대로 하나다 (design-a visual 10-6, 흐름문구 18절 T2).
+   위 끝은 6개 모두 헤더 위 + 65.5 — 핵심 메뉴(높이 44)는 링크 아래 + 15, [글쓰기](높이 40)는 + 17.
+   Esc를 누르면 nav · 글쓰기에 data-tip-off가 붙어 숨는다 (WCAG 1.4.13, HeaderNav.tsx useTipDismiss) */
+@media screen and (min-width: 768px) and (max-width: 1279px) {
+  .write {
+    position: relative;
+  }
+  .nav:not([data-tip-off]) .item:focus-visible .label,
+  .write:not([data-tip-off]):focus-visible .label {
+    top: calc(100% + 15px);
+    left: 50%;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    transform: translateX(-50%);
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--dark);
+    color: #fff;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    line-height: 18px;
+  }
+  .write:not([data-tip-off]):focus-visible .label {
+    top: calc(100% + 17px);
+  }
+}
+
+/* 마우스: 지나가기만 해도 깜빡이지 않게 300ms 기다렸다가 150ms 동안 나타난다. 터치(hover: none)에서는 뜨지 않는다 */
+@media screen and (min-width: 768px) and (max-width: 1279px) and (hover: hover) {
+  .nav:not([data-tip-off]) .item:hover .label,
+  .write:not([data-tip-off]):hover .label {
+    /* 위 포커스 규칙과 같은 말풍선 값 */
+    top: calc(100% + 15px);
+    left: 50%;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    transform: translateX(-50%);
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--dark);
+    color: #fff;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    line-height: 18px;
+    animation: tip-in 150ms ease-out 300ms both;
+  }
+  .write:not([data-tip-off]):hover .label {
+    top: calc(100% + 17px);
+  }
+  /* 키보드 포커스가 함께 있으면 기다리지 않는다 */
+  .nav:not([data-tip-off]) .item:focus-visible .label,
+  .write:not([data-tip-off]):focus-visible .label {
+    animation: none;
+  }
+  /* 링크 아래 틈을 메워, 포인터가 말풍선으로 내려가도 호버가 끊기지 않게 (1.4.13 hoverable). 빈 content라 읽기 이름에 더해지지 않는다 */
+  .nav:not([data-tip-off]) .item:hover .label::before,
+  .write:not([data-tip-off]):hover .label::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 17px;
+  }
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

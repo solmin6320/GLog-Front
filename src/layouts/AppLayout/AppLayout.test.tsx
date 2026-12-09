@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { backend } from '@/test/backend';
 import { invitations } from '@/test/fixtures/home';
 import { renderRoute } from '@/test/render';
@@ -48,14 +48,13 @@ describe('M9-2 헤더 · 드로어 읽기 이름', () => {
     expect(within(coreNav()).getByRole('link', { name: '홈' })).not.toHaveAttribute('aria-describedby');
   });
 
-  it('T2 헤더 "팀"(받은 초대 0건): 이름 "팀", 배지 설명 없음', async () => {
+  it('T2 · U2 헤더 "팀"(받은 초대 0건): 이름 "팀", 설명 없음 (title 툴팁도 없다 — 시각규격 10-6)', async () => {
     backend.on('receivedTeamInvitations', invitations(0));
     renderRoute('/', { as: 'plain' });
     await screen.findByRole('link', { name: '김철수 내 프로필' });
     const team = within(coreNav()).getByRole('link', { name: '팀' });
     expect(team).not.toHaveAttribute('aria-describedby');
-    // 남는 설명은 아이콘만 보이는 폭의 툴팁 title("팀")뿐이다 — 배지 문장은 없다
-    expect(team).not.toHaveAccessibleDescription(/받은 초대/);
+    expect(team).toHaveAccessibleDescription('');
   });
 
   it('T5 아바타(첫 글자 아바타): 이름 "한동관 내 프로필", aria-label 없음', async () => {
@@ -94,5 +93,60 @@ describe('M9-2 헤더 · 드로어 읽기 이름', () => {
     const invitationLink = within(drawer).getByRole('link', { name: '받은 초대' });
     expect(invitationLink).not.toHaveAttribute('aria-describedby');
     expect(invitationLink).toHaveAccessibleDescription('');
+  });
+});
+
+/** 시각규격 10-6 — 768~1279 아이콘 메뉴 이름은 title 대신 잘라 숨긴 이름(.label)을 말풍선으로 보인다. Esc로 닫는다(WCAG 1.4.13) */
+describe('10-6 헤더 아이콘 메뉴 이름 말풍선', () => {
+  beforeEach(() => {
+    backend.on('receivedTeamInvitations', invitations(2));
+  });
+
+  const coreNav = () => screen.getByRole('navigation', { name: '핵심 메뉴' });
+
+  it('U1 핵심 메뉴 5개와 [글쓰기]에 title 속성이 없다', async () => {
+    renderRoute('/');
+    const write = await screen.findByRole('link', { name: '글쓰기' });
+    const links = within(coreNav()).getAllByRole('link');
+    expect(links.map((a) => a.textContent?.replace(/\d+$/, ''))).toEqual(['홈', '내 활동', '팀', '게시판', '공지']);
+    for (const a of [...links, write]) expect(a).not.toHaveAttribute('title');
+  });
+
+  it('U2 받은 초대 2건: 이름 "팀", 설명 "받은 초대 2건" (T1 그대로)', async () => {
+    renderRoute('/');
+    await waitFor(() => expect(within(coreNav()).getByRole('link', { name: '팀' })).toHaveAccessibleDescription('받은 초대 2건'));
+  });
+
+  it('U3 Esc: 핵심 메뉴 말풍선을 닫고(data-tip-off), 포커스가 옮겨지면 다시 보인다. Esc 이벤트는 막지 않는다', async () => {
+    renderRoute('/');
+    await screen.findByRole('link', { name: '글쓰기' });
+    const nav = coreNav();
+    const team = within(nav).getByRole('link', { name: '팀' });
+    act(() => team.focus());
+    expect(nav).not.toHaveAttribute('data-tip-off');
+    // fireEvent는 preventDefault되지 않았으면 true를 돌려준다
+    expect(fireEvent.keyDown(team, { key: 'Escape' })).toBe(true);
+    expect(nav).toHaveAttribute('data-tip-off');
+    expect(team).toHaveFocus();
+    act(() => within(nav).getByRole('link', { name: '홈' }).focus());
+    expect(nav).not.toHaveAttribute('data-tip-off');
+    // 포인터가 새로 들어와도 다시 보인다
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(nav).toHaveAttribute('data-tip-off');
+    fireEvent.pointerEnter(team);
+    expect(nav).not.toHaveAttribute('data-tip-off');
+  });
+
+  it('U3 Esc: [글쓰기]도 같다', async () => {
+    renderRoute('/');
+    const write = await screen.findByRole('link', { name: '글쓰기' });
+    act(() => write.focus());
+    expect(write).not.toHaveAttribute('data-tip-off');
+    expect(fireEvent.keyDown(write, { key: 'Escape' })).toBe(true);
+    expect(write).toHaveAttribute('data-tip-off');
+    expect(write).toHaveFocus();
+    act(() => within(coreNav()).getByRole('link', { name: '홈' }).focus());
+    act(() => write.focus());
+    expect(write).not.toHaveAttribute('data-tip-off');
   });
 });
