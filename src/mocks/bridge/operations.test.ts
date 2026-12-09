@@ -878,3 +878,44 @@ describe('관리자 건수 (QA 2026-12-05 1-8)', () => {
     expect(total((await runBridged('AdminPostsQuery', { after: 'c2' }, AUTH)).data)).toBeNull();
   });
 });
+
+// Q-04 T15: 이번 주 inTeam = "그 주에 하루라도 팀 소속"(백엔드 PM 2026-12-10). 지금 소속(myTeams)은 보지 않는다
+describe('이번 주 판정 상태 (toWeek · Q-04)', () => {
+  const week = (o: Record<string, unknown>) => ({
+    weekStart: '2026-09-28',
+    weekEnd: '2026-10-04',
+    currentWeek: true,
+    inTeam: true,
+    days: [],
+    verifiedDays: 2,
+    recordCount: 1,
+    requiredVerifiedDays: 3,
+    requiredRecordCount: 1,
+    passExpected: false,
+    grassAvailable: true,
+    grassFetchedAt: '2026-10-01T06:00:00+09:00',
+    banner: null,
+    judgment: null,
+    ...o,
+  });
+  const liveOf = async (o: Record<string, unknown>) => {
+    on('myWeeklyActivity', ok({ myWeeklyActivity: week(o) }));
+    on('notices', ok({ notices: { items: [], nextCursor: null } }));
+    const r = await runBridged('WeeklyQuery', { weekStart: null }, AUTH);
+    return (r.data as { myWeek: { live: { status: string; skipReason: string | null } } }).myWeek.live;
+  };
+
+  it('inTeam=true · banner null · passExpected false → NOT_YET (myTeams를 묻지 않는다)', async () => {
+    expect(await liveOf({})).toMatchObject({ status: 'NOT_YET', skipReason: null, verifiedDaysNeeded: 1, recordsNeeded: 0 });
+    expect(callsOf('myTeams')).toHaveLength(0);
+    expect(fake.calls.some((c) => c.query.includes('myTeams'))).toBe(false);
+  });
+
+  it('inTeam=true · passExpected true → CONDITION_MET', async () => {
+    expect(await liveOf({ passExpected: true })).toMatchObject({ status: 'CONDITION_MET', skipReason: null });
+  });
+
+  it('inTeam=false → EXCLUDED/NO_TEAM (판정 대상 아님)', async () => {
+    expect(await liveOf({ inTeam: false, passExpected: null })).toMatchObject({ status: 'EXCLUDED', skipReason: 'NO_TEAM' });
+  });
+});

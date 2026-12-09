@@ -60,10 +60,11 @@ describe('TM-01 내 팀 목록', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/teams/invitations'));
   });
 
-  it('ACC-TM01-01 팀 0개: 빈 상태 + [팀 만들기] [팀 참가], 상단 ② 버튼은 숨김 (받은 초대 배너는 유지)', async () => {
+  it('ACC-TM01-01 · Q-04 T13 팀 0개: 빈 상태 "참가한 팀이 없어요." + [팀 만들기] [팀 참가], 상단 ② 버튼은 숨김 (받은 초대 배너는 유지)', async () => {
     backend.on('myTeams', []).on('receivedTeamInvitations', invitations(1));
     renderRoute('/teams', { as: 'noteam', bridge: true });
-    expect(await screen.findByText('아직 참가한 팀이 없어요.')).toBeInTheDocument();
+    expect(await screen.findByText('참가한 팀이 없어요.')).toBeInTheDocument(); // Q-04 T13
+    expect(screen.queryByText('아직 참가한 팀이 없어요.')).not.toBeInTheDocument();
     expect(screen.getByText('팀을 만들거나 초대코드로 참가해 보세요.')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: '팀 만들기' })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: '팀 참가' })).toHaveLength(1);

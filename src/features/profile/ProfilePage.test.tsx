@@ -172,4 +172,20 @@ describe('PR-01 프로필', () => {
     expect(within(warning).queryByText(/0\s*\/\s*3/)).not.toBeInTheDocument();
     expect(within(warning).queryByText('받은 경고가 없어요. 잘하고 있어요.')).not.toBeInTheDocument();
   });
+
+  it('Q-04 T11: 이번 주 "진행 중" 행만 있고 지난 판정 0개 — 빈 상태가 아니라 표에 한 줄 (팀을 잃은 서연)', async () => {
+    backend.on('myTeams', []);
+    renderRoute('/profile/5', { as: 'noteam' });
+    const table = await screen.findByRole('table', { name: '주간 판정 이력' });
+    expect(rowsOf(table)).toEqual(['9/28 ~ 10/42일1개진행 중']);
+    expect(screen.queryByText('아직 판정 기록이 없어요.')).not.toBeInTheDocument();
+  });
+
+  it('Q-04 T11: 이번 주 행도 지난 판정도 없으면 "아직 판정 기록이 없어요."', async () => {
+    backend.on('myTeams', []);
+    all['5']!.history = [];
+    renderRoute('/profile/5', { as: 'noteam' });
+    expect(await screen.findByText('아직 판정 기록이 없어요.')).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: '주간 판정 이력' })).not.toBeInTheDocument();
+  });
 });

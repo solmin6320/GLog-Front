@@ -2,7 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach } from 'vitest';
 import { backend } from '@/test/backend';
 import { currentWeek, judgmentHistory, weeklyActivity } from '@/test/fixtures/activity';
-import { installHome } from '@/test/fixtures/home';
+import { installHome, installTeamLost } from '@/test/fixtures/home';
+import { TEAM_LOST_COPY, teamLostLines } from '@/features/teams/lib';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
 
 // bridge + 가짜 백엔드 (judgment.graphqls myWeeklyActivity · myJudgmentHistory)
@@ -185,7 +186,7 @@ describe('AC-01 주간 활동', () => {
     expect(screen.getByText('9월 28일 ~ 10월 4일')).toBeInTheDocument();
   });
 
-  it('팀 미소속: ④ 대신 "팀에 참가해야 판정이 시작돼요" · ②는 그대로', async () => {
+  it('T9 · 팀 미소속(이번 주 내내 팀 없음, Q-04 C): ④ 대신 "팀에 참가해야 판정이 시작돼요" · ②는 그대로', async () => {
     backend
       .on('myTeams', [])
       .on('myWeeklyActivity', weeklyActivity(currentWeek({ inTeam: false, passExpected: null })))
@@ -204,5 +205,53 @@ describe('AC-01 주간 활동', () => {
     // 서연: 9/21 주가 첫 참가
     const history = await screen.findByRole('table', { name: '지난 판정' });
     expect(history).toHaveTextContent('첫 참가');
+  });
+
+  it('Q-04 T8: 이번 주에 마지막 팀을 잃음(B) — ④ 숫자 · 진행 문장 + 아래쪽 팀 잃음 조각, 지난 주에는 조각이 없다', async () => {
+    installTeamLost();
+    const { user, router } = renderRoute('/weekly', { as: 'noteam' });
+    const card = await screen.findByRole('region', { name: '이번 주 판정' });
+    expect(card).toHaveTextContent(/인증일 3일 이상\s*2\s*\/\s*3일/);
+    expect(within(card).getByText('아직 통과 전이에요. 1일 더 인증하면 통과!')).toBeInTheDocument();
+    expect(within(card).getByText('지금 소속된 팀이 없어요')).toBeInTheDocument();
+    expect(within(card).getByText('이번 주는 팀에 있었던 주라 월요일에 판정해요.')).toBeInTheDocument();
+    expect(within(card).getByText('다음 주에도 팀이 없으면 판정하지 않아요.')).toBeInTheDocument();
+    expect(within(card).getByText('팀에 다시 참가하면 그 주부터 판정해요.')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
+    expect(within(card).getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
+    expect(within(card).queryByText('팀에 참가해야 판정이 시작돼요')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '이전 주' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?week=2026-09-21'));
+    expect(await screen.findByText('9월 21일 ~ 9월 27일')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '이번 주 판정' })).not.toBeInTheDocument();
+    expect(screen.queryByText(TEAM_LOST_COPY.title)).not.toBeInTheDocument();
+  });
+
+  it('Q-04 B · 첫 참가 주(FIRST_WEEK): 본문 1 · 3을 빼고 본문 2 · 버튼만 (홈과 같은 규칙, 사용자 결정 2026-12-10)', async () => {
+    installTeamLost(currentWeek({ banner: 'FIRST_WEEK', passExpected: null }));
+    renderRoute('/weekly', { as: 'noteam' });
+    const card = await screen.findByRole('region', { name: '이번 주 판정' });
+    expect(within(card).getByText('지금 소속된 팀이 없어요')).toBeInTheDocument();
+    expect(within(card).queryByText('이번 주는 팀에 있었던 주라 월요일에 판정해요.')).not.toBeInTheDocument();
+    expect(within(card).getByText('다음 주에도 팀이 없으면 판정하지 않아요.')).toBeInTheDocument();
+    expect(within(card).queryByText('팀에 다시 참가하면 그 주부터 판정해요.')).not.toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: '팀 참가' })).toBeInTheDocument();
+  });
+
+  it('Q-04 T10 동일성 ①: 홈 카드와 주간 활동 조각이 같은 상수(TEAM_LOST_COPY)에서 온다 — 같은 live면 같은 줄', async () => {
+    installTeamLost();
+    renderRoute('/weekly', { as: 'noteam' });
+    const card = await screen.findByRole('region', { name: '이번 주 판정' });
+    const live = { status: 'NOT_YET', skipReason: null };
+    expect(teamLostLines(live)).toEqual([TEAM_LOST_COPY.judgedThisWeek, TEAM_LOST_COPY.nextWeek, TEAM_LOST_COPY.rejoin]);
+    for (const line of [TEAM_LOST_COPY.title, ...teamLostLines(live)]) expect(within(card).getByText(line)).toBeInTheDocument();
+    expect(teamLostLines({ status: 'EXCLUDED', skipReason: 'FIRST_WEEK' })).toEqual([TEAM_LOST_COPY.nextWeek]);
+    expect(teamLostLines({ status: 'EXEMPT', skipReason: 'PERSONAL_EXEMPTION' })).toEqual([TEAM_LOST_COPY.nextWeek]);
+    expect(teamLostLines({ status: 'CONDITION_MET', skipReason: null })).toEqual([
+      TEAM_LOST_COPY.judgedThisWeek,
+      TEAM_LOST_COPY.nextWeek,
+      TEAM_LOST_COPY.rejoin,
+    ]);
   });
 });

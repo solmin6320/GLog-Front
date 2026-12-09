@@ -1,7 +1,9 @@
 import { screen, within } from '@testing-library/react';
 import { backend, backendError } from '@/test/backend';
 import { currentWeek, MEMBER_WARNINGS, NO_WARNINGS, PENALTY_WARNINGS, weeklyActivity } from '@/test/fixtures/activity';
-import { installHome, invitations, noticePage } from '@/test/fixtures/home';
+import { installHome, installTeamless, installTeamLost, invitations, noticePage } from '@/test/fixtures/home';
+import { TEAMLESS_COPY } from '@/features/teams/components/Teamless';
+import { TEAM_LOST_COPY } from '@/features/teams/lib';
 import { renderRoute } from '@/test/render';
 
 // CM-01 홈 (화면설계서 5-1-3 · 목업 W-02). 기준 시각: TEST_NOW 2026-10-01(목) 10:00 KST · 이번 주 9/28 ~ 10/4
@@ -61,11 +63,13 @@ describe('CM-01 홈', () => {
     expect(within(warning).getByText('받은 경고가 없어요. 잘하고 있어요.')).toBeInTheDocument(); // C12 세 화면 같은 문장
   });
 
-  it('ACC-HOME-02: 팀 미소속 — ②③④ 없이 "팀에 참가해야 판정이 시작돼요" + [팀 만들기] [팀 참가]', async () => {
-    backend.on('myTeams', []).on('receivedTeamInvitations', invitations(1));
+  it('ACC-HOME-02 · Q-04 T5: 이번 주 내내 팀 없음(C) — ②③④ 없이 "팀에 참가해야 판정이 시작돼요" + [팀 만들기] [팀 참가]', async () => {
+    installTeamless();
+    backend.on('receivedTeamInvitations', invitations(1));
     renderRoute('/', { as: 'noteam', bridge: true });
-    expect(await screen.findByRole('heading', { level: 1, name: '서연님, 환영해요' })).toBeInTheDocument();
-    expect(screen.getByText('팀에 참가해야 판정이 시작돼요')).toBeInTheDocument();
+    // 뼈대 제목도 '환영해요'라서 카드가 나온 뒤에 본다
+    expect(await screen.findByText(TEAMLESS_COPY.title)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: '서연님, 환영해요' })).toBeInTheDocument();
     expect(screen.getByText('처음 팀에 들어간 주는 판정하지 않아요.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
     expect(screen.getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
@@ -74,9 +78,9 @@ describe('CM-01 홈', () => {
     expect(screen.queryByRole('region', { name: '이번 주 진행' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '내 경고' })).not.toBeInTheDocument();
     expect(screen.queryByText(/인증하면 통과/)).not.toBeInTheDocument();
-    // 팀 미소속이면 판정 · 경고를 묻지 않는다
-    expect(backend.calls('myWeeklyActivity')).toHaveLength(0);
-    expect(backend.calls('myWarningSummary')).toHaveLength(0);
+    expect(screen.queryByText(TEAM_LOST_COPY.title)).not.toBeInTheDocument();
+    // Q-04: 팀이 없어도 이번 주가 판정 대상인지 알려고 HomeQuery를 부른다 (C에서는 받고 쓰지 않는다)
+    expect(backend.calls('myWeeklyActivity')).toHaveLength(1);
   });
 
   it('ACC-HOME-04: 공지 — 고정 공지가 📌와 함께 맨 위, 총 3건 · [전체보기] → /notices', async () => {
@@ -125,21 +129,19 @@ describe('CM-01 홈', () => {
     expect(screen.getAllByText(E40)).toHaveLength(1);
   });
 
-  // bridge의 HomeQuery도 잔디 규칙 공지 id를 위해 notices를 묻는다(같은 질의) → 팀 있는 회원은 공지 실패가 홈 전체 실패가 된다.
-  // 공지 영역만 따로 실패시키려고 HomeQuery를 부르지 않는 팀 미소속 화면으로 본다
+  // bridge의 HomeQuery도 잔디 규칙 공지 id를 위해 notices를 묻지만, 그 실패는 홈 전체 실패로 만들지 않는다 → 공지 영역만 바뀐다
   it('공지만 실패하면 그 영역만 [다시 시도] — 화면 전체를 비우지 않는다 (팀 미소속)', async () => {
     let fail = true;
-    backend.on('myTeams', []).on('notices', () => {
-      if (fail) {
-        fail = false;
-        throw backendError('INTERNAL_ERROR');
-      }
+    installTeamless();
+    backend.on('notices', () => {
+      if (fail) throw backendError('INTERNAL_ERROR');
       return noticePage();
     });
     const { user } = renderRoute('/', { as: 'noteam', bridge: true });
     const notices = await screen.findByRole('region', { name: '공지' });
     expect(await within(notices).findByText('공지를 불러오지 못했어요.')).toBeInTheDocument();
     expect(screen.getByText('팀에 참가해야 판정이 시작돼요')).toBeInTheDocument();
+    fail = false;
     await user.click(within(notices).getByRole('button', { name: '다시 시도' }));
     expect(await within(notices).findByRole('list', { name: '최근 공지' })).toBeInTheDocument();
   });
@@ -167,5 +169,101 @@ describe('CM-01 홈', () => {
     expect(within(warning).getByText('확인 중')).toBeInTheDocument();
     expect(within(warning).getByText('판정을 확인하는 중이에요. 확인이 끝나면 경고 수를 보여 드려요.')).toBeInTheDocument();
     expect(within(warning).queryByText('받은 경고가 없어요. 잘하고 있어요.')).not.toBeInTheDocument();
+  });
+});
+
+// Q-04 주 중간에 마지막 팀을 잃은 회원 (디자인_흐름문구 19절). 서연: 이번 주 inTeam=true(그 주에 하루라도 소속) · myTeams 0개
+describe('CM-01 홈 — Q-04 팀 잃음(B)', () => {
+  const BODY1 = '이번 주는 팀에 있었던 주라 월요일에 판정해요.';
+  const BODY2 = '다음 주에도 팀이 없으면 판정하지 않아요.';
+  const BODY3 = '팀에 다시 참가하면 그 주부터 판정해요.';
+
+  async function teamLostCard() {
+    await progressRegion();
+    const card = screen.getByRole('region', { name: '팀 참가 안내' });
+    expect(within(card).getByText('지금 소속된 팀이 없어요')).toBeInTheDocument();
+    return card;
+  }
+
+  it('T1: live NOT_YET — 팀 있음 인사 · ②③④ 그대로 + ⑥ 아래 · ⑦ 위 팀 잃음 카드(본문 1 · 2 · 3 + [팀 만들기] [팀 참가])', async () => {
+    installTeamLost();
+    renderRoute('/', { as: 'noteam', bridge: true });
+    const card = await teamLostCard();
+    expect(screen.getByRole('heading', { level: 1, name: '서연님, 이번 주도 잔디 심어볼까요' })).toBeInTheDocument();
+    const progress = screen.getByRole('region', { name: '이번 주 진행' });
+    expect(within(progress).getByText('아직 통과 전이에요. 1일 더 인증하면 통과!')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '내 경고' })).toBeInTheDocument();
+    expect(within(card).getByText(BODY1)).toBeInTheDocument();
+    expect(within(card).getByText(BODY2)).toBeInTheDocument();
+    expect(within(card).getByText(BODY3)).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
+    expect(within(card).getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
+    // 기록글 쓰기 글자 링크는 카드에 넣지 않는다 (③ 아래 버튼이 맡는다)
+    expect(within(card).queryByRole('link', { name: '기록글 쓰기' })).not.toBeInTheDocument();
+    expect(screen.queryByText(TEAMLESS_COPY.title)).not.toBeInTheDocument();
+    // 자리: 이번 주 진행 뒤 · 공지 앞
+    const notices = await screen.findByRole('region', { name: '공지' });
+    expect(progress.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.compareDocumentPosition(notices) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('T2: live CONDITION_MET — 본문 1 있음 · ③ 진행 안내 그대로', async () => {
+    installTeamLost(currentWeek({ passExpected: true, verifiedDays: 3 }));
+    renderRoute('/', { as: 'noteam', bridge: true });
+    const card = await teamLostCard();
+    expect(within(card).getByText(BODY1)).toBeInTheDocument();
+    expect(screen.getByText('이번 주 조건을 채웠어요. 월요일 판정에서 확정돼요.')).toBeInTheDocument();
+  });
+
+  it('T3: live EXCLUDED/FIRST_WEEK — ② 있음 · E-36 배너 · 본문 1 · 3 없음(사용자 결정 2026-12-10) · 본문 2 있음', async () => {
+    installTeamLost(currentWeek({ banner: 'FIRST_WEEK', passExpected: null }));
+    renderRoute('/', { as: 'noteam', bridge: true });
+    const card = await teamLostCard();
+    expect(screen.getByText('이번 주는 첫 주라 인증하지 않아도 괜찮아요.')).toBeInTheDocument();
+    expect(within(card).queryByText(BODY1)).not.toBeInTheDocument();
+    expect(within(card).getByText(BODY2)).toBeInTheDocument();
+    expect(within(card).queryByText(BODY3)).not.toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: '팀 참가' })).toBeInTheDocument();
+  });
+
+  it('T4: live EXEMPT — E-46 배너 · 본문 1 · 3 없음 · 본문 2 있음', async () => {
+    installTeamLost(currentWeek({ banner: 'EXEMPTION_WEEK' }));
+    renderRoute('/', { as: 'noteam', bridge: true });
+    const card = await teamLostCard();
+    expect(screen.getByText('이번 주는 면제 주간이에요.')).toBeInTheDocument();
+    expect(within(card).queryByText(BODY1)).not.toBeInTheDocument();
+    expect(within(card).getByText(BODY2)).toBeInTheDocument();
+    expect(within(card).queryByText(BODY3)).not.toBeInTheDocument();
+  });
+
+  it('T6: 팀 있음인데 이번 주 NO_TEAM(D, 참가 전 캐시) — 팀 있음 모양으로 그리고 myWeek를 한 번 다시 받는다', async () => {
+    let first = true;
+    backend.on('myWeeklyActivity', () => {
+      if (first) {
+        first = false;
+        return currentWeek({ inTeam: false, passExpected: null });
+      }
+      return currentWeek();
+    });
+    renderRoute('/', { bridge: true });
+    const progress = await progressRegion();
+    expect(screen.getByRole('heading', { level: 1, name: '한동관님, 이번 주도 잔디 심어볼까요' })).toBeInTheDocument();
+    expect(await within(progress).findByText('아직 통과 전이에요. 1일 더 인증하면 통과!')).toBeInTheDocument();
+    expect(backend.calls('myWeeklyActivity')).toHaveLength(2);
+    expect(screen.queryByText(TEAMLESS_COPY.title)).not.toBeInTheDocument();
+    expect(screen.queryByText(TEAM_LOST_COPY.title)).not.toBeInTheDocument();
+  });
+
+  it('T7: 팀 없음 · HomeQuery 실패 — 오류 + [다시 시도], 팀 없음 카드로 대신하지 않는다', async () => {
+    installTeamLost();
+    backend.on('myWeeklyActivity', () => {
+      throw backendError('INTERNAL_ERROR');
+    });
+    renderRoute('/', { as: 'noteam', bridge: true });
+    // 서버 오류 화면 제목 (front-a 2-6에서 제목 · 보조 문장이 나뉘어도 맞게 앞부분으로 본다)
+    expect(await screen.findByRole('heading', { name: /^잠시 문제가 생겼어요/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+    expect(screen.queryByText(TEAMLESS_COPY.title)).not.toBeInTheDocument();
+    expect(screen.queryByText(TEAM_LOST_COPY.title)).not.toBeInTheDocument();
   });
 });

@@ -90,6 +90,10 @@ type BackendWeek = {
   weekStart: string;
   weekEnd: string;
   currentWeek: boolean;
+  /**
+   * 그 주에 하루라도 팀 소속이었는가 (이번 주는 월요일 00시부터 지금까지). false면 그 주는 판정 대상이 아니다.
+   * 지금 소속(myTeams · 세션 hasTeam)과 다를 수 있다 — 주 중간에 마지막 팀을 잃은 회원은 이번 주 true · myTeams 0개 (Q-04, 백엔드 PM 2026-12-10)
+   */
   inTeam: boolean;
   days: BackendDay[];
   verifiedDays: number | null;
@@ -130,6 +134,8 @@ function toWeek(w: BackendWeek) {
   const needRecords = Math.max(0, w.requiredRecordCount - w.recordCount);
   let live = null;
   if (w.currentWeek) {
+    // 이번 주 inTeam = 그 주에 하루라도 소속 (myTeams와 다를 수 있다). false = 판정 대상 아님 → NO_TEAM.
+    // true면 지금 팀이 없어도 아래 규칙대로 판정 상태를 만든다 — 화면이 세션 hasTeam과 함께 봐서 '팀 잃음'(Q-04 B)을 가른다
     if (!w.inTeam) live = { status: 'EXCLUDED', skipReason: 'NO_TEAM' };
     else if (w.banner === 'FIRST_WEEK') live = { status: 'EXCLUDED', skipReason: 'FIRST_WEEK' };
     else if (w.banner === 'EXEMPTION_WEEK') live = { status: 'EXEMPT', skipReason: 'EXEMPTION_PERIOD' };
@@ -211,7 +217,16 @@ async function loadWarningState(auth: Auth) {
 }
 
 const homeQuery: Op = async (_v, auth) => {
-  const [myWeek, state, notices] = await Promise.all([loadWeek(null, auth), loadWarningState(auth), loadNotices(auth)]);
+  // 공지는 잔디 규칙 공지 id(E-39 [설정 방법])를 찾으려고만 묻는다. 실패해도 홈 전체를 실패로 만들지 않는다 —
+  // id가 없으면 [설정 방법]이 공지 목록으로 간다. 공지 영역 실패는 HomeNoticesQuery가 따로 보여 준다(CM-01 ⑦)
+  const [myWeek, state, notices] = await Promise.all([
+    loadWeek(null, auth),
+    loadWarningState(auth),
+    loadNotices(auth).catch((e: unknown) => {
+      if (e instanceof BackendUnreachable) throw e;
+      return [];
+    }),
+  ]);
   const rule = notices.find((n) => n.isSystem);
   return {
     myWeek,

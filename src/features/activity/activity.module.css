@@ -125,6 +125,17 @@
   gap: 8px;
 }
 
+/* Q-04 팀 잃음 조각 — ④ 진행 문장 아래 구분선 뒤 (간격 · 선은 design-a 확인 대상) */
+.teamLost {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.teamLostTitle {
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+
 /* ⑤ 지난 판정 */
 .history {
   margin-top: 44px;

@@ -94,12 +94,14 @@ describe('TM-05 팀 현황판', () => {
     await user.click(await screen.findByRole('button', { name: '팀 나가기' }));
     expect(screen.queryByRole('group', { name: '팀장 전용' })).not.toBeInTheDocument();
     const dialog = await screen.findByRole('dialog', { name: '팀에서 나갈까요?' });
+    // Q-04 T12: 나가는 순간 이번 주 판정이 남는다는 것을 알린다 (마지막 팀이든 아니든 같은 문장)
+    expect(within(dialog).getByText('나가도 받은 경고는 그대로 남아요. 이번 주 판정은 이 팀 소속으로 해요.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '나가기' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/teams'));
     expect(await screen.findByText('팀에서 나왔어요.')).toBeInTheDocument();
     expect(backend.calls('leaveTeam').map((c) => c.args)).toEqual([{ teamId: '1' }]);
-    // 김철수는 A팀뿐이었다 → 빈 목록 (나간 팀 카드가 잠깐도 남지 않는다)
-    expect(await screen.findByText('아직 참가한 팀이 없어요.')).toBeInTheDocument();
+    // 김철수는 A팀뿐이었다 → 빈 목록 (나간 팀 카드가 잠깐도 남지 않는다). Q-04 T13: 막 나간 사람에게 '아직'을 쓰지 않는다
+    expect(await screen.findByText('참가한 팀이 없어요.')).toBeInTheDocument();
     expect(screen.queryByText('사이드 프로젝트 A팀')).not.toBeInTheDocument();
   });
 

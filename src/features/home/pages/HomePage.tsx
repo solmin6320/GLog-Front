@@ -1,6 +1,8 @@
-import { skipToken, useQuery } from '@apollo/client/react';
+import { useEffect, useRef } from 'react';
+import { useQuery } from '@apollo/client/react';
 import { pickHomeBanner } from '@/domain/banner';
 import type { HomeQueryQuery } from '@/gql/graphql';
+import { isNoTeamWeek } from '@/features/teams/lib';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useViewer } from '@/session';
 import { PageContainer, PageTitle, QueryBoundary } from '@/shared/ui';
@@ -10,6 +12,7 @@ import {
   InvitationNotice,
   NoticePreview,
   StatusBanner,
+  TeamLostCard,
   TeamlessCard,
   WarningSummary,
   WeekProgress,
@@ -22,11 +25,18 @@ import s from '../home.module.css';
  * 팀 있음: ① 인사 · ② 이번 주 진행 · ③ 안내 · ④ 내 경고 · ⑤ 받은 초대 · ⑥ 상태 배너 1개 · ⑦⑧ 공지
  * 팀 미소속(5-2-7): ① · ⑨ 팀 참가 유도 · ⑤ · ⑦⑧ — 판정 · 경고 카드는 그리지 않는다.
  * 숫자는 모두 서버 값이다. 프론트는 배너 1개 고르기 · 문구 고르기만 한다.
+ *
+ * Q-04 (디자인_흐름문구 19-2): 이번 주 판정 대상(myWeek.live가 NO_TEAM이 아님) × 지금 소속(세션 hasTeam)
+ * - A 판정 대상 · 팀 있음: 팀 있음 모양
+ * - B 판정 대상 · 팀 없음(이번 주에 마지막 팀을 잃음): 팀 있음 모양 + ⑥ 아래 팀 잃음 카드
+ * - C 판정 대상 아님 · 팀 없음: 팀 미소속 모양
+ * - D 판정 대상 아님 · 팀 있음(참가 직후 옛 캐시뿐): A로 그리고 myWeek를 서버에서 한 번 다시 받는다
+ * 그래서 팀이 없어도 HomeQuery를 부르고, 실패하면 팀 없음 카드로 대신하지 않는다(B에게 틀린 말이 된다).
  */
 export default function HomePage() {
   useDocumentTitle('홈');
   const viewer = useViewer();
-  const main = useQuery(HomeQuery, viewer.hasTeam ? {} : skipToken);
+  const main = useQuery(HomeQuery);
   // 공지가 실패해도 화면 전체를 비우지 않는다 → 따로 · errorPolicy 'all'
   const notices = useQuery(HomeNoticesQuery, { errorPolicy: 'all' });
   const noticeProps = {
@@ -36,34 +46,50 @@ export default function HomePage() {
     onRetry: () => void notices.refetch().catch(() => undefined),
   };
 
-  if (!viewer.hasTeam) {
-    return (
-      <PageContainer>
-        <PageTitle title={HOME_COPY.greetingTeamless(viewer.nickname)} />
-        <TeamlessCard />
-        <InvitationNotice count={viewer.pendingInvitationCount} />
-        <NoticePreview {...noticeProps} />
-      </PageContainer>
-    );
-  }
+  // D: 팀이 있는데 이번 주가 '팀 없음' — 참가 전 캐시가 남은 경우뿐이라 한 번만 서버에서 다시 받는다
+  const stale = viewer.hasTeam && main.data !== undefined && isNoTeamWeek(main.data.myWeek.live);
+  const refetchMain = main.refetch;
+  const refetched = useRef(false);
+  useEffect(() => {
+    if (!stale || refetched.current) return;
+    // 첫 응답을 받은 바로 그 틱에 부르면 아직 닫히지 않은 같은 요청에 합쳐져(Apollo 중복 제거) 서버를 다시 부르지 않는다 → 다음 틱에
+    const id = setTimeout(() => {
+      refetched.current = true;
+      void refetchMain().catch(() => undefined);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [stale, refetchMain]);
 
   const greeting = HOME_COPY.greeting(viewer.nickname);
+  const greetingTeamless = HOME_COPY.greetingTeamless(viewer.nickname);
   return (
     <PageContainer>
       <QueryBoundary
         loading={main.loading}
         error={main.error}
         data={main.data}
-        skeleton={<HomeSkeleton title={greeting} />}
+        // 인사는 응답 뒤에 정해진다 — 뼈대 제목은 지금 소속으로 고른다
+        skeleton={<HomeSkeleton title={viewer.hasTeam ? greeting : greetingTeamless} />}
         onRetry={() => void main.refetch().catch(() => undefined)}
       >
-        {(data) => (
-          <>
-            <PageTitle title={greeting} />
-            <Dashboard data={data} invitationCount={viewer.pendingInvitationCount} />
-            <NoticePreview {...noticeProps} />
-          </>
-        )}
+        {(data) =>
+          !viewer.hasTeam && isNoTeamWeek(data.myWeek.live) ? (
+            // C (myWeek · myWarnings는 받고 쓰지 않는다)
+            <>
+              <PageTitle title={greetingTeamless} />
+              <TeamlessCard />
+              <InvitationNotice count={viewer.pendingInvitationCount} />
+              <NoticePreview {...noticeProps} />
+            </>
+          ) : (
+            <>
+              <PageTitle title={greeting} />
+              <Dashboard data={data} invitationCount={viewer.pendingInvitationCount} />
+              {viewer.hasTeam ? null : <TeamLostCard live={data.myWeek.live} />}
+              <NoticePreview {...noticeProps} />
+            </>
+          )
+        }
       </QueryBoundary>
     </PageContainer>
   );

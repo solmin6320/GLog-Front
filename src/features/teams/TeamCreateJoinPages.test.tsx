@@ -2,6 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { backend, backendError, type BackendCtx } from '@/test/backend';
 import { dropInvitation, findTeam, serveTeams, teamAs, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
+import { currentWeek, NO_WARNINGS } from '@/test/fixtures/activity';
+import { noticePage } from '@/test/fixtures/home';
 import { renderRoute } from '@/test/render';
 
 let world: TeamWorld;
@@ -204,5 +206,62 @@ describe('TM-04 받은 초대', () => {
   it('ACC-TM04-05 받은 초대 0건 → "받은 초대가 없어요."', async () => {
     renderRoute('/teams/invitations', { as: 'plain', bridge: true });
     expect(await screen.findByText('받은 초대가 없어요.')).toBeInTheDocument();
+  });
+});
+
+// Q-04 T14 (디자인_흐름문구 19-5 D 막기): 팀이 없던 주의 옛 myWeek(NO_TEAM)가 캐시에 남지 않게, 팀이 생기는 세 뮤테이션 뒤 myWeek를 지운다
+describe('Q-04 T14 팀이 생긴 뒤 홈은 이번 주를 서버에서 다시 받는다', () => {
+  /** 이번 주 inTeam = 지금 world에서 소속 팀이 있는가 (이 테스트 안에서는 '그 주에 하루라도 소속'과 같다) */
+  beforeEach(() => {
+    backend
+      .on('myWeeklyActivity', (_a, ctx) => {
+        const inTeam = world.teams.some((t) => t.memberIds.includes(me(ctx)));
+        return currentWeek(inTeam ? {} : { inTeam: false, passExpected: null });
+      })
+      .on('myWarningSummary', NO_WARNINGS)
+      .on('notices', noticePage());
+  });
+
+  /** 홈(C)을 한 번 그려 캐시에 옛 myWeek를 넣고, 팀을 얻은 뒤 홈으로 돌아온다 */
+  async function homeAfter(gainTeam: (r: ReturnType<typeof renderRoute>) => Promise<void>) {
+    const r = renderRoute('/', { as: 'noteam', bridge: true });
+    expect(await screen.findByText('팀에 참가해야 판정이 시작돼요')).toBeInTheDocument();
+    expect(backend.calls('myWeeklyActivity')).toHaveLength(1);
+    await gainTeam(r);
+    await r.router.navigate('/');
+    // 옛 myWeek가 지워졌으면 캐시로 바로 그리지 않고 서버에서 다시 받는다 (뼈대 먼저)
+    expect(screen.queryByRole('region', { name: '이번 주 진행' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: '이번 주 진행' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: '서연님, 이번 주도 잔디 심어볼까요' })).toBeInTheDocument();
+    expect(backend.calls('myWeeklyActivity')).toHaveLength(2);
+    expect(screen.queryByText('팀에 참가해야 판정이 시작돼요')).not.toBeInTheDocument();
+    expect(screen.queryByText('지금 소속된 팀이 없어요')).not.toBeInTheDocument();
+  }
+
+  it('팀 참가 뒤', async () => {
+    await homeAfter(async ({ user, router }) => {
+      await router.navigate('/teams/join');
+      await user.type(await screen.findByRole('textbox', { name: '초대코드' }), 'WB3N-7KQX');
+      await user.click(screen.getByRole('button', { name: '팀 참가' }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/teams/3'));
+    });
+  });
+
+  it('팀 만들기 뒤', async () => {
+    await homeAfter(async ({ user, router }) => {
+      await router.navigate('/teams/new');
+      await user.type(await screen.findByRole('textbox', { name: /팀 이름/ }), '스터디 C팀');
+      await user.click(screen.getByRole('button', { name: '팀 만들기' }));
+      expect(await screen.findByRole('heading', { name: '팀을 만들었어요.' })).toBeInTheDocument();
+    });
+  });
+
+  it('초대 수락 뒤', async () => {
+    world.received['5'] = [{ id: '51', teamId: '3', teamName: '웹 프로젝트 B팀', inviterId: '8', createdAt: '2026-09-29T11:00:00+09:00' }];
+    await homeAfter(async ({ user, router }) => {
+      await router.navigate('/teams/invitations');
+      await user.click(await screen.findByRole('button', { name: '웹 프로젝트 B팀 초대 수락' }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/teams/3'));
+    });
   });
 });

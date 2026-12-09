@@ -137,6 +137,10 @@
 .teamless {
   margin-top: 4px;
 }
+/* ⑨' 팀 잃음 (Q-04) — ⑥ 배너 아래 · ⑦ 공지 위, 한 줄 전폭. 간격은 ⑥과 같게 (design-a 확인 대상) */
+.teamLost {
+  margin-top: 32px;
+}
 
 @media (max-width: 767px) {
   .top {

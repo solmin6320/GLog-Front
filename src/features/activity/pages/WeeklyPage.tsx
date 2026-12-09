@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { isNoTeamWeek } from '@/features/teams/lib';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock, useViewer } from '@/session';
 import { usePagedList } from '@/shared/api';
@@ -50,6 +51,20 @@ export default function WeeklyPage() {
   const goTo = (w: string) => void navigate(w >= thisWeek ? paths.weekly() : paths.weekly(w));
   // 주차를 옮기는 중에는 이전 주 데이터를 다른 주 라벨 아래 보여 주지 않는다
   const current = week.data?.myWeek.weekStart === weekStart ? week.data : undefined;
+
+  // Q-04 D: 팀이 있는데 이번 주가 '팀 없음' — 참가 전 캐시가 남은 경우뿐이라 한 번만 서버에서 다시 받는다(19-5)
+  const stale = viewer.hasTeam && !!current?.myWeek.isCurrentWeek && isNoTeamWeek(current.myWeek.live);
+  const refetchWeek = week.refetch;
+  const refetched = useRef(false);
+  useEffect(() => {
+    if (!stale || refetched.current) return;
+    // 첫 응답을 받은 바로 그 틱에 부르면 아직 닫히지 않은 같은 요청에 합쳐져(Apollo 중복 제거) 서버를 다시 부르지 않는다 → 다음 틱에
+    const id = setTimeout(() => {
+      refetched.current = true;
+      void refetchWeek().catch(() => undefined);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [stale, refetchWeek]);
 
   return (
     <PageContainer>

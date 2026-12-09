@@ -1,7 +1,7 @@
 import { GRASS_TODAY_NOTE, pickHomeBanner } from '@/domain/banner';
 import { liveProgressText } from '@/domain/weekly';
 import type { WeeklyQueryQuery } from '@/gql/graphql';
-import { useClock } from '@/session';
+import { useClock, useViewer } from '@/session';
 import { asOfLabel, formatMDW } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
 import {
@@ -18,7 +18,8 @@ import {
   type Column,
   type StripDay,
 } from '@/shared/ui';
-import { TEAMLESS_COPY, TeamlessActions, TeamlessBody } from '@/features/teams/components/Teamless';
+import { TEAMLESS_COPY, TeamLostBody, TeamlessActions, TeamlessBody } from '@/features/teams/components/Teamless';
+import { isNoTeamWeek, TEAM_LOST_COPY } from '@/features/teams/lib';
 import { WEEKLY_COPY } from '../copy';
 import s from '../activity.module.css';
 
@@ -127,10 +128,16 @@ function dayRowClass(d: Day): string | undefined {
   return quiet ? s.quietDay : undefined;
 }
 
-/** ④ 이번 주 판정 — 이번 주를 볼 때만. 문구는 A2 2-4 */
+/**
+ * ④ 이번 주 판정 — 이번 주를 볼 때만. 문구는 A2 2-4
+ * Q-04 (19-2 · 19-3): 이번 주 내내 팀 없음(C)이면 팀 미소속 안내만, 이번 주에 마지막 팀을 잃었으면(B)
+ * 숫자 · 진행 문장 아래에 홈 카드와 같은 팀 잃음 조각. 팀이 있는데 NO_TEAM(D, 옛 캐시)이면 숫자로 그린다(WeeklyPage가 다시 받는다).
+ */
 function ThisWeekCard({ week }: { week: Week }) {
+  const { hasTeam } = useViewer();
   const live = week.live;
-  const teamless = live?.status === 'EXCLUDED' && live.skipReason === 'NO_TEAM';
+  const teamless = !hasTeam && isNoTeamWeek(live);
+  const teamLost = !hasTeam && !teamless;
   let message: string | null = null;
   let sub: string | null = null;
   if (live?.status === 'CONDITION_MET') {
@@ -175,6 +182,15 @@ function ThisWeekCard({ week }: { week: Week }) {
           </div>
           {message ? <p className={s.message}>{message}</p> : null}
           {sub ? <p className={s.subMessage}>{sub}</p> : null}
+          {teamLost ? (
+            <div className={s.teamLost}>
+              <p className={s.teamLostTitle}>{TEAM_LOST_COPY.title}</p>
+              <TeamLostBody live={live} className={s.teamlessBody} />
+              <div className={s.teamlessActions}>
+                <TeamlessActions />
+              </div>
+            </div>
+          ) : null}
         </>
       )}
     </Card>

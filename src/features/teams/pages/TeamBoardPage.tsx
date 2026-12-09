@@ -204,7 +204,8 @@ function LeaveButton({ teamId }: { teamId: string }) {
   const onLeave = async () => {
     const ok = await confirm({
       title: '팀에서 나갈까요?',
-      body: '나가도 받은 경고는 그대로 남아요.',
+      // 둘째 문장은 마지막 팀이든 아니든 참 — 자진 탈퇴한 팀은 그 주 카테고리에 남는다 (Q-04 19-4 ③)
+      body: '나가도 받은 경고는 그대로 남아요. 이번 주 판정은 이 팀 소속으로 해요.',
       confirmLabel: '나가기',
       tone: 'danger',
     });

@@ -48,7 +48,7 @@ export const grassShort = () => ({
 
 const base = (p: TestPersona) => ({ id: p.id, nickname: p.nickname, githubLogin: p.githubLogin, profileImageUrl: p.profileImageUrl });
 
-/** 한동관(1) · 김철수(2) · 박지훈(6) — 목업 W-14 값 */
+/** 한동관(1) · 김철수(2) · 서연(5) · 박지훈(6) — 목업 W-14 값 (서연은 Q-04 팀 잃음) */
 export function profiles(): Record<string, ProfileFx> {
   return {
     '1': {
@@ -77,6 +77,17 @@ export function profiles(): Record<string, ProfileFx> {
       teams: [{ id: '1', name: '사이드 프로젝트 A팀' }],
       teamWarnings: { onHold: false, teams: [] },
       history: [week('2026-09-28', 'IN_PROGRESS', 3, 1), week('2026-09-21', 'PASS', 4, 2), week('2026-09-14', 'PASS', 3, 1)],
+    },
+    // 서연 — 이번 주 수요일에 마지막 팀을 잃음(Q-04 B). 이번 주가 판정 대상이라 '진행 중' 행만 있다(지난 판정 없음)
+    '5': {
+      ...base(PERSONAS.noteam),
+      postCount: 0,
+      commentCount: 0,
+      grass: grassYear(),
+      warning: { onHold: false, warningCount: 0, penaltyTarget: false },
+      teams: [],
+      teamWarnings: { onHold: false, teams: [] },
+      history: [week('2026-09-28', 'IN_PROGRESS', 2, 1)],
     },
     '6': {
       ...base(PERSONAS.penalty),

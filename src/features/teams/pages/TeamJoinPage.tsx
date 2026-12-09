@@ -8,6 +8,7 @@ import { paths } from '@/shared/lib/paths';
 import { LIMITS, normalizeInviteCode, validateInviteCode } from '@/shared/lib/validators';
 import { Button, Card, LinkButton, PageContainer, PageTitle, TextField, TextLink } from '@/shared/ui';
 import { REFRESH_SESSION, TeamJoinMutation } from '../api';
+import { forgetMyWeek } from '../hooks';
 import { TEAM_COPY } from '../lib';
 import s from './TeamPages.module.css';
 
@@ -26,7 +27,8 @@ export default function TeamJoinPage() {
 
   const [joinTeam] = useMutation(TeamJoinMutation);
   const join = useAction(
-    (c: string) => joinTeam({ variables: { code: c }, refetchQueries: [REFRESH_SESSION], awaitRefetchQueries: true }),
+    (c: string) =>
+      joinTeam({ variables: { code: c }, refetchQueries: [REFRESH_SESSION], awaitRefetchQueries: true, update: forgetMyWeek }),
     {
       success: TEAM_COPY.joined,
       onError: (e) => {
