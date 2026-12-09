@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { useStateDocumentTitle } from '@/shared/lib/documentTitle';
+import { usePageHeadingPresent } from '@/shared/lib/pageHeading';
 import { paths } from '@/shared/lib/paths';
 import { Button, LinkButton } from '../Button';
 import { Icon, type IconName } from '../Icon';
@@ -20,11 +22,24 @@ const COPY: Record<FullStateKind, { title: string; body?: string; icon: IconName
 };
 
 /**
+ * 떠 있는 동안의 탭 제목 (화면정의서 3-2 · 3-3). 화면 제목보다 앞선다 — 가드 · 화면 안 상태 모두 같은 이름이다 (QA 12-09 M8-1 · M8-2).
+ * 삭제된 글은 3-2 상태가 아니라 화면 제목(게시판)을 그대로 둔다.
+ */
+const STATE_DOC_TITLE: Partial<Record<FullStateKind, string>> = {
+  forbidden: '권한 없음',
+  notFound: '페이지를 찾을 수 없음',
+  server: '잠시 문제가 생겼어요',
+  network: '연결 확인 필요',
+};
+
+/**
  * 권한 없음 · 없음 · 서버 오류 · 연결 끊김 · 삭제된 글 — 본문 전체를 바꾸는 상태 화면.
  * 기본 버튼: forbidden [홈으로] · notFound [뒤로](히스토리 없으면 홈) · server/network [홈으로][다시 시도](홈에서는 [다시 시도]만) · deleted [목록으로].
  * action을 주면 기본 버튼 대신 그린다. onRetry가 없으면 [다시 시도]는 페이지를 새로 고친다.
  * 버튼은 모두 테두리(outline) md다 — 채운 초록은 [글쓰기] · 폼 제출에만 쓴다 (design-a visual 3-2절, Q-1).
  * body를 생략하면 종류별 기본 보조 문장을 쓰고, null이면 보조 문장을 그리지 않는다.
+ * 탭 제목은 종류별 상태 이름(STATE_DOC_TITLE)으로 바꾸고, docTitle을 주면 그 이름을 쓴다(null이면 바꾸지 않는다).
+ * 같은 화면에 화면 제목 h1(PageTitle)이 있으면 상태 제목은 h2다 — h1은 한 화면에 하나 (QA 12-09 M8-2). 모양은 같다.
  */
 export function FullState({
   kind,
@@ -32,13 +47,17 @@ export function FullState({
   title,
   body,
   action,
+  docTitle,
 }: {
   kind: FullStateKind;
   onRetry?: () => void;
   title?: string;
   body?: ReactNode | null;
   action?: ReactNode;
+  docTitle?: string | null;
 }) {
+  useStateDocumentTitle(docTitle === undefined ? STATE_DOC_TITLE[kind] : docTitle);
+  const Heading = usePageHeadingPresent() ? 'h2' : 'h1';
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const copy = COPY[kind];
@@ -92,7 +111,7 @@ export function FullState({
       <span className={styles.icon} aria-hidden="true">
         <Icon name={copy.icon} size={24} />
       </span>
-      <h1 className={styles.title}>{title ?? copy.title}</h1>
+      <Heading className={styles.title}>{title ?? copy.title}</Heading>
       {shownBody ? <div className={styles.body}>{shownBody}</div> : null}
       <div className={styles.action}>{action ?? defaultAction[kind]}</div>
     </section>

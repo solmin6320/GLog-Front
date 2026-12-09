@@ -78,6 +78,7 @@ export default function AuthCallbackPage() {
           kind={failure === 'network' ? 'network' : 'server'}
           title={copy.title}
           body={copy.body ?? null}
+          docTitle={copy.docTitle}
           action={
             <LinkButton to={paths.login()} variant="outline">
               로그인으로
