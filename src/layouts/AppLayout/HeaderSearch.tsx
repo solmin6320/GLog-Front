@@ -259,18 +259,13 @@ export function HeaderSearch() {
         </>
       ) : (
         <>
-          {/* 읽기 이름은 좁은 화면 돋보기 버튼과 같은 "글 검색" — 단축키는 aria-keyshortcuts가 알린다 (QA 2026-12-08 U8) */}
-          <button
-            ref={triggerRef}
-            type="button"
-            className={s.trigger}
-            aria-label="글 검색"
-            aria-keyshortcuts="/"
-            onClick={openSearch}
-          >
+          {/* 읽기 이름은 보이는 글자 "글 검색" — 좁은 화면 돋보기 버튼과 같다. aria-label로 덮지 않는다(WCAG 2.5.3).
+              오른쪽 끝 "/" 키 표시는 꾸밈이라 aria-hidden, 단축키는 aria-keyshortcuts가 알린다 (흐름문구 18절 M9-2 ③ · 시각규격 10-4) */}
+          <button ref={triggerRef} type="button" className={s.trigger} aria-keyshortcuts="/" onClick={openSearch}>
             <Icon name="search" size={16} />
-            <span className={s.slashHint}>
-              <Kbd>/</Kbd>를 눌러 글 검색
+            <span>글 검색</span>
+            <span className={s.slash} aria-hidden="true">
+              <Kbd>/</Kbd>
             </span>
           </button>
           <span ref={mobileTriggerRef} className={s.mobileTrigger}>

@@ -1,8 +1,9 @@
+import { useId } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useViewer } from '@/session';
 import { parsePostsSearch, paths } from '@/shared/lib/paths';
 import { Icon, type IconName } from '@/shared/ui';
-import { drawerActive, type DrawerGroupKey } from './drawerNav';
+import { badgeDescription, drawerActive, type DrawerGroupKey } from './drawerNav';
 import s from './HeaderNav.module.css';
 
 /**
@@ -30,19 +31,21 @@ export function HeaderNav() {
   const { pathname, search } = useLocation();
   const viewer = useViewer();
   const active = drawerActive(pathname, search)?.group ?? null;
+  const descId = useId();
   return (
     <nav className={s.nav} aria-label="핵심 메뉴">
       <ul className={s.list}>
         {ITEMS.map((it) => {
           const on = it.group === active;
           const badge = it.group === 'teams' ? viewer.pendingInvitationCount : 0;
+          // 이름은 보이는 글자(768~1279는 잘라 숨긴 글자) 그대로. 배지 숫자는 이름이 아니라 설명으로 읽는다 (흐름문구 18절 M9-2 ①)
           return (
             <li key={it.group}>
               <Link
                 to={it.to}
                 className={`${s.item} ${on ? s.on : ''}`}
                 aria-current={on ? 'page' : undefined}
-                aria-label={badge > 0 ? `${it.label}, 받은 초대 ${badge}건` : it.label}
+                aria-describedby={badge > 0 ? `${descId}-${it.group}` : undefined}
                 title={it.label}
               >
                 <Icon name={it.icon} size={18} />
@@ -53,6 +56,11 @@ export function HeaderNav() {
                   </span>
                 ) : null}
               </Link>
+              {badge > 0 ? (
+                <span id={`${descId}-${it.group}`} hidden>
+                  {badgeDescription('invitations', badge)}
+                </span>
+              ) : null}
             </li>
           );
         })}
@@ -63,12 +71,12 @@ export function HeaderNav() {
 
 /**
  * 글쓰기 버튼 — 모든 폭에서 헤더에 하나. 검색창 오른쪽에 두어, 검색창이 왼쪽(메뉴 쪽)으로 펼쳐져도 가려지지 않는다.
- * 1280px 이상은 "글쓰기" 글자까지, 그 아래는 연필 아이콘만.
+ * 1280px 이상은 "글쓰기" 글자까지, 그 아래는 연필 아이콘만(글자는 잘라 숨겨 읽기 이름 "글쓰기"로 남긴다 — 흐름문구 18절 M9-2 ⑤).
  */
 export function HeaderWrite() {
   const { pathname, search } = useLocation();
   return (
-    <Link to={writePath(pathname, search)} className={s.write} aria-label="새 글쓰기">
+    <Link to={writePath(pathname, search)} className={s.write}>
       <Icon name="pencil" size={16} />
       <span className={s.label}>글쓰기</span>
     </Link>

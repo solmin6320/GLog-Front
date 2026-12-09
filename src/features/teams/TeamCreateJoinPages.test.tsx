@@ -126,10 +126,12 @@ describe('TM-04 받은 초대', () => {
   async function openDrawerBadge(user: ReturnType<typeof renderRoute>['user']) {
     await user.click(screen.getByRole('button', { name: '전체 메뉴 열기' }));
     const drawer = await screen.findByRole('dialog', { name: '전체 메뉴' });
-    const link = within(drawer).getByRole('link', { name: /받은 초대/ });
-    const name = link.getAttribute('aria-label') ?? link.textContent ?? '';
+    // 이름은 메뉴 이름 "받은 초대" 그대로, 배지 숫자는 설명으로 읽는다 (흐름문구 18절 M9-2 ②)
+    const link = within(drawer).getByRole('link', { name: '받은 초대' });
+    const descId = link.getAttribute('aria-describedby');
+    const description = descId ? (document.getElementById(descId)?.textContent ?? '') : '';
     await user.click(within(drawer).getByRole('button', { name: '메뉴 닫기' }));
-    return name;
+    return description;
   }
 
   it('ACC-TM04-01 카드 2장: 팀 이름(비공개도 실명) · "{팀장} 님이 초대했어요" · 받은 날짜', async () => {

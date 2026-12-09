@@ -75,7 +75,9 @@
   outline: none;
 }
 
-.esc {
+/* 키 표시는 칸 오른쪽 끝 — 닫힌 칸의 "/"와 열린 칸의 Esc가 같은 자리 (목업 .srch kbd{margin-left:auto}, design-a visual 10-4) */
+.esc,
+.slash {
   margin-left: auto;
   display: inline-flex;
 }
@@ -284,9 +286,4 @@
   inset: var(--header-h) 0 0 0;
   background: rgba(30, 40, 34, 0.22);
   z-index: -1;
-}
-
-/* "/를 눌러 글 검색": 조사는 붙여 읽히되 키 테두리에 닿지 않게 — 띄어쓰기(13px 3.26)보다 좁은 2px (design-a visual 10-3절) */
-.slashHint > :first-child {
-  margin-right: 2px;
 }

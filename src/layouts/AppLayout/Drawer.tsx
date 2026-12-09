@@ -1,10 +1,10 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { Link, useLocation } from 'react-router';
 import { useIsAdmin, useViewer } from '@/session';
 import { Icon, IconButton, Logo } from '@/shared/ui';
 import { AdminLayoutCountsQuery } from '../api';
-import { DRAWER_GROUPS, type DrawerBadgeKey } from './drawerNav';
+import { badgeDescription, DRAWER_GROUPS, type DrawerBadgeKey } from './drawerNav';
 import { useLeafLabel } from './useLeafLabel';
 import { useDrawerActive } from './usePostScope';
 import s from './Drawer.module.css';
@@ -26,6 +26,7 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
   const isAdmin = useIsAdmin();
   const { pathname, search } = useLocation();
   const panelRef = useRef<HTMLDivElement>(null);
+  const descId = useId();
 
   const { data } = useQuery(AdminLayoutCountsQuery, { skip: !isAdmin });
   const summary = data?.adminDashboardSummary;
@@ -156,6 +157,8 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
                       {g.items.map((item) => {
                         const on = groupOn && active?.item === item.key;
                         const count = item.badge ? counts[item.badge] : 0;
+                        // 이름은 메뉴 이름 그대로, 배지 숫자는 설명으로 읽는다 (흐름문구 18절 M9-2 ②)
+                        const desc = item.badge && count > 0 ? badgeDescription(item.badge, count) : null;
                         return (
                           <li key={item.key}>
                             <Link
@@ -163,7 +166,7 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
                               className={`${s.subLink} ${on ? s.subOn : ''}`}
                               onClick={onClose}
                               aria-current={on ? 'page' : undefined}
-                              aria-label={count > 0 ? `${item.label} ${count}건` : undefined}
+                              aria-describedby={desc ? `${descId}-${item.key}` : undefined}
                             >
                               <span>{item.label}</span>
                               {count > 0 && (
@@ -172,6 +175,11 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
                                 </span>
                               )}
                             </Link>
+                            {desc ? (
+                              <span id={`${descId}-${item.key}`} hidden>
+                                {desc}
+                              </span>
+                            ) : null}
                           </li>
                         );
                       })}

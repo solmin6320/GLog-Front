@@ -1,4 +1,6 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import { backend } from '@/test/backend';
+import { invitations } from '@/test/fixtures/home';
 import { renderRoute } from '@/test/render';
 
 describe('AppLayout 접근성', () => {
@@ -19,5 +21,78 @@ describe('AppLayout 접근성', () => {
     const link = await screen.findByRole('link', { name: '김철수 내 프로필' });
     expect(link).toHaveAttribute('href', '/profile/me');
     expect(screen.queryByRole('link', { name: /^김 / })).toBeNull();
+  });
+});
+
+/** 흐름문구 18절 M9-2 — 보이는 글자가 있는 링크 · 버튼은 aria-label로 덮지 않는다(WCAG 2.5.3). 숫자 배지는 이름이 아니라 설명 */
+describe('M9-2 헤더 · 드로어 읽기 이름', () => {
+  // 받은 초대 2건 · (관리자) 벌칙 대상 2명 · 승인 대기 3명 · 면제 요청 대기 2건
+  beforeEach(() => {
+    // 드로어 관리자 배지는 목록 건수로 모은다(bridge AdminLayoutCountsQuery)
+    backend
+      .on('receivedTeamInvitations', invitations(2))
+      .on('adminMembers', { items: [], nextCursor: null, totalCount: 3 })
+      .on('adminPenaltyTargets', { items: [], nextCursor: null, totalCount: 2 })
+      .on('personalExemptionRequests', { items: [{ id: '1' }, { id: '2' }], nextCursor: null })
+      .on('notices', { items: [], nextCursor: null, totalCount: 0 });
+  });
+
+  const coreNav = () => screen.getByRole('navigation', { name: '핵심 메뉴' });
+
+  it('T1 헤더 "팀"(받은 초대 2건): 이름 "팀", 설명 "받은 초대 2건", aria-label 없음', async () => {
+    renderRoute('/'); // member: 받은 초대 2건
+    await waitFor(() => expect(within(coreNav()).getByRole('link', { name: '팀' })).toHaveAccessibleDescription('받은 초대 2건'));
+    const team = within(coreNav()).getByRole('link', { name: '팀' });
+    expect(team).not.toHaveAttribute('aria-label');
+    // 다른 핵심 메뉴는 설명이 없다
+    expect(within(coreNav()).getByRole('link', { name: '홈' })).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('T2 헤더 "팀"(받은 초대 0건): 이름 "팀", 배지 설명 없음', async () => {
+    backend.on('receivedTeamInvitations', invitations(0));
+    renderRoute('/', { as: 'plain' });
+    await screen.findByRole('link', { name: '김철수 내 프로필' });
+    const team = within(coreNav()).getByRole('link', { name: '팀' });
+    expect(team).not.toHaveAttribute('aria-describedby');
+    // 남는 설명은 아이콘만 보이는 폭의 툴팁 title("팀")뿐이다 — 배지 문장은 없다
+    expect(team).not.toHaveAccessibleDescription(/받은 초대/);
+  });
+
+  it('T5 아바타(첫 글자 아바타): 이름 "한동관 내 프로필", aria-label 없음', async () => {
+    renderRoute('/');
+    const me = await screen.findByRole('link', { name: '한동관 내 프로필' });
+    expect(me).not.toHaveAttribute('aria-label');
+    expect(me).toHaveAttribute('href', '/profile/me');
+  });
+
+  it('T6 [글쓰기]: 이름 "글쓰기", aria-label 없음', async () => {
+    renderRoute('/');
+    const write = await screen.findByRole('link', { name: '글쓰기' });
+    expect(write).not.toHaveAttribute('aria-label');
+    expect(screen.queryByRole('link', { name: '새 글쓰기' })).toBeNull();
+  });
+
+  it('T3 드로어(관리자): 배지 링크 이름은 메뉴 이름, 숫자는 설명. aria-label 없음. 배지 없는 메뉴는 설명 없음', async () => {
+    const { user } = renderRoute('/'); // member(관리자): 받은 초대 2 · 벌칙 대상 2 · 승인 대기 3 · 면제 요청 대기 2
+    await user.click(await screen.findByRole('button', { name: '전체 메뉴 열기' }));
+    const drawer = await screen.findByRole('dialog', { name: '전체 메뉴' });
+    const link = (name: string) => within(drawer).getByRole('link', { name });
+
+    await waitFor(() => expect(link('경고 복구 · 벌칙')).toHaveAccessibleDescription('벌칙 대상 2명'));
+    expect(link('받은 초대')).toHaveAccessibleDescription('받은 초대 2건');
+    expect(link('회원 · 관리자 권한')).toHaveAccessibleDescription('정리할 승인 대기 3명');
+    expect(link('면제 관리')).toHaveAccessibleDescription('대기 면제 요청 2건');
+    for (const name of ['받은 초대', '경고 복구 · 벌칙', '회원 · 관리자 권한', '면제 관리']) expect(link(name)).not.toHaveAttribute('aria-label');
+    expect(link('공지 관리')).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('T3 드로어(받은 초대 0건 · 관리자 아님): "받은 초대" 설명 없음', async () => {
+    backend.on('receivedTeamInvitations', invitations(0));
+    const { user } = renderRoute('/', { as: 'plain' });
+    await user.click(await screen.findByRole('button', { name: '전체 메뉴 열기' }));
+    const drawer = await screen.findByRole('dialog', { name: '전체 메뉴' });
+    const invitationLink = within(drawer).getByRole('link', { name: '받은 초대' });
+    expect(invitationLink).not.toHaveAttribute('aria-describedby');
+    expect(invitationLink).toHaveAccessibleDescription('');
   });
 });

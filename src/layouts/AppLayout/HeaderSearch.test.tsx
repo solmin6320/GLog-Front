@@ -49,12 +49,31 @@ async function openAndType(user: ReturnType<typeof userEvent.setup>, text: strin
 }
 
 describe('HeaderSearch — 열기 · 닫기', () => {
-  it('닫힘: "/를 눌러 글 검색" 검색창(읽기 이름 "글 검색"), 콤보박스 없음 (W-02)', () => {
+  it('닫힘: "글 검색" + 오른쪽 끝 "/" 키 표시 검색창, 콤보박스 없음 (W-02 · 흐름문구 18절 T4 · 시각규격 10-4)', () => {
     setup();
     expect(screen.getByRole('search')).toBeInTheDocument();
+    // 이름은 보이는 글자에서 — aria-label로 덮지 않는다(WCAG 2.5.3)
+    expect(trigger()).not.toHaveAttribute('aria-label');
     expect(trigger()).toHaveAttribute('aria-keyshortcuts', '/');
-    expect(trigger()).toHaveTextContent(/^\/를 눌러 글 검색$/);
+    // toHaveTextContent는 aria-hidden 안 글자도 센다 → "글 검색" 뒤에 키 표시 "/"
+    expect(trigger()).toHaveTextContent(/^글 검색\/$/);
+    expect(trigger()).not.toHaveTextContent('를 눌러');
+    // 키 표시 "/"는 꾸밈 — 감싸는 요소가 aria-hidden
+    const kbd = trigger().querySelector('kbd');
+    expect(kbd).toHaveTextContent('/');
+    expect(kbd?.closest('[aria-hidden="true"]')).not.toBeNull();
+    // 좁은 화면 돋보기도 같은 이름 · 같은 단축키
+    const mobile = screen.getAllByRole('button', { name: '글 검색' })[1]!;
+    expect(mobile).toHaveAttribute('aria-keyshortcuts', '/');
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  });
+
+  it('입력 중에는 "/" 키 표시가 없고 같은 자리에 Esc (시각규격 10-4)', async () => {
+    const { user } = setup();
+    await user.click(trigger());
+    expect(combobox()).toHaveFocus();
+    expect(screen.queryByText('/', { selector: 'kbd' })).toBeNull();
+    expect(screen.getByText('Esc', { selector: 'kbd' }).closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('ACC-HS-01 본문에서 / → 열리고 입력칸에 /가 들어가지 않는다', async () => {

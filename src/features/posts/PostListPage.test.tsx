@@ -86,7 +86,7 @@ describe('BD-01 게시판 목록', () => {
   it('ACC-HS-07 · ACC-BD01-04 헤더 검색 Enter → q가 채워진 BD-01 · 탭별 건수 3 / 1 · 결과 요약 · <mark> 강조', async () => {
     const { user, router } = open('/posts');
     await list();
-    await user.click(screen.getByRole('button', { name: /를 눌러 글 검색/ }));
+    await user.click(screen.getAllByRole('button', { name: '글 검색' })[0]!);
     await user.type(screen.getByRole('combobox', { name: '글 검색' }), 'Redis{Enter}');
     await waitFor(() => expect(search(router)).toEqual({ type: 'troubleshooting', q: 'Redis' }));
     expect(router.state.location.pathname).toBe('/posts');
@@ -105,7 +105,7 @@ describe('BD-01 게시판 목록', () => {
   it('ACC-HS-08 헤더 검색 태그 줄 → ?tag=Redis 목록 · 걸린 태그는 ✕로 푼다', async () => {
     const { user, router } = open('/posts');
     await list();
-    await user.click(screen.getByRole('button', { name: /를 눌러 글 검색/ }));
+    await user.click(screen.getAllByRole('button', { name: '글 검색' })[0]!);
     await user.type(screen.getByRole('combobox', { name: '글 검색' }), 'Redis');
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     await waitFor(() => expect(search(router)).toEqual({ tag: 'Redis' }));
@@ -186,13 +186,13 @@ describe('BD-01 게시판 목록', () => {
     expect(screen.getByRole('heading', { level: 1, name: '게시판' })).toBeInTheDocument();
     expect(within(screen.getByRole('main')).queryByRole('link', { name: /글쓰기/ })).not.toBeInTheDocument();
     // 헤더 글쓰기(데스크톱 · 모바일)는 지금 탭의 글 종류로 연다
-    for (const a of screen.getAllByRole('link', { name: '새 글쓰기' })) expect(a).toHaveAttribute('href', '/posts/new?type=devlog');
+    for (const a of screen.getAllByRole('link', { name: '글쓰기' })) expect(a).toHaveAttribute('href', '/posts/new?type=devlog');
   });
 
   it('ACC-BD01-10 개발일지 탭에서 헤더 [글쓰기] → /posts/new?type=devlog (작성 화면 기본 종류)', async () => {
     const { user, router } = open('/posts?type=devlog');
     await list('개발일지 글 목록');
-    await user.click(screen.getAllByRole('link', { name: '새 글쓰기' })[0] as HTMLElement);
+    await user.click(screen.getAllByRole('link', { name: '글쓰기' })[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe('/posts/new'));
     expect(await screen.findByRole('tab', { name: '개발일지' })).toHaveAttribute('aria-selected', 'true');
   });
