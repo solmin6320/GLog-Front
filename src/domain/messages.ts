@@ -85,6 +85,7 @@ const BY_CODE: Record<string, string> = {
   TEAM_GONE: '없어진 팀이에요.', // E-18
   LEADER_MUST_TRANSFER: '팀장은 다른 팀원에게 팀장을 넘긴 뒤에 나갈 수 있어요.', // E-19
   LAST_MEMBER: '혼자 있는 팀이에요. 나가면 팀이 삭제돼요. 삭제할까요?', // E-20
+  TEAM_HAS_ACTIVE_WARNINGS: '경고가 남아 있는 팀은 삭제할 수 없어요. 시스템 관리자에게 요청해 주세요.', // 기능명세서 2장 팀 삭제 (2026-12-09)
   EXEMPTION_DUPLICATE: '이미 요청한 주간이에요.', // E-47
   JUDGMENT_NOT_CORRECTABLE: MSG.server, // 서버 오류 표준형 (A3 7-2)
   SYSTEM_NOTICE_UNDELETABLE: '이 공지는 판정 기준 안내라 삭제할 수 없어요.', // EX-AD01-02

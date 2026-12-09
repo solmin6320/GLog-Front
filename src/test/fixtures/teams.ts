@@ -47,6 +47,8 @@ export type TeamFx = {
   /** 참가 순서. 팀장도 포함 */
   memberIds: string[];
   inviteCode: string;
+  /** 이 팀 카테고리의 유효 경고가 남은 사람이 있다(옛 팀원 포함) → 팀장의 deleteTeam은 TEAM_HAS_ACTIVE_WARNINGS */
+  hasActiveWarnings?: boolean;
   weekSummary?: { passCount: number; failCount: number; notYetCount: number };
   board?: { grassFetchedAt: string | null; rows: BoardRowFx[]; recentPosts: BoardPostFx[] };
   sent?: SentFx[];

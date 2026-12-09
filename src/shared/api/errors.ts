@@ -24,6 +24,7 @@ export type ErrorCode =
   | 'TEAM_GONE'
   | 'LEADER_MUST_TRANSFER'
   | 'LAST_MEMBER'
+  | 'TEAM_HAS_ACTIVE_WARNINGS'
   | 'EXEMPTION_DUPLICATE'
   | 'JUDGMENT_NOT_CORRECTABLE'
   | 'SYSTEM_NOTICE_UNDELETABLE'
@@ -56,6 +57,8 @@ const CATEGORY: Record<ErrorCode, ErrorCategory> = {
   INVITATION_DUPLICATE: 'validation',
   LEADER_MUST_TRANSFER: 'validation',
   LAST_MEMBER: 'validation',
+  /** 409 · classification BAD_REQUEST — 팀장의 deleteTeam만 (기능명세서 2장 팀 삭제, 2026-12-09) */
+  TEAM_HAS_ACTIVE_WARNINGS: 'validation',
   EXEMPTION_DUPLICATE: 'validation',
   JUDGMENT_NOT_CORRECTABLE: 'validation',
   SYSTEM_NOTICE_UNDELETABLE: 'validation',

@@ -1046,6 +1046,7 @@ const teamSetVisibility: Op = async ({ teamId, isPublic }, auth) => {
   return { setTeamVisibility: { __typename: 'Team', id: d.updateTeam.id, isPublic: d.updateTeam.isPublic } };
 };
 
+/** 팀장이 지울 때 유효 경고가 남은 팀이면 TEAM_HAS_ACTIVE_WARNINGS(409) — 화면 계약 코드와 이름이 같아 별칭 없이 그대로 넘긴다 */
 const teamDelete: Op = async ({ teamId }, auth) => {
   await askTeam(`mutation($t: ID!) { deleteTeam(teamId: $t) }`, { t: teamId }, auth);
   return { deleteTeam: teamId };

@@ -25,6 +25,11 @@ describe('normalizeError', () => {
     expect(normalizeError(gqlErrors({ code: 'ACCOUNT_PENDING' })).category).toBe('status');
     expect(normalizeError(gqlErrors({ code: 'POST_DELETED' })).category).toBe('notFound');
     expect(normalizeError(gqlErrors({ code: 'RECALC_BUSY' })).category).toBe('server');
+    // 팀 삭제 409 — classification BAD_REQUEST보다 code가 먼저 (VALIDATION_FAILED로 뭉개지 않는다)
+    expect(normalizeError(gqlErrors({ code: 'TEAM_HAS_ACTIVE_WARNINGS', classification: 'BAD_REQUEST' }))).toEqual({
+      code: 'TEAM_HAS_ACTIVE_WARNINGS',
+      category: 'validation',
+    });
   });
 
   it.each([

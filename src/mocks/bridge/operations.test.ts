@@ -117,6 +117,14 @@ describe('팀 오류 코드 별칭 (TEAM_ERROR_ALIASES)', () => {
     expect(r.errors).toEqual([{ message: '원문 메시지', extensions: { code: frontCode, classification: 'BAD_REQUEST' } }]);
   });
 
+  it('팀 삭제 TEAM_HAS_ACTIVE_WARNINGS는 화면 계약 코드와 이름이 같아 그대로 넘긴다', async () => {
+    const msg = '경고가 남아 있는 팀은 삭제할 수 없어요. 시스템 관리자에게 요청해 주세요.';
+    on('deleteTeam', fail('TEAM_HAS_ACTIVE_WARNINGS', msg));
+    const r = await runBridged('TeamDelete', { teamId: '3' }, AUTH);
+    expect(r.data).toBeNull();
+    expect(r.errors).toEqual([{ message: msg, extensions: { code: 'TEAM_HAS_ACTIVE_WARNINGS', classification: 'BAD_REQUEST' } }]);
+  });
+
   it('별칭에 없는 코드는 바꾸지 않는다', async () => {
     on('joinTeamByCode', fail('FORBIDDEN'));
     const r = await runBridged('TeamJoinByInviteCode', { code: 'ABC123' }, AUTH);
