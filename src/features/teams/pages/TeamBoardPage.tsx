@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { Link, useNavigate } from 'react-router';
 import type { TeamBoardQueryQuery } from '@/gql/graphql';
-import { GRASS_RELOAD_DAILY } from '@/domain/banner';
+import { GRASS_RELOAD_DAILY, GRASS_TODAY_NOTE } from '@/domain/banner';
 import { useTeamScope } from '@/guards';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock } from '@/session';
@@ -92,7 +92,8 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
             이번 주 <span className={s.weekRange}>({formatWeekRange(board.weekStart)})</span>
           </>
         }
-        right={asOf ? `인증일은 ${asOf}이에요` : undefined}
+        // 홈 · 주간 활동 · 프로필과 같은 모양. 기록글이 실시간이라는 구분은 표 아래 안내가 말한다 (H-01)
+        right={asOf ?? undefined}
       />
       {grassMissing ? (
         <div className={s.block}>
@@ -102,17 +103,21 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
         </div>
       ) : null}
       {noActivity ? (
-        <Card>
-          <EmptyState
-            icon="calendar"
-            title="이번 주 활동이 아직 없어요."
-            action={
-              <LinkButton to={paths.postNew({ team: teamId })} variant="outline" icon="pencil">
-                기록 쓰러 가기
-              </LinkButton>
-            }
-          />
-        </Card>
+        <>
+          <Card>
+            <EmptyState
+              icon="calendar"
+              title="이번 주 활동이 아직 없어요."
+              action={
+                <LinkButton to={paths.postNew({ team: teamId })} variant="outline" icon="pencil">
+                  기록 쓰러 가기
+                </LinkButton>
+              }
+            />
+          </Card>
+          {/* 빈 상태 카드일 때도 같은 자리 (H-01) */}
+          <Foot>{GRASS_TODAY_NOTE}</Foot>
+        </>
       ) : (
         <DataTable
           caption="이번 주 팀원 현황"
@@ -120,7 +125,12 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
           rows={board.rows}
           rowKey={(r) => r.member.id}
           rowTone={(r) => (r.isViewer ? 'me' : undefined)}
-          footer={<Foot>경고는 이 팀에서 받은 것만 세요. “아직”은 주가 끝나지 않아 만회할 수 있다는 뜻이에요.</Foot>}
+          footer={
+            <>
+              <Foot>{GRASS_TODAY_NOTE}</Foot>
+              <Foot>경고는 이 팀에서 받은 것만 세요. “아직”은 주가 끝나지 않아 만회할 수 있다는 뜻이에요.</Foot>
+            </>
+          }
         />
       )}
     </section>

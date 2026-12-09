@@ -39,6 +39,13 @@ export const GRASS_REFILL_LIVE = false;
 export const GRASS_RELOAD_DAILY = '매일 아침 다시 불러와요.';
 export const GRASS_RETRY_LATER = '잠시 뒤 다시 시도해 주세요.';
 
+/**
+ * 오늘 기여의 반영 시점 안내 (H-01). 잔디 캐시는 매일 아침 한 번 갱신되고 기록글은 바로 센다.
+ * 홈 CM-01 ③ 아래 · 주간 활동 AC-01 표 아래 · 팀 현황판 TM-05 표 아래가 이 상수 하나를 쓴다(동일성 ①).
+ * 시각은 기준 시각("오늘 오전 6시 기준")이 이미 말하므로 '아침'으로만 쓴다(M-15).
+ */
+export const GRASS_TODAY_NOTE = '오늘 GitHub 기여는 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
+
 export const BANNER_TEXT = {
   privateContribution: 'GitHub에서 비공개 기여 표시를 켜야 잔디가 반영돼요.', // E-39
   grassFailed: `잔디를 불러오지 못했어요. ${GRASS_REFILL_LIVE ? GRASS_RETRY_LATER : GRASS_RELOAD_DAILY}`, // E-32

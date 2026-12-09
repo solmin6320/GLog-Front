@@ -6,6 +6,7 @@ import { renderRoute } from '@/test/render';
 
 // CM-01 홈 (화면설계서 5-1-3 · 목업 W-02). 기준 시각: TEST_NOW 2026-10-01(목) 10:00 KST · 이번 주 9/28 ~ 10/4
 
+const NOTE = '오늘 GitHub 기여는 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
 const E40 = '벌칙을 이행해야 경고가 사라져요. 지금은 차감되지 않아요.';
 
 async function progressRegion() {
@@ -27,6 +28,12 @@ describe('CM-01 홈', () => {
     expect(within(progress).getByText('다음 차감까지 1주 남았어요.')).toBeInTheDocument();
     // 요일 7칸 (스크린리더 문구)
     expect(within(progress).getByText('9월 29일 화요일, 기여 1회, 기록글 1개, 인증됨')).toBeInTheDocument();
+  });
+
+  it('H-01 T6: 잔디 정상이면 진행 안내 바로 아래 반영 안내 한 줄', async () => {
+    renderRoute('/', { bridge: true });
+    const progress = await progressRegion();
+    expect(within(progress).getByText(NOTE).previousElementSibling).toHaveTextContent('아직 통과 전이에요. 1일 더 인증하면 통과!');
   });
 
   it('ACC-HOME-03 · ④: 경고 1/3 + [자세히] → /warnings(M-11) · 받은 초대 2건 + [보러 가기]', async () => {
@@ -97,6 +104,7 @@ describe('CM-01 홈', () => {
     expect(screen.queryByText('이번 주는 면제 주간이에요.')).not.toBeInTheDocument();
     // 잔디를 못 불러오면 인증일은 서버가 비워 준다 → '—'
     expect(screen.getByRole('region', { name: '이번 주 진행' })).toHaveTextContent(/인증일\s*—/);
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument(); // H-01 T6: E-32 배너가 이미 있다
   });
 
   it('ACC-HOME-05: 면제 주간만이면 E-46 배너', async () => {

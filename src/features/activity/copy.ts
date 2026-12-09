@@ -12,6 +12,8 @@ export const WEEKLY_COPY = {
   countRule: '잔디와 기록글이 둘 다 있어도 인증일은 1일로만 세요. 하루에 여러 번 활동해도 인증일은 하루예요.',
   future: '아직 오지 않은 날이에요',
   today: '오늘',
+  /** 오늘 칸 인증 false — 오늘이 끝나지 않아 확정이 아니다. 팀 현황판 상태 "아직"과 같은 뜻 (H-01) */
+  todayNotYet: '아직',
   noActivity: '활동 없음',
   /** 잔디를 모르는 날(hasGrass null) — '기여 없음' · '활동 없음'으로 쓰지 않는다 (QA 1-5, flow-copy 0절) */
   grassUnknown: '잔디 못 불러옴',

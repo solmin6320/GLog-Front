@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { HomeBanner } from '@/domain/banner';
+import { GRASS_TODAY_NOTE, type HomeBanner } from '@/domain/banner';
 import { deductionText, liveProgressText } from '@/domain/weekly';
 import type { HomeNoticesQueryQuery, HomeQueryQuery } from '@/gql/graphql';
 import { TEAMLESS_COPY, TeamlessActions, TeamlessBody } from '@/features/teams/components/Teamless';
@@ -12,6 +12,7 @@ import {
   Card,
   CardSkeleton,
   EmptyState,
+  Foot,
   Icon,
   InfoBox,
   LinkButton,
@@ -60,6 +61,8 @@ export function WeekProgress({ week, weeksUntilDeduction }: { week: Week; weeksU
           {deduction ? <span className={s.muted}>{deduction}</span> : null}
         </p>
       ) : null}
+      {/* 반영 안내 — 잔디 정상일 때만 (FAILED · IDENTITY_MISMATCH는 E-32 · E-08 배너가 이미 있다, H-01) */}
+      {week.grassStatus === 'OK' ? <Foot>{GRASS_TODAY_NOTE}</Foot> : null}
       <NextAction week={week} />
     </section>
   );

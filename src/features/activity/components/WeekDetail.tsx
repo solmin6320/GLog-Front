@@ -1,4 +1,4 @@
-import { pickHomeBanner } from '@/domain/banner';
+import { GRASS_TODAY_NOTE, pickHomeBanner } from '@/domain/banner';
 import { liveProgressText } from '@/domain/weekly';
 import type { WeeklyQueryQuery } from '@/gql/graphql';
 import { useClock } from '@/session';
@@ -107,12 +107,13 @@ const DAY_COLUMNS: Column<Day>[] = [
       if (d.isFuture) return null;
       // 잔디와 기록글이 둘 다 있어도 1일 (서버 verified). 기록글이 없고 잔디를 모르면 null → '—' (QA 1-5)
       if (d.verified == null) return <span className={s.dash}>—</span>;
+      // 오늘 false는 확정이 아니다(오늘 기여는 내일 아침 반영) → '아직', 같은 흐린 글자 (H-01)
       return d.verified ? (
         <Pill tone="ok" icon="check">
           인증됨
         </Pill>
       ) : (
-        <span className={s.zero}>안 됨</span>
+        <span className={s.zero}>{d.isToday ? WEEKLY_COPY.todayNotYet : '안 됨'}</span>
       );
     },
   },
@@ -193,6 +194,8 @@ export function WeekDetail({ week, ruleNoticeId }: { week: Week; ruleNoticeId: s
       })
     : null;
   const asOf = current ? asOfLabel(week.grassUpdatedAt, clock.now) : null;
+  // 반영 안내는 이번 주 · 잔디 정상일 때만 (지난 주에는 오늘이 없고, 못 불러온 주는 배너가 이미 있다 — H-01)
+  const todayNote = current && week.grassStatus === 'OK';
   const badge = current ? (
     <StatusBadge kind="progress" />
   ) : week.judgment ? (
@@ -250,6 +253,7 @@ export function WeekDetail({ week, ruleNoticeId }: { week: Week; ruleNoticeId: s
             rowKey={(d) => d.date}
             rowClassName={dayRowClass}
           />
+          {todayNote ? <Foot>{GRASS_TODAY_NOTE}</Foot> : null}
           <Foot>{WEEKLY_COPY.countRule}</Foot>
         </section>
         {/* 한 단(1023px 이하)에서는 CSS order로 표 위에 온다 — 결과가 날짜 7줄 아래에 묻히지 않게 */}

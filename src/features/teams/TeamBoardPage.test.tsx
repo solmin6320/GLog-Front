@@ -4,6 +4,8 @@ import { backend, backendError } from '@/test/backend';
 import { findTeam, serveTeams, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
 import { renderRoute } from '@/test/render';
 
+const NOTE = '오늘 GitHub 기여는 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
+
 let world: TeamWorld;
 const teamA = () => findTeam(world, '1')!;
 
@@ -30,7 +32,9 @@ describe('TM-05 팀 현황판', () => {
     renderRoute('/teams/1', { bridge: true });
     expect(await screen.findByRole('heading', { level: 1, name: '사이드 프로젝트 A팀' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: '이번 주 (9/28 ~ 10/4)' })).toBeInTheDocument();
-    expect(screen.getByText('인증일은 오늘 오전 6시 기준이에요')).toBeInTheDocument();
+    // H-01 T7: 다른 화면과 같은 모양 ('인증일은'이 없다)
+    expect(screen.getByText('오늘 오전 6시 기준')).toBeInTheDocument();
+    expect(screen.queryByText(/인증일은/)).not.toBeInTheDocument();
 
     const table = screen.getByRole('table', { name: '이번 주 팀원 현황' });
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['이름', '인증일', '기록글', '경고', '상태']);
@@ -49,6 +53,8 @@ describe('TM-05 팀 현황판', () => {
     // ACC-TM05-05 벌칙 대상 표시는 넣지 않는다
     expect(screen.queryByText('벌칙 대상')).not.toBeInTheDocument();
     expect(screen.getByText(/경고는 이 팀에서 받은 것만 세요/)).toBeInTheDocument();
+    // H-01 T7: 표 아래 첫 줄은 반영 안내, 다음 줄이 경고 문장
+    expect(screen.getByText(NOTE).nextElementSibling).toHaveTextContent(/^경고는 이 팀에서 받은 것만 세요/);
   });
 
   it('ACC-TM05-10 · 13 이 팀의 기록글 5건(전체보기 없음) · 이름 클릭 → PR-01', async () => {
@@ -136,5 +142,6 @@ describe('TM-05 팀 현황판', () => {
     expect(await screen.findByText('이번 주 활동이 아직 없어요.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '기록 쓰러 가기' }).getAttribute('href')).toMatch(/^\/posts\/new/);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByText(NOTE)).toBeInTheDocument(); // H-01 T7: 빈 상태 카드 아래 같은 자리
   });
 });
