@@ -48,15 +48,22 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
       }
     : null;
 
+  // 열기 전 포커스(☰). 처음 연 순간에 한 번만 잡는다 — effect가 다시 돌 때(StrictMode 재실행 등) 다시 잡으면
+  // 그때는 포커스가 이미 [메뉴 닫기]에 있어(☰는 헤더 inert라 돌아가지 못한다) 닫을 때 사라지는 버튼으로 돌려보낸다 (QA 12-09 M9-1)
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
   // 열릴 때: 본문 스크롤 잠금 · 닫기 버튼에 포커스. 닫힐 때: 잠금 해제 · 열기 전 포커스(☰)로 복귀.
   useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!returnFocusRef.current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+      returnFocusRef.current = document.activeElement;
+    }
     document.body.classList.add('scroll-locked');
     const panel = panelRef.current;
     (panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>(FOCUSABLE))?.focus();
     return () => {
       document.body.classList.remove('scroll-locked');
-      previous?.focus();
+      const target = returnFocusRef.current;
+      if (target?.isConnected && !panel?.contains(target)) target.focus();
     };
   }, []);
 
