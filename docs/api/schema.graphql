@@ -568,8 +568,8 @@ type TeamWeekRow {
   "E-32 잔디 미조회면 null → '—'"
   verifiedDays: Int
   recordCount: Int!
-  "이 팀 카테고리가 붙은 살아 있는 경고만 센다(기능명세서 2장, DB 1-10 warning_team)"
-  teamWarningCount: Int!
+  "이 팀 카테고리가 붙은 살아 있는 경고만 센다(기능명세서 2장, DB 1-10 warning_team). null = 판정 보류가 남아 계산 전 → '확인 중'(흐름문구 20-3)"
+  teamWarningCount: Int
   status: LiveWeekStatus!
   grassStatus: GrassFetchStatus!
 }
@@ -823,8 +823,9 @@ type JudgmentCounts {
 type AdminJudgmentRow {
   judgment: WeeklyJudgment!
   member: Member!
-  "'누적 경고' 열 — 그 주 당시가 아니라 현재 값"
-  activeWarningCount: Int!
+  "'누적 경고' 열 — 그 주 당시가 아니라 현재 값. null = 보류 주가 남아 계산 전 → '보류'(흐름문구 20-4)"
+  activeWarningCount: Int
+  "경고 수가 null이면 false(계산 전 값으로 벌칙을 말하지 않는다)"
   isPenaltyTarget: Boolean!
   "HOLD 이고 API_ERROR일 때만 true. IDENTITY_MISMATCH는 재시도해도 안 풀린다(E-08)"
   canRetry: Boolean!
@@ -861,8 +862,9 @@ type AdminJudgmentWeek {
 """
 type RecalcPreview {
   member: Member!
-  warningCountBefore: Int!
-  warningCountAfter: Int!
+  "둘 다 null = 보류 중인 주가 있어 경고 수를 비교하지 않는다(서버 onHold, 흐름문구 20-4-2)"
+  warningCountBefore: Int
+  warningCountAfter: Int
   penaltyChange: PenaltyChange!
   "'다시 계산되는 주차 n주'(목업 W-15)"
   affectedWeekCount: Int!

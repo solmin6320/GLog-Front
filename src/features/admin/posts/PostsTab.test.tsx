@@ -76,7 +76,7 @@ describe('AD-01 ②-5 게시물 관리 탭', () => {
     const { user } = renderRoute('/admin/posts?kind=post&q=Redis', { bridge: true });
     await user.click(await screen.findByRole('button', { name: `글 삭제: ${REDIS_TTL}` }));
     const dialog = await screen.findByRole('dialog', { name: '이 글을 삭제할까요?' });
-    expect(within(dialog).getByText('삭제하면 되돌릴 수 없어요. 이미 확정된 판정은 바뀌지 않아요.')).toBeInTheDocument();
+    expect(within(dialog).getByText('삭제하면 되돌릴 수 없어요. 달린 댓글도 함께 삭제돼요. 이미 확정된 판정은 바뀌지 않아요.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '삭제' }));
 
     expect(await screen.findByText('삭제했어요.')).toBeInTheDocument();

@@ -57,6 +57,35 @@ describe('TM-05 팀 현황판', () => {
     expect(screen.getByText(NOTE).nextElementSibling).toHaveTextContent(/^경고는 이 팀에서 받은 것만 세요/);
   });
 
+  // 흐름문구 20-9 R6 · 시각규격 10-5 V1(잴 수 있는 것): 판정 보류가 남은 팀원(서버 warningCount null)
+  it('R6 F-R2: 경고 null 팀원은 경고 칸 "확인 중"(회원 화면 배지), 표 아래 같은 문단 끝에 안내 한 문장. 숫자 0 행은 0', async () => {
+    teamA().board!.rows.find((r) => r.memberId === '2')!.warningCount = null;
+    renderRoute('/teams/1', { bridge: true });
+    expect(await boardRows()).toEqual([
+      ['한동관(나)', '2일', '1개', '1', '아직'],
+      ['김철수', '4일', '2개', '확인 중', '통과'],
+      ['이영희', '0일', '0개', '2', '아직'],
+      ['박민수', '4일', '0개', '0', '아직'],
+    ]);
+    // 프로필 · 홈 경고 칸과 같은 배지(mute) — 0도 '—'도 아니다. 벌칙 대상도 없다
+    const table = screen.getByRole('table', { name: '이번 주 팀원 현황' });
+    const chulsoo = within(table).getAllByRole('row')[2] as HTMLElement;
+    expect(within(chulsoo).getByText('확인 중')).toHaveAttribute('data-tone', 'mute');
+    expect(screen.queryByText('벌칙 대상')).not.toBeInTheDocument();
+    // V1: 새 줄 · 새 문단이 아니라 지금 경고 문단 하나에 덧붙인다
+    expect(screen.getByText(NOTE).nextElementSibling).toHaveTextContent(
+      '경고는 이 팀에서 받은 것만 세요. “아직”은 주가 끝나지 않아 만회할 수 있다는 뜻이에요. 경고 “확인 중”은 판정 확인이 끝나면 숫자로 보여 드려요.',
+    );
+    expect(screen.getByText(NOTE).nextElementSibling?.nextElementSibling ?? null).toBeNull();
+  });
+
+  it('R6: 경고 null 행이 없으면 "확인 중" 안내 문장이 없다', async () => {
+    renderRoute('/teams/1', { bridge: true });
+    await boardRows();
+    expect(screen.queryByText(/판정 확인이 끝나면 숫자로 보여 드려요/)).not.toBeInTheDocument();
+    expect(screen.queryByText('확인 중')).not.toBeInTheDocument();
+  });
+
   it('ACC-TM05-10 · 13 이 팀의 기록글 5건(전체보기 없음) · 이름 클릭 → PR-01', async () => {
     // 이름 클릭 뒤 PR-01이 부르는 조회 — 이동만 확인한다
     backend.on('profile', () => {

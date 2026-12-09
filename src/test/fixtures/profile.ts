@@ -7,7 +7,15 @@ import { addDays } from '@/shared/lib/kst';
 import { backend, backendError, type BackendCtx } from '../backend';
 import { PERSONAS, type TestPersona } from '../personas';
 
-export type ProfileWeek = { weekStart: string; weekEnd: string; result: 'PASS' | 'FAIL' | 'EXEMPT' | 'EXCLUDED' | 'IN_PROGRESS'; verifiedDays: number | null; recordCount: number | null };
+/** onHold = 저장된 보류 주(서버는 IN_PROGRESS로 준다, 인증일 · 기록글 null). 이번 주 진행 중 행은 false */
+export type ProfileWeek = {
+  weekStart: string;
+  weekEnd: string;
+  result: 'PASS' | 'FAIL' | 'EXEMPT' | 'EXCLUDED' | 'IN_PROGRESS';
+  verifiedDays: number | null;
+  recordCount: number | null;
+  onHold: boolean;
+};
 export type ProfileFx = {
   id: string;
   nickname: string;
@@ -28,7 +36,11 @@ const week = (weekStart: string, result: ProfileWeek['result'], verifiedDays: nu
   result,
   verifiedDays,
   recordCount,
+  onHold: false,
 });
+
+/** 저장된 보류 주 — 서버 모양: IN_PROGRESS · onHold true · 인증일 · 기록글 null (profile-history.graphqls) */
+const heldWeek = (weekStart: string): ProfileWeek => ({ ...week(weekStart, 'IN_PROGRESS', null, null), onHold: true });
 
 /** 1년치 잔디 (오늘 오전 6시 갱신) */
 const grassYear = () => ({
@@ -103,16 +115,17 @@ export function profiles(): Record<string, ProfileFx> {
   };
 }
 
-export { week as profileWeek };
+export { week as profileWeek, heldWeek as profileHeldWeek };
 
-/** profile(memberId) — 없는 회원은 NOT_FOUND. 판정 이력은 20개씩(첫 페이지 맨 위 IN_PROGRESS는 세지 않음) */
+/** profile(memberId) — 없는 회원은 NOT_FOUND. 판정 이력은 20개씩(첫 페이지 맨 위 이번 주 IN_PROGRESS는 세지 않음, 보류 주는 센다) */
 export function installProfiles(all: Record<string, ProfileFx> = profiles()) {
   backend.on('profile', ({ memberId }: Record<string, unknown>, ctx: BackendCtx) => {
     const p = all[String(memberId)];
     if (!p) throw backendError('NOT_FOUND');
     const after = typeof ctx.vars.after === 'string' ? Number(ctx.vars.after) : 0;
-    const progress = p.history.filter((h) => h.result === 'IN_PROGRESS');
-    const done = p.history.filter((h) => h.result !== 'IN_PROGRESS');
+    const isThisWeek = (h: ProfileWeek) => h.result === 'IN_PROGRESS' && !h.onHold;
+    const progress = p.history.filter(isThisWeek);
+    const done = p.history.filter((h) => !isThisWeek(h));
     const page = done.slice(after, after + 20);
     const { history: _h, ...rest } = p;
     return {

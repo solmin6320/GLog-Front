@@ -3,7 +3,7 @@ import { beforeEach } from 'vitest';
 import { addDays } from '@/shared/lib/kst';
 import { backend } from '@/test/backend';
 import { installHome, myTeam } from '@/test/fixtures/home';
-import { grassShort, installProfiles, profiles, profileWeek, type ProfileFx } from '@/test/fixtures/profile';
+import { grassShort, installProfiles, profileHeldWeek, profiles, profileWeek, type ProfileFx } from '@/test/fixtures/profile';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
 
 // bridge + 가짜 백엔드 (profile · profile-history · profile-warning.graphqls)
@@ -84,6 +84,37 @@ describe('PR-01 프로필', () => {
       '8/24 ~ 8/30——첫 참가',
     ]);
     expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
+  });
+
+  // 흐름문구 20-9 R4 · R13, 시각규격 10-5 V5(잴 수 있는 것): 서버 IN_PROGRESS · onHold true = 저장된 보류 주
+  it('R4 F-R1: 지난 보류 주는 "확인 중" · "—" · "—" + 표 아래 holdNote, "진행 중"은 이번 주 첫 줄 하나뿐', async () => {
+    const me = all['1']!;
+    me.warning = { onHold: true, warningCount: null, penaltyTarget: null };
+    me.teamWarnings = { onHold: true, teams: [] };
+    me.history = [
+      profileWeek('2026-09-28', 'IN_PROGRESS', 2, 1),
+      profileWeek('2026-09-21', 'PASS', 4, 1),
+      profileHeldWeek('2026-09-14'),
+      profileWeek('2026-09-07', 'FAIL', 1, 0),
+    ];
+    renderRoute('/profile/me');
+    const table = await screen.findByRole('table', { name: '주간 판정 이력' });
+    await waitFor(() =>
+      expect(rowsOf(table)).toEqual(['9/28 ~ 10/42일1개진행 중', '9/21 ~ 9/274일1개통과', '9/14 ~ 9/20——확인 중', '9/7 ~ 9/131일0개미달']),
+    );
+    expect(within(table).getAllByText('진행 중')).toHaveLength(1);
+    // R13 동일성 ①: 경고 칸과 이력 칸의 '확인 중'이 같은 배지(mute)다 — 주간 활동 · 팀 현황판도 같은 배지를 쓴다
+    const held = within(table).getByText('확인 중');
+    const warning = screen.getByRole('region', { name: '경고' });
+    expect(held).toHaveAttribute('data-tone', 'mute');
+    expect(within(warning).getByText('확인 중')).toHaveAttribute('data-tone', 'mute');
+    expect(screen.getByText('확인 중인 주는 잔디를 불러오지 못해 판정을 미뤘어요. 다시 판정하면 결과가 나와요.')).toBeInTheDocument();
+  });
+
+  it('R4: 보류 주가 없으면 holdNote가 없다', async () => {
+    renderRoute('/profile/me');
+    await screen.findByRole('table', { name: '주간 판정 이력' });
+    expect(screen.queryByText(/확인 중인 주는/)).not.toBeInTheDocument();
   });
 
   it('ACC-PR01-04 · ⑪: [더 보기]로 이어 붙이고 끝이면 "여기까지예요." (서버는 20주씩)', async () => {

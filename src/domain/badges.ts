@@ -88,10 +88,12 @@ export function toBadge(a: BadgeArgs): BadgeSpec | null {
       if (a.status === 'REJECTED') return spec('bad', 'x', '거절됨');
       if (a.status === 'SUSPENDED') return spec('bad', 'x', '정지됨');
       return null;
+    // 관리자 면제 관리의 말: 대기 · 승인함 · 거절함 (화면정의서 450, [요청 상태] 필터와 같음 — 사용자 결정 2026-12-10).
+    // 팀 화면 TM-08 ⑤는 보는 사람이 달라 '대기 중 · 승인됨 · 거절됨'(화면정의서 359)으로 teams/lib.ts가 라벨만 바꿔 쓴다
     case 'exemptionRequest':
       if (a.status === 'PENDING') return spec('mute', 'clock', '대기');
-      if (a.status === 'APPROVED') return spec('ok', 'check', '승인');
-      if (a.status === 'REJECTED') return spec('bad', 'x', '거절됨'); // F-R7: 팀 면제 요청 목록(TM-08 ⑤ '거절됨', 화면정의서 359)과 같은 말 (사용자 결정 2026-12-10)
+      if (a.status === 'APPROVED') return spec('ok', 'check', '승인함');
+      if (a.status === 'REJECTED') return spec('bad', 'x', '거절함');
       return null;
     case 'teamRole':
       return a.role === 'LEADER' ? spec('dark', null, '팀장') : null;

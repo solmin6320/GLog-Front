@@ -19,6 +19,17 @@ export const DELETE_REASON_LABEL: Record<WarningDeleteReason, string> = { KICKED
 
 export const PENALTY_CHANGE_LABEL: Record<PenaltyChange, string> = { RELEASE: '해제', ENTER: '진입', NONE: '변화 없음' };
 
+/**
+ * 재계산 미리보기의 경고 줄 — 정정 패널 · 면제 영향 · 경고 복구가 같은 문장을 쓴다(동일성 ①).
+ * 서버 onHold면 경고 수가 둘 다 null이다: '0회 → 0회'로 쓰지 않고 비교하지 않는다고 말한다 (흐름문구 20-4-2)
+ */
+export const WARNING_COMPARE_ON_HOLD = '보류 중인 주가 있어 경고 수를 비교하지 않아요.';
+
+/** '3회 → 2회' / 보류면 WARNING_COMPARE_ON_HOLD */
+export function warningCountChange(before: number | null, after: number | null): string {
+  return before === null || after === null ? WARNING_COMPARE_ON_HOLD : `${before}회 → ${after}회`;
+}
+
 export const COPY = {
   /** W-16 각주 */
   privateNote: '벌칙을 누구에게 통보할지 판단할 수 있도록, 이 화면에서만 비공개 팀 이름도 그대로 보여요.',

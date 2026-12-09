@@ -1,6 +1,6 @@
 import type { PenaltyChange } from '@/gql/graphql';
 import { InfoBox, Skeleton } from '@/shared/ui';
-import { PENALTY_CHANGE_LABEL } from '../warnings/model';
+import { PENALTY_CHANGE_LABEL, warningCountChange } from '../warnings/model';
 import { COPY, type ApprovalPreview, type PeriodPreview } from './model';
 import s from './Exemptions.module.css';
 
@@ -33,7 +33,9 @@ export function PeriodImpact({ p }: { p: PeriodPreview | undefined }) {
               <div key={c.member.id} className={s.previewRow}>
                 <dt>{c.member.nickname}</dt>
                 <dd>
-                  경고 {c.warningCountBefore}회 → {c.warningCountAfter}회
+                  {c.warningCountBefore === null || c.warningCountAfter === null
+                    ? warningCountChange(c.warningCountBefore, c.warningCountAfter)
+                    : `경고 ${warningCountChange(c.warningCountBefore, c.warningCountAfter)}`}
                   {c.penaltyChange !== 'NONE' ? (
                     <span className={penaltyClass(c.penaltyChange)}> · 벌칙 대상 {PENALTY_CHANGE_LABEL[c.penaltyChange]}</span>
                   ) : null}
@@ -61,7 +63,7 @@ export function ApprovalImpact({ p }: { p: ApprovalPreview | undefined }) {
       <dl className={s.previewTable}>
         <div className={s.previewRow}>
           <dt>경고</dt>
-          <dd>{p ? `${p.warningCountBefore}회 → ${p.warningCountAfter}회` : <Skeleton width={64} height={16} />}</dd>
+          <dd>{p ? warningCountChange(p.warningCountBefore, p.warningCountAfter) : <Skeleton width={64} height={16} />}</dd>
         </div>
         <div className={s.previewRow}>
           <dt>벌칙 대상</dt>

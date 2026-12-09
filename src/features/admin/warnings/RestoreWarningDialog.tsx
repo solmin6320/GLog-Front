@@ -5,7 +5,7 @@ import { useAction } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
 import { Button, InfoBox, Modal, Skeleton } from '@/shared/ui';
 import { AdminWarningsRestorePreviewQuery, AdminWarningsRestoreWarning, warningsRefetch } from './api';
-import { COPY, PENALTY_CHANGE_LABEL, type DeletedWarningRow, type RestorePreview } from './model';
+import { COPY, PENALTY_CHANGE_LABEL, warningCountChange, type DeletedWarningRow, type RestorePreview } from './model';
 import { TeamNames } from './TeamNames';
 import s from './Warnings.module.css';
 
@@ -101,7 +101,7 @@ function RestorePreviewDetails({ p, warning }: { p: RestorePreview | undefined; 
       <dl className={s.previewTable}>
         <div className={s.previewRow}>
           <dt>경고</dt>
-          <dd>{p ? `${p.warningCountBefore}회 → ${p.warningCountAfter}회` : <Skeleton width={64} height={16} />}</dd>
+          <dd>{p ? warningCountChange(p.warningCountBefore, p.warningCountAfter) : <Skeleton width={64} height={16} />}</dd>
         </div>
         <div className={s.previewRow}>
           <dt>벌칙 대상</dt>

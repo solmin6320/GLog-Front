@@ -275,7 +275,7 @@ export type AdminDashboardWeekQueryQueryVariables = Exact<{
 }>;
 
 
-export type AdminDashboardWeekQueryQuery = { adminJudgmentWeek: { weekStart: string, weekEnd: string, executedAt: string | null, counts: { pass: number, fail: number, exempt: number, firstWeek: number, hold: number }, rows: { totalCount: number | null, nodes: Array<{ activeWarningCount: number, isPenaltyTarget: boolean, canRetry: boolean, canCorrect: boolean, judgment: { id: string, weekStart: string, weekEnd: string, status: JudgmentStatus, skipReason: SkipReason | null, holdReason: HoldReason | null, verifiedDays: number | null, recordCount: number | null, corrected: boolean }, member: { id: string, nickname: string, githubLogin: string, profileImageUrl: string | null } }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } } };
+export type AdminDashboardWeekQueryQuery = { adminJudgmentWeek: { weekStart: string, weekEnd: string, executedAt: string | null, counts: { pass: number, fail: number, exempt: number, firstWeek: number, hold: number }, rows: { totalCount: number | null, nodes: Array<{ activeWarningCount: number | null, isPenaltyTarget: boolean, canRetry: boolean, canCorrect: boolean, judgment: { id: string, weekStart: string, weekEnd: string, status: JudgmentStatus, skipReason: SkipReason | null, holdReason: HoldReason | null, verifiedDays: number | null, recordCount: number | null, corrected: boolean }, member: { id: string, nickname: string, githubLogin: string, profileImageUrl: string | null } }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } } };
 
 export type AdminDashboardCorrectionPreviewQueryQueryVariables = Exact<{
   judgmentId: string | number;
@@ -283,7 +283,7 @@ export type AdminDashboardCorrectionPreviewQueryQueryVariables = Exact<{
 }>;
 
 
-export type AdminDashboardCorrectionPreviewQueryQuery = { judgmentCorrectionPreview: { warningCountBefore: number, warningCountAfter: number, penaltyChange: PenaltyChange, affectedWeekCount: number, frozenByFulfillment: boolean, basis: string | null } };
+export type AdminDashboardCorrectionPreviewQueryQuery = { judgmentCorrectionPreview: { warningCountBefore: number | null, warningCountAfter: number | null, penaltyChange: PenaltyChange, affectedWeekCount: number, frozenByFulfillment: boolean, basis: string | null } };
 
 export type AdminDashboardCorrectJudgmentMutationVariables = Exact<{
   input: CorrectJudgmentInput;
@@ -314,7 +314,7 @@ export type AdminExemptionsPeriodPreviewQueryQueryVariables = Exact<{
 }>;
 
 
-export type AdminExemptionsPeriodPreviewQueryQuery = { exemptionPeriodPreview: { weekStart: string, isRetroactive: boolean, affectedMemberCount: number, basis: string | null, changes: Array<{ warningCountBefore: number, warningCountAfter: number, penaltyChange: PenaltyChange, affectedWeekCount: number, frozenByFulfillment: boolean, member: { id: string, nickname: string } }> } };
+export type AdminExemptionsPeriodPreviewQueryQuery = { exemptionPeriodPreview: { weekStart: string, isRetroactive: boolean, affectedMemberCount: number, basis: string | null, changes: Array<{ warningCountBefore: number | null, warningCountAfter: number | null, penaltyChange: PenaltyChange, affectedWeekCount: number, frozenByFulfillment: boolean, member: { id: string, nickname: string } }> } };
 
 export type AdminExemptionsCreatePeriodMutationVariables = Exact<{
   input: ExemptionPeriodInput;
@@ -353,7 +353,7 @@ export type AdminExemptionsApprovalPreviewQueryQueryVariables = Exact<{
 }>;
 
 
-export type AdminExemptionsApprovalPreviewQueryQuery = { personalExemptionApprovalPreview: { warningCountBefore: number, warningCountAfter: number, penaltyChange: PenaltyChange, affectedWeekCount: number, frozenByFulfillment: boolean, basis: string | null, member: { id: string, nickname: string } } | null };
+export type AdminExemptionsApprovalPreviewQueryQuery = { personalExemptionApprovalPreview: { warningCountBefore: number | null, warningCountAfter: number | null, penaltyChange: PenaltyChange, affectedWeekCount: number, frozenByFulfillment: boolean, basis: string | null, member: { id: string, nickname: string } } | null };
 
 export type AdminExemptionsApproveMutationVariables = Exact<{
   requestId: string | number;
@@ -520,7 +520,7 @@ export type AdminWarningsRestorePreviewQueryQueryVariables = Exact<{
 }>;
 
 
-export type AdminWarningsRestorePreviewQueryQuery = { restoreWarningPreview: { warningCountBefore: number, warningCountAfter: number, penaltyChange: PenaltyChange, frozenByFulfillment: boolean, restoresWithoutCategory: boolean, basis: string | null } };
+export type AdminWarningsRestorePreviewQueryQuery = { restoreWarningPreview: { warningCountBefore: number | null, warningCountAfter: number | null, penaltyChange: PenaltyChange, frozenByFulfillment: boolean, restoresWithoutCategory: boolean, basis: string | null } };
 
 export type AdminWarningsFulfillPenaltyMutationVariables = Exact<{
   memberId: string | number;
@@ -708,7 +708,7 @@ export type TeamBoardQueryQueryVariables = Exact<{
 }>;
 
 
-export type TeamBoardQueryQuery = { team: { id: string, currentWeekBoard: { weekStart: string, weekEnd: string, grassUpdatedAt: string | null, rows: Array<{ isViewer: boolean, verifiedDays: number | null, recordCount: number, teamWarningCount: number, status: LiveWeekStatus, grassStatus: GrassFetchStatus, member: { id: string, nickname: string, profileImageUrl: string | null }, days: Array<{ date: string, grassCount: number | null, grassLevel: number | null, hasGrass: boolean | null, recordCount: number | null, hasRecord: boolean, verified: boolean | null, isFuture: boolean, isToday: boolean }> }> }, recentPosts: Array<{ id: string, type: PostType, title: string, createdAt: string, author: { id: string, nickname: string } }> } | null };
+export type TeamBoardQueryQuery = { team: { id: string, currentWeekBoard: { weekStart: string, weekEnd: string, grassUpdatedAt: string | null, rows: Array<{ isViewer: boolean, verifiedDays: number | null, recordCount: number, teamWarningCount: number | null, status: LiveWeekStatus, grassStatus: GrassFetchStatus, member: { id: string, nickname: string, profileImageUrl: string | null }, days: Array<{ date: string, grassCount: number | null, grassLevel: number | null, hasGrass: boolean | null, recordCount: number | null, hasRecord: boolean, verified: boolean | null, isFuture: boolean, isToday: boolean }> }> }, recentPosts: Array<{ id: string, type: PostType, title: string, createdAt: string, author: { id: string, nickname: string } }> } | null };
 
 export type TeamLeaveMutationVariables = Exact<{
   teamId: string | number;

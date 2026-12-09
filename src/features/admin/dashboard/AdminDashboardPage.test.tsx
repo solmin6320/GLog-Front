@@ -270,7 +270,8 @@ describe('AD-01 ⑦⑧⑨ 보류', () => {
     // 보류 행: [정정]이 아니라 [재시도] / 아이디 변경은 재시도 대신 안내
     expect(within(rowOf('노현우')).getByRole('button', { name: '노현우 재시도' })).toBeInTheDocument();
     expect(within(rowOf('노현우')).queryByRole('button', { name: /정정/ })).not.toBeInTheDocument();
-    expect(within(rowOf('노현우')).getByText('보류')).toBeInTheDocument();
+    // 보류 주 행은 결과 · 누적 경고 둘 다 '보류'(warn) — 둘 다 참이라 그대로 둔다 (흐름문구 20-4, 시각규격 10-5 V3)
+    expect(within(rowOf('노현우')).getAllByText('보류').map((b) => b.getAttribute('data-tone'))).toEqual(['warn', 'warn']);
     expect(within(rowOf('백서윤')).getByText('재로그인 필요')).toBeInTheDocument();
     expect(within(rowOf('백서윤')).queryByRole('button')).not.toBeInTheDocument();
   });
@@ -282,7 +283,9 @@ describe('AD-01 ⑦⑧⑨ 보류', () => {
     const dialog = await screen.findByRole('dialog', { name: '보류 1명을 다시 판정할까요?' });
     expect(mutations()).toEqual([]);
     await user.click(within(dialog).getByRole('button', { name: '전체 재시도' }));
-    expect(await screen.findByText('1명 처리했어요.')).toBeInTheDocument();
+    // R9 (1, 1): 처리한 사람이 있으니 success, 남은 수는 글자가 말한다 (흐름문구 20-6, 시각규격 10-5 5항)
+    const toast = await screen.findByText('1명 처리했어요. 1명은 아직 보류예요.');
+    expect(toast.closest('[data-tone]')).toHaveAttribute('data-tone', 'success');
     expect(mutations()).toEqual(['retryAllJudgmentHolds']);
     // 남은 보류는 아이디 변경 1명뿐 → 문구가 바뀌고 [전체 재시도]가 없다
     await waitFor(() => expect(screen.getByText('보류 1명').closest('p')).toHaveTextContent('보류 1명 · 본인이 다시 로그인해야 풀려요.'));
@@ -295,7 +298,7 @@ describe('AD-01 ⑦⑧⑨ 보류', () => {
   it('ACC-FIX-12: 행 [재시도]는 확인 없이 그 사람만 다시 판정한다', async () => {
     const { user } = renderRoute('/admin');
     await user.click(await screen.findByRole('button', { name: '노현우 재시도' }));
-    expect(await screen.findByText('1명 처리했어요.')).toBeInTheDocument();
+    expect((await screen.findByText('1명 처리했어요.')).closest('[data-tone]')).toHaveAttribute('data-tone', 'success');
     await waitFor(() => expect(screen.queryByText('보류 1명')).not.toBeInTheDocument());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText('9/28 07:00 실행').parentElement).not.toHaveTextContent('보류');
@@ -310,5 +313,83 @@ describe('AD-01 ⑦⑧⑨ 보류', () => {
     expect(screen.queryByRole('list', { name: '보류 회원' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '전체 재시도' })).not.toBeInTheDocument();
     expect(screen.queryByText(/보류 \d명/)).not.toBeInTheDocument();
+  });
+});
+
+/* ---------- 보류 표시 · 재시도 결과 (흐름문구 20절 F-R3 · F-R6 · 20-4-2) ---------- */
+
+describe('F-R3 누적 경고 보류 · F-R6 재시도 토스트 · 20-4-2 미리보기 보류', () => {
+  const FOOT = '누적 경고 ‘보류’는 보류된 주가 풀린 뒤에 계산돼요.';
+  const toastOf = async (text: string) => (await screen.findByText(text)).closest('[data-tone]');
+
+  it('R8: 경고 null(보류 주가 남은 회원)의 다른 주 행 — 결과는 그 주 결과, 누적 경고는 "보류" 배지 하나, 벌칙 대상 없음, 표 아래 각주', async () => {
+    // 박지훈은 경고 3(벌칙 대상)이지만 보류가 남아 서버가 null을 준다
+    rowFx('6').warningCount = null;
+    renderRoute('/admin');
+    await screen.findByRole('table', { name: '판정 결과' });
+    const row = rowOf('박지훈');
+    expect(within(row).getByText('미달')).toBeInTheDocument();
+    expect(within(row).getByText('보류')).toHaveAttribute('data-tone', 'warn');
+    expect(within(row).queryByText('벌칙 대상')).not.toBeInTheDocument();
+    expect(within(row).queryByText('0')).not.toBeInTheDocument();
+    // 표 아래 각주 한 줄 — 표(와 LoadMore) 뒤에 온다 (시각규격 10-5 4항)
+    const foot = screen.getByText(FOOT);
+    expect(screen.getAllByText(FOOT)).toHaveLength(1);
+    expect(screen.getByRole('table', { name: '판정 결과' }).compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 숫자 행은 그대로
+    expect(within(rowOf('정하늘')).getByText('벌칙 대상')).toBeInTheDocument();
+  });
+
+  it('R8: 경고 null 행이 없으면 각주가 없다', async () => {
+    Object.assign(rowFx(HYUNWOO.id), { status: 'PASS', holdReason: null, verifiedDays: 3, recordCount: 1, warningCount: 0 });
+    renderRoute('/admin');
+    await screen.findByRole('table', { name: '판정 결과' });
+    expect(screen.queryByText(FOOT)).not.toBeInTheDocument();
+  });
+
+  it('R9 · R10 행 (0, 1): GitHub가 아직이면 "아직 보류예요. 보류 목록에서 사유를 확인해 주세요." (info)', async () => {
+    jw.githubDown = true;
+    const { user } = renderRoute('/admin');
+    await user.click(await screen.findByRole('button', { name: '노현우 재시도' }));
+    expect(await toastOf('아직 보류예요. 보류 목록에서 사유를 확인해 주세요.')).toHaveAttribute('data-tone', 'info');
+    expect(screen.queryByText('다시 판정할 수 있는 보류가 없어요.')).not.toBeInTheDocument();
+    expect(rowFx(HYUNWOO.id).status).toBe('HOLD');
+  });
+
+  it('R9 · R10 전체 (0, 2): 남은 것만 있으면 "{h}명은 아직 보류예요. …" (info), "보류가 없어요"가 아니다 (F-R6)', async () => {
+    jw.githubDown = true;
+    Object.assign(rowFx(SEOYUN.id), { status: 'HOLD', holdReason: 'IDENTITY_MISMATCH', verifiedDays: null, recordCount: null, warningCount: null });
+    const { user } = renderRoute('/admin');
+    await user.click(await screen.findByRole('button', { name: '전체 재시도' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '전체 재시도' }));
+    expect(await toastOf('2명은 아직 보류예요. 보류 목록에서 사유를 확인해 주세요.')).toHaveAttribute('data-tone', 'info');
+    expect(screen.queryByText('다시 판정할 수 있는 보류가 없어요.')).not.toBeInTheDocument();
+  });
+
+  it('R9 전체 (0, 0): 그 사이 다 풀려 대상이 정말 없을 때만 "다시 판정할 수 있는 보류가 없어요." (info)', async () => {
+    const { user } = renderRoute('/admin');
+    await user.click(await screen.findByRole('button', { name: '전체 재시도' }));
+    const dialog = await screen.findByRole('dialog');
+    // 확인창이 떠 있는 동안 자동 재시도로 풀렸다
+    Object.assign(rowFx(HYUNWOO.id), { status: 'PASS', holdReason: null, verifiedDays: 3, recordCount: 1, warningCount: 0 });
+    await user.click(within(dialog).getByRole('button', { name: '전체 재시도' }));
+    expect(await toastOf('다시 판정할 수 있는 보류가 없어요.')).toHaveAttribute('data-tone', 'info');
+  });
+
+  it('R12: 정정 미리보기가 보류(onHold)면 경고 줄 · 확인창이 "보류 중인 주가 있어 경고 수를 비교하지 않아요.", "0회 → 0회" 없음', async () => {
+    jw.impacts[`${judgmentIdOf('6')}:PASS`] = { onHold: true, warningCountBefore: null, warningCountAfter: null, entersPenalty: false, leavesPenalty: false, recordOnly: false, affectedWeeks: 1 };
+    const { user } = renderRoute('/admin');
+    const p = await openPanelFor(user, '박지훈');
+    await user.click(within(p).getByRole('radio', { name: '통과로 정정' }));
+    expect(await within(p).findByText('보류 중인 주가 있어 경고 수를 비교하지 않아요.')).toBeInTheDocument();
+    expect(within(p).queryByText(/회 → /)).not.toBeInTheDocument();
+    // 벌칙 대상 줄 · 다시 계산되는 주차 줄은 서버 값 그대로
+    expect(within(p).getByText('변화 없음')).toBeInTheDocument();
+    expect(within(p).getByText('1주')).toBeInTheDocument();
+    await user.type(within(p).getByRole('textbox', { name: /사유/ }), '확인했어요');
+    await user.click(within(p).getByRole('button', { name: '정정하고 재계산' }));
+    const dialog = await screen.findByRole('dialog', { name: '판정을 정정할까요?' });
+    expect(within(dialog).getByText('보류 중인 주가 있어 경고 수를 비교하지 않아요.')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/개에서|그대로예요/)).not.toBeInTheDocument();
   });
 });

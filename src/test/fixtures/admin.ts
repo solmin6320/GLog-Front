@@ -293,6 +293,8 @@ export type JudgmentWorld = {
   impacts: Record<string, ImpactFx>;
   /** 다음 correctJudgment 한 번을 JUDGMENT_CHANGED로 (다른 관리자가 먼저 바꿈) */
   changeBehindBack: boolean;
+  /** GitHub가 아직 응답하지 않음 — 재시도해도 API_ERROR 보류가 풀리지 않는다 (F-R6 '아직 보류예요') */
+  githubDown?: boolean;
 };
 
 const brief = (id: string, nickname: string, githubLogin: string) => ({ id, nickname, githubLogin });
@@ -457,7 +459,8 @@ export function installJudgments(jw: JudgmentWorld = judgmentWorld()) {
       adminOnly<{ memberId: string; weekStart: string }>(({ memberId, weekStart }) => {
         const r = jw.weeks.find((w) => w.weekStart === weekStart)?.rows.find((x) => x.member.id === String(memberId));
         if (!r) throw backendError('NOT_FOUND');
-        const wasHold = r.status === 'HOLD' && r.holdReason === 'API_ERROR';
+        // 서버처럼 이미 확정된 건은 건너뛰고 현재 결과를 준다(resolved false). GitHub가 아직이면 보류 그대로
+        const wasHold = r.status === 'HOLD' && r.holdReason === 'API_ERROR' && !jw.githubDown;
         if (wasHold) resolveHold(r);
         return { member: r.member, weekStart, status: r.status, holdReason: r.holdReason, resolved: wasHold };
       }),
@@ -465,10 +468,11 @@ export function installJudgments(jw: JudgmentWorld = judgmentWorld()) {
     .on(
       'retryAllJudgmentHolds',
       adminOnly(() => {
-        const targets = jw.weeks.flatMap((w) => w.rows.filter((r) => r.status === 'HOLD' && r.holdReason === 'API_ERROR'));
-        const still = jw.weeks.flatMap((w) => w.rows.filter((r) => r.status === 'HOLD' && r.holdReason !== 'API_ERROR')).length;
+        // 사람이 처리할 보류 전부(API 오류 · 아이디 변경)를 돌린다 (JudgmentHoldService rerunAll)
+        const all = jw.weeks.flatMap((w) => w.rows.filter((r) => r.status === 'HOLD'));
+        const targets = jw.githubDown ? [] : all.filter((r) => r.holdReason === 'API_ERROR');
         targets.forEach(resolveHold);
-        return { attempted: targets.length, resolved: targets.length, stillHold: still, failed: 0 };
+        return { attempted: all.length, resolved: targets.length, stillHold: all.length - targets.length, failed: 0 };
       }),
     );
   return jw;
@@ -577,7 +581,13 @@ export type RequestFx = {
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   rejectReason: string | null;
 };
-export type ExemptionWorld = { periods: PeriodFx[]; requests: RequestFx[]; currentWeekStart: string };
+export type ExemptionWorld = {
+  periods: PeriodFx[];
+  requests: RequestFx[];
+  currentWeekStart: string;
+  /** 소급 미리보기 영향값. 없으면 기본(경고 2 → 1). 보류(onHold) 사례는 테스트가 넣는다 */
+  retroImpact?: ImpactFx;
+};
 
 /** 면제 기간 9/7(지난 주) · 10/19 · 10/26, 대기 요청 2건(한지우 → 조성민 9/28 · 한동관 → 김철수 10/5) */
 export function exemptionWorld(): ExemptionWorld {
@@ -612,7 +622,7 @@ export function installExemptions(ew: ExemptionWorld = exemptionWorld()) {
   const retro = (weekStart: string, members: { id: string; nickname: string; githubLogin: string }[]) => ({
     weekStart,
     retroactive: judged(weekStart),
-    items: judged(weekStart) ? members.map((member) => ({ member, currentStatus: 'FAIL', impact: retroImpact })) : [],
+    items: judged(weekStart) ? members.map((member) => ({ member, currentStatus: 'FAIL', impact: ew.retroImpact ?? retroImpact })) : [],
   });
   const findRequest = (id: unknown) => {
     const r = ew.requests.find((x) => x.id === String(id));

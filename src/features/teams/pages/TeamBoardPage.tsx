@@ -67,7 +67,14 @@ const COLUMNS: Column<Row>[] = [
     ),
   },
   { key: 'records', header: '기록글', render: (r) => `${r.recordCount}개` },
-  { key: 'warnings', header: '경고', render: (r) => r.teamWarningCount },
+  {
+    key: 'warnings',
+    header: '경고',
+    // 서버 null = 판정 보류가 남아 계산 전. 0('경고 없음')도 '—'(값 없음)도 아니라
+    // 프로필 · 홈 경고 칸과 같은 '확인 중' 배지 (흐름문구 20-2 · 20-3, 시각규격 10-5 1항)
+    render: (r) =>
+      r.teamWarningCount == null ? <StatusBadge kind="judgment" status="HOLD" context="member" /> : r.teamWarningCount,
+  },
   {
     key: 'status',
     header: '상태',
@@ -82,6 +89,7 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
   const asOf = asOfLabel(board.grassUpdatedAt, clock.now);
   const grassMissing = board.rows.some((r) => r.grassStatus !== 'OK');
   const noActivity = board.rows.every((r) => r.recordCount === 0 && !r.days.some((d) => d.verified));
+  const warningOnHold = board.rows.some((r) => r.teamWarningCount == null);
 
   return (
     <section aria-labelledby="team-week-heading">
@@ -128,7 +136,12 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
           footer={
             <>
               <Foot>{GRASS_TODAY_NOTE}</Foot>
-              <Foot>경고는 이 팀에서 받은 것만 세요. “아직”은 주가 끝나지 않아 만회할 수 있다는 뜻이에요.</Foot>
+              {/* 경고 '확인 중' 행이 있을 때만 같은 문단 끝에 한 문장을 덧붙인다 (흐름문구 20-3, 시각규격 10-5 4항) */}
+              <Foot>
+                {`경고는 이 팀에서 받은 것만 세요. “아직”은 주가 끝나지 않아 만회할 수 있다는 뜻이에요.${
+                  warningOnHold ? ` ${TEAM_COPY.warningOnHoldNote}` : ''
+                }`}
+              </Foot>
             </>
           }
         />
