@@ -91,7 +91,7 @@ export function toBadge(a: BadgeArgs): BadgeSpec | null {
     case 'exemptionRequest':
       if (a.status === 'PENDING') return spec('mute', 'clock', '대기');
       if (a.status === 'APPROVED') return spec('ok', 'check', '승인');
-      if (a.status === 'REJECTED') return spec('bad', 'x', '반려');
+      if (a.status === 'REJECTED') return spec('bad', 'x', '거절됨'); // F-R7: 팀 면제 요청 목록(TM-08 ⑤ '거절됨', 화면정의서 359)과 같은 말 (사용자 결정 2026-12-10)
       return null;
     case 'teamRole':
       return a.role === 'LEADER' ? spec('dark', null, '팀장') : null;

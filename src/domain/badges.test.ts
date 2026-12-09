@@ -35,7 +35,7 @@ const cases: [string, BadgeArgs, BadgeSpec | null][] = [
   ['member unknown', { kind: 'memberStatus', status: 'BANNED' }, null],
   ['exemption PENDING', { kind: 'exemptionRequest', status: 'PENDING' }, { tone: 'mute', icon: 'clock', label: '대기' }],
   ['exemption APPROVED', { kind: 'exemptionRequest', status: 'APPROVED' }, { tone: 'ok', icon: 'check', label: '승인' }],
-  ['exemption REJECTED', { kind: 'exemptionRequest', status: 'REJECTED' }, { tone: 'bad', icon: 'x', label: '반려' }],
+  ['exemption REJECTED', { kind: 'exemptionRequest', status: 'REJECTED' }, { tone: 'bad', icon: 'x', label: '거절됨' }],
   ['exemption unknown', { kind: 'exemptionRequest', status: '?' }, null],
   ['LEADER', { kind: 'teamRole', role: 'LEADER' }, { tone: 'dark', icon: null, label: '팀장' }],
   ['MEMBER', { kind: 'teamRole', role: 'MEMBER' }, null],

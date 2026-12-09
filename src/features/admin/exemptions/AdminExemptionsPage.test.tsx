@@ -315,7 +315,7 @@ describe('AD-01 ②-3 빈 상태', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: '요청 상태' }), 'REJECTED');
     const table = await screen.findByRole('table', { name: '개인 면제 요청' });
     await waitFor(() => expect(within(table).getByText('증빙이 없어요.')).toBeInTheDocument());
-    expect(within(table).getByText('반려')).toBeInTheDocument();
+    expect(within(table).getByText('거절됨')).toBeInTheDocument();
     expect(within(table).queryByRole('button', { name: /승인|거절/ })).not.toBeInTheDocument();
     await user.selectOptions(screen.getByRole('combobox', { name: '요청 상태' }), 'APPROVED');
     expect(await screen.findByText('승인한 요청이 없어요.')).toBeInTheDocument();
