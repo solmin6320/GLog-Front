@@ -166,8 +166,12 @@ export function drawerActive(pathname: string, search = ''): DrawerActive | null
       return seg.length <= 2 ? { group: 'notices', item: 'noticeList' } : null;
 
     case 'profile':
-      // /profile/:userId(타인)은 강조하지 않는다
-      return seg.length === 2 && second === 'me' ? { group: 'profile', item: 'profileMe' } : null;
+      if (seg.length !== 2) return null;
+      if (second === 'me') return { group: 'profile', item: 'profileMe' };
+      if (second === 'edit') return null;
+      // /profile/:userId(남의 프로필 · 없는 회원 · 잘못된 주소)는 대메뉴 '프로필'만 — 소메뉴 '내 프로필' 아래가 아니다.
+      // 내 id면 useDrawerActive가 '내 프로필'로 바꾼다 (흐름문구 18절 M8-3)
+      return { group: 'profile', item: null };
 
     case 'admin': {
       if (second === undefined) return { group: 'admin', item: 'adminDashboard' };
