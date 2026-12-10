@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { codePointLength, isBlankText, trimBlank } from './inputText';
 
-/** 서버 `InputRules.isBlankChar`와 같은 집합 (Java isWhitespace ∪ isSpaceChar ∪ 제로폭 · 소프트 하이픈) */
+/** 서버 `InputRules.isBlankChar`와 같은 집합 (Java isWhitespace ∪ isSpaceChar ∪ 제로폭 · 소프트 하이픈 ∪ 한글 채움 문자) */
 const BLANK = [
   '\t', '\n', '\u000B', '\f', '\r', '\u001C', '\u001D', '\u001E', '\u001F',
   ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ',
   ' ', ' ', ' ', ' ', ' ', ' ', '　',
   '​', '‌', '‍', '⁠', '﻿', '­',
+  // 한글 채움 문자 (2026-12-10 추가)
+  '\u3164', '\u115F', '\u1160', '\uFFA0',
 ];
 
 /** 서버가 빈 칸으로 보지 않는 글자 — JS \s에도 없거나(U+0085 · U+180E) 보이는 글자 */
@@ -42,6 +44,17 @@ describe('빈 칸 글자 (화면설계서 5-2-8 · 흐름문구 21-3 ①)', () =
     expect(isBlankText('​')).toBe(true);
     expect(isBlankText('­\n')).toBe(true);
     expect(isBlankText('가​')).toBe(false);
+  });
+
+  it('한글 채움 문자(U+3164 · U+115F · U+1160 · U+FFA0)만 = 빈 칸, 앞뒤는 지우고 가운데는 남긴다', () => {
+    const FILLERS = ['\u3164', '\u115F', '\u1160', '\uFFA0'];
+    expect(isBlankText(FILLERS.join(''))).toBe(true);
+    expect(isBlankText('\u3164 \u200B\n')).toBe(true);
+    for (const f of FILLERS) {
+      expect(isBlankText(f.repeat(3))).toBe(true);
+      expect(trimBlank(`${f}${f}가${f}나${f}`)).toBe(`가${f}나`);
+      expect(isBlankText(`${f}가`)).toBe(false);
+    }
   });
 
   it('붙여 넣은 긴 글도 바로 끝난다(앞뒤만 한 번씩 훑는다)', () => {

@@ -78,6 +78,20 @@ describe('필수 텍스트 · 사유', () => {
     expect(validateGithubLogin('\u200B')).toBe('GitHub 아이디를 입력해 주세요.');
   });
 
+  it('한글 채움 문자(U+3164 · U+115F · U+1160 · U+FFA0)만 있는 칸도 빈 칸 — 모든 칸에 같다', () => {
+    expect(validateTitle('\u3164')).toBe('제목을 입력해 주세요.');
+    expect(validateTitle('\u115F\u1160')).toBe('제목을 입력해 주세요.');
+    expect(validateTitle(' \uFFA0\u200B ')).toBe('제목을 입력해 주세요.');
+    expect(validateTeamName('\u3164\u3164')).toBe('팀 이름을 입력해 주세요.');
+    expect(validateRequiredText('댓글', 500)('\uFFA0\n')).toBe('댓글을 입력해 주세요.');
+    expect(validateReason('정정 사유', 500)('\u1160')).toBe('정정 사유를 입력해 주세요.');
+    expect(validateSearch('\u3164\u3164')).toBeNull(); // 빈 칸 = 호출하는 쪽 무동작
+    expect(validateSearch('R\u3164')).toBe('2자 이상 입력해 주세요.');
+    // 앞뒤는 길이에서 빼고, 가운데는 글자로 남는다
+    expect(validateTitle(`\u3164${'가'.repeat(60)}\uFFA0`)).toBeNull();
+    expect(validateTitle(`${'가'.repeat(30)}\u3164${'가'.repeat(30)}`)).toBe('제목은 60자까지 쓸 수 있어요.');
+  });
+
   it('validateOptionalText: 비어도 통과', () => {
     const v = validateOptionalText('팀 설명', LIMITS.teamDescription);
     expect(v('')).toBeNull();
@@ -145,6 +159,19 @@ describe('태그 (E-30 · 5개 · 개당 20자)', () => {
     expect(normalizeTag('\u3000\u00A0Redis\u00A0')).toBe('redis');
     // NFKC로 늘어나는 글자: ㎏ → kg
     expect(normalizeTag('㎏')).toBe('kg');
+  });
+
+  it('normalizeTag: 한글 채움 문자(U+3164 · U+115F · U+1160 · U+FFA0)도 보이지 않는 글자 — 앞뒤 · 안쪽 어디서든 지운다', () => {
+    for (const f of ['\u3164', '\u115F', '\u1160', '\uFFA0']) {
+      expect(normalizeTag(f)).toBe('');
+      expect(normalizeTag(`${f}React${f}`)).toBe('react');
+      expect(normalizeTag(`re${f}act`)).toBe('react');
+      expect(normalizeTag(`스${f}프링`)).not.toContain('\u1160'); // NFKC 뒤 U+1160도 남지 않는다
+      expect(normalizeTag(`#${f}스프링`)).toBe('스프링');
+    }
+    // 채움 문자만 = 빈 입력 = 무동작(안내 없음), 채움 문자를 뺀 값으로 중복을 본다
+    expect(validateNewTag('\u3164\uFFA0', [])).toBeNull();
+    expect(validateNewTag('re\u3164act', ['react'])).toBe('이미 단 태그예요.');
   });
 
   it('흐름문구 21-8 T8 · validateNewTag: 정리한 값으로 길이 · 중복을 본다', () => {
