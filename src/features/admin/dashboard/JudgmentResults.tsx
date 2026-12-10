@@ -67,7 +67,7 @@ export function JudgmentResults({
   onFix: (judgmentId: string) => void;
   running: string | null;
   onRetryOne: (judgmentId: string) => void;
-  onRetryAll: (retryableCount: number) => void;
+  onRetryAll: (heldCount: number) => void;
 }) {
   const filtered = !!filters.q || filters.result !== 'all';
 
