@@ -28,9 +28,12 @@ describe('AppLayout 접근성', () => {
 describe('M9-2 헤더 · 드로어 읽기 이름', () => {
   // 받은 초대 2건 · (관리자) 벌칙 대상 2명 · 승인 대기 3명 · 면제 요청 대기 2건
   beforeEach(() => {
-    // 드로어 관리자 배지는 목록 건수로 모은다(bridge AdminLayoutCountsQuery)
+    // 드로어 관리자 배지(bridge AdminLayoutCountsQuery)는 서버 adminDashboardSummary(+ adminJudgmentHolds) 한 곳에서 온다 (QA 1-8).
+    // 목록 건수(adminMembers · adminPenaltyTargets · personalExemptionRequests)로 모으던 옛 bridge도 같은 숫자를 보도록 함께 둔다
     backend
       .on('receivedTeamInvitations', invitations(2))
+      .on('adminDashboardSummary', { judgedWeekStart: '2026-09-21', pendingMembers: 3, failedMembers: 0, penaltyTargets: 2, pendingExemptions: 2 })
+      .on('adminJudgmentHolds', { items: [], nextCursor: null, totalCount: 0, identityMismatchCount: 0 })
       .on('adminMembers', { items: [], nextCursor: null, totalCount: 3 })
       .on('adminPenaltyTargets', { items: [], nextCursor: null, totalCount: 2 })
       .on('personalExemptionRequests', { items: [{ id: '1' }, { id: '2' }], nextCursor: null })
