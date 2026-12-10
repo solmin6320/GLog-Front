@@ -62,6 +62,17 @@ describe('AD-01 ②-4 공지 관리 탭', () => {
     ]);
   });
 
+  it('흐름문구 21 T14: 공지 제목에 보이지 않는 글자만 → "제목을 입력해 주세요." · 저장 요청 없음', async () => {
+    const { user } = renderRoute('/admin/notices?editor=new', { bridge: true });
+    expect(await screen.findByRole('heading', { name: '공지 작성' })).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: /제목/ }), '\u200B\u00AD');
+    await user.type(screen.getByRole('textbox', { name: /본문/ }), '본문');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('제목을 입력해 주세요.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /제목/ })).toHaveFocus();
+    expect(backend.calls('createNotice')).toHaveLength(0);
+  });
+
   it('[수정] → 내용이 채워진 에디터 · 저장하면 목록에 바뀐 제목', async () => {
     const { user, router } = renderRoute('/admin/notices', { bridge: true });
     await user.click(await screen.findByRole('button', { name: '추석 연휴에도 판정은 그대로 진행돼요 수정' }));

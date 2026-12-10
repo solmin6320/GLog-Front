@@ -195,6 +195,31 @@ describe('BD-03 글 상세', () => {
     expect(screen.getByText('9/29 15:30 (수정됨)')).toBeInTheDocument();
   });
 
+  it('흐름문구 21 T13: 보이지 않는 글자(제로폭 · 소프트 하이픈 · NBSP)만 넣은 댓글은 빈 칸 — 쓰기 [등록] · 수정 [저장] 꺼짐', async () => {
+    const { user } = renderRouteB(postPath('redisTtl'));
+    await title('Redis TTL이 적용되지 않던 문제');
+    const input = screen.getByRole('textbox', { name: '댓글' });
+    await user.type(input, '\u200B\u00AD\u00A0');
+    expect(screen.getByRole('button', { name: '등록' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: '한동관 댓글 수정' }));
+    const box = screen.getByRole('textbox', { name: '댓글 수정' });
+    await user.clear(box);
+    await user.type(box, '\u2060\uFEFF');
+    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+    await user.type(box, '가');
+    expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
+  });
+
+  it('흐름문구 21: 댓글은 앞뒤 보이지 않는 글자를 지우고 보낸다', async () => {
+    const { user } = renderRouteB(postPath('redisTtl'), { as: 'plain' });
+    await title('Redis TTL이 적용되지 않던 문제');
+    await user.type(screen.getByRole('textbox', { name: '댓글' }), '\u200B좋아요\u00A0');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(backend.calls('createComment')).toHaveLength(1));
+    expect(backend.calls('createComment')[0]?.args).toMatchObject({ content: '좋아요' });
+  });
+
   it('댓글 버튼: 일반 회원은 본인 댓글에만 [수정][삭제]', async () => {
     renderRouteB(postPath('redisTtl'), { as: 'plain' });
     await title('Redis TTL이 적용되지 않던 문제');

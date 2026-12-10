@@ -5,6 +5,7 @@ import { MSG } from '@/domain/messages';
 import type { CorrectableJudgmentStatus, CorrectJudgmentInput } from '@/gql/graphql';
 import { normalizeError, useAction } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
+import { isBlankText, trimBlank } from '@/shared/lib/validators';
 import { Avatar, Button, Card, CardSkeleton, Hint, IconButton, InfoBox, RadioCard, Skeleton, TextArea, useConfirm } from '@/shared/ui';
 import { AdminDashboardCorrectionPreviewQuery, AdminDashboardCorrectJudgment, dashboardRefetch } from './api';
 import {
@@ -128,10 +129,10 @@ function CorrectionForm({ row, onClose, onCorrected }: { row: JudgmentRow; onClo
     setStale(false);
   };
 
-  const canSubmit = !!newStatus && !!p && reason.trim().length > 0 && !action.pending;
+  const canSubmit = !!newStatus && !!p && !isBlankText(reason) && !action.pending;
 
   const submit = async () => {
-    if (!newStatus || !p || !reason.trim()) return;
+    if (!newStatus || !p || isBlankText(reason)) return;
     const ok = await confirm({
       title: '판정을 정정할까요?',
       body: <ConfirmBody p={p} />,
@@ -139,7 +140,7 @@ function CorrectionForm({ row, onClose, onCorrected }: { row: JudgmentRow; onClo
     });
     if (!ok) return;
     setStale(false);
-    const r = await action.run({ judgmentId: j.id, newStatus, reason: reason.trim(), expectedBasis: p.basis ?? null });
+    const r = await action.run({ judgmentId: j.id, newStatus, reason: trimBlank(reason), expectedBasis: p.basis ?? null });
     if (r) onCorrected();
   };
 

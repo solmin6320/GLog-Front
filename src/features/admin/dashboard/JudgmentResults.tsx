@@ -4,6 +4,7 @@ import type { AdminDashboardWeekQueryQuery } from '@/gql/graphql';
 import type { PagedList } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib/format';
 import { paths, type AdminResultParam } from '@/shared/lib/paths';
+import { isBlankText, trimBlank } from '@/shared/lib/validators';
 import {
   Avatar,
   Button,
@@ -246,9 +247,9 @@ function JudgmentSearch({ initial, onSearch }: { initial: string; onSearch: (q: 
       value={text}
       onChange={(v) => {
         setText(v);
-        if (v.trim() === '' && initial !== '') onSearch(undefined);
+        if (isBlankText(v) && initial !== '') onSearch(undefined);
       }}
-      onSubmit={(v) => onSearch(v.trim() || undefined)}
+      onSubmit={(v) => onSearch(trimBlank(v) || undefined)}
     />
   );
 }

@@ -5,7 +5,7 @@ import { MSG } from '@/domain/messages';
 import type { PostDetailQueryQuery } from '@/gql/graphql';
 import { useAction } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib/format';
-import { LIMITS } from '@/shared/lib/validators';
+import { isBlankText, LIMITS, trimBlank } from '@/shared/lib/validators';
 import { Avatar, Button, LoadMore, SectionHeader, useConfirm } from '@/shared/ui';
 import { PostAddComment, PostDeleteComment, PostDetailQuery, PostUpdateComment } from '../api';
 import { useProfilePath } from '../useProfilePath';
@@ -91,7 +91,7 @@ function CommentItem({ comment, onPostGone }: { comment: CommentNode; onPostGone
   };
   const submitEdit = async (e: FormEvent) => {
     e.preventDefault();
-    const text = draft.trim();
+    const text = trimBlank(draft);
     if (!text || save.pending) return;
     if (text === comment.content) {
       setEditing(false);
@@ -160,7 +160,7 @@ function CommentItem({ comment, onPostGone }: { comment: CommentNode; onPostGone
               <Button variant="text" size="sm" onClick={() => setEditing(false)}>
                 취소
               </Button>
-              <Button type="submit" size="sm" disabled={!draft.trim()} loading={save.pending}>
+              <Button type="submit" size="sm" disabled={isBlankText(draft)} loading={save.pending}>
                 저장
               </Button>
             </div>
@@ -192,7 +192,7 @@ function CommentForm({ postId, onPostGone }: { postId: string; onPostGone: () =>
   );
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const text = value.trim();
+    const text = trimBlank(value);
     if (!text || add.pending) return;
     if (await add.run(text)) setValue('');
   };
@@ -210,7 +210,7 @@ function CommentForm({ postId, onPostGone }: { postId: string; onPostGone: () =>
         maxLength={LIMITS.comment}
         autoComplete="off"
       />
-      <Button type="submit" disabled={!value.trim()} loading={add.pending} className={s.submit}>
+      <Button type="submit" disabled={isBlankText(value)} loading={add.pending} className={s.submit}>
         등록
       </Button>
     </form>

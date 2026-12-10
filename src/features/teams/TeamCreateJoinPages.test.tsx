@@ -56,6 +56,19 @@ describe('TM-02 팀 생성', () => {
     expect(screen.queryByText('팀 이름을 입력해 주세요.')).not.toBeInTheDocument();
   });
 
+  it('흐름문구 21 T14: 팀 이름에 보이지 않는 글자만 → "팀 이름을 입력해 주세요." · 요청 없음, 보낼 때는 앞뒤를 지운다', async () => {
+    const { user } = renderRoute('/teams/new', { as: 'noteam', bridge: true });
+    const name = await screen.findByRole('textbox', { name: /팀 이름/ });
+    await user.type(name, '\u200D');
+    await user.click(screen.getByRole('button', { name: '팀 만들기' }));
+    expect(await screen.findByText('팀 이름을 입력해 주세요.')).toBeInTheDocument();
+    expect(backend.calls('createTeam')).toHaveLength(0);
+    await user.type(name, '스터디\u00A0');
+    await user.click(screen.getByRole('button', { name: '팀 만들기' }));
+    await waitFor(() => expect(backend.calls('createTeam')).toHaveLength(1));
+    expect(backend.calls('createTeam')[0]?.args).toMatchObject({ input: { name: '스터디' } });
+  });
+
   it('ACC-TM02-02 생성 성공: 초대코드 + 재발급 불가 안내 + [복사](토스트) + [팀 보러 가기] → TM-05', async () => {
     const { user, router } = renderRoute('/teams/new', { as: 'noteam', bridge: true });
     await user.type(await screen.findByRole('textbox', { name: /팀 이름/ }), '스터디 C팀');

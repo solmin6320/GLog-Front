@@ -20,8 +20,13 @@ export async function callBackend<T>(query: string, variables: Record<string, un
   } catch (e) {
     throw new BackendUnreachable(e instanceof Error ? e.message : 'backend unreachable');
   }
+  // 운영 앞단(Caddy)의 본문 상한 413은 본문이 비어 JSON이 아니다 — 상태 코드만 보고 입력 검증 오류로 바꾼다(화면설계서 5-2-8 요청 크기)
+  if (res.status === 413) return { data: null, errors: [PAYLOAD_TOO_LARGE] };
   return (await res.json()) as GqlResult<T>;
 }
+
+/** 413 → 화면은 입력 검증 표준형("입력한 내용을 다시 확인해 주세요.") — 앱 본문 상한(400 INVALID_INPUT)과 같은 길 */
+const PAYLOAD_TOO_LARGE: GqlError = { message: 'payload too large', extensions: { code: 'VALIDATION_FAILED', classification: 'BAD_REQUEST' } };
 
 /** 오류가 있으면 던진다. 핸들러가 잡아 { data: null, errors }로 돌려준다 */
 export class BridgeError extends Error {

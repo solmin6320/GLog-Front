@@ -6,7 +6,7 @@ import { MSG } from '@/domain/messages';
 import { appError, useAction, usePagedList } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
 import { useIsAdmin } from '@/session';
-import { LIMITS, validateRequiredText } from '@/shared/lib/validators';
+import { LIMITS, trimBlank, validateRequiredText } from '@/shared/lib/validators';
 import {
   Button,
   CategoryChip,
@@ -64,7 +64,7 @@ function CommentRow({ node }: { node: ContentNode }) {
       setError(invalid);
       return;
     }
-    const res = await save.run(draft.trim());
+    const res = await save.run(trimBlank(draft));
     if (res !== undefined) setDraft(null);
   };
 

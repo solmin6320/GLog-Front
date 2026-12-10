@@ -4,7 +4,7 @@ import { MSG } from '@/domain/messages';
 import { useClock } from '@/session';
 import { useAction } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
-import { validateRequiredText } from '@/shared/lib/validators';
+import { trimBlank, validateRequiredText } from '@/shared/lib/validators';
 import { Button, InfoBox, Modal, Select, Skeleton, TextArea } from '@/shared/ui';
 import {
   AdminExemptionsCreatePeriod,
@@ -61,7 +61,7 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
   const [update] = useMutation(AdminExemptionsUpdatePeriod);
   const commit = useAction(
     async (expectedBasis: string | null) => {
-      const input = { weekStart, reason: reason.trim(), expectedBasis };
+      const input = { weekStart, reason: trimBlank(reason), expectedBasis };
       const opts = { refetchQueries: exemptionsRefetch(), awaitRefetchQueries: true };
       if (period) await update({ variables: { id: period.id, input }, ...opts });
       else await create({ variables: { input }, ...opts });
@@ -148,7 +148,7 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
       {preview ? (
         <>
           <p className={s.lead}>
-            {formatWeekRange(weekStart)} · {reason.trim()}
+            {formatWeekRange(weekStart)} · {trimBlank(reason)}
           </p>
           <PeriodImpact p={check.pending ? undefined : preview} />
           {stale ? (
