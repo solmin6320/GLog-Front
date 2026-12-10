@@ -1,7 +1,7 @@
-import { pickHomeBanner } from '@/domain/banner';
+import { GRASS_TODAY_NOTE, pickHomeBanner } from '@/domain/banner';
 import { liveProgressText } from '@/domain/weekly';
 import type { WeeklyQueryQuery } from '@/gql/graphql';
-import { useClock } from '@/session';
+import { useClock, useViewer } from '@/session';
 import { asOfLabel, formatMDW } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
 import {
@@ -18,7 +18,8 @@ import {
   type Column,
   type StripDay,
 } from '@/shared/ui';
-import { TEAMLESS_COPY, TeamlessActions, TeamlessBody } from '@/features/teams/components/Teamless';
+import { TEAMLESS_COPY, TeamLostBody, TeamlessActions, TeamlessBody } from '@/features/teams/components/Teamless';
+import { isNoTeamWeek, TEAM_LOST_COPY } from '@/features/teams/lib';
 import { WEEKLY_COPY } from '../copy';
 import s from '../activity.module.css';
 
@@ -107,12 +108,13 @@ const DAY_COLUMNS: Column<Day>[] = [
       if (d.isFuture) return null;
       // 잔디와 기록글이 둘 다 있어도 1일 (서버 verified). 기록글이 없고 잔디를 모르면 null → '—' (QA 1-5)
       if (d.verified == null) return <span className={s.dash}>—</span>;
+      // 오늘 false는 확정이 아니다(오늘 기여는 내일 아침 반영) → '아직', 같은 흐린 글자 (H-01)
       return d.verified ? (
         <Pill tone="ok" icon="check">
           인증됨
         </Pill>
       ) : (
-        <span className={s.zero}>안 됨</span>
+        <span className={s.zero}>{d.isToday ? WEEKLY_COPY.todayNotYet : '안 됨'}</span>
       );
     },
   },
@@ -126,10 +128,16 @@ function dayRowClass(d: Day): string | undefined {
   return quiet ? s.quietDay : undefined;
 }
 
-/** ④ 이번 주 판정 — 이번 주를 볼 때만. 문구는 A2 2-4 */
+/**
+ * ④ 이번 주 판정 — 이번 주를 볼 때만. 문구는 A2 2-4
+ * Q-04 (19-2 · 19-3): 이번 주 내내 팀 없음(C)이면 팀 미소속 안내만, 이번 주에 마지막 팀을 잃었으면(B)
+ * 숫자 · 진행 문장 아래에 홈 카드와 같은 팀 잃음 조각. 팀이 있는데 NO_TEAM(D, 옛 캐시)이면 숫자로 그린다(WeeklyPage가 다시 받는다).
+ */
 function ThisWeekCard({ week }: { week: Week }) {
+  const { hasTeam } = useViewer();
   const live = week.live;
-  const teamless = live?.status === 'EXCLUDED' && live.skipReason === 'NO_TEAM';
+  const teamless = !hasTeam && isNoTeamWeek(live);
+  const teamLost = !hasTeam && !teamless;
   let message: string | null = null;
   let sub: string | null = null;
   if (live?.status === 'CONDITION_MET') {
@@ -174,6 +182,15 @@ function ThisWeekCard({ week }: { week: Week }) {
           </div>
           {message ? <p className={s.message}>{message}</p> : null}
           {sub ? <p className={s.subMessage}>{sub}</p> : null}
+          {teamLost ? (
+            <div className={s.teamLost}>
+              <p className={s.teamLostTitle}>{TEAM_LOST_COPY.title}</p>
+              <TeamLostBody live={live} className={s.teamlessBody} />
+              <div className={s.teamlessActions}>
+                <TeamlessActions />
+              </div>
+            </div>
+          ) : null}
         </>
       )}
     </Card>
@@ -193,6 +210,8 @@ export function WeekDetail({ week, ruleNoticeId }: { week: Week; ruleNoticeId: s
       })
     : null;
   const asOf = current ? asOfLabel(week.grassUpdatedAt, clock.now) : null;
+  // 반영 안내는 이번 주 · 잔디 정상일 때만 (지난 주에는 오늘이 없고, 못 불러온 주는 배너가 이미 있다 — H-01)
+  const todayNote = current && week.grassStatus === 'OK';
   const badge = current ? (
     <StatusBadge kind="progress" />
   ) : week.judgment ? (
@@ -250,6 +269,7 @@ export function WeekDetail({ week, ruleNoticeId }: { week: Week; ruleNoticeId: s
             rowKey={(d) => d.date}
             rowClassName={dayRowClass}
           />
+          {todayNote ? <Foot>{GRASS_TODAY_NOTE}</Foot> : null}
           <Foot>{WEEKLY_COPY.countRule}</Foot>
         </section>
         {/* 한 단(1023px 이하)에서는 CSS order로 표 위에 온다 — 결과가 날짜 7줄 아래에 묻히지 않게 */}

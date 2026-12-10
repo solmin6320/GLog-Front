@@ -2,7 +2,7 @@
  * 홈(CM-01) 픽스처 (F18). 공지는 백엔드 notice.graphqls NoticePage 모양 — 고정 공지가 위, 그 아래 최신순(서버 정렬).
  */
 import { backend } from '../backend';
-import { judgmentHistory, MEMBER_WARNINGS, warningHistory, weeklyActivity } from './activity';
+import { currentWeek, judgmentHistory, MEMBER_WARNINGS, NO_WARNINGS, warningHistory, weeklyActivity } from './activity';
 
 const notice = (id: string, title: string, createdAt: string, o: { isPinned?: boolean; isSystem?: boolean } = {}) => ({
   id,
@@ -45,4 +45,27 @@ export function installHome() {
     .on('myWarningSummary', MEMBER_WARNINGS)
     .on('myWarningHistory', warningHistory())
     .on('notices', noticePage());
+}
+
+/**
+ * 서연 — 이번 주 수요일에 마지막 팀을 잃은 회원 (Q-04 조합 B, 디자인_흐름문구 19-2).
+ * 이번 주 inTeam=true(그 주에 하루라도 소속, 백엔드 PM 2026-12-10 새 뜻) · myTeams 0개(지금 소속 없음).
+ * 이번 주 판정 대상이라 홈 ②③④가 그대로 있고 경고도 1회 남아 있다(자진 탈퇴는 경고 유지). 페르소나는 noteam(서연)을 그대로 쓴다.
+ */
+export function installTeamLost(current = currentWeek()) {
+  installHome();
+  backend
+    .on('myTeams', [])
+    .on('receivedTeamInvitations', invitations(0))
+    .on('myWeeklyActivity', weeklyActivity({ ...current, inTeam: true }));
+}
+
+/** 서연 — 이번 주 내내 팀이 없는 회원 (Q-04 조합 C). 이번 주 inTeam=false · myTeams 0개 */
+export function installTeamless() {
+  installHome();
+  backend
+    .on('myTeams', [])
+    .on('receivedTeamInvitations', invitations(0))
+    .on('myWeeklyActivity', weeklyActivity(currentWeek({ inTeam: false, passExpected: null })))
+    .on('myWarningSummary', NO_WARNINGS);
 }

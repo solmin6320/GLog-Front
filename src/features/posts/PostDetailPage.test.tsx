@@ -132,6 +132,8 @@ describe('BD-03 글 상세', () => {
     await title('Docker Compose로 로컬 DB 통일');
     await user.click(screen.getByRole('button', { name: '삭제' }));
     const dialog = await screen.findByRole('dialog', { name: '이 글을 삭제할까요?' });
+    // B-R4: 글을 지우면 달린 댓글도 함께 지워진다 (흐름문구 20-8, 사용자 결정 2026-12-10)
+    expect(within(dialog).getByText('삭제한 글은 되돌릴 수 없어요. 달린 댓글도 함께 삭제돼요.')).toBeInTheDocument();
     expect(within(dialog).getByText('확정된 판정은 글을 지워도 바뀌지 않아요. 판정 전에 지우면 판정에서 빠져요.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '삭제' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/posts'));

@@ -4,6 +4,8 @@ import { backend, backendError } from '@/test/backend';
 import { findTeam, serveTeams, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
 import { renderRoute } from '@/test/render';
 
+const NOTE = '오늘 GitHub 기여는 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
+
 let world: TeamWorld;
 const teamA = () => findTeam(world, '1')!;
 
@@ -30,7 +32,9 @@ describe('TM-05 팀 현황판', () => {
     renderRoute('/teams/1', { bridge: true });
     expect(await screen.findByRole('heading', { level: 1, name: '사이드 프로젝트 A팀' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: '이번 주 (9/28 ~ 10/4)' })).toBeInTheDocument();
-    expect(screen.getByText('인증일은 오늘 오전 6시 기준이에요')).toBeInTheDocument();
+    // H-01 T7: 다른 화면과 같은 모양 ('인증일은'이 없다)
+    expect(screen.getByText('오늘 오전 6시 기준')).toBeInTheDocument();
+    expect(screen.queryByText(/인증일은/)).not.toBeInTheDocument();
 
     const table = screen.getByRole('table', { name: '이번 주 팀원 현황' });
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['이름', '인증일', '기록글', '경고', '상태']);
@@ -49,6 +53,37 @@ describe('TM-05 팀 현황판', () => {
     // ACC-TM05-05 벌칙 대상 표시는 넣지 않는다
     expect(screen.queryByText('벌칙 대상')).not.toBeInTheDocument();
     expect(screen.getByText(/경고는 이 팀에서 받은 것만 세요/)).toBeInTheDocument();
+    // H-01 T7: 표 아래 첫 줄은 반영 안내, 다음 줄이 경고 문장
+    expect(screen.getByText(NOTE).nextElementSibling).toHaveTextContent(/^경고는 이 팀에서 받은 것만 세요/);
+  });
+
+  // 흐름문구 20-9 R6 · 시각규격 10-5 V1(잴 수 있는 것): 판정 보류가 남은 팀원(서버 warningCount null)
+  it('R6 F-R2: 경고 null 팀원은 경고 칸 "확인 중"(회원 화면 배지), 표 아래 같은 문단 끝에 안내 한 문장. 숫자 0 행은 0', async () => {
+    teamA().board!.rows.find((r) => r.memberId === '2')!.warningCount = null;
+    renderRoute('/teams/1', { bridge: true });
+    expect(await boardRows()).toEqual([
+      ['한동관(나)', '2일', '1개', '1', '아직'],
+      ['김철수', '4일', '2개', '확인 중', '통과'],
+      ['이영희', '0일', '0개', '2', '아직'],
+      ['박민수', '4일', '0개', '0', '아직'],
+    ]);
+    // 프로필 · 홈 경고 칸과 같은 배지(mute) — 0도 '—'도 아니다. 벌칙 대상도 없다
+    const table = screen.getByRole('table', { name: '이번 주 팀원 현황' });
+    const chulsoo = within(table).getAllByRole('row')[2] as HTMLElement;
+    expect(within(chulsoo).getByText('확인 중')).toHaveAttribute('data-tone', 'mute');
+    expect(screen.queryByText('벌칙 대상')).not.toBeInTheDocument();
+    // V1: 새 줄 · 새 문단이 아니라 지금 경고 문단 하나에 덧붙인다
+    expect(screen.getByText(NOTE).nextElementSibling).toHaveTextContent(
+      '경고는 이 팀에서 받은 것만 세요. “아직”은 주가 끝나지 않아 만회할 수 있다는 뜻이에요. 경고 “확인 중”은 판정 확인이 끝나면 숫자로 보여 드려요.',
+    );
+    expect(screen.getByText(NOTE).nextElementSibling?.nextElementSibling ?? null).toBeNull();
+  });
+
+  it('R6: 경고 null 행이 없으면 "확인 중" 안내 문장이 없다', async () => {
+    renderRoute('/teams/1', { bridge: true });
+    await boardRows();
+    expect(screen.queryByText(/판정 확인이 끝나면 숫자로 보여 드려요/)).not.toBeInTheDocument();
+    expect(screen.queryByText('확인 중')).not.toBeInTheDocument();
   });
 
   it('ACC-TM05-10 · 13 이 팀의 기록글 5건(전체보기 없음) · 이름 클릭 → PR-01', async () => {
@@ -88,12 +123,14 @@ describe('TM-05 팀 현황판', () => {
     await user.click(await screen.findByRole('button', { name: '팀 나가기' }));
     expect(screen.queryByRole('group', { name: '팀장 전용' })).not.toBeInTheDocument();
     const dialog = await screen.findByRole('dialog', { name: '팀에서 나갈까요?' });
+    // Q-04 T12: 나가는 순간 이번 주 판정이 남는다는 것을 알린다 (마지막 팀이든 아니든 같은 문장)
+    expect(within(dialog).getByText('나가도 받은 경고는 그대로 남아요. 이번 주 판정은 이 팀 소속으로 해요.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '나가기' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/teams'));
     expect(await screen.findByText('팀에서 나왔어요.')).toBeInTheDocument();
     expect(backend.calls('leaveTeam').map((c) => c.args)).toEqual([{ teamId: '1' }]);
-    // 김철수는 A팀뿐이었다 → 빈 목록 (나간 팀 카드가 잠깐도 남지 않는다)
-    expect(await screen.findByText('아직 참가한 팀이 없어요.')).toBeInTheDocument();
+    // 김철수는 A팀뿐이었다 → 빈 목록 (나간 팀 카드가 잠깐도 남지 않는다). Q-04 T13: 막 나간 사람에게 '아직'을 쓰지 않는다
+    expect(await screen.findByText('참가한 팀이 없어요.')).toBeInTheDocument();
     expect(screen.queryByText('사이드 프로젝트 A팀')).not.toBeInTheDocument();
   });
 
@@ -136,5 +173,6 @@ describe('TM-05 팀 현황판', () => {
     expect(await screen.findByText('이번 주 활동이 아직 없어요.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '기록 쓰러 가기' }).getAttribute('href')).toMatch(/^\/posts\/new/);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByText(NOTE)).toBeInTheDocument(); // H-01 T7: 빈 상태 카드 아래 같은 자리
   });
 });

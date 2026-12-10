@@ -18,6 +18,7 @@ import {
   type CorrectionPreview,
   type JudgmentRow,
 } from './model';
+import { warningCountChange } from '../warnings/model';
 import s from './Dashboard.module.css';
 
 /** 패널이 그릴 대상: 목록에서 찾는 중 · 못 찾음 · 보류(정정 불가) · 정정 가능 행 */
@@ -233,9 +234,7 @@ function PreviewDetails({ p }: { p: CorrectionPreview }) {
       <dl className={s.previewTable}>
         <div className={s.previewRow}>
           <dt>경고</dt>
-          <dd>
-            {p.warningCountBefore}회 → {p.warningCountAfter}회
-          </dd>
+          <dd>{warningCountChange(p.warningCountBefore, p.warningCountAfter)}</dd>
         </div>
         <div className={s.previewRow}>
           <dt>벌칙 대상</dt>

@@ -188,6 +188,16 @@ describe('AD-01 ②-1 ⑧ 경고 복구', () => {
     expect(within(dialog).queryByText('복구하면 이 회원은 다시 벌칙 대상이 돼요. 복구할까요?')).not.toBeInTheDocument();
   });
 
+  it('R12 (20-4-2): 복구 미리보기가 보류(onHold)면 경고 줄이 "보류 중인 주가 있어 경고 수를 비교하지 않아요."', async () => {
+    deleted[0]!.impact = { onHold: true, warningCountBefore: null, warningCountAfter: null, entersPenalty: false, leavesPenalty: false, recordOnly: false, affectedWeeks: 2 };
+    const { user } = renderRoute('/admin/warnings');
+    await ready();
+    await user.click(await screen.findByRole('button', { name: '이영희 9/14 ~ 9/20 경고 복구' }));
+    const dialog = await screen.findByRole('dialog', { name: '경고를 복구할까요?' });
+    expect(await within(dialog).findByText('보류 중인 주가 있어 경고 수를 비교하지 않아요.')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/회 → /)).not.toBeInTheDocument();
+  });
+
   it('미리보기 뒤 다른 관리자가 먼저 복구했으면 "이미 복구됐거나 없는 경고예요." · 창이 닫히고 목록에서 빠진다', async () => {
     // 서버 restoreWarning에는 미리보기 기준값(expectedBasis)이 없다 — 늦게 누른 쪽은 ALREADY_HANDLED(bridge가 NOT_FOUND로)를 받는다
     const { user } = renderRoute('/admin/warnings');

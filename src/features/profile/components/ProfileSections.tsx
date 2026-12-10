@@ -326,8 +326,8 @@ export function HistorySection({ list }: { list: PagedList<ProfileHistoryQueryQu
     body = <TableSkeleton rows={5} cols={4} />;
   } else if (!list.data && list.error) {
     body = <SectionError message={PROFILE_COPY.historyFailed} onRetry={list.refetch} />;
-  } else if (list.nodes.length === 0) {
-    // 팀 미소속 · 첫 주 (EX-PR01-03)
+  } else if (list.nodes.length === 0 && !list.data?.member?.currentWeek) {
+    // 팀 미소속 · 첫 주 (EX-PR01-03). 이번 주 '진행 중' 행만 있어도 표를 그린다 — 빈 상태가 그 행을 가리지 않게 (Q-04 19-5)
     body = <EmptyState size="sm" title={PROFILE_COPY.noHistory} />;
   } else {
     const current = list.data?.member?.currentWeek ?? null;

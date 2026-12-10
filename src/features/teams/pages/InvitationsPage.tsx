@@ -8,6 +8,7 @@ import { formatDateTimeMD } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
 import { Button, Card, CardSkeleton, EmptyState, PageContainer, PageTitle, QueryBoundary } from '@/shared/ui';
 import { REFRESH_SESSION, TeamInvitationsQuery, TeamRespondInvitationMutation } from '../api';
+import { forgetMyWeek } from '../hooks';
 import { TEAM_COPY } from '../lib';
 import s from './TeamPages.module.css';
 
@@ -71,6 +72,8 @@ export default function InvitationsPage() {
         variables: { invitationId, accept: true },
         refetchQueries: [REFRESH_SESSION, 'TeamInvitationsQuery'],
         awaitRefetchQueries: true,
+        // 팀이 생기면 이번 주가 판정 대상이 된다 — 옛 myWeek를 지운다 (Q-04 D)
+        update: forgetMyWeek,
       }),
     {
       success: TEAM_COPY.joined,

@@ -10,6 +10,7 @@ import {
   Card,
   DataTable,
   EmptyState,
+  Foot,
   LoadMore,
   QueryBoundary,
   SearchInput,
@@ -95,10 +96,17 @@ export function JudgmentResults({
     {
       key: 'warnings',
       header: '누적 경고',
+      // 서버 null = 보류 주가 남아 계산 전 → 숫자 자리에 '보류' 배지 하나. 벌칙 대상도 말하지 않는다 (흐름문구 20-4, 시각규격 10-5 1 · 2항)
       render: (r) => (
         <span className={s.warn}>
-          {r.activeWarningCount}
-          {r.isPenaltyTarget ? <StatusBadge kind="penalty" /> : null}
+          {r.activeWarningCount == null ? (
+            <StatusBadge kind="judgment" status="HOLD" context="admin" />
+          ) : (
+            <>
+              {r.activeWarningCount}
+              {r.isPenaltyTarget ? <StatusBadge kind="penalty" /> : null}
+            </>
+          )}
         </span>
       ),
     },
@@ -190,6 +198,8 @@ export function JudgmentResults({
                   onLoadMore={list.loadMore}
                   endText={(list.totalCount ?? 0) > JUDGMENT_PAGE_SIZE ? undefined : null}
                 />
+                {/* 칸 풀이 각주 — 누적 경고 '보류' 행이 하나라도 있을 때만, LoadMore 뒤 (프로필 · 주간 활동 holdNote와 같은 자리, 시각규격 10-5 4항) */}
+                {list.nodes.some((r) => r.activeWarningCount == null) ? <Foot>{COPY.warningOnHoldNote}</Foot> : null}
               </>
             ) : (
               <EmptyState icon="clock" title={notExecutedText(week.weekStart, currentWeekStart, today)} />

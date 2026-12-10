@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { Link, useNavigate } from 'react-router';
 import type { TeamBoardQueryQuery } from '@/gql/graphql';
-import { GRASS_RELOAD_DAILY } from '@/domain/banner';
+import { GRASS_RELOAD_DAILY, GRASS_TODAY_NOTE } from '@/domain/banner';
 import { useTeamScope } from '@/guards';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock } from '@/session';
@@ -67,7 +67,14 @@ const COLUMNS: Column<Row>[] = [
     ),
   },
   { key: 'records', header: '기록글', render: (r) => `${r.recordCount}개` },
-  { key: 'warnings', header: '경고', render: (r) => r.teamWarningCount },
+  {
+    key: 'warnings',
+    header: '경고',
+    // 서버 null = 판정 보류가 남아 계산 전. 0('경고 없음')도 '—'(값 없음)도 아니라
+    // 프로필 · 홈 경고 칸과 같은 '확인 중' 배지 (흐름문구 20-2 · 20-3, 시각규격 10-5 1항)
+    render: (r) =>
+      r.teamWarningCount == null ? <StatusBadge kind="judgment" status="HOLD" context="member" /> : r.teamWarningCount,
+  },
   {
     key: 'status',
     header: '상태',
@@ -82,6 +89,7 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
   const asOf = asOfLabel(board.grassUpdatedAt, clock.now);
   const grassMissing = board.rows.some((r) => r.grassStatus !== 'OK');
   const noActivity = board.rows.every((r) => r.recordCount === 0 && !r.days.some((d) => d.verified));
+  const warningOnHold = board.rows.some((r) => r.teamWarningCount == null);
 
   return (
     <section aria-labelledby="team-week-heading">
@@ -92,7 +100,8 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
             이번 주 <span className={s.weekRange}>({formatWeekRange(board.weekStart)})</span>
           </>
         }
-        right={asOf ? `인증일은 ${asOf}이에요` : undefined}
+        // 홈 · 주간 활동 · 프로필과 같은 모양. 기록글이 실시간이라는 구분은 표 아래 안내가 말한다 (H-01)
+        right={asOf ?? undefined}
       />
       {grassMissing ? (
         <div className={s.block}>
@@ -102,17 +111,21 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
         </div>
       ) : null}
       {noActivity ? (
-        <Card>
-          <EmptyState
-            icon="calendar"
-            title="이번 주 활동이 아직 없어요."
-            action={
-              <LinkButton to={paths.postNew({ team: teamId })} variant="outline" icon="pencil">
-                기록 쓰러 가기
-              </LinkButton>
-            }
-          />
-        </Card>
+        <>
+          <Card>
+            <EmptyState
+              icon="calendar"
+              title="이번 주 활동이 아직 없어요."
+              action={
+                <LinkButton to={paths.postNew({ team: teamId })} variant="outline" icon="pencil">
+                  기록 쓰러 가기
+                </LinkButton>
+              }
+            />
+          </Card>
+          {/* 빈 상태 카드일 때도 같은 자리 (H-01) */}
+          <Foot>{GRASS_TODAY_NOTE}</Foot>
+        </>
       ) : (
         <DataTable
           caption="이번 주 팀원 현황"
@@ -120,7 +133,17 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
           rows={board.rows}
           rowKey={(r) => r.member.id}
           rowTone={(r) => (r.isViewer ? 'me' : undefined)}
-          footer={<Foot>경고는 이 팀에서 받은 것만 세요. “아직”은 주가 끝나지 않아 만회할 수 있다는 뜻이에요.</Foot>}
+          footer={
+            <>
+              <Foot>{GRASS_TODAY_NOTE}</Foot>
+              {/* 경고 '확인 중' 행이 있을 때만 같은 문단 끝에 한 문장을 덧붙인다 (흐름문구 20-3, 시각규격 10-5 4항) */}
+              <Foot>
+                {`경고는 이 팀에서 받은 것만 세요. “아직”은 주가 끝나지 않아 만회할 수 있다는 뜻이에요.${
+                  warningOnHold ? ` ${TEAM_COPY.warningOnHoldNote}` : ''
+                }`}
+              </Foot>
+            </>
+          }
         />
       )}
     </section>
@@ -194,7 +217,8 @@ function LeaveButton({ teamId }: { teamId: string }) {
   const onLeave = async () => {
     const ok = await confirm({
       title: '팀에서 나갈까요?',
-      body: '나가도 받은 경고는 그대로 남아요.',
+      // 둘째 문장은 마지막 팀이든 아니든 참 — 자진 탈퇴한 팀은 그 주 카테고리에 남는다 (Q-04 19-4 ③)
+      body: '나가도 받은 경고는 그대로 남아요. 이번 주 판정은 이 팀 소속으로 해요.',
       confirmLabel: '나가기',
       tone: 'danger',
     });

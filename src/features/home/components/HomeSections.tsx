@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import type { HomeBanner } from '@/domain/banner';
+import { GRASS_TODAY_NOTE, type HomeBanner } from '@/domain/banner';
 import { deductionText, liveProgressText } from '@/domain/weekly';
 import type { HomeNoticesQueryQuery, HomeQueryQuery } from '@/gql/graphql';
-import { TEAMLESS_COPY, TeamlessActions, TeamlessBody } from '@/features/teams/components/Teamless';
+import { TEAMLESS_COPY, TeamLostBody, TeamlessActions, TeamlessBody } from '@/features/teams/components/Teamless';
+import { TEAM_LOST_COPY } from '@/features/teams/lib';
 import { useClock } from '@/session';
 import { asOfLabel, formatDotDate, formatWeekRange } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
@@ -12,6 +13,7 @@ import {
   Card,
   CardSkeleton,
   EmptyState,
+  Foot,
   Icon,
   InfoBox,
   LinkButton,
@@ -60,6 +62,8 @@ export function WeekProgress({ week, weeksUntilDeduction }: { week: Week; weeksU
           {deduction ? <span className={s.muted}>{deduction}</span> : null}
         </p>
       ) : null}
+      {/* 반영 안내 — 잔디 정상일 때만 (FAILED · IDENTITY_MISMATCH는 E-32 · E-08 배너가 이미 있다, H-01) */}
+      {week.grassStatus === 'OK' ? <Foot>{GRASS_TODAY_NOTE}</Foot> : null}
       <NextAction week={week} />
     </section>
   );
@@ -169,6 +173,20 @@ export function TeamlessCard() {
     <div className={s.teamless}>
       <Card as="section" aria-label="팀 참가 안내">
         <EmptyState icon="users" title={TEAMLESS_COPY.title} body={<TeamlessBody />} action={<TeamlessActions />} />
+      </Card>
+    </div>
+  );
+}
+
+/**
+ * ⑨' 팀 잃음 (Q-04 조합 B, 19-3) — 이번 주는 판정하지만 지금 팀이 없을 때. ②③④⑤⑥은 팀 있음 그대로 두고 ⑥ 아래 · ⑦ 위에 둔다.
+ * 모양 · 읽기 이름은 ⑨와 같다. 글자는 주간 활동 ④ 아래쪽 조각과 같은 TEAM_LOST_COPY
+ */
+export function TeamLostCard({ live }: { live: Week['live'] }) {
+  return (
+    <div className={s.teamLost}>
+      <Card as="section" aria-label="팀 참가 안내">
+        <EmptyState icon="users" title={TEAM_LOST_COPY.title} body={<TeamLostBody live={live} />} action={<TeamlessActions />} />
       </Card>
     </div>
   );

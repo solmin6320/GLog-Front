@@ -196,8 +196,9 @@ function DeleteContent({ row }: { row: Row }) {
       onClick={async () => {
         const ok = await confirm({
           title: `이 ${what}을 삭제할까요?`,
+          // 글을 지우면 댓글도 함께 지워진다 (B-R4, 흐름문구 20-8)
           body: isPost
-            ? '삭제하면 되돌릴 수 없어요. 이미 확정된 판정은 바뀌지 않아요.'
+            ? '삭제하면 되돌릴 수 없어요. 달린 댓글도 함께 삭제돼요. 이미 확정된 판정은 바뀌지 않아요.'
             : '삭제하면 되돌릴 수 없어요.',
           confirmLabel: '삭제',
           tone: 'danger',

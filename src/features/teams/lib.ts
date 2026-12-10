@@ -53,4 +53,46 @@ export const TEAM_COPY = {
   /** 보는 사람이 관리자일 때 (관리자는 글 상세에서 바로 지운다) */
   deleteAsAdmin: '관리자라서 글 상세 화면에서 바로 삭제할 수 있어요.',
   copyFailed: '복사하지 못했어요. 직접 골라서 복사해 주세요.',
+  /** TM-05 표 아래 — 경고 '확인 중'(판정 보류가 남은 팀원)이 하나라도 있을 때만 앞 문장 뒤에 덧붙인다 (흐름문구 20-3) */
+  warningOnHoldNote: '경고 “확인 중”은 판정 확인이 끝나면 숫자로 보여 드려요.',
 } as const;
+
+/**
+ * 팀 잃음 안내 (Q-04, 디자인_흐름문구 19-4 ①) — 이번 주에 하루라도 팀에 있었는데 지금은 팀이 없는 회원(조합 B).
+ * 홈 카드와 주간 활동 ④ 아래쪽 조각(TeamLostBody, components/Teamless.tsx)이 이 상수 하나를 쓴다(동일성 ①).
+ * 함수와 함께 있어야 해서 Teamless.tsx가 아니라 여기에 둔다(react-refresh: 컴포넌트 파일은 컴포넌트만 내보낸다). 잃은 방법(탈퇴 · 추방 · 팀 삭제)을 프론트는 몰라서
+ * 경고가 남는지는 말하지 않고 "판정한다"까지만 말한다.
+ */
+export const TEAM_LOST_COPY = {
+  title: '지금 소속된 팀이 없어요',
+  /** 본문 1 — 이번 주 판정이 남았을 때만(NOT_YET · CONDITION_MET). 첫 주(E-36) · 면제(E-46)는 배너가 대신 말한다 */
+  judgedThisWeek: '이번 주는 팀에 있었던 주라 월요일에 판정해요.',
+  nextWeek: '다음 주에도 팀이 없으면 판정하지 않아요.',
+  /** 본문 3 — 첫 참가 주 · 면제 주에는 뺀다(teamLostLines) */
+  rejoin: '팀에 다시 참가하면 그 주부터 판정해요.',
+} as const;
+
+export type LiveLike = { status: string; skipReason?: string | null } | null | undefined;
+
+/**
+ * 이번 주가 '팀 없음'으로 판정에서 빠진 주인가 (bridge: 이번 주 inTeam=false → EXCLUDED/NO_TEAM).
+ * inTeam은 "그 주에 하루라도 팀 소속"이라 지금 소속(세션 hasTeam)과 다를 수 있다 — 두 값을 함께 봐서 A · B · C · D를 가른다(19-2).
+ */
+export function isNoTeamWeek(live: LiveLike): boolean {
+  return live?.status === 'EXCLUDED' && live.skipReason === 'NO_TEAM';
+}
+
+/**
+ * 팀 잃음 본문 줄들. 본문 1은 이번 주 판정이 남았을 때만(NOT_YET · CONDITION_MET).
+ * 본문 3은 첫 참가 주(FIRST_WEEK) · 면제 주(EXEMPT)이면 뺀다 — 같은 주에 다시 참가해도 그 주는 판정하지 않아서
+ * '그 주부터 판정해요'가 틀린 말이 된다 (백엔드 K3 답 · 사용자 결정 2026-12-10).
+ */
+export function teamLostLines(live: LiveLike): string[] {
+  const judged = live?.status === 'NOT_YET' || live?.status === 'CONDITION_MET';
+  const notJudgedEvenIfRejoin = live?.status === 'EXEMPT' || live?.skipReason === 'FIRST_WEEK';
+  return [
+    ...(judged ? [TEAM_LOST_COPY.judgedThisWeek] : []),
+    TEAM_LOST_COPY.nextWeek,
+    ...(notJudgedEvenIfRejoin ? [] : [TEAM_LOST_COPY.rejoin]),
+  ];
+}

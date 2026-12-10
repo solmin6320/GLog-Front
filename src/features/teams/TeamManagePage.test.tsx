@@ -40,6 +40,8 @@ function serveManageMutations() {
       return teamAs(world, teamId, ctx);
     })
     .on('deleteTeam', ({ teamId }) => {
+      // 유효 경고가 남은 팀은 팀장이 삭제할 수 없다 (기능명세서 2장 팀 삭제, 2026-12-09)
+      if (teamOf(teamId).hasActiveWarnings) throw backendError('TEAM_HAS_ACTIVE_WARNINGS');
       world.teams = world.teams.filter((t) => t.id !== String(teamId));
       return true;
     })
@@ -256,6 +258,21 @@ describe('TM-06 팀 관리', () => {
     expect(within(list).queryByText('사이드 프로젝트 A팀')).not.toBeInTheDocument();
     // 글이 남는 것은 서버 규칙(team.graphqls deleteTeam) — 화면은 deleteTeam만 부른다
     expect(backend.calls('deleteTeam')[0]?.args).toEqual({ teamId: '1' });
+  });
+
+  it('팀 삭제: 유효 경고가 남은 팀(TEAM_HAS_ACTIVE_WARNINGS)은 서버 문구 토스트 · 화면에 머문다', async () => {
+    teamOf('1').hasActiveWarnings = true;
+    const { user, router } = renderRoute('/teams/1/manage', { bridge: true });
+    const danger = await waitFor(() => sectionOf('팀 나가기 · 삭제'));
+    await user.click(within(danger).getByRole('button', { name: '팀 삭제' }));
+    const dialog = await screen.findByRole('dialog', { name: '팀을 삭제할까요?' });
+    await user.click(within(dialog).getByRole('button', { name: '팀 삭제' }));
+
+    expect(await screen.findByText('경고가 남아 있는 팀은 삭제할 수 없어요. 시스템 관리자에게 요청해 주세요.')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/teams/1/manage');
+    expect(screen.queryByText('팀을 삭제했어요.')).not.toBeInTheDocument();
+    expect(findTeam(world, '1')).toBeDefined();
+    expect(within(sectionOf('팀 나가기 · 삭제')).getByRole('button', { name: '팀 삭제' })).toBeEnabled();
   });
 
   it('ACC-TM06-12 팀장 혼자인 팀: 빈 상태 + [팀 나가기] → E-20 확인 → 삭제', async () => {

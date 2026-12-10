@@ -7,6 +7,7 @@ import { paths } from '@/shared/lib/paths';
 import { LIMITS, validateOptionalText, validateTeamName } from '@/shared/lib/validators';
 import { Button, Card, LinkButton, PageContainer, PageTitle, RadioCard, SectionHeader, TextArea, TextField } from '@/shared/ui';
 import { REFRESH_SESSION, TeamCreateMutation } from '../api';
+import { forgetMyWeek } from '../hooks';
 import { InviteCodeBox } from '../components/InviteCodeBox';
 import s from './TeamPages.module.css';
 
@@ -27,7 +28,7 @@ function CreateForm({ onCreated }: { onCreated: (c: Created) => void }) {
   const create = useAction(
     (input: CreateTeamInput) =>
       // 팀이 생기면 세션의 hasTeam이 바뀐다 (CM-01 분기)
-      createTeam({ variables: { input }, refetchQueries: [REFRESH_SESSION], awaitRefetchQueries: true }),
+      createTeam({ variables: { input }, refetchQueries: [REFRESH_SESSION], awaitRefetchQueries: true, update: forgetMyWeek }),
     {
       onError: (e) => {
         if (e.code !== 'VALIDATION_FAILED') return false;
