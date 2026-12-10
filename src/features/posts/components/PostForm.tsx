@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@apollo/client/react';
 import { useBlocker, useNavigate } from 'react-router';
 import type { PostSectionKey, PostType } from '@/gql/graphql';
@@ -105,6 +105,11 @@ export function PostForm({
   const [errors, setErrors] = useState<Errors>(NO_ERRORS);
   const [postGone, setPostGone] = useState(false);
   const set = <K extends keyof PostFormValues>(key: K, v: PostFormValues[K]) => setValues((x) => ({ ...x, [key]: v }));
+  // 서버 답이 올 때의 칸 값 — useAction은 누른 순간의 onError를 쓰므로, 답을 기다리는 동안 고친 값은 여기서 읽는다(21-4)
+  const latestValues = useRef(values);
+  useEffect(() => {
+    latestValues.current = values;
+  });
 
   const required = REQUIRED_SECTIONS[values.type];
   // 진행 카운터는 별표(*) 칸 수와 같게 센다: 제목 + 글 종류별 항목
@@ -154,7 +159,7 @@ export function PostForm({
           return true;
         }
         // 서버가 입력을 거절함(필드 없음) — 화면 검사를 다시 돌려 걸리는 칸이 있으면 그 칸에, 없으면 기본 토스트(21-4)
-        if (e.code === 'VALIDATION_FAILED') return showFirstError(checkAll(values));
+        if (e.code === 'VALIDATION_FAILED') return showFirstError(checkAll(latestValues.current));
         return false;
       },
     },
@@ -171,7 +176,7 @@ export function PostForm({
   /** 걸린 칸 안내를 보이고 첫 칸으로 커서를 옮긴다. 걸린 칸이 없으면 false */
   const showFirstError = (next: Errors): boolean => {
     setErrors(next);
-    const section = REQUIRED_SECTIONS[values.type].find((k) => next.sections[k]);
+    const section = REQUIRED_SECTIONS[latestValues.current.type].find((k) => next.sections[k]);
     const target = next.title ? 'title' : section ? `section-${section}` : next.tags ? 'tags' : null;
     if (target) focus(fieldId(target));
     return target !== null;

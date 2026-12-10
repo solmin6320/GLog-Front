@@ -193,7 +193,8 @@ describe('TM-08 개인 면제 요청 — 흐름문구 21 T14', () => {
       .find((v) => v !== '');
     await user.selectOptions(target, firstMember ?? '');
     await user.type(screen.getByRole('textbox', { name: /사유/ }), '​­ ');
-    await user.click(screen.getByRole('button', { name: '면제 요청하기' }));
+    // 빈 목록 안내에도 '면제 요청하기'(입력칸으로 가기)가 있어 폼 안 [면제 요청하기]를 누른다
+    await user.click(within(target.closest('form') as HTMLFormElement).getByRole('button', { name: '면제 요청하기' }));
     expect(await screen.findByText('사유를 입력해 주세요.')).toBeInTheDocument();
     expect(backend.calls('requestPersonalExemption')).toHaveLength(0);
   });

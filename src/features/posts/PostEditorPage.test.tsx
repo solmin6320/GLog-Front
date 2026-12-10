@@ -133,6 +133,25 @@ describe('BD-04 글쓰기', () => {
     expect(screen.getByText('이미 단 태그예요.')).toBeInTheDocument();
   });
 
+  it('흐름문구 21 T8: 보이지 않는 글자만 = 칩 없음 · 안내 없음, 전각 중복 = "이미 단 태그예요.", NFKC로 21자 = "태그는 20자까지 쓸 수 있어요."', async () => {
+    const { user } = renderRoute('/posts/new');
+    await heading('글쓰기');
+    const input = field(/^태그/);
+    await user.type(input, '​{Enter}');
+    expect(screen.queryAllByRole('button', { name: /태그 지우기$/ })).toHaveLength(0);
+    expect(screen.queryByText(/^태그는|^이미 단 태그/)).not.toBeInTheDocument();
+    await user.type(input, 'react{Enter}');
+    expect(screen.getByRole('button', { name: '#react 태그 지우기' })).toBeInTheDocument();
+    await user.type(input, 'ＲＥＡＣＴ{Enter}');
+    expect(screen.getByText('이미 단 태그예요.')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /태그 지우기$/ })).toHaveLength(1);
+    await user.clear(input);
+    // '㎏' 11자 → NFKC 'kg' 11번 = 22자
+    await user.type(input, `${'㎏'.repeat(11)}{Enter}`);
+    expect(screen.getByText('태그는 20자까지 쓸 수 있어요.')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /태그 지우기$/ })).toHaveLength(1);
+  });
+
   it('ACC-BD04-12 소속 팀: 팀 2개(하나는 비공개) → "연결 안 함"(기본) + 실제 이름 둘', async () => {
     renderRoute('/posts/new');
     await heading('글쓰기');

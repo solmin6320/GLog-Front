@@ -104,13 +104,13 @@ describe('BD-01 게시판 목록', () => {
     expect(screen.getByRole('link', { name: '필터 해제' })).toHaveAttribute('href', '/posts?type=troubleshooting');
   });
 
-  it('ACC-HS-08 헤더 검색 태그 줄 → ?tag=Redis 목록 · 걸린 태그는 ✕로 푼다', async () => {
+  it('ACC-HS-08 헤더 검색 태그 줄 → ?tag=redis 목록(정리한 값) · 걸린 태그는 ✕로 푼다', async () => {
     const { user, router } = open('/posts');
     await list();
     await user.click(screen.getAllByRole('button', { name: '글 검색' })[0]!);
     await user.type(screen.getByRole('combobox', { name: '글 검색' }), 'Redis');
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
-    await waitFor(() => expect(search(router)).toEqual({ tag: 'Redis' }));
+    await waitFor(() => expect(search(router)).toEqual({ tag: 'redis' }));
     const ul = await list();
     await waitFor(() => expect(titles(ul)).toEqual(['Redis TTL이 적용되지 않던 문제', 'Upstash Redis 명령 수가 갑자기 늘어난 이유', '헬스체크에서 캐시 서버를 뺀 이유']));
     await user.click(within(tagGroup()).getByRole('button', { name: '#redis 태그 지우기' }));
@@ -123,12 +123,12 @@ describe('BD-01 게시판 목록', () => {
     expect(searchbox()).toHaveValue('C++ 에러');
   });
 
-  it('ACC-BD01-02 탭을 바꿔도 q · tag는 유지된다', async () => {
+  it('ACC-BD01-02 탭을 바꿔도 q · tag는 유지된다(tag는 소문자로 정리 — 21-3 ③)', async () => {
     const { user, router } = open('/posts?type=troubleshooting&q=Redis&tag=Spring');
     const ul = await list();
     expect(titles(ul)).toEqual(['Redis TTL이 적용되지 않던 문제']);
     await user.click(tab(/개발일지/));
-    await waitFor(() => expect(search(router)).toEqual({ type: 'devlog', q: 'Redis', tag: 'Spring' }));
+    await waitFor(() => expect(search(router)).toEqual({ type: 'devlog', q: 'Redis', tag: 'spring' }));
     expect(tab(/개발일지/)).toHaveAttribute('aria-selected', 'true');
     expect(searchbox()).toHaveValue('Redis');
     expect(within(tagGroup()).getByRole('button', { name: '#spring 태그 지우기' })).toBeInTheDocument();
