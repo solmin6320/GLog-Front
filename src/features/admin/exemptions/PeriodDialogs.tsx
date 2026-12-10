@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { MSG } from '@/domain/messages';
 import { useClock } from '@/session';
@@ -34,6 +34,7 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
   const [weekStart, setWeekStart] = useState(period?.weekStart ?? clock.currentWeekStart);
   const [reason, setReason] = useState(period?.reason ?? '');
   const [errors, setErrors] = useState<Errors>({});
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   /** null이면 입력 단계, 값이 있으면 미리보기 단계 */
   const [preview, setPreview] = useState<PeriodPreview | null>(null);
   const [stale, setStale] = useState(false);
@@ -97,6 +98,7 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
     const reasonError = validateReason(reason);
     if (reasonError) {
       setErrors({ reason: reasonError });
+      reasonRef.current?.focus();
       return;
     }
     const p = await check.run();
@@ -174,6 +176,7 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
             }}
           />
           <TextArea
+            ref={reasonRef}
             label="사유"
             required
             rows={3}

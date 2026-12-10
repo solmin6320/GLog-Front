@@ -121,11 +121,12 @@ describe('AD-01 ②-3 ⑥ 면제 기간 등록', () => {
     expect(within(select).getByRole('option', { name: '9/28 ~ 10/4 (이번 주)' })).toBeInTheDocument();
   });
 
-  it('사유를 비우면 막히고 뮤테이션은 0건이다', async () => {
+  it('사유를 비우면 막히고 커서가 사유 칸으로 간다 · 뮤테이션은 0건이다 (화면정의서 153)', async () => {
     const { user } = renderRoute('/admin/exemptions');
     await ready();
     const dialog = await openRegister(user, '2026-10-05', '');
     expect(await within(dialog).findByText('사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: '사유' })).toHaveFocus();
     expect(mutationsSent()).toEqual([]);
   });
 
@@ -134,6 +135,7 @@ describe('AD-01 ②-3 ⑥ 면제 기간 등록', () => {
     await ready();
     const dialog = await openRegister(user, '2026-10-05', '\u200B\u00AD');
     expect(await within(dialog).findByText('사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: '사유' })).toHaveFocus();
     expect(mutationsSent()).toEqual([]);
   });
 
@@ -246,7 +248,7 @@ describe('AD-01 ②-3 ⑦ 개인 면제 요청', () => {
     expect(requestFx('5').status).toBe('APPROVED');
   });
 
-  it('ACC-ADM-08 거절: 사유를 비우면 막히고, 입력하면 행이 빠진다 (E-48)', async () => {
+  it('ACC-ADM-08 거절: 사유를 비우면 막히고 커서가 사유 칸으로 간다, 입력하면 행이 빠진다 (E-48)', async () => {
     const { user } = renderRoute('/admin/exemptions');
     await ready();
     await user.click(within(rowIn('개인 면제 요청', '한지우 → 조성민')).getByRole('button', { name: '거절: 조성민 9/28 ~ 10/4' }));
@@ -254,6 +256,7 @@ describe('AD-01 ②-3 ⑦ 개인 면제 요청', () => {
 
     await user.click(within(dialog).getByRole('button', { name: '거절' }));
     expect(await within(dialog).findByText('거절 사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: '거절 사유' })).toHaveFocus();
     expect(mutationsSent()).toEqual([]);
 
     await user.type(within(dialog).getByRole('textbox', { name: '거절 사유' }), '훈련 일정표를 첨부해 주세요.');
@@ -274,6 +277,7 @@ describe('AD-01 ②-3 ⑦ 개인 면제 요청', () => {
     await user.type(within(dialog).getByRole('textbox', { name: '거절 사유' }), '\u2060\uFEFF');
     await user.click(within(dialog).getByRole('button', { name: '거절' }));
     expect(await within(dialog).findByText('거절 사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: '거절 사유' })).toHaveFocus();
     expect(mutationsSent()).toEqual([]);
   });
 
