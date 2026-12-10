@@ -55,7 +55,8 @@ describe('TM-01 내 팀 목록', () => {
 
   it('③ 받은 초대 배너: "받은 초대 2건" + [보러 가기] → TM-04', async () => {
     const { user, router } = renderRoute('/teams', { bridge: true });
-    expect(await screen.findByText('받은 초대 2건')).toBeInTheDocument();
+    // 헤더 '팀' 배지 설명(숨김, 흐름문구 18절 M9-2 ①)도 같은 글자일 수 있어 본문 안에서 찾는다
+    expect(await within(await screen.findByRole('main')).findByText('받은 초대 2건')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: '보러 가기' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/teams/invitations'));
   });
@@ -68,7 +69,8 @@ describe('TM-01 내 팀 목록', () => {
     expect(screen.getByText('팀을 만들거나 초대코드로 참가해 보세요.')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: '팀 만들기' })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: '팀 참가' })).toHaveLength(1);
-    expect(screen.getByText('받은 초대 1건')).toBeInTheDocument();
+    // 헤더 '팀' 배지 설명(숨김, 흐름문구 18절 M9-2 ①)도 같은 글자라 본문 안에서 찾는다
+    expect(within(screen.getByRole('main')).getByText('받은 초대 1건')).toBeInTheDocument();
   });
 
   it('받은 초대가 0건이면 배너가 없다', async () => {

@@ -46,7 +46,8 @@ describe('CM-01 홈', () => {
     expect(within(warning).getByText('경고 3회 중 1회')).toBeInTheDocument();
     expect(within(warning).getByRole('link', { name: '자세히' })).toHaveAttribute('href', '/warnings');
     expect(within(warning).queryByText('벌칙 대상')).not.toBeInTheDocument();
-    expect(screen.getByText('받은 초대 2건')).toBeInTheDocument();
+    // 헤더 '팀' 배지 설명(숨김, 흐름문구 18절 M9-2 ①)도 같은 글자라 본문 안에서 찾는다
+    expect(within(screen.getByRole('main')).getByText('받은 초대 2건')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '보러 가기' })).toHaveAttribute('href', '/teams/invitations');
   });
 
@@ -73,7 +74,8 @@ describe('CM-01 홈', () => {
     expect(screen.getByText('처음 팀에 들어간 주는 판정하지 않아요.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
     expect(screen.getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
-    expect(screen.getByText('받은 초대 1건')).toBeInTheDocument();
+    // 헤더 '팀' 배지 설명(숨김, 흐름문구 18절 M9-2 ①)도 같은 글자라 본문 안에서 찾는다
+    expect(within(screen.getByRole('main')).getByText('받은 초대 1건')).toBeInTheDocument();
     expect(await screen.findByRole('list', { name: '최근 공지' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '이번 주 진행' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '내 경고' })).not.toBeInTheDocument();
