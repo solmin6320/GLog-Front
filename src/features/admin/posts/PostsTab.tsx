@@ -8,6 +8,7 @@ import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { DEFAULT_PAGE_SIZE, useAction, usePagedList } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib/format';
 import { paths, parseAdminPostsSearch, SEARCH_MAX, type AdminPostKindParam } from '@/shared/lib/paths';
+import { isBlankText, trimBlank } from '@/shared/lib/validators';
 import {
   Button,
   CategoryChip,
@@ -154,9 +155,9 @@ function ContentSearch({ q, onSearch }: { q: string | undefined; onSearch: (q: s
       value={draft}
       onChange={(v) => {
         setDraft(v);
-        if (!v.trim() && q) onSearch(undefined);
+        if (isBlankText(v) && q) onSearch(undefined);
       }}
-      onSubmit={(v) => onSearch(v.trim() || undefined)}
+      onSubmit={(v) => onSearch(trimBlank(v) || undefined)}
       placeholder="제목 · 내용 · 작성자"
       maxLength={SEARCH_MAX}
       ariaLabel="게시물 검색"

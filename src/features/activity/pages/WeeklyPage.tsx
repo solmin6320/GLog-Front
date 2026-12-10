@@ -6,7 +6,7 @@ import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock, useViewer } from '@/session';
 import { usePagedList } from '@/shared/api';
 import { formatWeekLabel } from '@/shared/lib/format';
-import { addDays } from '@/shared/lib/kst';
+import { addDays, INPUT_DATE_MIN } from '@/shared/lib/kst';
 import { parseWeekParam, paths } from '@/shared/lib/paths';
 import { CardSkeleton, IconButton, PageContainer, PageTitle, QueryBoundary, TableSkeleton } from '@/shared/ui';
 import { WeeklyHistoryQuery, WeeklyQuery } from '../api';
@@ -34,6 +34,9 @@ export default function WeeklyPage() {
   const thisWeek = clock.currentWeekStart;
   const weekStart = requested && requested < thisWeek ? requested : thisWeek;
   const isThisWeek = weekStart === thisWeek;
+  const prevWeek = addDays(weekStart, -7);
+  // 서버는 2000-01-01 앞 날짜를 받지 않는다(화면설계서 5-2-8 날짜 입력) — 2000년 첫 주에서 ‹를 끈다(› 미래 주와 같은 방식)
+  const isFirstWeek = prevWeek < INPUT_DATE_MIN;
   const hasParam = searchParams.has('week');
 
   // 잘못된 값 · 이번 주 · 미래 주는 주소를 /weekly로 정리한다
@@ -71,7 +74,7 @@ export default function WeeklyPage() {
       <PageTitle title={WEEKLY_COPY.title} sub={WEEKLY_COPY.sub} />
 
       <nav className={s.weekNav} aria-label="주차 이동">
-        <IconButton label={WEEKLY_COPY.prevWeek} icon="chevL" onClick={() => goTo(addDays(weekStart, -7))} />
+        <IconButton label={WEEKLY_COPY.prevWeek} icon="chevL" disabled={isFirstWeek} onClick={() => goTo(prevWeek)} />
         <p className={s.weekLabel} aria-live="polite">
           {formatWeekLabel(weekStart)}
         </p>

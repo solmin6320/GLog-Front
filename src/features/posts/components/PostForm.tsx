@@ -5,7 +5,7 @@ import type { PostSectionKey, PostType } from '@/gql/graphql';
 import { useClock } from '@/session';
 import { useAction } from '@/shared/api';
 import { paths, postTypeFromEnum, postTypeToEnum, type PostTypeParam } from '@/shared/lib/paths';
-import { LIMITS, VALIDATION_MSG, validateTitle } from '@/shared/lib/validators';
+import { LIMITS, trimBlank, VALIDATION_MSG, validateTags, validateTitle } from '@/shared/lib/validators';
 import {
   Button,
   Divider,
@@ -20,7 +20,14 @@ import {
   useConfirm,
 } from '@/shared/ui';
 import { dropPostLists, PostCreate, PostUpdate } from '../api';
-import { isFilled, POST_TYPE_LABEL, REQUIRED_SECTIONS, SECTION_LABEL, SECTION_PLACEHOLDER } from '../postText';
+import {
+  isFilled,
+  POST_TYPE_LABEL,
+  REQUIRED_SECTIONS,
+  SECTION_LABEL,
+  SECTION_MAX,
+  SECTION_PLACEHOLDER,
+} from '../postText';
 import { isSundayLate, useServerNow } from '../useServerNow';
 import { TagInput } from './TagInput';
 import s from './PostForm.module.css';
@@ -33,8 +40,21 @@ export type PostFormValues = {
   teamId: string;
 };
 
-type Errors = { title: string | null; tags: string | null };
-const NO_ERRORS: Errors = { title: null, tags: null };
+type SectionErrors = Partial<Record<PostSectionKey, string>>;
+type Errors = { title: string | null; tags: string | null; sections: SectionErrors };
+const NO_ERRORS: Errors = { title: null, tags: null, sections: {} };
+
+/**
+ * 항목 길이 — 서버 `POST_*_TOO_LONG`과 같은 상한 · 같은 글자(흐름문구 21-3 ⑤, EX-BD04-03).
+ * 붙여 넣은 글이 말없이 잘리지 않게 `maxLength`로 자르지 않고 누를 때 본다. 서버처럼 앞뒤 빈 칸 글자를 뺀 길이다.
+ */
+function sectionLengthErrors(v: PostFormValues): SectionErrors {
+  const out: SectionErrors = {};
+  for (const key of REQUIRED_SECTIONS[v.type]) {
+    if (trimBlank(v.sections[key]).length > SECTION_MAX) out[key] = VALIDATION_MSG.tooLong(SECTION_LABEL[key], SECTION_MAX);
+  }
+  return out;
+}
 
 const TYPE_ITEMS: { value: PostTypeParam; label: string }[] = [
   { value: 'troubleshooting', label: POST_TYPE_LABEL.TROUBLESHOOTING },
@@ -114,8 +134,8 @@ export function PostForm({
     async (v: PostFormValues): Promise<string | undefined> => {
       const keys = REQUIRED_SECTIONS[v.type];
       const common = {
-        title: v.title.trim(),
-        sections: keys.map((key) => ({ key, body: isFilled(v.sections[key]) ? (v.sections[key] ?? '').trim() : null })),
+        title: trimBlank(v.title),
+        sections: keys.map((key) => ({ key, body: isFilled(v.sections[key]) ? trimBlank(v.sections[key]) : null })),
         tags: v.tags,
         teamId: v.teamId || null,
       };
@@ -133,14 +153,8 @@ export function PostForm({
           setPostGone(true); // EX-BD04-02
           return true;
         }
-        if (e.code === 'VALIDATION_FAILED' && e.field === 'title') {
-          setErrors((x) => ({ ...x, title: VALIDATION_MSG.tooLong('제목', LIMITS.title) }));
-          return true;
-        }
-        if (e.code === 'VALIDATION_FAILED' && e.field === 'tags') {
-          setErrors((x) => ({ ...x, tags: '태그를 다시 확인해 주세요.' }));
-          return true;
-        }
+        // 서버가 입력을 거절함(필드 없음) — 화면 검사를 다시 돌려 걸리는 칸이 있으면 그 칸에, 없으면 기본 토스트(21-4)
+        if (e.code === 'VALIDATION_FAILED') return showFirstError(checkAll(values));
         return false;
       },
     },
@@ -148,13 +162,25 @@ export function PostForm({
 
   const focus = (id: string) => window.setTimeout(() => document.getElementById(id)?.focus(), 0);
 
+  /** 막는 검사 순서: 제목 → 항목 길이 → 태그 (21-3 ⑤). 덜 채움 확인창은 이 뒤다 */
+  const checkAll = (v: PostFormValues): Errors => ({
+    title: validateTitle(v.title),
+    sections: sectionLengthErrors(v),
+    tags: errors.tags ?? validateTags(v.tags),
+  });
+  /** 걸린 칸 안내를 보이고 첫 칸으로 커서를 옮긴다. 걸린 칸이 없으면 false */
+  const showFirstError = (next: Errors): boolean => {
+    setErrors(next);
+    const section = REQUIRED_SECTIONS[values.type].find((k) => next.sections[k]);
+    const target = next.title ? 'title' : section ? `section-${section}` : next.tags ? 'tags' : null;
+    if (target) focus(fieldId(target));
+    return target !== null;
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (save.pending) return;
-    const titleError = validateTitle(values.title);
-    setErrors((x) => ({ ...x, title: titleError }));
-    if (titleError) return focus(fieldId('title'));
-    if (errors.tags) return focus(fieldId('tags'));
+    if (showFirstError(checkAll(values))) return;
 
     const missing = required.find((k) => !isFilled(values.sections[k]));
     if (missing) {
@@ -268,7 +294,11 @@ export function PostForm({
             rows={5}
             placeholder={SECTION_PLACEHOLDER[key]}
             value={values.sections[key] ?? ''}
-            onChange={(e) => set('sections', { ...values.sections, [key]: e.target.value })}
+            error={errors.sections[key] ?? null}
+            onChange={(e) => {
+              set('sections', { ...values.sections, [key]: e.target.value });
+              if (errors.sections[key]) setErrors((x) => ({ ...x, sections: { ...x.sections, [key]: undefined } }));
+            }}
           />
         ))}
 

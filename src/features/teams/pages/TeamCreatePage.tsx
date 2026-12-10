@@ -4,7 +4,7 @@ import type { CreateTeamInput } from '@/gql/graphql';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useAction } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
-import { LIMITS, validateOptionalText, validateTeamName } from '@/shared/lib/validators';
+import { LIMITS, trimBlank, validateOptionalText, validateTeamName } from '@/shared/lib/validators';
 import { Button, Card, LinkButton, PageContainer, PageTitle, RadioCard, SectionHeader, TextArea, TextField } from '@/shared/ui';
 import { REFRESH_SESSION, TeamCreateMutation } from '../api';
 import { forgetMyWeek } from '../hooks';
@@ -51,7 +51,7 @@ function CreateForm({ onCreated }: { onCreated: (c: Created) => void }) {
       return;
     }
     if (dErr) return;
-    const res = await create.run({ name: name.trim(), description: description.trim() || null, isPublic });
+    const res = await create.run({ name: trimBlank(name), description: trimBlank(description) || null, isPublic });
     const payload = res?.data?.createTeam;
     if (payload) onCreated({ teamId: payload.team.id, name: payload.team.name, inviteCode: payload.inviteCode });
   };

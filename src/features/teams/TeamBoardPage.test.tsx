@@ -176,3 +176,25 @@ describe('TM-05 팀 현황판', () => {
     expect(screen.getByText(NOTE)).toBeInTheDocument(); // H-01 T7: 빈 상태 카드 아래 같은 자리
   });
 });
+
+describe('TM-08 개인 면제 요청 — 흐름문구 21 T14', () => {
+  beforeEach(() => {
+    world = teamWorld();
+    serveTeams(world);
+    backend.on('myPersonalExemptionRequests', { items: [] });
+  });
+
+  it('사유에 보이지 않는 글자만 넣으면 "사유를 입력해 주세요." · 요청 없음', async () => {
+    const { user } = renderRoute('/teams/1/exemption', { bridge: true });
+    const target = await screen.findByRole('combobox', { name: /대상/ });
+    const firstMember = within(target)
+      .getAllByRole('option')
+      .map((o) => (o as HTMLOptionElement).value)
+      .find((v) => v !== '');
+    await user.selectOptions(target, firstMember ?? '');
+    await user.type(screen.getByRole('textbox', { name: /사유/ }), '​­ ');
+    await user.click(screen.getByRole('button', { name: '면제 요청하기' }));
+    expect(await screen.findByText('사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(backend.calls('requestPersonalExemption')).toHaveLength(0);
+  });
+});

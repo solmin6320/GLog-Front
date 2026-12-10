@@ -228,6 +228,22 @@ describe('AD-01 ⑩ 판정 정정', () => {
     expect(mutations()).toEqual(['correctJudgment', 'correctJudgment']);
   });
 
+  it('흐름문구 21 T14: 정정 사유에 보이지 않는 글자만 넣으면 [정정하고 재계산]이 꺼져 있다 · 보낼 때는 앞뒤를 지운다', async () => {
+    const { user } = renderRoute('/admin');
+    const p = await openPanelFor(user, '박지훈');
+    await user.click(within(p).getByRole('radio', { name: '통과로 정정' }));
+    const submit = within(p).getByRole('button', { name: '정정하고 재계산' });
+    await user.type(within(p).getByRole('textbox', { name: /사유/ }), '\u200B\u00AD\u00A0');
+    expect(submit).toBeDisabled();
+    await user.type(within(p).getByRole('textbox', { name: /사유/ }), '확인했어요\u200B');
+    expect(submit).toBeEnabled();
+    await user.click(submit);
+    const dialog = await screen.findByRole('dialog', { name: '판정을 정정할까요?' });
+    await user.click(within(dialog).getByRole('button', { name: '정정하기' }));
+    await waitFor(() => expect(backend.calls('correctJudgment')).toHaveLength(1));
+    expect(backend.calls('correctJudgment')[0]?.args).toMatchObject({ input: { reason: '확인했어요' } });
+  });
+
   it('ACC-FIX-16: 첫 참가 행은 통과 · 미달 · 면제 3종으로만 정정한다 (다음 페이지 행도 ?fix=로 바로 연다)', async () => {
     renderRoute(`/admin?fix=${judgmentIdOf('5')}`);
     const p = await screen.findByRole('complementary', { name: '판정 정정' });

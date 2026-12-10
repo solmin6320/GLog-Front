@@ -129,6 +129,14 @@ describe('AD-01 ②-3 ⑥ 면제 기간 등록', () => {
     expect(mutationsSent()).toEqual([]);
   });
 
+  it('흐름문구 21 T14: 보이지 않는 글자만 넣은 사유는 빈 칸 — "사유를 입력해 주세요." · 뮤테이션 0건', async () => {
+    const { user } = renderRoute('/admin/exemptions');
+    await ready();
+    const dialog = await openRegister(user, '2026-10-05', '\u200B\u00AD');
+    expect(await within(dialog).findByText('사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(mutationsSent()).toEqual([]);
+  });
+
   it('이미 면제 기간인 주는 그 자리에서 막힌다', async () => {
     // 서버 미리보기는 중복을 알려 주지 않는다 → 등록을 보내고 서버의 EXEMPTION_PERIOD_DUPLICATE(bridge가 EXEMPTION_DUPLICATE로)를 그 자리에 보인다
     const { user } = renderRoute('/admin/exemptions');
@@ -258,6 +266,17 @@ describe('AD-01 ②-3 ⑦ 개인 면제 요청', () => {
   });
 
   // 흐름문구 20-9 R12 (20-4-2): 보류가 남은 회원은 경고 수를 비교하지 않는다 — '0회 → 0회'가 아니다
+  it('흐름문구 21 T14: 거절 사유에 보이지 않는 글자만 → "거절 사유를 입력해 주세요." · 뮤테이션 0건', async () => {
+    const { user } = renderRoute('/admin/exemptions');
+    await ready();
+    await user.click(within(rowIn('개인 면제 요청', '한지우 → 조성민')).getByRole('button', { name: '거절: 조성민 9/28 ~ 10/4' }));
+    const dialog = await screen.findByRole('dialog', { name: '면제 요청을 거절할까요?' });
+    await user.type(within(dialog).getByRole('textbox', { name: '거절 사유' }), '\u2060\uFEFF');
+    await user.click(within(dialog).getByRole('button', { name: '거절' }));
+    expect(await within(dialog).findByText('거절 사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(mutationsSent()).toEqual([]);
+  });
+
   it('R12: 소급 미리보기가 보류(onHold)면 경고 줄이 "보류 중인 주가 있어 경고 수를 비교하지 않아요." (기간 · 승인 둘 다)', async () => {
     ew.retroImpact = { onHold: true, warningCountBefore: null, warningCountAfter: null, entersPenalty: false, leavesPenalty: false, recordOnly: false, affectedWeeks: 2 };
     requestFx('4').weekStart = '2026-09-21';

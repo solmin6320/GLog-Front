@@ -186,6 +186,26 @@ describe('AC-01 주간 활동', () => {
     expect(screen.getByText('9월 28일 ~ 10월 4일')).toBeInTheDocument();
   });
 
+  it('흐름문구 21 T11: ?week= 서버 날짜 범위(2000-01-01~) 밖이면 이번 주로 (주소도 /weekly로 정리)', async () => {
+    const { router } = renderRoute('/weekly?week=1999-12-27');
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    expect(await screen.findByRole('region', { name: '이번 주 판정' })).toBeInTheDocument();
+    expect(screen.getByText('9월 28일 ~ 10월 4일')).toBeInTheDocument();
+    expect(backend.calls('myWeeklyActivity').map((c) => c.args.weekStart)).not.toContain('1999-12-27');
+  });
+
+  it('흐름문구 21 T11: 2000-01-03 주에서는 ‹ 이전 주가 꺼진다 · 그다음 주에서는 켜져 있다', async () => {
+    const { router } = renderRoute('/weekly?week=2000-01-03');
+    expect(router.state.location.search).toBe('?week=2000-01-03');
+    await waitFor(() => expect(screen.getByRole('button', { name: '이전 주' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: '다음 주' })).toBeEnabled();
+  });
+
+  it('흐름문구 21 T11: 2000-01-10 주에서는 ‹ 이전 주가 켜져 있다', async () => {
+    renderRoute('/weekly?week=2000-01-10');
+    await waitFor(() => expect(screen.getByRole('button', { name: '이전 주' })).toBeEnabled());
+  });
+
   it('T9 · 팀 미소속(이번 주 내내 팀 없음, Q-04 C): ④ 대신 "팀에 참가해야 판정이 시작돼요" · ②는 그대로', async () => {
     backend
       .on('myTeams', [])

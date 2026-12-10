@@ -6,6 +6,7 @@ import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { DEFAULT_PAGE_SIZE, useAction, usePagedList } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib/format';
 import { paths, parseAdminMembersSearch, SEARCH_MAX, type AdminMemberStatusParam } from '@/shared/lib/paths';
+import { isBlankText, trimBlank } from '@/shared/lib/validators';
 import {
   Avatar,
   Button,
@@ -196,9 +197,9 @@ function MemberSearch({ q, onSearch }: { q: string | undefined; onSearch: (q: st
       value={draft}
       onChange={(v) => {
         setDraft(v);
-        if (!v.trim() && q) onSearch(undefined);
+        if (isBlankText(v) && q) onSearch(undefined);
       }}
-      onSubmit={(v) => onSearch(v.trim() || undefined)}
+      onSubmit={(v) => onSearch(trimBlank(v) || undefined)}
       placeholder="닉네임 또는 GitHub 아이디"
       maxLength={SEARCH_MAX}
       ariaLabel="회원 검색"

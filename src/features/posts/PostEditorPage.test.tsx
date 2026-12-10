@@ -221,6 +221,127 @@ describe('BD-04 글쓰기', () => {
   });
 });
 
+describe('BD-04 입력 검사 — 서버와 같은 빈 칸 · 길이 규칙 (흐름문구 21절)', () => {
+  /** 서버가 이 글쓰기를 막는다(필드 없는 BAD_REQUEST). gate를 주면 그 약속이 풀릴 때 답한다 */
+  const rejectCreate = (code: string, gate?: Promise<void>) =>
+    server.use(
+      http.post('*/__backend/graphql', async ({ request }) => {
+        const body = (await request.clone().json()) as { query: string };
+        if (!body.query.includes('createPost')) return undefined;
+        if (gate) await gate;
+        return HttpResponse.json({ data: null, errors: [{ message: code, extensions: { code, classification: 'BAD_REQUEST' } }] });
+      }),
+    );
+
+  it('T3 보이지 않는 글자만 넣은 항목은 빈 칸: 진행 (2 / 3) · 확인창 · 보낸 값은 null', async () => {
+    const { user } = renderRoute('/posts/new?type=devlog');
+    await heading('글쓰기');
+    await user.type(field(/^제목/), '제목');
+    await user.type(field(/^한 일/), '​');
+    await user.type(field(/^배운 점/), '배움');
+    expect(progress()).toHaveTextContent('필수 항목을 다 채우면 인증에 들어가요 (2 / 3)');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    const dialog = await screen.findByRole('dialog', { name: '아직 다 안 채웠어요' });
+    await user.click(within(dialog).getByRole('button', { name: '그대로 올리기' }));
+    await waitFor(() => expect(backend.calls('createPost')).toHaveLength(1));
+    expect(backend.calls('createPost')[0]?.args.input).toMatchObject({ title: '제목', sections: { did: null, learned: '배움' } });
+  });
+
+  it('T3 앞뒤 빈 칸 글자는 지우고 보낸다 (제목 · 항목)', async () => {
+    const { user } = renderRoute('/posts/new?type=devlog');
+    await heading('글쓰기');
+    await user.type(field(/^제목/), ' 제목​');
+    await user.type(field(/^한 일/), '⁠한 일­');
+    await user.type(field(/^배운 점/), '﻿배움 ');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(backend.calls('createPost')).toHaveLength(1));
+    expect(backend.calls('createPost')[0]?.args.input).toMatchObject({ title: '제목', sections: { did: '한 일', learned: '배움' } });
+  });
+
+  it('T4 제목에 보이지 않는 글자만 → "제목을 입력해 주세요." · 커서가 제목 · 저장 요청 없음', async () => {
+    const { user } = renderRoute('/posts/new');
+    await heading('글쓰기');
+    await user.type(field(/^제목/), '​');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    expect(await screen.findByText('제목을 입력해 주세요.')).toBeInTheDocument();
+    await waitFor(() => expect(field(/^제목/)).toHaveFocus());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(backend.calls('createPost')).toHaveLength(0);
+  });
+
+  it('T5 항목 5001자 → 그 칸에 "문제는 5000자까지 쓸 수 있어요." · 커서 · 확인창 없음 · 저장 요청 없음, 고치면 안내가 사라진다', async () => {
+    const { user } = renderRoute('/posts/new');
+    await heading('글쓰기');
+    await user.type(field(/^제목/), '긴 로그');
+    const problem = field(/^문제/);
+    expect(problem).not.toHaveAttribute('maxLength');
+    await user.click(problem);
+    await user.paste('가'.repeat(5001));
+    expect(problem).toHaveValue('가'.repeat(5001)); // 붙여 넣을 때 자르지 않는다
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    expect(await screen.findByText('문제는 5000자까지 쓸 수 있어요.')).toBeInTheDocument();
+    expect(problem).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(problem).toHaveFocus());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(backend.calls('createPost')).toHaveLength(0);
+
+    await user.type(problem, '{Backspace}');
+    expect(screen.queryByText('문제는 5000자까지 쓸 수 있어요.')).not.toBeInTheDocument();
+    expect(problem).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('T5 5000자는 통과 · 개발일지 한 일 칸이면 "한 일은 5000자까지 쓸 수 있어요."', async () => {
+    const { user } = renderRoute('/posts/new?type=devlog');
+    await heading('글쓰기');
+    await user.type(field(/^제목/), '긴 일지');
+    await user.click(field(/^한 일/));
+    await user.paste('가'.repeat(5001));
+    await user.type(field(/^배운 점/), '배움');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    expect(await screen.findByText('한 일은 5000자까지 쓸 수 있어요.')).toBeInTheDocument();
+    await waitFor(() => expect(field(/^한 일/)).toHaveFocus());
+    expect(backend.calls('createPost')).toHaveLength(0);
+
+    await user.type(field(/^한 일/), '{Backspace}');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(backend.calls('createPost')).toHaveLength(1));
+    expect((backend.calls('createPost')[0]?.args.input as { sections: { did: string } }).sections.did).toHaveLength(5000);
+  });
+
+  it('T6 서버가 막았는데(TITLE_REQUIRED · 필드 없음) 화면 검사가 모두 통과 → 토스트 "입력한 내용을 다시 확인해 주세요."', async () => {
+    rejectCreate('TITLE_REQUIRED');
+    const { user, router } = renderRoute('/posts/new?type=devlog');
+    await heading('글쓰기');
+    await user.type(field(/^제목/), '제목');
+    await user.type(field(/^한 일/), '한 일');
+    await user.type(field(/^배운 점/), '배움');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    expect(await screen.findByText('입력한 내용을 다시 확인해 주세요.')).toBeInTheDocument();
+    expect(screen.queryByText('제목을 입력해 주세요.')).not.toBeInTheDocument();
+    expect(field(/^제목/)).not.toHaveAttribute('aria-invalid');
+    expect(router.state.location.pathname).toBe('/posts/new');
+  });
+
+  it('T6 서버 INVALID_INPUT이고 그때 제목 칸이 빈 칸 → 제목 칸 "제목을 입력해 주세요." · 토스트 없음', async () => {
+    let open = () => {};
+    rejectCreate('INVALID_INPUT', new Promise<void>((r) => (open = r)));
+    const { user } = renderRoute('/posts/new?type=devlog');
+    await heading('글쓰기');
+    await user.type(field(/^제목/), '제목');
+    await user.type(field(/^한 일/), '한 일');
+    await user.type(field(/^배운 점/), '배움');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    // 답을 기다리는 동안 제목을 지운다 → 서버가 막으면 화면 검사를 다시 돌린다
+    await user.clear(field(/^제목/));
+    await user.type(field(/^제목/), '​');
+    act(() => open());
+    expect(await screen.findByText('제목을 입력해 주세요.')).toBeInTheDocument();
+    await waitFor(() => expect(field(/^제목/)).toHaveFocus());
+    expect(screen.queryByText('입력한 내용을 다시 확인해 주세요.')).not.toBeInTheDocument();
+    expect(screen.queryByText('제목은 60자까지 쓸 수 있어요.')).not.toBeInTheDocument();
+  });
+});
+
 describe('BD-04 글 수정', () => {
   it('ACC-BD04-18 수정 모드: "글 수정" · 종류 탭 비활성 · 원래 값 · [수정] → "수정했어요." → BD-03 (수정됨)', async () => {
     const { user, router } = renderRoute(editPath('redisTtl'));

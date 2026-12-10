@@ -7,7 +7,7 @@ import { useClock, useViewer } from '@/session';
 import { useAction } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
 import { addDays } from '@/shared/lib/kst';
-import { LIMITS, validateReason } from '@/shared/lib/validators';
+import { LIMITS, trimBlank, validateReason } from '@/shared/lib/validators';
 import {
   Button,
   Card,
@@ -103,7 +103,7 @@ function RequestForm({ team }: { team: ExemptionTeam }) {
       return;
     }
     if (next.reason) return;
-    const res = await request.run({ memberId, weekStart, reason: reason.trim() });
+    const res = await request.run({ memberId, weekStart, reason: trimBlank(reason) });
     if (res !== undefined) {
       setMemberId('');
       setReason('');
