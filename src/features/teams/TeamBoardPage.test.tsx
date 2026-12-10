@@ -196,6 +196,31 @@ describe('TM-08 개인 면제 요청 — 흐름문구 21 T14', () => {
     // 빈 목록 안내에도 '면제 요청하기'(입력칸으로 가기)가 있어 폼 안 [면제 요청하기]를 누른다
     await user.click(within(target.closest('form') as HTMLFormElement).getByRole('button', { name: '면제 요청하기' }));
     expect(await screen.findByText('사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /사유/ })).toHaveFocus();
+    expect(backend.calls('requestPersonalExemption')).toHaveLength(0);
+  });
+
+  it('화면정의서 153: 사유를 비우고 누르면 커서가 사유 칸으로 간다 · 요청 없음', async () => {
+    const { user } = renderRoute('/teams/1/exemption', { bridge: true });
+    const target = await screen.findByRole('combobox', { name: /대상/ });
+    const firstMember = within(target)
+      .getAllByRole('option')
+      .map((o) => (o as HTMLOptionElement).value)
+      .find((v) => v !== '');
+    await user.selectOptions(target, firstMember ?? '');
+    await user.click(within(target.closest('form') as HTMLFormElement).getByRole('button', { name: '면제 요청하기' }));
+    expect(await screen.findByText('사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /사유/ })).toHaveFocus();
+    expect(backend.calls('requestPersonalExemption')).toHaveLength(0);
+  });
+
+  it('화면정의서 153: 대상과 사유가 모두 비면 안내는 둘 다, 커서는 첫 칸인 대상으로 간다', async () => {
+    const { user } = renderRoute('/teams/1/exemption', { bridge: true });
+    const target = await screen.findByRole('combobox', { name: /대상/ });
+    await user.click(within(target.closest('form') as HTMLFormElement).getByRole('button', { name: '면제 요청하기' }));
+    expect(await screen.findByText('대상을 골라 주세요.')).toBeInTheDocument();
+    expect(screen.getByText('사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(target).toHaveFocus();
     expect(backend.calls('requestPersonalExemption')).toHaveLength(0);
   });
 });
