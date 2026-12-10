@@ -1,16 +1,2 @@
-import { useEffect } from 'react';
-
-export const APP_NAME = '잔디로그';
-
-/** "{화면 이름} · 잔디로그". 이름이 없으면 서비스 이름만. */
-export function formatDocumentTitle(title: string | null | undefined): string {
-  const t = title?.trim();
-  return t ? `${t} · ${APP_NAME}` : APP_NAME;
-}
-
-/** 화면마다 한 번 부른다. 데이터가 오기 전엔 null을 넘겨도 된다. */
-export function useDocumentTitle(title: string | null | undefined): void {
-  useEffect(() => {
-    document.title = formatDocumentTitle(title);
-  }, [title]);
-}
+// 구현은 shared/lib/documentTitle (공용 FullState도 같은 저장소를 써야 해서 옮겼다). 화면 코드는 계속 여기서 가져온다.
+export { APP_NAME, formatDocumentTitle, useDocumentTitle } from '@/shared/lib/documentTitle';

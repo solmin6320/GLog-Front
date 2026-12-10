@@ -1,8 +1,9 @@
+import { useEffect, useId, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useViewer } from '@/session';
 import { parsePostsSearch, paths } from '@/shared/lib/paths';
 import { Icon, type IconName } from '@/shared/ui';
-import { drawerActive, type DrawerGroupKey } from './drawerNav';
+import { badgeDescription, drawerActive, type DrawerGroupKey } from './drawerNav';
 import s from './HeaderNav.module.css';
 
 /**
@@ -26,24 +27,46 @@ function writePath(pathname: string, search: string): string {
   return paths.postNew({ type: onBoard ? parsePostsSearch(new URLSearchParams(search)).type : 'devlog' });
 }
 
+/**
+ * 이름 말풍선 Esc 닫기 (WCAG 1.4.13, design-a visual 10-6). 포인터가 새로 들어오거나 포커스가 옮겨지면 다시 보인다.
+ * 768~1279에서 잘라 숨긴 이름(.label)을 호버 · 키보드 포커스 동안 말풍선으로 보이므로, title 툴팁을 쓰지 않는다 (흐름문구 18절 T2)
+ */
+function useTipDismiss() {
+  const [off, setOff] = useState(false);
+  useEffect(() => {
+    if (off) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOff(true); // 이벤트는 막지 않는다 (열린 검색칸의 Esc 닫기와 함께 동작)
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [off]);
+  const reset = () => setOff(false);
+  return { tipOff: off ? '' : undefined, reset };
+}
+
 export function HeaderNav() {
   const { pathname, search } = useLocation();
   const viewer = useViewer();
   const active = drawerActive(pathname, search)?.group ?? null;
+  const descId = useId();
+  const { tipOff, reset } = useTipDismiss();
   return (
-    <nav className={s.nav} aria-label="핵심 메뉴">
+    <nav className={s.nav} aria-label="핵심 메뉴" data-tip-off={tipOff}>
       <ul className={s.list}>
         {ITEMS.map((it) => {
           const on = it.group === active;
           const badge = it.group === 'teams' ? viewer.pendingInvitationCount : 0;
+          // 이름은 보이는 글자(768~1279는 잘라 숨긴 글자) 그대로. 배지 숫자는 이름이 아니라 설명으로 읽는다 (흐름문구 18절 M9-2 ①)
           return (
             <li key={it.group}>
               <Link
                 to={it.to}
                 className={`${s.item} ${on ? s.on : ''}`}
                 aria-current={on ? 'page' : undefined}
-                aria-label={badge > 0 ? `${it.label}, 받은 초대 ${badge}건` : it.label}
-                title={it.label}
+                aria-describedby={badge > 0 ? `${descId}-${it.group}` : undefined}
+                onPointerEnter={reset}
+                onFocus={reset}
               >
                 <Icon name={it.icon} size={18} />
                 <span className={s.label}>{it.label}</span>
@@ -53,6 +76,11 @@ export function HeaderNav() {
                   </span>
                 ) : null}
               </Link>
+              {badge > 0 ? (
+                <span id={`${descId}-${it.group}`} hidden>
+                  {badgeDescription('invitations', badge)}
+                </span>
+              ) : null}
             </li>
           );
         })}
@@ -63,12 +91,13 @@ export function HeaderNav() {
 
 /**
  * 글쓰기 버튼 — 모든 폭에서 헤더에 하나. 검색창 오른쪽에 두어, 검색창이 왼쪽(메뉴 쪽)으로 펼쳐져도 가려지지 않는다.
- * 1280px 이상은 "글쓰기" 글자까지, 그 아래는 연필 아이콘만.
+ * 1280px 이상은 "글쓰기" 글자까지, 그 아래는 연필 아이콘만(글자는 잘라 숨겨 읽기 이름 "글쓰기"로 남긴다 — 흐름문구 18절 M9-2 ⑤).
  */
 export function HeaderWrite() {
   const { pathname, search } = useLocation();
+  const { tipOff, reset } = useTipDismiss();
   return (
-    <Link to={writePath(pathname, search)} className={s.write} aria-label="새 글쓰기">
+    <Link to={writePath(pathname, search)} className={s.write} data-tip-off={tipOff} onPointerEnter={reset} onFocus={reset}>
       <Icon name="pencil" size={16} />
       <span className={s.label}>글쓰기</span>
     </Link>

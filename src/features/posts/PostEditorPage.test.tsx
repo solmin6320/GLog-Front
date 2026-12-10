@@ -263,14 +263,19 @@ describe('BD-04 글 수정', () => {
     renderRoute(editPath('redisTtl'), { as: 'plain' });
     expect(await heading('이 페이지에 들어올 권한이 없어요.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '홈으로' })).toHaveAttribute('href', '/');
+    // 탭 제목도 상태 이름 · h1은 하나 (화면정의서 3-2, QA 12-09 M8-1)
+    expect(document.title).toBe('권한 없음 · 잔디로그');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
   it('삭제된 글 · 없는 글의 /edit', async () => {
     const deleted = renderRoute(editPath('deletedMemo'));
     expect(await heading('삭제된 글이에요.')).toBeInTheDocument();
+    expect(document.title).toBe('글 수정 · 잔디로그');
     deleted.unmount();
     renderRoute('/posts/000000000000000000000000/edit');
     expect(await heading('찾는 내용이 없어요.')).toBeInTheDocument();
+    expect(document.title).toBe('페이지를 찾을 수 없음 · 잔디로그');
   });
 
   it('EX-BD04-02 고치는 중에 글이 지워지면 "삭제된 글이에요." + [목록으로], 입력은 남는다', async () => {

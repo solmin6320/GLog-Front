@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach } from 'vitest';
-import { backend } from '@/test/backend';
+import { backend, backendError } from '@/test/backend';
+import { installHome } from '@/test/fixtures/home';
 import { boardFixture, installBoard, POST_ID, serveBoardMutations } from '@/test/fixtures/posts';
+import { installProfiles, profiles } from '@/test/fixtures/profile';
 import { serveTeams, teamWorld } from '@/test/fixtures/teams';
 import { renderRoute } from '@/test/render';
 
@@ -60,5 +62,79 @@ describe('경로 표시: 팀 관리 (C1)', () => {
     await screen.findByRole('heading', { level: 1, name: '팀 관리' });
     await waitFor(() => expect(crumbText().at(-1)).toBe('팀 관리'));
     expect(within(crumb()).getByText('팀 관리')).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+// 흐름문구 18절 M8-3 — 남의 프로필: 홈 › 프로필 › {닉네임}. 회원 id: 한동관 1(나, member) · 박지훈 6
+describe('경로 표시: 남의 프로필 (M8-3)', () => {
+  beforeEach(() => {
+    installHome();
+    installProfiles(profiles());
+  });
+
+  it('T2 · T7 /profile/6: 홈 › 프로필 › 박지훈 — "프로필"은 /profile/me 링크, 굵은 칸은 닉네임 하나, h1 = 마지막 칸 = 탭 제목', async () => {
+    renderRoute('/profile/6');
+    const h1 = await screen.findByRole('heading', { level: 1, name: '박지훈' });
+    await waitFor(() => expect(crumbText()).toEqual(['홈', '프로필', '박지훈']));
+    expect(within(crumb()).getByRole('link', { name: '홈' })).toHaveAttribute('href', '/');
+    expect(within(crumb()).getByRole('link', { name: '프로필' })).toHaveAttribute('href', '/profile/me');
+    expect(within(crumb()).getByText('박지훈')).toHaveAttribute('aria-current', 'page');
+    expect(crumb().querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+    // 닉네임은 사용자 글자라 줄이는 칸(.fit)
+    expect(within(crumb()).getByText('박지훈').closest('li')?.className).toMatch(/fit/);
+    // 동일성 ①: h1 = 경로 표시 마지막 칸 = 탭 제목 앞부분
+    expect(crumbText().at(-1)).toBe(h1.textContent);
+    await waitFor(() => expect(document.title).toBe('박지훈 · 잔디로그'));
+  });
+
+  it('T3 불러오기 전: 홈 › 프로필 ("프로필"이 지금 칸)', async () => {
+    backend.on('profile', () => new Promise(() => {}));
+    renderRoute('/profile/6');
+    await screen.findByRole('navigation', { name: '현재 위치' });
+    expect(crumbText()).toEqual(['홈', '프로필']);
+    expect(within(crumb()).getByText('프로필')).toHaveAttribute('aria-current', 'page');
+    expect(crumb().querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  });
+
+  it.each(['/profile/999', '/profile/abc'])('T4 %s: 홈 › 프로필 + "찾는 내용이 없어요."', async (path) => {
+    renderRoute(path);
+    expect(await screen.findByRole('heading', { name: '찾는 내용이 없어요.' })).toBeInTheDocument();
+    expect(crumbText()).toEqual(['홈', '프로필']);
+    expect(within(crumb()).getByText('프로필')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('서버 오류: 홈 › 프로필', async () => {
+    backend.on('profile', () => {
+      throw backendError('INTERNAL_ERROR');
+    });
+    renderRoute('/profile/6');
+    await screen.findByRole('button', { name: '다시 시도' });
+    expect(crumbText()).toEqual(['홈', '프로필']);
+  });
+
+  it('T5 /profile/{내 id}: /profile/me와 같은 홈 › 프로필 › 내 프로필', async () => {
+    renderRoute('/profile/1');
+    await screen.findByRole('link', { name: '프로필 수정' });
+    expect(crumbText()).toEqual(['홈', '프로필', '내 프로필']);
+    expect(within(crumb()).getByText('내 프로필')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('T6 드로어 /profile/6: 대메뉴 "프로필"만 강조, "내 프로필"은 aria-current 없음, 지금 위치 "프로필 › 박지훈"', async () => {
+    const { user } = renderRoute('/profile/6');
+    await screen.findByRole('heading', { level: 1, name: '박지훈' });
+    await user.click(screen.getByRole('button', { name: '전체 메뉴 열기' }));
+    const menu = screen.getByRole('navigation', { name: '전체 메뉴' });
+    expect(within(menu).getByRole('link', { name: '내 프로필' })).not.toHaveAttribute('aria-current');
+    const group = menu.querySelector('#drawer-g-profile')?.closest('li');
+    expect(group?.className).toMatch(/groupOn/);
+    expect(menu.querySelector('p')).toHaveTextContent('지금 위치프로필박지훈');
+  });
+
+  it('T6 드로어 /profile/{내 id}: "내 프로필"이 지금 위치', async () => {
+    const { user } = renderRoute('/profile/1');
+    await screen.findByRole('link', { name: '프로필 수정' });
+    await user.click(screen.getByRole('button', { name: '전체 메뉴 열기' }));
+    const menu = screen.getByRole('navigation', { name: '전체 메뉴' });
+    expect(within(menu).getByRole('link', { name: '내 프로필' })).toHaveAttribute('aria-current', 'page');
   });
 });

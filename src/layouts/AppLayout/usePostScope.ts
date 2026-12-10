@@ -1,5 +1,6 @@
 import { skipToken, useFragment, useQuery } from '@apollo/client/react';
 import { TeamScopeQuery } from '@/guards/api';
+import { useViewer } from '@/session';
 import { graphql } from '@/gql';
 import { isBigintId, isObjectId } from '@/shared/lib/ids';
 import { type PostTypeParam, postTypeFromEnum } from '@/shared/lib/paths';
@@ -42,6 +43,12 @@ export function useTeamScope(pathname: string) {
   return id ? (scope.data?.team ?? null) : null;
 }
 
+/** /profile/:userId 의 userId (/profile/me · /profile/edit는 아님). 형식이 틀린 주소도 그대로 돌려준다 */
+export function profileUserIdOf(pathname: string): string | null {
+  const m = /^\/profile\/([^/]+)\/?$/.exec(pathname);
+  return m && m[1] !== 'me' && m[1] !== 'edit' ? m[1]! : null;
+}
+
 /**
  * drawerActive + 글 상세 · 수정의 소메뉴. 글 종류는 주소에 없어 캐시에 글이 있을 때만 채운다
  * (경로 표시 "홈 › 게시판 › 트러블슈팅 › …" · 드로어 "지금 위치"가 같이 쓴다).
@@ -50,6 +57,9 @@ export function useDrawerActive(pathname: string, search: string): DrawerActive 
   const active = drawerActive(pathname, search);
   const post = usePostScope(pathname);
   const team = useTeamScope(pathname);
+  const viewer = useViewer();
+  // 내 id로 들어온 프로필은 /profile/me와 같다 (흐름문구 18절 M8-3)
+  if (active?.group === 'profile' && profileUserIdOf(pathname) === viewer.memberId) return { group: 'profile', item: 'profileMe' };
   if (active?.group === 'posts' && active.item === null && post) return { group: 'posts', item: post.type };
   // 팀 현황판 · 하위 화면은 내가 속한 팀일 때만 '내 팀' 아래다(팀원이 아닌 관리자 · 아직 모름 → 대메뉴만)
   if (active?.group === 'teams' && teamIdOf(pathname) && !team?.viewerRole) return { group: 'teams', item: null };

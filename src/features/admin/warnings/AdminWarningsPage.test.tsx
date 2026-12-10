@@ -5,7 +5,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MSG } from '@/domain/messages';
-import { backend } from '@/test/backend';
+import { backend, backendError } from '@/test/backend';
 import { installJudgments, installWarnings, judgmentWorld, warningsWorld, type DeletedWarningFx, type JudgmentWorld } from '@/test/fixtures/admin';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
 
@@ -53,6 +53,17 @@ describe('AD-01 ②-1 진입', () => {
     renderRoute('/admin/warnings', { as: 'plain' });
     expect(await screen.findByText(MSG.forbidden)).toBeInTheDocument();
     expect(screen.queryByText('벌칙 대상')).not.toBeInTheDocument();
+  });
+
+  it('서버 오류: 탭 제목 "잠시 문제가 생겼어요" · h1은 화면 제목 "관리자" 하나 — 오류 제목은 h2 (화면정의서 3-2, QA 12-09 M8-2)', async () => {
+    const fail = () => {
+      throw backendError('INTERNAL_ERROR');
+    };
+    backend.on('adminPenaltyTargets', fail).on('adminDeletedWarnings', fail);
+    renderRoute('/admin/warnings');
+    await waitFor(() => expect(screen.getAllByRole('heading', { level: 2, name: '잠시 문제가 생겼어요.' })).toHaveLength(2));
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['관리자']);
+    expect(document.title).toBe('잠시 문제가 생겼어요 · 잔디로그');
   });
 
   it('ACC-PEN-01: 벌칙 대상 2명 — 경고 3 + 배지 · 도달 M/D · 비공개 팀도 실명 + (비공개) · 각주', async () => {
