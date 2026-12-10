@@ -5,7 +5,11 @@
  *
  * 길이 제한의 근거: `docs/api/schema.graphql` 입력 타입 설명 · A2 6-5 표. 명세에 없는 값은 `(제안)`.
  */
+import { normalizeTag, trimBlank } from './inputText';
 import { SEARCH_MAX, SEARCH_MIN } from './paths';
+
+/** 빈 칸 판단 · 태그 정리는 paths와 함께 쓰므로 `inputText`에 있다. 화면은 여기서 가져다 쓴다. */
+export { isBlankText, normalizeTag, trimBlank } from './inputText';
 
 export type ValidationResult = string | null;
 export type Validator = (value: string | null | undefined) => ValidationResult;
@@ -76,16 +80,14 @@ export const VALIDATION_MSG = {
   githubLogin: 'GitHub 아이디 형식이 아니에요.',
 } as const;
 
-const clean = (v: string | null | undefined) => (v ?? '').trim();
-
 /* ---------- 검색 (E-61 · E-63) ---------- */
 
 /**
- * 헤더 검색 · BD-01 ③. 앞뒤 공백을 지우고 본다.
- * 빈 값은 null이다 — "빈 칸 Enter 무동작"은 호출하는 쪽이 `value.trim() === ''`로 따로 처리한다.
+ * 헤더 검색 · BD-01 ③. 앞뒤 빈 칸 글자를 지우고 본다(5-2-8 — 서버도 정리한 뒤 2자 · 50자로 판정).
+ * 빈 값은 null이다 — "빈 칸 Enter 무동작"은 호출하는 쪽이 `isBlankText(value)`로 따로 처리한다.
  */
 export function validateSearch(value: string | null | undefined): ValidationResult {
-  const q = clean(value);
+  const q = trimBlank(value);
   if (q.length === 0) return null;
   if (q.length < SEARCH_MIN) return VALIDATION_MSG.searchTooShort;
   if (q.length > SEARCH_MAX) return VALIDATION_MSG.searchTooLong;
@@ -100,7 +102,7 @@ export function validateSearch(value: string | null | undefined): ValidationResu
  */
 export function validateRequiredText(label: string, max?: number): Validator {
   return (value) => {
-    const v = clean(value);
+    const v = trimBlank(value);
     if (!v) return VALIDATION_MSG.required(label);
     if (max !== undefined && v.length > max) return VALIDATION_MSG.tooLong(label, max);
     return null;
@@ -109,7 +111,7 @@ export function validateRequiredText(label: string, max?: number): Validator {
 
 /** 선택 텍스트 — 비어도 통과, 길이만 본다 (팀 설명 등). */
 export function validateOptionalText(label: string, max: number): Validator {
-  return (value) => (clean(value).length > max ? VALIDATION_MSG.tooLong(label, max) : null);
+  return (value) => (trimBlank(value).length > max ? VALIDATION_MSG.tooLong(label, max) : null);
 }
 
 /**
@@ -132,17 +134,12 @@ export function validateTeamName(value: string | null | undefined): ValidationRe
 
 /* ---------- 태그 (E-30) ---------- */
 
-/** 태그 하나 정규화: 앞뒤 공백 · 앞에 붙은 '#' 제거, 안쪽 공백 하나로. */
-export function normalizeTag(raw: string | null | undefined): string {
-  return clean(raw).replace(/^#+/, '').trim().replace(/\s+/g, ' ');
-}
-
 function tagKey(tag: string): string {
   return tag.toLowerCase();
 }
 
 function checkOneTag(tag: string): ValidationResult {
-  const t = tag.trim();
+  const t = trimBlank(tag);
   if (!t) return VALIDATION_MSG.tagEmpty;
   if (t.startsWith('#')) return VALIDATION_MSG.tagHash;
   if (t.length > LIMITS.tagLength) return VALIDATION_MSG.tagTooLong;
@@ -159,7 +156,7 @@ export function validateTags(tags: readonly string[]): ValidationResult {
   for (const tag of tags) {
     const err = checkOneTag(tag);
     if (err) return err;
-    const k = tagKey(tag.trim());
+    const k = tagKey(trimBlank(tag));
     if (seen.has(k)) return VALIDATION_MSG.tagDuplicate;
     seen.add(k);
   }
@@ -176,7 +173,7 @@ export function validateNewTag(raw: string | null | undefined, existing: readonl
   if (existing.length >= LIMITS.tagCount) return VALIDATION_MSG.tagTooMany;
   const err = checkOneTag(tag);
   if (err) return err;
-  if (existing.some((t) => tagKey(t.trim()) === tagKey(tag))) return VALIDATION_MSG.tagDuplicate;
+  if (existing.some((t) => tagKey(trimBlank(t)) === tagKey(tag))) return VALIDATION_MSG.tagDuplicate;
   return null;
 }
 
@@ -186,12 +183,12 @@ export function validateNewTag(raw: string | null | undefined, existing: readonl
 
 /** 초대코드는 대소문자 구분 없음 — 프론트는 대문자로 바꿔 보낸다 (A2 6-5 제안). */
 export function normalizeInviteCode(raw: string | null | undefined): string {
-  return clean(raw).toUpperCase();
+  return trimBlank(raw).toUpperCase();
 }
 
 /** TM-03 ① 초대코드 — 필수 · 영문 · 숫자 · '-' · 4~20자 (형식은 제안. 존재 여부는 서버 E-10) */
 export function validateInviteCode(value: string | null | undefined): ValidationResult {
-  const v = clean(value);
+  const v = trimBlank(value);
   if (!v) return VALIDATION_MSG.required('초대코드');
   if (!/^[A-Za-z0-9-]+$/.test(v) || v.length < LIMITS.inviteCodeMin || v.length > LIMITS.inviteCodeMax) {
     return VALIDATION_MSG.inviteCode;
@@ -201,7 +198,7 @@ export function validateInviteCode(value: string | null | undefined): Validation
 
 /** '@handong-gwan' → 'handong-gwan' */
 export function normalizeGithubLogin(raw: string | null | undefined): string {
-  return clean(raw).replace(/^@/, '');
+  return trimBlank(raw).replace(/^@/, '');
 }
 
 const GITHUB_LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;

@@ -1,5 +1,6 @@
 import { CombinedGraphQLErrors, ServerError, ServerParseError } from '@apollo/client';
 import { describe, expect, it } from 'vitest';
+import { messageFor } from '@/domain/messages';
 import { appError, isAppError, normalizeError } from './errors';
 
 function gqlErrors(...extensions: Record<string, unknown>[]) {
@@ -52,6 +53,33 @@ describe('normalizeError', () => {
     );
     expect(normalizeError(serverError(403, JSON.stringify({ code: 'FORBIDDEN' }))).code).toBe('FORBIDDEN');
     expect(normalizeError(serverError(404, 'not json')).code).toBe('INTERNAL');
+  });
+
+  it.each(['INVALID_INPUT', 'TITLE_REQUIRED', 'TEAM_NAME_REQUIRED', 'TAG_TOO_LONG', 'TAG_LIMIT_EXCEEDED', 'POST_PROBLEM_TOO_LONG', 'POST_LEARNED_TOO_LONG'])(
+    '흐름문구 21-8 T12 · 서버 입력 검사 %s(필드 없음) → VALIDATION_FAILED "입력한 내용을 다시 확인해 주세요."',
+    (code) => {
+      const err = normalizeError(gqlErrors({ code, classification: 'BAD_REQUEST' }));
+      expect(err).toEqual({ code: 'VALIDATION_FAILED', category: 'validation' });
+      expect(messageFor(err)).toBe('입력한 내용을 다시 확인해 주세요.');
+    },
+  );
+
+  it('흐름문구 21-8 T12 · HTTP 413(운영 Caddy 본문 상한) → 본문과 상관없이 VALIDATION_FAILED', () => {
+    for (const body of ['', '<html><body>413 Request Entity Too Large</body></html>', 'not json']) {
+      const err = normalizeError(serverError(413, body));
+      expect(err).toEqual({ code: 'VALIDATION_FAILED', category: 'validation' });
+      expect(messageFor(err)).toBe('입력한 내용을 다시 확인해 주세요.');
+    }
+    const parseErr = new ServerParseError(new SyntaxError('Unexpected end of JSON input'), {
+      response: new Response('', { status: 413 }),
+      bodyText: '',
+    });
+    expect(normalizeError(parseErr).code).toBe('VALIDATION_FAILED');
+  });
+
+  it('HTTP 400 INVALID_INPUT(앱 본문 상한 1MB) → VALIDATION_FAILED', () => {
+    const body = JSON.stringify({ errors: [{ message: 'x', extensions: { code: 'INVALID_INPUT', classification: 'BAD_REQUEST' } }] });
+    expect(normalizeError(serverError(400, body))).toEqual({ code: 'VALIDATION_FAILED', category: 'validation' });
   });
 
   it('200인데 JSON이 아니면(ServerParseError) INTERNAL', () => {

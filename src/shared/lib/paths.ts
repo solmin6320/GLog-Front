@@ -2,8 +2,9 @@
  * 경로 · 쿼리 계약 (요구사항 3-2, A1 5-4). URL은 이 모듈로만 만들고 읽는다.
  * URL 값은 소문자(`troubleshooting`), API enum은 대문자(`TROUBLESHOOTING`)다. 변환은 여기서만 한다.
  */
-import { isDateString, isMonday } from './kst';
 import { isBigintId } from './ids';
+import { codePointLength, normalizeTag, trimBlank } from './inputText';
+import { isInputDateInRange, isMonday } from './kst';
 
 export type PostTypeParam = 'troubleshooting' | 'devlog';
 export type PostTypeEnum = 'TROUBLESHOOTING' | 'DEVLOG';
@@ -38,9 +39,12 @@ function oneOf<T extends string>(v: string | null, allowed: readonly T[], fallba
   return v && (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
 }
 
-/** 검색어 정규화: trim + 50자. 2자 미만이면 undefined. */
+/** `?tag=` 상한 — 서버 태그 필터가 정리한 값을 코드포인트로 세어 이보다 길면 INVALID_INPUT (5-2-8 태그 필터) */
+const TAG_FILTER_MAX = 20;
+
+/** 검색어 정규화: 앞뒤 빈 칸 글자 지우기(5-2-8) + 50자. 2자 미만이면 undefined. */
 export function normalizeSearch(raw: string | null | undefined): string | undefined {
-  const q = (raw ?? '').trim().slice(0, SEARCH_MAX);
+  const q = trimBlank(raw).slice(0, SEARCH_MAX);
   return q.length >= SEARCH_MIN ? q : undefined;
 }
 
@@ -92,8 +96,17 @@ export function parsePostsSearch(sp: URLSearchParams) {
   return {
     type: oneOf<PostTypeParam>(sp.get('type'), ['troubleshooting', 'devlog'], 'troubleshooting'),
     q: normalizeSearch(sp.get('q')),
-    tag: (sp.get('tag') ?? '').trim().slice(0, 20) || undefined,
+    tag: parseTagFilter(sp.get('tag')),
   };
+}
+
+/**
+ * BD-01 `?tag=` — 글쓰기 태그와 같이 정리한다(전각 → 반각, 보이지 않는 글자 지움, 소문자).
+ * 정리 뒤 비었거나 20자(코드포인트)를 넘으면 태그 필터 없음. 자르지 않는다 — 잘라 거르면 다른 태그가 걸린다 (흐름문구 21-3 ③).
+ */
+function parseTagFilter(raw: string | null): string | undefined {
+  const tag = normalizeTag(raw);
+  return tag && codePointLength(tag) <= TAG_FILTER_MAX ? tag : undefined;
 }
 
 export function parsePostNewSearch(sp: URLSearchParams) {
@@ -104,10 +117,10 @@ export function parsePostNewSearch(sp: URLSearchParams) {
   };
 }
 
-/** AC-01 ?week= — 월요일 날짜만 인정. 아니면 undefined(이번 주). */
+/** AC-01 · AD-01 ?week= — 서버 날짜 입력 범위(2000-01-01~2100-12-31) 안의 월요일만 인정. 아니면 undefined(이번 주 · 최근 판정 주). */
 export function parseWeekParam(sp: URLSearchParams): string | undefined {
   const w = sp.get('week');
-  return w && isDateString(w) && isMonday(w) ? w : undefined;
+  return w && isInputDateInRange(w) && isMonday(w) ? w : undefined;
 }
 
 export function parseAdminDashboardSearch(sp: URLSearchParams) {

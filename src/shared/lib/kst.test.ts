@@ -1,7 +1,10 @@
 import {
   addDays,
   diffDays,
+  INPUT_DATE_MAX,
+  INPUT_DATE_MIN,
   isDateString,
+  isInputDateInRange,
   isMonday,
   kstDateOf,
   kstIso,
@@ -181,5 +184,30 @@ describe('parseServerDateTime (백엔드는 KST를 오프셋 없이 보낸다)',
   it('오프셋 · Z가 있으면 그대로', () => {
     expect(parseServerDateTime('2026-09-29T05:20:00Z')).toBe(Date.parse('2026-09-29T05:20:00Z'));
     expect(parseServerDateTime('2026-09-29T14:20:00+09:00')).toBe(Date.parse('2026-09-29T14:20:00+09:00'));
+  });
+});
+
+describe('서버 날짜 입력 범위 (화면설계서 5-2-8 날짜 입력 · 흐름문구 21-3 ④)', () => {
+  it('2000-01-01 ~ 2100-12-31만 안이다', () => {
+    expect(INPUT_DATE_MIN).toBe('2000-01-01');
+    expect(INPUT_DATE_MAX).toBe('2100-12-31');
+    expect(isInputDateInRange('2000-01-01')).toBe(true);
+    expect(isInputDateInRange('2100-12-31')).toBe(true);
+    expect(isInputDateInRange('1999-12-31')).toBe(false);
+    expect(isInputDateInRange('2101-01-01')).toBe(false);
+    expect(isInputDateInRange('2026-12-10')).toBe(true);
+  });
+
+  it('날짜 형식이 아니면 범위 밖', () => {
+    expect(isInputDateInRange('2026-02-30')).toBe(false);
+    expect(isInputDateInRange('2026-1-5')).toBe(false);
+    expect(isInputDateInRange('')).toBe(false);
+  });
+
+  it('범위 첫 월요일은 2000-01-03, 마지막 월요일은 2100-12-27', () => {
+    expect(isMonday('2000-01-03')).toBe(true);
+    expect(isInputDateInRange(addDays('2000-01-03', -7))).toBe(false);
+    expect(isMonday('2100-12-27')).toBe(true);
+    expect(isInputDateInRange(addDays('2100-12-27', 7))).toBe(false);
   });
 });

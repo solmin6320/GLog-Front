@@ -171,7 +171,7 @@ describe('HeaderSearch — 제안 · 이동', () => {
     expect(options().map((o) => o.getAttribute('aria-label'))).toEqual([
       'Redis 트러블슈팅에서 검색',
       'Redis 개발일지에서 검색',
-      '#Redis 태그 글 모아보기',
+      '#redis 태그 글 모아보기',
     ]);
     expect(within(screen.getByRole('group', { name: '게시판에서 찾기' })).getAllByRole('option')).toHaveLength(2);
     expect(within(screen.getByRole('group', { name: '태그' })).getAllByRole('option')).toHaveLength(1);
@@ -190,21 +190,21 @@ describe('HeaderSearch — 제안 · 이동', () => {
     expect(screen.getByText('게시판')).toBeInTheDocument();
   });
 
-  it('ACC-HS-08 ↓ ↓ Enter → /posts?tag=Redis', async () => {
+  it('ACC-HS-08 ↓ ↓ Enter → /posts?tag=redis (태그는 서버에 저장될 모양 — 흐름문구 21-3 ②)', async () => {
     const { user, url } = setup();
     await openAndType(user, 'Redis');
     await user.keyboard('{ArrowDown}{ArrowDown}');
-    expect(selected()).toHaveAccessibleName('#Redis 태그 글 모아보기');
+    expect(selected()).toHaveAccessibleName('#redis 태그 글 모아보기');
     expect(combobox()).toHaveAttribute('aria-activedescendant', selected().id);
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(url()).toBe('/posts?tag=Redis'));
+    await waitFor(() => expect(url()).toBe('/posts?tag=redis'));
   });
 
   it('↓ Enter → 개발일지, ↑는 처음에서 끝으로 돈다', async () => {
     const { user, url } = setup();
     await openAndType(user, 'Redis');
     await user.keyboard('{ArrowUp}');
-    expect(selected()).toHaveAccessibleName('#Redis 태그 글 모아보기');
+    expect(selected()).toHaveAccessibleName('#redis 태그 글 모아보기');
     await user.keyboard('{ArrowDown}{ArrowDown}');
     expect(selected()).toHaveAccessibleName('Redis 개발일지에서 검색');
     await user.keyboard('{Enter}');
@@ -223,11 +223,11 @@ describe('HeaderSearch — 제안 · 이동', () => {
   it('제안 줄을 누르면 그 경로로 간다 · 마우스를 올리면 선택이 옮겨진다', async () => {
     const { user, url } = setup();
     await openAndType(user, 'Redis');
-    const tag = screen.getByRole('option', { name: '#Redis 태그 글 모아보기' });
+    const tag = screen.getByRole('option', { name: '#redis 태그 글 모아보기' });
     await user.hover(tag);
     expect(tag).toHaveAttribute('aria-selected', 'true');
     await user.click(tag);
-    await waitFor(() => expect(url()).toBe('/posts?tag=Redis'));
+    await waitFor(() => expect(url()).toBe('/posts?tag=redis'));
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
@@ -256,9 +256,21 @@ describe('HeaderSearch — 제안 · 이동', () => {
   it('검색어가 #으로 시작하면 태그 줄은 #을 떼고 모은다', async () => {
     const { user, url } = setup();
     await openAndType(user, '#Redis');
-    expect(screen.getByRole('option', { name: '#Redis 태그 글 모아보기' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: '#redis 태그 글 모아보기' })).toBeInTheDocument();
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
-    await waitFor(() => expect(url()).toBe('/posts?tag=Redis'));
+    await waitFor(() => expect(url()).toBe('/posts?tag=redis'));
+  });
+
+  it('흐름문구 21-3 ② · 태그 줄은 글쓰기 태그와 같이 정리한 값(전각 → 반각 · 소문자)으로 보이고 그 값으로 간다', async () => {
+    const { user, url } = setup();
+    await openAndType(user, 'ＲＥＡＣＴ');
+    expect(options().map((o) => o.getAttribute('aria-label'))).toEqual([
+      'ＲＥＡＣＴ 트러블슈팅에서 검색',
+      'ＲＥＡＣＴ 개발일지에서 검색',
+      '#react 태그 글 모아보기',
+    ]);
+    await user.keyboard('{ArrowUp}{Enter}');
+    await waitFor(() => expect(url()).toBe('/posts?tag=react'));
   });
 
   it('태그 규칙(20자)을 넘는 검색어면 태그 줄을 뺀다', async () => {
@@ -280,6 +292,29 @@ describe('HeaderSearch — 검증 · 네트워크', () => {
     await user.keyboard('{Enter}');
     expect(url()).toBe('/');
     expect(combobox()).toHaveValue('R');
+  });
+
+  it('5-2-8 · 보이지 않는 글자(제로폭 · 소프트 하이픈)를 앞뒤에서 지운 뒤 2자로 본다', async () => {
+    const { user, url } = setup();
+    // 보이지 않는 글자만 = 빈 칸 = 안내 없음 · Enter 무동작
+    await openAndType(user, '\u200B\u00AD');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('');
+    await user.keyboard('{Enter}');
+    expect(url()).toBe('/');
+
+    // 보이는 글자 1자 = E-61
+    await user.clear(combobox());
+    await user.type(combobox(), 'R\u200B');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('2자 이상 입력해 주세요.');
+
+    // 2자 = 제안, 보내는 검색어에는 보이지 않는 글자가 없다
+    await user.clear(combobox());
+    await user.type(combobox(), '\u200BRe\u00AD');
+    expect(selected()).toHaveAccessibleName('Re 트러블슈팅에서 검색');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(url()).toBe('/posts?type=troubleshooting&q=Re'));
   });
 
   it('ACC-HS-11 50자에서 입력이 막히고 안내가 나온다', async () => {

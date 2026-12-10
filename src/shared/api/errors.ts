@@ -134,6 +134,8 @@ function fromBody(bodyText: string): AppError | null {
 
 function fromHttpStatus(status: number, bodyText: string): AppError {
   if (status === 401) return appError('UNAUTHENTICATED');
+  // 운영 앞단(Caddy) 본문 상한 256KB. 본문이 비어 있어 상태 코드만 본다 → 입력 검증 표준형 (5-2-8 요청 크기 · 흐름문구 21-4)
+  if (status === 413) return appError('VALIDATION_FAILED');
   const body = status < 500 ? fromBody(bodyText) : null;
   return body ?? appError('INTERNAL');
 }
