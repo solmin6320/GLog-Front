@@ -10,12 +10,16 @@
  * - Java `Character.isWhitespace`: \t \n \v \f \r · U+001C~U+001F · NBSP류를 뺀 Zs · Zl · Zp
  * - Java `Character.isSpaceChar`: Zs(NBSP U+00A0 · U+2007 · U+202F 포함) · Zl(U+2028) · Zp(U+2029)
  * - 보이지 않는 글자: 제로폭 문자 U+200B~U+200D · U+2060 · U+FEFF, 소프트 하이픈 U+00AD
- * JS `trim()`은 제로폭 문자 · 소프트 하이픈을 지우지 않아서 따로 둔다. 모두 BMP 글자라 UTF-16 한 칸씩 봐도 된다.
+ * - 한글 채움 문자: U+3164 · U+115F · U+1160 · U+FFA0 (2026-12-10 추가, 화면설계서 5-2-8)
+ * JS `trim()`은 제로폭 문자 · 소프트 하이픈 · 한글 채움 문자를 지우지 않아서 따로 둔다. 모두 BMP 글자라 UTF-16 한 칸씩 봐도 된다.
  */
 const BLANK_CHAR_RE =
-  /^[\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\u200B-\u200D\u2060\uFEFF\u00AD]$/;
-/** 서버 `InputRules.isInvisibleChar` — 태그에서는 글 안 어디서든 지운다 */
-const INVISIBLE_RE = /[\u200B-\u200D\u2060\uFEFF\u00AD]/g;
+  /^[\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\u200B-\u200D\u2060\uFEFF\u00AD\u3164\u115F\u1160\uFFA0]$/;
+/**
+ * 서버 `InputRules.isInvisibleChar`와 같은 집합 — 태그에서는 글 안 어디서든 지운다.
+ * 제로폭 문자 · 소프트 하이픈 · 한글 채움 문자(2026-12-10, 서버 #108과 함께). NFKC 뒤 U+3164 · U+FFA0은 U+1160이 되어 여기서 지워진다.
+ */
+const INVISIBLE_RE = /[\u200B-\u200D\u2060\uFEFF\u00AD\u3164\u115F\u1160\uFFA0]/g;
 
 /** U+001C~U+001F(정보 구분 문자)는 정규식 대신 코드값으로 본다 — 제어 문자를 정규식에 쓰지 않는다(no-control-regex) */
 const isBlankChar = (ch: string) => {
@@ -33,7 +37,7 @@ export function trimBlank(v: string | null | undefined): string {
   return start === 0 && end === s.length ? s : s.slice(start, end);
 }
 
-/** 빈 칸 글자만 있거나 비었는가(서버 `isBlank`). 공백 · 줄바꿈 · 제로폭 문자 · 소프트 하이픈만 있는 칸은 빈 칸이다. */
+/** 빈 칸 글자만 있거나 비었는가(서버 `isBlank`). 공백 · 줄바꿈 · 제로폭 문자 · 소프트 하이픈 · 한글 채움 문자만 있는 칸은 빈 칸이다. */
 export function isBlankText(v: string | null | undefined): boolean {
   return trimBlank(v) === '';
 }
@@ -42,7 +46,7 @@ export function isBlankText(v: string | null | undefined): boolean {
 
 /**
  * 태그 하나 정규화 — 서버 `PostInputRules.normalizeTag`와 같은 순서(21-3 ② · 5-2-8 태그):
- * NFKC(전각 → 반각) → 제로폭 문자 · 소프트 하이픈을 글 안 어디서든 지움 → 앞뒤 빈 칸 지움 → 소문자.
+ * NFKC(전각 → 반각) → 제로폭 문자 · 소프트 하이픈 · 한글 채움 문자를 글 안 어디서든 지움 → 앞뒤 빈 칸 지움 → 소문자.
  * 화면 규칙으로 앞에 붙은 '#'을 떼고 안쪽 공백을 하나로 줄인다. 칩 · `?tag=`에 이 값이 보인다(서버에 저장될 모양).
  */
 export function normalizeTag(raw: string | null | undefined): string {
