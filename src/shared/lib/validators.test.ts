@@ -31,6 +31,13 @@ describe('validateSearch (E-61 · E-63)', () => {
     expect(validateSearch('레')).toBe('2자 이상 입력해 주세요.');
   });
 
+  it('5-2-8 · 보이지 않는 글자를 앞뒤에서 지운 뒤 2자 · 50자로 본다(서버 검색어 판정과 같다)', () => {
+    expect(validateSearch('\u200B\u00AD')).toBeNull(); // 빈 칸 = 호출하는 쪽 무동작
+    expect(validateSearch('R\u200B')).toBe('2자 이상 입력해 주세요.');
+    expect(validateSearch('\u00A0레\uFEFF')).toBe('2자 이상 입력해 주세요.');
+    expect(validateSearch(`\u200B${'a'.repeat(50)}\u2060`)).toBeNull();
+  });
+
   it('2 ~ 50자 통과, 51자 이상은 "검색어는 50자까지 쓸 수 있어요."', () => {
     expect(validateSearch('Re')).toBeNull();
     expect(validateSearch('  Redis  ')).toBeNull();
@@ -61,6 +68,16 @@ describe('필수 텍스트 · 사유', () => {
     expect(v('가'.repeat(201))).toBe('거절 사유는 200자까지 쓸 수 있어요.');
   });
 
+  it('흐름문구 21-8 T14 · 사유 · 공지 · 그 밖의 칸도 같은 빈 칸 규칙(지금 빈 칸 안내와 같은 글자)', () => {
+    expect(validateReason('정정 사유', 500)('\u200B')).toBe('정정 사유를 입력해 주세요.');
+    expect(validateReason('거절 사유', 200)('\u00AD\n')).toBe('거절 사유를 입력해 주세요.');
+    expect(validateRequiredText('공지 제목', 100)('\u2060')).toBe('공지 제목을 입력해 주세요.');
+    expect(validateRequiredText('댓글', 500)('\uFEFF\u200B')).toBe('댓글을 입력해 주세요.');
+    expect(validateOptionalText('팀 설명', 100)(`\u200B${'가'.repeat(100)}\u200B`)).toBeNull();
+    expect(validateInviteCode('\u200B')).toBe('초대코드를 입력해 주세요.');
+    expect(validateGithubLogin('\u200B')).toBe('GitHub 아이디를 입력해 주세요.');
+  });
+
   it('validateOptionalText: 비어도 통과', () => {
     const v = validateOptionalText('팀 설명', LIMITS.teamDescription);
     expect(v('')).toBeNull();
@@ -74,6 +91,19 @@ describe('validateTitle (BD-04 ③ · 1~60자)', () => {
   it('필수', () => {
     expect(validateTitle('')).toBe('제목을 입력해 주세요.');
     expect(validateTitle('   ')).toBe('제목을 입력해 주세요.');
+  });
+
+  it('흐름문구 21-8 T1 · 보이지 않는 글자(제로폭 · 소프트 하이픈)만 있으면 빈 칸', () => {
+    expect(validateTitle('\u200B')).toBe('제목을 입력해 주세요.');
+    expect(validateTitle('\u00AD')).toBe('제목을 입력해 주세요.');
+    expect(validateTitle('\u2060\uFEFF')).toBe('제목을 입력해 주세요.');
+    expect(validateTitle(' \u200C\u00A0 ')).toBe('제목을 입력해 주세요.');
+    expect(validateTeamName('\u200D')).toBe('팀 이름을 입력해 주세요.');
+    expect(validateTitle('a\u200B')).toBeNull();
+  });
+
+  it('보이지 않는 글자 · 공백은 길이에서도 뺀다(서버도 정리한 값으로 센다)', () => {
+    expect(validateTitle(`\u200B${'가'.repeat(60)}\u00AD `)).toBeNull();
   });
 
   it('60자까지', () => {
@@ -94,14 +124,38 @@ describe('validateTeamName (TM-02 ① · 1~20자)', () => {
 });
 
 describe('태그 (E-30 · 5개 · 개당 20자)', () => {
-  it('normalizeTag: 앞뒤 공백 · 앞의 # 제거, 안쪽 공백 하나로', () => {
-    expect(normalizeTag('  Redis ')).toBe('Redis');
-    expect(normalizeTag('#Redis')).toBe('Redis');
-    expect(normalizeTag('## Redis')).toBe('Redis');
-    expect(normalizeTag('Spring   Boot')).toBe('Spring Boot');
-    expect(normalizeTag('C#')).toBe('C#');
+  it('normalizeTag: 앞뒤 공백 · 앞의 # 제거, 안쪽 공백 하나로, 소문자', () => {
+    expect(normalizeTag('  Redis ')).toBe('redis');
+    expect(normalizeTag('#Redis')).toBe('redis');
+    expect(normalizeTag('## Redis')).toBe('redis');
+    expect(normalizeTag('Spring   Boot')).toBe('spring boot');
+    expect(normalizeTag('C#')).toBe('c#');
     expect(normalizeTag('#')).toBe('');
     expect(normalizeTag(null)).toBe('');
+  });
+
+  it('흐름문구 21-8 T7 · normalizeTag: 서버와 같은 순서 — NFKC → 보이지 않는 글자 지움 → 앞뒤 빈 칸 → 소문자', () => {
+    expect(normalizeTag('ＲＥＡＣＴ')).toBe('react');
+    expect(normalizeTag('re\u200Bact')).toBe('react');
+    expect(normalizeTag('\u200B')).toBe('');
+    expect(normalizeTag('#Ｃ＃')).toBe('c#');
+    // 안쪽 어디서든 지운다: 제로폭 · 단어 잇기 · BOM · 소프트 하이픈
+    expect(normalizeTag('\u00ADspr\u200Cing\u2060\uFEFF')).toBe('spring');
+    // 전각 공백 · NBSP도 NFKC로 공백이 되어 앞뒤에서 지워진다
+    expect(normalizeTag('\u3000\u00A0Redis\u00A0')).toBe('redis');
+    // NFKC로 늘어나는 글자: ㎏ → kg
+    expect(normalizeTag('㎏')).toBe('kg');
+  });
+
+  it('흐름문구 21-8 T8 · validateNewTag: 정리한 값으로 길이 · 중복을 본다', () => {
+    // 보이지 않는 글자만 = 빈 입력 = 무동작(안내 없음)
+    expect(normalizeTag('\u200B\u00AD')).toBe('');
+    expect(validateNewTag('\u200B', [])).toBeNull();
+    // 전각 · 대문자도 같은 태그
+    expect(validateNewTag('ＲＥＡＣＴ', ['react'])).toBe('이미 단 태그예요.');
+    // NFKC로 21자가 되는 입력(㎏ 11개 = 입력 11자 → 정리 22자)
+    expect(validateNewTag('㎏'.repeat(11), [])).toBe('태그는 20자까지 쓸 수 있어요.');
+    expect(validateNewTag('㎏'.repeat(10), [])).toBeNull();
   });
 
   it('validateTags: 통과', () => {

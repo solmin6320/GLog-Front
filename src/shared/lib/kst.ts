@@ -29,6 +29,18 @@ export function isDateString(v: unknown): v is DateString {
   return toDateString(parseDate(v)) === v;
 }
 
+/**
+ * 서버가 받는 날짜 입력 범위 (화면설계서 5-2-8 날짜 입력 · 서버 `InputDateRange`). 주 시작일 · 커서가 밖이면 서버는 INVALID_INPUT이다.
+ * 화면은 그런 `?week=`를 무시하고(이번 주), 주 이동은 이 범위 밖으로 나가지 않는다.
+ */
+export const INPUT_DATE_MIN: DateString = '2000-01-01';
+export const INPUT_DATE_MAX: DateString = '2100-12-31';
+
+/** 'YYYY-MM-DD'가 서버 날짜 입력 범위 안인가. 같은 길이의 날짜 문자열이라 글자 순서 비교가 곧 날짜 비교다 */
+export function isInputDateInRange(d: DateString): boolean {
+  return isDateString(d) && d >= INPUT_DATE_MIN && d <= INPUT_DATE_MAX;
+}
+
 export function addDays(d: DateString, n: number): DateString {
   return toDateString(parseDate(d) + n * DAY_MS);
 }
