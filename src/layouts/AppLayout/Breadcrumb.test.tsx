@@ -114,7 +114,8 @@ describe('경로 표시: 남의 프로필 (M8-3)', () => {
 
   it('T5 /profile/{내 id}: /profile/me와 같은 홈 › 프로필 › 내 프로필', async () => {
     renderRoute('/profile/1');
-    await screen.findByRole('link', { name: '프로필 수정' });
+    // 내 프로필도 h1은 닉네임(흐름문구 18절 M8-3). [프로필 수정]은 없어졌다(QA 2026-12-05 1-3) — 본인 여부는 경로 표시로 본다
+    await screen.findByRole('heading', { level: 1, name: '한동관' });
     expect(crumbText()).toEqual(['홈', '프로필', '내 프로필']);
     expect(within(crumb()).getByText('내 프로필')).toHaveAttribute('aria-current', 'page');
   });
@@ -132,7 +133,7 @@ describe('경로 표시: 남의 프로필 (M8-3)', () => {
 
   it('T6 드로어 /profile/{내 id}: "내 프로필"이 지금 위치', async () => {
     const { user } = renderRoute('/profile/1');
-    await screen.findByRole('link', { name: '프로필 수정' });
+    await screen.findByRole('heading', { level: 1, name: '한동관' });
     await user.click(screen.getByRole('button', { name: '전체 메뉴 열기' }));
     const menu = screen.getByRole('navigation', { name: '전체 메뉴' });
     expect(within(menu).getByRole('link', { name: '내 프로필' })).toHaveAttribute('aria-current', 'page');
