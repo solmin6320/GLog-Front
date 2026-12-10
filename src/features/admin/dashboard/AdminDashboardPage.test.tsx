@@ -296,7 +296,8 @@ describe('AD-01 ⑦⑧⑨ 보류', () => {
     addIdentityHold();
     const { user } = renderRoute('/admin');
     await user.click(await screen.findByRole('button', { name: '전체 재시도' }));
-    const dialog = await screen.findByRole('dialog', { name: '보류 1명을 다시 판정할까요?' });
+    // 확인창은 서버가 실제로 다시 돌리는 보류 전체(아이디 변경 포함)를 센다 (흐름문구 22-3 O-1)
+    const dialog = await screen.findByRole('dialog', { name: '보류 2명을 다시 판정할까요?' });
     expect(mutations()).toEqual([]);
     await user.click(within(dialog).getByRole('button', { name: '전체 재시도' }));
     // R9 (1, 1): 처리한 사람이 있으니 success, 남은 수는 글자가 말한다 (흐름문구 20-6, 시각규격 10-5 5항)
@@ -377,7 +378,9 @@ describe('F-R3 누적 경고 보류 · F-R6 재시도 토스트 · 20-4-2 미리
     Object.assign(rowFx(SEOYUN.id), { status: 'HOLD', holdReason: 'IDENTITY_MISMATCH', verifiedDays: null, recordCount: null, warningCount: null });
     const { user } = renderRoute('/admin');
     await user.click(await screen.findByRole('button', { name: '전체 재시도' }));
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '전체 재시도' }));
+    // 확인창 숫자 = 보류 전체(API 오류 1 · 재로그인 1) = 결과 토스트의 남은 수 (흐름문구 22-3 O-1, 화면정의서 AD-01 ⑥)
+    const dialog = await screen.findByRole('dialog', { name: '보류 2명을 다시 판정할까요?' });
+    await user.click(within(dialog).getByRole('button', { name: '전체 재시도' }));
     expect(await toastOf('2명은 아직 보류예요. 보류 목록에서 사유를 확인해 주세요.')).toHaveAttribute('data-tone', 'info');
     expect(screen.queryByText('다시 판정할 수 있는 보류가 없어요.')).not.toBeInTheDocument();
   });
