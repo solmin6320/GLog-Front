@@ -1,7 +1,20 @@
 /** 브리지: 백엔드 GraphQL을 부르는 얇은 클라이언트 */
+import { env } from '@/shared/config/env';
 
-/** 같은 출처의 /__backend → 백엔드 (vite.config.ts 프록시). 브라우저 CORS를 거치지 않는다 */
-const BACKEND_URL = '/__backend/graphql';
+/**
+ * 백엔드 GraphQL 주소 — 빌드 종류(import.meta.env.PROD)로 나눈다.
+ * - 운영 빌드(PROD): 브라우저가 `${VITE_BRIDGE_ORIGIN}/graphql`을 바로 부른다(CORS).
+ *   운영 앞단 Caddy가 접속 IP({remote_host})마다 빈도를 제한한다. Vercel 리라이트(프록시)를 거치면
+ *   모든 사용자가 Vercel IP 하나로 보여 한도 하나를 나눠 쓰므로 직접 호출로 바꿨다(사용자 결정 2026-12-12).
+ *   운영 CORS: 허용 출처 https://glog-front.vercel.app 하나 · 허용 헤더 Authorization · Content-Type뿐
+ *   → 아래 fetch는 content-type과 authorization 말고 다른 헤더를 붙이지 않는다(붙이면 preflight가 실패한다).
+ * - 개발 서버 · 테스트(DEV): 같은 출처 /__backend 프록시(vite.config.ts)를 그대로 쓴다.
+ *   로컬 백엔드 CORS는 WEB_BASE_URL 하나만 허용해서, 개발 서버 포트와 상관없이 프록시가 Origin을 맞춘다.
+ *   테스트의 msw 핸들러도 아무 출처의 /__backend/graphql을 받는다(src/test/backend.ts).
+ * 별도 환경 변수 대신 빌드 종류로 나눈 까닭: Vercel 빌드만 PROD이고, 개발 서버(serve)와 vitest(MODE=test)는 DEV라
+ * 설정을 더 두지 않아도 갈린다.
+ */
+const backendUrl = (): string => (import.meta.env.PROD ? `${env.bridgeOrigin}/graphql` : new URL('/__backend/graphql', location.origin).href);
 
 export type GqlError = { message: string; path?: unknown; extensions?: { code?: string; classification?: string } };
 export type GqlResult<T> = { data: T | null; errors?: GqlError[] };
@@ -12,7 +25,7 @@ export class BackendUnreachable extends TypeError {}
 export async function callBackend<T>(query: string, variables: Record<string, unknown>, authorization: string | null): Promise<GqlResult<T>> {
   let res: Response;
   try {
-    res = await fetch(new URL(BACKEND_URL, location.origin).href, {
+    res = await fetch(backendUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(authorization ? { authorization } : {}) },
       body: JSON.stringify({ query, variables }),
