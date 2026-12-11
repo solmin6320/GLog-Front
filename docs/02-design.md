@@ -161,7 +161,7 @@ new ApolloClient({ link: ApolloLink.from([errorLink, authLink, httpLink]), cache
 
 - 세션 사건은 이벤트로 내보낸다. 링크가 라우터 · 토스트를 직접 부르지 않는다.
 - 기본 `errorPolicy: 'none'` · `fetchPolicy: 'cache-and-network'`(조회 화면) — 화면에 들어올 때마다 최신 판정을 본다.
-- (지움) ~~`API_MODE=mock`이어도 `API_ORIGIN`은 `''`(같은 출처)라 MSW가 `/graphql`을 가로챈다.~~ 지금은 bridge 전송(`src/mocks/bridge/transport.ts`)이 Apollo의 fetch 자리에 꽂혀 같은 출처 `/__backend/graphql`로 보낸다.
+- (지움) ~~`API_MODE=mock`이어도 `API_ORIGIN`은 `''`(같은 출처)라 MSW가 `/graphql`을 가로챈다.~~ 지금은 bridge 전송(`src/mocks/bridge/transport.ts`)이 Apollo의 fetch 자리에 꽂혀 백엔드 GraphQL로 보낸다. 주소는 빌드 종류로 나눈다(`src/mocks/bridge/backend.ts`): 운영 빌드(`import.meta.env.PROD`)는 `${VITE_BRIDGE_ORIGIN}/graphql`을 직접(CORS), 개발 서버 · 테스트는 같은 출처 `/__backend/graphql`(vite 프록시 · msw). 직접 호출 때 보내는 헤더는 `content-type` · `authorization`뿐이다(운영 CORS 허용 헤더가 이 둘뿐).
 
 ### 3-2. 캐시 정책
 
@@ -477,13 +477,15 @@ REST /api/members/me/profile-image ──MSW──▶ multipart 검사(5MB · �
 | 변수 | 값 | 비고 |
 |---|---|---|
 | `VITE_API_MODE` | `bridge` \| `real` | 기본 `bridge`(`real`이 아니면 모두 bridge, `src/shared/config/env.ts`). `mock`은 지웠다 |
-| `VITE_BRIDGE_ORIGIN` | 백엔드 출처 | bridge의 GitHub 로그인 시작 주소 · 개발 서버 프록시 대상. 기본 `http://localhost:8080` |
+| `VITE_BRIDGE_ORIGIN` | 백엔드 출처 | bridge의 GitHub 로그인 시작 주소 · 운영 빌드의 GraphQL 직접 호출 출처 · 개발 서버 프록시 대상. 기본 `http://localhost:8080` |
 | `VITE_API_ORIGIN` | `''` \| `https://api.example.com` | real일 때 백엔드 출처 (아직 쓰지 않음) |
 | `VITE_DEV_LOGIN` | `1` | 개발 서버에서만. GitHub 없이 시드 회원으로 로그인(`/__dev-login`) |
 
-- **Vercel**(`vercel.json`): 빌드 `npm run build`, 게시 `dist`. 리라이트 `/__backend/*` → 백엔드 GraphQL 출처(브라우저 CORS를 거치지 않는다), 나머지 → `/index.html`. 보안 헤더(CSP 등)도 여기서 준다.
-- Vercel 환경 변수 `VITE_BRIDGE_ORIGIN`은 `vercel.json`의 `/__backend` 리라이트 대상과 같은 백엔드 출처다(배포 번들에서 확인, 2026-12-05).
-- 로컬 개발은 `vite.config.ts`의 `/__backend` 프록시가 같은 일을 한다.
+- **Vercel**(`vercel.json`): 빌드 `npm run build`, 게시 `dist`. 리라이트는 SPA용 하나(모든 경로 → `/index.html`)뿐이다. 보안 헤더(CSP 등)도 여기서 준다.
+- 운영 브라우저는 백엔드 GraphQL을 **직접** 부른다(CORS, 2026-12-12 사용자 결정). (지움) ~~리라이트 `/__backend/*` → 백엔드~~ — 백엔드 앞단 Caddy가 접속 IP마다 빈도를 제한해서(로그인 600/분 · 비로그인 30/분), 프록시를 거치면 모든 사용자가 Vercel IP 하나의 한도를 나눠 쓴다.
+  - Vercel 환경 변수 `VITE_BRIDGE_ORIGIN`이 운영 백엔드 출처다(`https://15-165-194-139.sslip.io`). CSP `connect-src`에도 같은 출처를 둔다. 채팅의 `wss://`는 채팅을 붙일 때 더한다.
+  - 운영 백엔드 CORS는 `https://glog-front.vercel.app` 하나만 허용한다(프리뷰 도메인은 막힘). 허용 헤더 `Authorization` · `Content-Type`, 메서드 GET · POST · OPTIONS.
+- 로컬 개발은 `vite.config.ts`의 `/__backend` 프록시를 그대로 쓴다(로컬 백엔드 CORS가 `WEB_BASE_URL` 하나만 허용, 프록시가 `Origin`을 맞춘다).
 - (지움) ~~Render Static Site · Render에도 `mock`으로 올린다 · `public/mockServiceWorker.js`~~ — 배포는 Vercel로 옮겼고 목 워커는 지웠다.
 - 연동 체크리스트(real 모드로 바꿀 때): (1) `schema.graphql`을 백엔드 SDL로 교체 → `npm run codegen` 통과 (2) `VITE_API_MODE=real` (3) CORS · OAuth 콜백 URL (4) Nginx 업로드 한도(B-07).
 

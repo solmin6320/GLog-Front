@@ -3,7 +3,7 @@
 동아리 회원이 매주 GitHub 잔디와 기록글로 활동을 인증하고, 팀 · 경고 · 벌칙 · 면제를 관리하는 **잔디로그의 웹 프론트엔드**입니다.
 
 - React 19 · TypeScript · React Router 7 · Apollo Client 4 (GraphQL) · CSS Modules · Vite
-- 배포: **Vercel**(`vercel.json`). 브라우저는 같은 출처의 `/__backend/*`로 묻고, Vercel이 백엔드 GraphQL로 넘깁니다.
+- 배포: **Vercel**(`vercel.json`). 운영 빌드의 브라우저는 백엔드 GraphQL(`${VITE_BRIDGE_ORIGIN}/graphql`)을 **직접** 부릅니다(CORS). Vercel 리라이트로 넘기면 백엔드 앞단의 IP별 빈도 제한을 모든 사용자가 Vercel IP 하나로 나눠 쓰게 되어서입니다. 개발 서버와 테스트는 같은 출처 `/__backend/*` 프록시를 씁니다.
 - 화면은 프론트 계약(`docs/api/schema.graphql`)으로 묻고, **브리지**(`src/mocks/bridge/operations.ts`의 `BRIDGED`)가 이를 백엔드 GraphQL 호출로 바꿔 부른 뒤 화면 계약 모양으로 되돌립니다. 브리지에 없는 연산은 `NOT_AVAILABLE`("아직 서버에 연결되지 않은 기능이에요. 저장되지 않았어요.", `src/domain/messages.ts`)로 막습니다.
 - 예전의 목 모드(MSW 워커 · DevToolbar · 페르소나 · `VITE_API_MODE=mock`)는 지웠습니다(`docs/handoff-2026-10-30.md` 6절). MSW는 **테스트에서만** 가짜 백엔드로 씁니다.
 
@@ -30,7 +30,7 @@ npm ci
 npm run dev -- --port 5180    # 백엔드 CORS 허용 출처에 맞춘 포트(vite.config.ts 프록시 참고)
 ```
 
-- 개발 서버는 `/__backend/*`를 `VITE_BRIDGE_ORIGIN`(기본 `http://localhost:8080`)으로 프록시합니다(`vite.config.ts`). 프록시 설정은 **셸 환경 변수**(`process.env`)로만 읽으므로, 바꿀 때는 `VITE_BRIDGE_ORIGIN=… npm run dev`처럼 줍니다. `.env.local` 값은 브라우저 코드(로그인 시작 주소)에만 쓰입니다.
+- 개발 서버(와 테스트)에서는 브리지가 같은 출처 `/__backend/graphql`로 묻고, 개발 서버가 이를 `VITE_BRIDGE_ORIGIN`(기본 `http://localhost:8080`)으로 프록시합니다(`vite.config.ts`). 로컬 백엔드 CORS가 `WEB_BASE_URL` 하나만 허용해서 직접 호출 대신 프록시를 씁니다(운영 빌드만 직접 호출, `src/mocks/bridge/backend.ts`). 프록시 설정은 **셸 환경 변수**(`process.env`)로만 읽으므로, 바꿀 때는 `VITE_BRIDGE_ORIGIN=… npm run dev`처럼 줍니다. `.env.local` 값은 브라우저 코드(로그인 시작 주소)에만 쓰입니다.
 - `VITE_DEV_LOGIN=1`이면 로그인 버튼이 `/__dev-login`으로 가서 GitHub OAuth 없이 시드 회원(기본 id 1, `?member=2`처럼 바꿈)으로 들어갑니다. 개발 서버 전용이고 빌드 결과에는 없습니다. Redis 컨테이너 `jandilog-redis`가 떠 있어야 합니다.
 - 브리지로 옮길 연산이 생기면 `BRIDGED`에 한 줄을 더하고, 테스트용 백엔드 스키마(`src/test/backend-schema.graphqls`)도 배포 백엔드와 맞춥니다.
 
@@ -58,7 +58,7 @@ CI(`.github/workflows/ci.yml`)는 PR마다 `npm ci` → typecheck → lint → t
 | 변수 | 값 | 기본 | 설명 |
 |---|---|---|---|
 | `VITE_API_MODE` | `bridge` \| `real` | `bridge` | `real`이 아니면 모두 bridge(`src/shared/config/env.ts`). `real`은 백엔드가 화면 계약을 그대로 줄 때용(아직 없음) |
-| `VITE_BRIDGE_ORIGIN` | 예: `http://localhost:8080` | `http://localhost:8080` | 백엔드 출처. GitHub 로그인 시작 주소(브라우저) · 개발 서버 프록시 대상(셸 환경 변수로만). Vercel에서는 `vercel.json`의 `/__backend` 리라이트 대상과 같은 값 |
+| `VITE_BRIDGE_ORIGIN` | 예: `http://localhost:8080` | `http://localhost:8080` | 백엔드 출처. GitHub 로그인 시작 주소(브라우저) · 운영 빌드의 GraphQL 직접 호출 주소(`/graphql`을 붙임) · 개발 서버 프록시 대상(셸 환경 변수로만). Vercel에서는 운영 백엔드 출처이고, `vercel.json` CSP `connect-src`에도 같은 출처가 있어야 합니다 |
 | `VITE_DEV_LOGIN` | `1` | 꺼짐 | 개발 서버에서 GitHub 없이 시드 회원으로 로그인(`/__dev-login`) |
 | `VITE_BRIDGE_WEB_ORIGIN` | 예: `http://localhost:5180` | `http://localhost:5180` | 셸 환경 변수로만. 개발 서버 프록시가 백엔드에 보내는 `Origin`(백엔드 CORS 허용 출처와 맞춤) |
 | `VITE_API_ORIGIN` | 예: `https://api.example.com` | 빈 값 | `real` 모드의 백엔드 출처(아직 쓰지 않음) |
