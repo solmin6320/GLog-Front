@@ -107,6 +107,18 @@ describe('10-6 헤더 아이콘 메뉴 이름 말풍선', () => {
 
   const coreNav = () => screen.getByRole('navigation', { name: '핵심 메뉴' });
 
+  /**
+   * 첫 Esc. 헤더는 라우터 초기화 렌더(act 밖)로 붙어서, 그 커밋의 useEffect(document keydown 리스너)가
+   * findBy가 끝난 뒤에도 아직 안 돌았을 수 있다 — CPU 부하에서 재현: 요소는 문서에 그대로 붙어 있고 리스너는 0개.
+   * 브라우저에서는 사용자가 키를 누르기 전에 effect가 돈다. 리스너가 붙을 때까지 Esc를 다시 누른다(닫기는 몇 번 눌러도 같다)
+   */
+  const pressFirstEscape = (target: HTMLElement, tipHolder: HTMLElement) =>
+    waitFor(() => {
+      // fireEvent는 preventDefault되지 않았으면 true를 돌려준다
+      expect(fireEvent.keyDown(target, { key: 'Escape' })).toBe(true);
+      expect(tipHolder).toHaveAttribute('data-tip-off');
+    });
+
   it('U1 핵심 메뉴 5개와 [글쓰기]에 title 속성이 없다', async () => {
     renderRoute('/');
     const write = await screen.findByRole('link', { name: '글쓰기' });
@@ -127,9 +139,7 @@ describe('10-6 헤더 아이콘 메뉴 이름 말풍선', () => {
     const team = within(nav).getByRole('link', { name: '팀' });
     act(() => team.focus());
     expect(nav).not.toHaveAttribute('data-tip-off');
-    // fireEvent는 preventDefault되지 않았으면 true를 돌려준다
-    expect(fireEvent.keyDown(team, { key: 'Escape' })).toBe(true);
-    expect(nav).toHaveAttribute('data-tip-off');
+    await pressFirstEscape(team, nav);
     expect(team).toHaveFocus();
     act(() => within(nav).getByRole('link', { name: '홈' }).focus());
     expect(nav).not.toHaveAttribute('data-tip-off');
@@ -145,8 +155,7 @@ describe('10-6 헤더 아이콘 메뉴 이름 말풍선', () => {
     const write = await screen.findByRole('link', { name: '글쓰기' });
     act(() => write.focus());
     expect(write).not.toHaveAttribute('data-tip-off');
-    expect(fireEvent.keyDown(write, { key: 'Escape' })).toBe(true);
-    expect(write).toHaveAttribute('data-tip-off');
+    await pressFirstEscape(write, write);
     expect(write).toHaveFocus();
     act(() => within(coreNav()).getByRole('link', { name: '홈' }).focus());
     act(() => write.focus());
