@@ -7,7 +7,7 @@
   "rewrites": [
     {
       "source": "/__backend/:path*",
-      "destination": "https://15-165-214-154.sslip.io/:path*"
+      "destination": "https://15-165-194-139.sslip.io/:path*"
     },
     {
       "source": "/(.*)",
