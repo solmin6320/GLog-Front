@@ -4,6 +4,7 @@ import { BottomNav } from './BottomNav';
 import { Breadcrumb } from './Breadcrumb';
 import { Drawer } from './Drawer';
 import { Header } from './Header';
+import { MAIN_ID, SkipLink } from '../SkipLink';
 import s from './AppLayout.module.css';
 
 /**
@@ -22,12 +23,13 @@ export function AppLayout() {
 
   return (
     <div className={s.shell}>
+      <SkipLink inert={drawerOpen} />
       <Header drawerOpen={drawerOpen} onOpenDrawer={openDrawer} />
       <Drawer open={drawerOpen} onClose={closeDrawer} />
       <div inert={drawerOpen}>
         <Breadcrumb />
       </div>
-      <main id="main" className={s.main} inert={drawerOpen}>
+      <main id={MAIN_ID} tabIndex={-1} className={s.main} inert={drawerOpen}>
         <Outlet />
       </main>
       <BottomNav />

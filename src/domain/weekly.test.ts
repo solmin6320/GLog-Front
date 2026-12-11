@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLeftToPass, deductionText, liveProgressText } from './weekly';
+import { daysLeftToPass, deductionText, groupJudgmentWeeks, liveProgressText } from './weekly';
 
 describe('daysLeftToPass', () => {
   it('max(0, needed − v)', () => {
@@ -44,5 +44,54 @@ describe('deductionText (E-41)', () => {
     expect(deductionText(0)).toBeNull();
     expect(deductionText(null)).toBeNull();
     expect(deductionText(undefined)).toBeNull();
+  });
+});
+
+describe('groupJudgmentWeeks (2-2 · Q5)', () => {
+  const row = (weekStart: string, status: string, skipReason: string | null = null, o: Record<string, unknown> = {}) => ({
+    id: weekStart,
+    weekStart,
+    status,
+    skipReason,
+    verifiedDays: null,
+    recordCount: null,
+    corrected: false,
+    ...o,
+  });
+  const shape = (rows: ReturnType<typeof row>[]) =>
+    groupJudgmentWeeks(rows).map((g) => [g.firstWeekStart, g.lastWeekStart, g.weeks.length]);
+
+  it('이어진 같은 제외 주(팀 없음) 5개를 한 행으로 — 최신 주가 먼저 온다', () => {
+    const rows = ['2026-11-30', '2026-11-23', '2026-11-16', '2026-11-09', '2026-11-02'].map((w) => row(w, 'EXCLUDED', 'NO_TEAM'));
+    expect(shape(rows)).toEqual([['2026-11-02', '2026-11-30', 5]]);
+  });
+
+  it('통과 · 미달 · 확인 중은 묶지 않는다', () => {
+    const rows = [row('2026-11-30', 'PASS', null, { verifiedDays: 3, recordCount: 1 }), row('2026-11-23', 'HOLD'), row('2026-11-16', 'HOLD')];
+    expect(shape(rows)).toEqual([
+      ['2026-11-30', '2026-11-30', 1],
+      ['2026-11-23', '2026-11-23', 1],
+      ['2026-11-16', '2026-11-16', 1],
+    ]);
+  });
+
+  it('주가 끊기거나 · 사유가 다르거나 · 정정됐거나 · 값이 있으면 나눈다', () => {
+    const rows = [
+      row('2026-11-30', 'EXEMPT'),
+      row('2026-11-23', 'EXEMPT'),
+      row('2026-11-09', 'EXEMPT'), // 11/16 빠짐
+      row('2026-11-02', 'EXCLUDED', 'FIRST_WEEK'),
+      row('2026-10-26', 'EXCLUDED', null),
+      row('2026-10-19', 'EXCLUDED', null, { corrected: true }),
+      row('2026-10-12', 'EXCLUDED', null, { verifiedDays: 0 }),
+    ];
+    expect(shape(rows)).toEqual([
+      ['2026-11-23', '2026-11-30', 2],
+      ['2026-11-09', '2026-11-09', 1],
+      ['2026-11-02', '2026-11-02', 1],
+      ['2026-10-26', '2026-10-26', 1],
+      ['2026-10-19', '2026-10-19', 1],
+      ['2026-10-12', '2026-10-12', 1],
+    ]);
   });
 });

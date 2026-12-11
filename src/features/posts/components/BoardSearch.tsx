@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { normalizeSearch, SEARCH_MAX } from '@/shared/lib/paths';
-import { VALIDATION_MSG, validateSearch } from '@/shared/lib/validators';
+import { trimBlank, validateSearch, VALIDATION_MSG } from '@/shared/lib/validators';
 import { SearchInput } from '@/shared/ui';
 
 /**
@@ -18,7 +18,7 @@ export function BoardSearch({ current, onSearch }: { current: string; onSearch: 
   }
 
   const submit = (raw: string) => {
-    const trimmed = raw.trim();
+    const trimmed = trimBlank(raw);
     if (!trimmed) {
       if (current) onSearch(undefined);
       return;

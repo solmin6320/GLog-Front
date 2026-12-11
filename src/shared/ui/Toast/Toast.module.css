@@ -50,8 +50,10 @@
     animation: none;
   }
 }
+/* 767 이하에는 하단 탭(min-height 56 + 안전 영역, BottomNav.module.css)이 있다. 그 위 12px에 띄워 탭을 가리지 않는다
+   (design-a visual 8절 C-7) */
 @media (max-width: 767px) {
   .region {
-    bottom: 16px;
+    bottom: calc(56px + env(safe-area-inset-bottom) + 12px);
   }
 }

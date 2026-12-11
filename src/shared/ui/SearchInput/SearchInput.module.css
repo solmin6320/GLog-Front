@@ -60,6 +60,17 @@
 
 @media (max-width: 767px) {
   .sm .input {
+    height: var(--tap);
     font-size: var(--fs-lg);
+  }
+  /* 입력칸은 보이는 크기를 44로, 지우기 버튼은 누름 영역만 44 (QA 3-4, design-a visual 5절) */
+  .clear::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, var(--tap));
+    height: max(100%, var(--tap));
+    transform: translate(-50%, -50%);
   }
 }

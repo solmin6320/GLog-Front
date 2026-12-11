@@ -1,0 +1,16 @@
+# 줄 끝을 LF로 고정한다 (QA 2026-12-05 5-3).
+# Windows의 core.autocrlf=true가 작업 트리를 CRLF로 바꾸면, graphql-codegen이 LF로 만든 src/gql/*와 달라져
+# `npm run codegen:check`가 "낡은 파일"로 실패한다. 저장소(index)는 이미 전부 LF라 내용은 바뀌지 않는다.
+* text=auto eol=lf
+
+# 바이너리
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.pptx binary
+*.pdf binary

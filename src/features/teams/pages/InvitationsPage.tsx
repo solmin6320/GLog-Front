@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery, useMutation } from '@apollo/client/react';
 import { useNavigate } from 'react-router';
 import type { TeamInvitationsQueryQuery } from '@/gql/graphql';
@@ -7,6 +8,7 @@ import { formatDateTimeMD } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
 import { Button, Card, CardSkeleton, EmptyState, PageContainer, PageTitle, QueryBoundary } from '@/shared/ui';
 import { REFRESH_SESSION, TeamInvitationsQuery, TeamRespondInvitationMutation } from '../api';
+import { forgetMyWeek } from '../hooks';
 import { TEAM_COPY } from '../lib';
 import s from './TeamPages.module.css';
 
@@ -17,9 +19,11 @@ function InvitationCard({
   disabled,
   onAccept,
   onDecline,
+  acting,
 }: {
   invitation: Invitation;
   disabled: boolean;
+  acting: 'accept' | 'decline' | null;
   onAccept: () => void;
   onDecline: () => void;
 }) {
@@ -39,10 +43,10 @@ function InvitationCard({
           </p>
         </div>
         <div className={s.inviteActions}>
-          <Button variant="outline" disabled={disabled} onClick={onDecline} aria-label={`${teamName} 초대 거절`}>
+          <Button variant="outline" disabled={disabled} loading={acting === 'decline'} onClick={onDecline} aria-label={`${teamName} 초대 거절`}>
             거절
           </Button>
-          <Button disabled={disabled} onClick={onAccept} aria-label={`${teamName} 초대 수락`}>
+          <Button disabled={disabled} loading={acting === 'accept'} onClick={onAccept} aria-label={`${teamName} 초대 수락`}>
             수락
           </Button>
         </div>
@@ -68,6 +72,8 @@ export default function InvitationsPage() {
         variables: { invitationId, accept: true },
         refetchQueries: [REFRESH_SESSION, 'TeamInvitationsQuery'],
         awaitRefetchQueries: true,
+        // 팀이 생기면 이번 주가 판정 대상이 된다 — 옛 myWeek를 지운다 (Q-04 D)
+        update: forgetMyWeek,
       }),
     {
       success: TEAM_COPY.joined,
@@ -91,8 +97,11 @@ export default function InvitationsPage() {
     },
   );
   const busy = accept.pending || decline.pending;
+  // 누른 카드 · 버튼에만 로딩 표시 (나머지는 busy로 disabled)
+  const [acting, setActing] = useState<{ id: string; act: 'accept' | 'decline' } | null>(null);
 
   const onAccept = async (invitationId: string) => {
+    setActing({ id: invitationId, act: 'accept' });
     const res = await accept.run(invitationId);
     const team = res?.data?.respondInvitation.team;
     if (team) navigate(paths.team(team.id));
@@ -123,8 +132,12 @@ export default function InvitationsPage() {
                   key={inv.id}
                   invitation={inv}
                   disabled={busy}
+                  acting={busy && acting?.id === inv.id ? acting.act : null}
                   onAccept={() => void onAccept(inv.id)}
-                  onDecline={() => void decline.run(inv.id)}
+                  onDecline={() => {
+                    setActing({ id: inv.id, act: 'decline' });
+                    void decline.run(inv.id);
+                  }}
                 />
               ))}
             </ul>

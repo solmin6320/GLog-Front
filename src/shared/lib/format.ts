@@ -30,11 +30,6 @@ export function formatWeekRange(weekStart: DateString): string {
   return `${formatMD(weekStart)} ~ ${formatMD(addDays(weekStart, 6))}`;
 }
 
-/** 9/28 월 ~ 10/4 일 */
-export function formatWeekRangeWithDay(weekStart: DateString): string {
-  return `${formatMDW(weekStart)} ~ ${formatMDW(addDays(weekStart, 6))}`;
-}
-
 /** 9월 28일 ~ 10월 4일 */
 export function formatWeekLabel(weekStart: DateString): string {
   return `${formatMonthDay(weekStart)} ~ ${formatMonthDay(addDays(weekStart, 6))}`;

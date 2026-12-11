@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type FocusEvent, ty
 import { useLocation, useNavigate } from 'react-router';
 import { parsePostsSearch, paths, SEARCH_MAX } from '@/shared/lib/paths';
 import { isComposingEvent, useHotkey } from '@/shared/lib/useHotkey';
-import { LIMITS, normalizeTag, VALIDATION_MSG, validateSearch } from '@/shared/lib/validators';
+import { LIMITS, normalizeTag, trimBlank, VALIDATION_MSG, validateSearch } from '@/shared/lib/validators';
 import { Icon, IconButton, Kbd } from '@/shared/ui';
 import s from './HeaderSearch.module.css';
 
@@ -65,7 +65,8 @@ export function HeaderSearch() {
     location.pathname === paths.posts() && parsePostsSearch(new URLSearchParams(location.search)).type === 'devlog';
   const defaultKind: OptionKind = viewingDevlog ? 'devlog' : 'troubleshooting';
 
-  const q = value.trim();
+  // 2자 판단 · 보내는 검색어 모두 앞뒤 빈 칸 글자(제로폭 · 소프트 하이픈 포함)를 지운 값으로 본다 (5-2-8, E-61)
+  const q = trimBlank(value);
   const error = validateSearch(value);
   const options = q && !error ? buildOptions(q) : [];
   const active =
@@ -259,10 +260,13 @@ export function HeaderSearch() {
         </>
       ) : (
         <>
+          {/* 읽기 이름은 보이는 글자 "글 검색" — 좁은 화면 돋보기 버튼과 같다. aria-label로 덮지 않는다(WCAG 2.5.3).
+              오른쪽 끝 "/" 키 표시는 꾸밈이라 aria-hidden, 단축키는 aria-keyshortcuts가 알린다 (흐름문구 18절 M9-2 ③ · 시각규격 10-4) */}
           <button ref={triggerRef} type="button" className={s.trigger} aria-keyshortcuts="/" onClick={openSearch}>
             <Icon name="search" size={16} />
-            <span>
-              <Kbd>/</Kbd> 를 눌러 글 검색
+            <span>글 검색</span>
+            <span className={s.slash} aria-hidden="true">
+              <Kbd>/</Kbd>
             </span>
           </button>
           <span ref={mobileTriggerRef} className={s.mobileTrigger}>

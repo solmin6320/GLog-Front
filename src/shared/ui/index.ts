@@ -5,7 +5,7 @@
 // 아이콘 · 버튼 · 링크
 export { Icon } from './Icon';
 export type { IconName } from './Icon';
-export { Button, LinkButton } from './Button';
+export { Button, ExternalLinkButton, LinkButton } from './Button';
 export { IconButton } from './IconButton';
 export { TextLink } from './TextLink';
 
@@ -56,6 +56,7 @@ export { RowItem, RowList } from './RowList';
 // 상태
 export { EmptyState } from './EmptyState';
 export { CardSkeleton, ListSkeleton, PageSkeleton, Skeleton, TableSkeleton } from './Skeleton';
+export { LoadingDots, type LoadingDotsSize } from './LoadingDots';
 export { Spinner } from './Spinner';
 export { FullState } from './FullState';
 export type { FullStateKind } from './FullState';

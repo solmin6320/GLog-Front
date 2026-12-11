@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useMutation } from '@apollo/client/react';
 import { Link, useNavigate } from 'react-router';
 import type { TeamManageQueryQuery } from '@/gql/graphql';
@@ -26,6 +27,9 @@ export function MembersSection({ teamId, members, viewerMemberId }: { teamId: st
     success: TEAM_COPY.transferred,
   });
   const busy = kick.pending || transfer.pending;
+  // 확인창에서 확정한 행 · 동작에만 로딩 표시 (나머지는 busy로 disabled)
+  const [acting, setActing] = useState<{ id: string; act: 'kick' | 'transfer' } | null>(null);
+  const isActing = (id: string, act: 'kick' | 'transfer') => busy && acting?.id === id && acting.act === act;
 
   const onKick = async (target: MemberInfo) => {
     const ok = await confirm({
@@ -34,7 +38,9 @@ export function MembersSection({ teamId, members, viewerMemberId }: { teamId: st
       confirmLabel: '추방',
       tone: 'danger',
     });
-    if (ok) await kick.run(target.id);
+    if (!ok) return;
+    setActing({ id: target.id, act: 'kick' });
+    await kick.run(target.id);
   };
 
   const onTransfer = async (target: MemberInfo) => {
@@ -45,6 +51,7 @@ export function MembersSection({ teamId, members, viewerMemberId }: { teamId: st
       tone: 'danger',
     });
     if (!ok) return;
+    setActing({ id: target.id, act: 'transfer' });
     const res = await transfer.run(target.id);
     if (res === undefined) return;
     // 이 화면 권한을 잃는다 → 팀 정보를 다시 받고 TM-05로 (요구사항 4-2)
@@ -70,6 +77,7 @@ export function MembersSection({ teamId, members, viewerMemberId }: { teamId: st
                       variant="outline"
                       size="xs"
                       disabled={busy}
+                      loading={isActing(x.member.id, 'transfer')}
                       aria-label={`팀장 넘기기: ${x.member.nickname}`}
                       onClick={() => void onTransfer(x.member)}
                     >
@@ -79,6 +87,7 @@ export function MembersSection({ teamId, members, viewerMemberId }: { teamId: st
                       variant="danger"
                       size="xs"
                       disabled={busy}
+                      loading={isActing(x.member.id, 'kick')}
                       aria-label={`추방: ${x.member.nickname}`}
                       onClick={() => void onKick(x.member)}
                     >

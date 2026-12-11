@@ -47,8 +47,9 @@ export default function LoginPage() {
       <p className={s.sub}>꾸준함과 기록을 남기는 곳</p>
 
       <div className={s.cta}>
-        <Button variant="dark" size="lg" icon="github" fullWidth disabled={redirecting} onClick={login}>
-          {redirecting ? '이동 중...' : 'GitHub으로 로그인'}
+        {/* 이동하는 동안 라벨 자리는 점 3개(300ms 뒤), 화면 읽기 이름은 그대로 (design-a visual 10-1절) */}
+        <Button variant="dark" size="lg" icon="github" fullWidth loading={redirecting} onClick={login}>
+          GitHub으로 로그인
         </Button>
 
 

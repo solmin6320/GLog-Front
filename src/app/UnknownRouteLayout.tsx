@@ -1,4 +1,5 @@
 import { Navigate } from 'react-router';
+import { BootShell } from '@/layouts/BootShell';
 import { AppLayout } from '@/layouts/AppLayout';
 import { BareLayout } from '@/layouts/BareLayout';
 import { useSession } from '@/session';
@@ -15,7 +16,8 @@ export function UnknownRouteLayout() {
   const { status } = useSession();
   switch (status) {
     case 'LOADING':
-      return null;
+      // 세션 확인 중: index.html 정적 뼈대와 같은 로고 바를 바로 그린다 (QA 2-3)
+      return <BootShell />;
     case 'ACTIVE':
       return <AppLayout />;
     case 'ANONYMOUS':

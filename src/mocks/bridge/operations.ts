@@ -55,7 +55,11 @@ const exchangeLoginCode: Op = async ({ code }, auth) => {
   if (r.errors?.some((e) => e.extensions?.code === 'ACCOUNT_REJECTED')) {
     return { exchangeLoginCode: { __typename: 'AuthPayload', status: 'REJECTED', accessToken: null, expiresAt: null, me: null } };
   }
-  if (r.errors?.length || !r.data) throw new BridgeError(r.errors ?? []);
+  // 만료 · 재사용 코드: 서버 AUTH_CODE_INVALID = 화면 계약 LOGIN_CODE_INVALID(E-05 · E-06). 이름만 다르다 (src/test/backend.ts:47 ErrorCode)
+  if (r.errors?.length) {
+    throw new BridgeError(r.errors.map((x) => (x.extensions?.code === 'AUTH_CODE_INVALID' ? { ...x, extensions: { ...x.extensions, code: 'LOGIN_CODE_INVALID' } } : x)));
+  }
+  if (!r.data) throw new BridgeError([]);
   const p = r.data.exchangeAuthCode;
   return {
     exchangeLoginCode: {
@@ -86,6 +90,10 @@ type BackendWeek = {
   weekStart: string;
   weekEnd: string;
   currentWeek: boolean;
+  /**
+   * 그 주에 하루라도 팀 소속이었는가 (이번 주는 월요일 00시부터 지금까지). false면 그 주는 판정 대상이 아니다.
+   * 지금 소속(myTeams · 세션 hasTeam)과 다를 수 있다 — 주 중간에 마지막 팀을 잃은 회원은 이번 주 true · myTeams 0개 (Q-04, 백엔드 PM 2026-12-10)
+   */
   inTeam: boolean;
   days: BackendDay[];
   verifiedDays: number | null;
@@ -114,12 +122,20 @@ function levelOf(count: number | null): number | null {
   return 4;
 }
 
+/** 인증일인가. 기록글이 있으면 잔디와 상관없이 인증, 없는데 잔디를 모르면 null(알 수 없음) */
+function verifiedOf(hasGrass: boolean | null, hasRecord: boolean): boolean | null {
+  if (hasRecord || hasGrass === true) return true;
+  return hasGrass === null ? null : false;
+}
+
 function toWeek(w: BackendWeek) {
   const today = todayKst();
   const needDays = Math.max(0, w.requiredVerifiedDays - (w.verifiedDays ?? 0));
   const needRecords = Math.max(0, w.requiredRecordCount - w.recordCount);
   let live = null;
   if (w.currentWeek) {
+    // 이번 주 inTeam = 그 주에 하루라도 소속 (myTeams와 다를 수 있다). false = 판정 대상 아님 → NO_TEAM.
+    // true면 지금 팀이 없어도 아래 규칙대로 판정 상태를 만든다 — 화면이 세션 hasTeam과 함께 봐서 '팀 잃음'(Q-04 B)을 가른다
     if (!w.inTeam) live = { status: 'EXCLUDED', skipReason: 'NO_TEAM' };
     else if (w.banner === 'FIRST_WEEK') live = { status: 'EXCLUDED', skipReason: 'FIRST_WEEK' };
     else if (w.banner === 'EXEMPTION_WEEK') live = { status: 'EXEMPT', skipReason: 'EXEMPTION_PERIOD' };
@@ -136,18 +152,17 @@ function toWeek(w: BackendWeek) {
       date: d.date,
       grassCount: d.grassCount,
       grassLevel: levelOf(d.grassCount),
-      hasGrass: d.hasGrass ?? false,
+      // null(잔디 모름)은 null로 넘긴다 — false로 바꾸면 '기여 없음'처럼 보인다 (QA 2026-12-05 1-5)
+      hasGrass: d.hasGrass,
       recordCount: d.recordCount,
       hasRecord: d.hasRecord,
-      verified: (d.hasGrass ?? false) || d.hasRecord,
+      verified: verifiedOf(d.hasGrass, d.hasRecord),
       isFuture: d.date > today,
       isToday: d.date === today,
     })),
-    // 판정 없는 지난 주는 서버가 인증일을 0으로 줄 때가 있어(B3) 날짜별 값으로 다시 센다
-    verifiedDays:
-      !w.currentWeek && !w.judgment
-        ? w.days.filter((d) => d.hasGrass === true || d.hasRecord).length
-        : w.verifiedDays,
+    // 서버 값 그대로. 잔디를 모르는 주는 null('—'). B3 우회(날짜별로 다시 세기)는 지웠다 — 백엔드 회귀 테스트로
+    // 서버 값이 (hasGrass || hasRecord)인 날 수와 같음을 확인했고, 다시 세면 null(모름)이 기록글 수로 바뀐다 (QA 1-5, B3)
+    verifiedDays: w.verifiedDays,
     recordCount: w.recordCount,
     live,
     judgment: w.judgment
@@ -202,7 +217,16 @@ async function loadWarningState(auth: Auth) {
 }
 
 const homeQuery: Op = async (_v, auth) => {
-  const [myWeek, state, notices] = await Promise.all([loadWeek(null, auth), loadWarningState(auth), loadNotices(auth)]);
+  // 공지는 잔디 규칙 공지 id(E-39 [설정 방법])를 찾으려고만 묻는다. 실패해도 홈 전체를 실패로 만들지 않는다 —
+  // id가 없으면 [설정 방법]이 공지 목록으로 간다. 공지 영역 실패는 HomeNoticesQuery가 따로 보여 준다(CM-01 ⑦)
+  const [myWeek, state, notices] = await Promise.all([
+    loadWeek(null, auth),
+    loadWarningState(auth),
+    loadNotices(auth).catch((e: unknown) => {
+      if (e instanceof BackendUnreachable) throw e;
+      return [];
+    }),
+  ]);
   const rule = notices.find((n) => n.isSystem);
   return {
     myWeek,
@@ -560,29 +584,14 @@ const adminMembersQuery: Op = async ({ filter, search, after }, auth) => {
   };
 };
 
-/** 탭 배지 · 패널 건수. 백엔드에 요약 쿼리가 없어 목록 건수로 모은다 (실패한 칸은 0) */
-const adminDashboardSummary: Op = async (_v, auth) => {
-  const safe = async <T,>(q: string, pick: (d: T) => number) => {
-    const r = await callBackend<T>(q, {}, auth);
-    return r.data ? pick(r.data) : 0;
-  };
-  const [pendingMemberCount, penaltyTargetCount, pendingExemptionRequestCount] = await Promise.all([
-    safe<{ adminMembers: { totalCount: number } }>(`{ adminMembers { totalCount } }`, (d) => d.adminMembers.totalCount),
-    safe<{ adminPenaltyTargets: { totalCount: number } }>(`{ adminPenaltyTargets { totalCount } }`, (d) => d.adminPenaltyTargets.totalCount),
-    safe<{ personalExemptionRequests: { items: unknown[] } }>(`{ personalExemptionRequests { items { id } } }`, (d) => d.personalExemptionRequests.items.length),
-  ]);
-  return {
-    adminDashboardSummary: {
-      __typename: 'AdminDashboardSummary',
-      pendingMemberCount,
-      penaltyTargetCount,
-      pendingExemptionRequestCount,
-      latestWeekFailCount: 0,
-      latestJudgedWeekStart: null,
-      heldJudgmentCount: 0,
-    },
-  };
-};
+/**
+ * 서버가 총건수를 주지 않는 목록의 totalCount. 다음 쪽이 없으면 받은 건수가 곧 총건수이고, 있으면 모른다(null).
+ * 첫 페이지 건수(최대 20)를 총건수처럼 보이지 않게 한다 (QA 2026-12-05 1-8, flow-copy 1-8).
+ */
+function knownTotal(items: readonly unknown[], nextCursor: string | null, after: unknown): number | null {
+  // 두 번째 쪽부터는 받은 건수가 그 쪽 건수일 뿐이다. 더 보기는 totalCount를 새 값으로 덮어쓰므로 모름으로 둔다
+  return after == null && nextCursor === null ? items.length : null;
+}
 
 /** 화면 계약의 뮤테이션 이름 → 배포 서버 이름 (승격만 이름이 다르다) */
 const memberAction =
@@ -605,7 +614,7 @@ type BackendProfile = {
   profileImageUrl: string | null;
   postCount: number;
   commentCount: number;
-  grass: { fetchedAt: string; days: { date: string; count: number }[] } | null;
+  grass: { from: string; to: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
   teams: { id: string; name: string }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
@@ -620,12 +629,26 @@ function relativeLevel(count: number, days: { count: number }[]): number {
 
 const labelKind = (name: string) => (name === '비공개 팀' ? 'PRIVATE' : name === '삭제된 팀' ? 'DELETED' : 'PUBLIC');
 
+/**
+ * 프로필 잔디를 화면 계약의 '최근 12개월'로 자른다 (QA 2026-12-08 D2).
+ * 백엔드 profile.grass는 두 캐시 중 하나다(GLog-Backend ProfileService.grass):
+ * - 전체 이력 캐시: from = GitHub 가입일 → 여러 해 (GrassHistoryCacheService.refresh)
+ * - 매일 캐시: from = 지난 주 월요일 → 8~14일 (GrassCacheService.defaultFrom)
+ * 그대로 넘기면 달력이 여러 해를 그리고 총 기여가 모든 해의 합이 된다. 마지막 날 기준 365일(GrassHeatmap과 같은 칸)만 남긴다.
+ */
+const GRASS_WINDOW_DAYS = 365;
+function lastYearGrass(g: { from: string; to: string; days: { date: string; count: number }[] }) {
+  const windowStart = addDays(g.to, -(GRASS_WINDOW_DAYS - 1));
+  const days = g.days.filter((d) => d.date >= windowStart);
+  return { from: g.from > windowStart ? g.from : windowStart, days };
+}
+
 const profileQuery: Op = async ({ id }, auth) => {
   const [d, v, notices] = await Promise.all([
     ask<{ profile: BackendProfile }>(
       `query($id: ID!) { profile(memberId: $id) {
         id nickname githubLogin profileImageUrl postCount commentCount
-        grass { fetchedAt days { date count } }
+        grass { from to fetchedAt days { date count } }
         warning { onHold warningCount penaltyTarget }
         teams { id name }
         teamWarnings { onHold teams { name count } } } }`,
@@ -637,6 +660,7 @@ const profileQuery: Op = async ({ id }, auth) => {
   ]);
   const p = d.profile;
   const rule = notices.find((n) => n.isSystem);
+  const year = p.grass ? lastYearGrass(p.grass) : null;
   return {
     member: {
       __typename: 'Member',
@@ -650,9 +674,10 @@ const profileQuery: Op = async ({ id }, auth) => {
         __typename: 'GrassCalendar',
         status: p.grass ? 'OK' : 'FAILED',
         updatedAt: p.grass?.fetchedAt ?? null,
-        // 배포 서버에는 총합 필드가 없어 날짜별 기여 수를 더한다
-        totalContributions: (p.grass?.days ?? []).reduce((sum, g) => sum + g.count, 0),
-        days: (p.grass?.days ?? []).map((g) => ({ __typename: 'GrassDay', date: g.date, count: g.count, level: relativeLevel(g.count, p.grass?.days ?? []) })),
+        from: year?.from ?? null,
+        // 배포 서버에는 총합 필드가 없어 날짜별 기여 수를 더한다 — 달력과 같은 최근 365일만
+        totalContributions: (year?.days ?? []).reduce((sum, g) => sum + g.count, 0),
+        days: (year?.days ?? []).map((g) => ({ __typename: 'GrassDay', date: g.date, count: g.count, level: relativeLevel(g.count, year?.days ?? []) })),
         privateContributionSuspected: false,
       },
       warningState: {
@@ -680,28 +705,32 @@ const profileQuery: Op = async ({ id }, auth) => {
   };
 };
 
-type BackendProfileWeek = { weekStart: string; weekEnd: string; result: string; verifiedDays: number | null; recordCount: number | null };
+type BackendProfileWeek = { weekStart: string; weekEnd: string; result: string; verifiedDays: number | null; recordCount: number | null; onHold: boolean };
+const PROFILE_WEEK = 'weekStart weekEnd result verifiedDays recordCount onHold';
 
 const profileHistoryQuery: Op = async ({ id, after }, auth) => {
   const { profile } = await ask<{ profile: { judgmentHistory: { items: BackendProfileWeek[]; nextCursor: string | null } } }>(
-    `query($id: ID!, $after: String) { profile(memberId: $id) { judgmentHistory(after: $after) { items { weekStart weekEnd result verifiedDays recordCount } nextCursor } } }`,
+    `query($id: ID!, $after: String) { profile(memberId: $id) { judgmentHistory(after: $after) { items { ${PROFILE_WEEK} } nextCursor } } }`,
     { id, after: after ?? null },
     auth,
   );
   const items = profile.judgmentHistory.items;
-  // 첫 페이지 맨 위 IN_PROGRESS 행 → 첫 줄 '진행 중'. 서버는 첫 페이지에만 준다 —
+  // 서버 IN_PROGRESS는 두 가지다 (흐름문구 20-5, onHold로 가름 — 사용자 결정 2026-12-10)
+  // - 이번 주 진행 중 행(onHold false): 첫 페이지 맨 위에만 하나 → 첫 줄 '진행 중'(currentWeek)
+  // - 저장된 보류 주(onHold true): 버리지 않고 이력의 HOLD 행('확인 중')으로 넘긴다. 다음 페이지에서도 같다
   // 다음 페이지를 붙일 때 currentWeek가 null로 덮여 '진행 중' 줄이 사라지지 않게 첫 페이지를 한 번 더 본다
+  const isCurrentWeek = (i: BackendProfileWeek) => i.result === 'IN_PROGRESS' && !i.onHold;
   const firstPage = after
     ? (
         await ask<{ profile: { judgmentHistory: { items: BackendProfileWeek[] } } }>(
-          `query($id: ID!) { profile(memberId: $id) { judgmentHistory { items { weekStart weekEnd result verifiedDays recordCount } } } }`,
+          `query($id: ID!) { profile(memberId: $id) { judgmentHistory { items { ${PROFILE_WEEK} } } } }`,
           { id },
           auth,
         )
       ).profile.judgmentHistory.items
     : items;
-  const current = firstPage.find((i) => i.result === 'IN_PROGRESS');
-  const rows = items.filter((i) => i.result !== 'IN_PROGRESS');
+  const current = firstPage.find(isCurrentWeek);
+  const rows = items.filter((i) => !isCurrentWeek(i));
   return {
     member: {
       __typename: 'Member',
@@ -715,7 +744,8 @@ const profileHistoryQuery: Op = async ({ id, after }, auth) => {
           __typename: 'WeeklyJudgment',
           id: r.weekStart,
           weekStart: r.weekStart,
-          status: r.result,
+          // 여기 남은 IN_PROGRESS는 보류 주뿐이다 → 화면 계약 HOLD. 인증일 · 기록글은 서버 값(null) 그대로
+          status: r.result === 'IN_PROGRESS' ? 'HOLD' : r.result,
           skipReason: r.result === 'EXCLUDED' ? 'FIRST_WEEK' : r.result === 'EXEMPT' ? 'EXEMPTION_PERIOD' : null,
           verifiedDays: r.verifiedDays,
           recordCount: r.recordCount,
@@ -874,16 +904,18 @@ const teamBoardQuery: Op = async ({ id }, auth) => {
             date: d.date,
             grassCount: null,
             grassLevel: d.hasGrass ? 3 : d.hasGrass === false ? 0 : null,
-            hasGrass: d.hasGrass ?? false,
+            hasGrass: d.hasGrass,
             recordCount: null,
             hasRecord: d.hasRecord,
-            verified: d.verified ?? false,
+            // 서버도 '둘 다 없는데 잔디를 모르면 null'이다 — 모름을 '인증 안 됨'으로 바꾸지 않는다 (QA 1-5)
+            verified: d.verified,
             isFuture: d.date > today,
             isToday: d.date === today,
           })),
           verifiedDays: m.verifiedDays,
           recordCount: m.recordCount,
-          teamWarningCount: m.warningCount ?? 0,
+          // null = 판정 보류가 남아 계산 전 → 화면 '확인 중'. 0으로 바꾸면 '경고 없음'으로 읽힌다 (흐름문구 20-3, F-R2)
+          teamWarningCount: m.warningCount,
           status: BOARD_STATUS[m.status],
           grassStatus: m.verifiedDays === null ? 'FAILED' : 'OK',
         })),
@@ -1035,6 +1067,7 @@ const teamSetVisibility: Op = async ({ teamId, isPublic }, auth) => {
   return { setTeamVisibility: { __typename: 'Team', id: d.updateTeam.id, isPublic: d.updateTeam.isPublic } };
 };
 
+/** 팀장이 지울 때 유효 경고가 남은 팀이면 TEAM_HAS_ACTIVE_WARNINGS(409) — 화면 계약 코드와 이름이 같아 별칭 없이 그대로 넘긴다 */
 const teamDelete: Op = async ({ teamId }, auth) => {
   await askTeam(`mutation($t: ID!) { deleteTeam(teamId: $t) }`, { t: teamId }, auth);
   return { deleteTeam: teamId };
@@ -1111,12 +1144,12 @@ const briefOf = (m: Brief) => ({ __typename: 'Member', profileImageUrl: null, gi
 const teamLabel = (t: { id: string; name: string }) => ({ __typename: 'AdminTeamLabel', teamId: t.id, name: t.name, isPublic: true, isDeleted: false });
 const cursorPage = (next: string | null) => pageInfo(next);
 
-/** 서버 영향값 → 화면 RecalcPreview. 보류 중이면 숫자 비교가 없어 0으로 둔다 */
+/** 서버 영향값 → 화면 RecalcPreview. 보류 중(onHold)이면 서버가 경고 수를 비교하지 않아 둘 다 null로 둔다 (흐름문구 20-4-2) */
 const toPreview = (member: Brief, i: Impact, basis: string | null = null) => ({
   __typename: 'RecalcPreview',
   member: briefOf(member),
-  warningCountBefore: i.warningCountBefore ?? 0,
-  warningCountAfter: i.warningCountAfter ?? 0,
+  warningCountBefore: i.onHold ? null : i.warningCountBefore,
+  warningCountAfter: i.onHold ? null : i.warningCountAfter,
   penaltyChange: i.entersPenalty ? 'ENTER' : i.leavesPenalty ? 'RELEASE' : 'NONE',
   affectedWeekCount: i.affectedWeeks,
   frozenByFulfillment: i.recordOnly,
@@ -1224,13 +1257,14 @@ const adminDashboardWeekQuery: Op = async ({ weekStart, filter, search, after },
             corrected: r.corrected,
           },
           member: briefOf(r.member),
-          activeWarningCount: r.warningCount ?? 0,
-          isPenaltyTarget: (r.warningCount ?? 0) >= 3,
+          // null = 보류 주가 남아 계산 전 → 화면 '보류'. 계산 전 값으로 벌칙을 말하지 않는다 (흐름문구 20-4, F-R3)
+          activeWarningCount: r.warningCount,
+          isPenaltyTarget: r.warningCount !== null && r.warningCount >= 3,
           canRetry: r.status === 'HOLD' && r.holdReason !== 'IDENTITY_MISMATCH',
           canCorrect: r.status !== 'HOLD',
         })),
         pageInfo: cursorPage(p.nextCursor),
-        totalCount: p.items.length,
+        totalCount: knownTotal(p.items, p.nextCursor, after),
       },
     },
   };
@@ -1275,13 +1309,14 @@ const adminCorrectJudgment: Op = async ({ input }, auth) => {
 const adminRerunHeld: Op = async ({ judgmentIds }, auth) => {
   const ids = (judgmentIds as string[] | null) ?? null;
   if (!ids) {
-    const d = await ask<{ retryAllJudgmentHolds: { resolved: number; stillHold: number } }>(
-      `mutation { retryAllJudgmentHolds { resolved stillHold } }`,
+    const d = await ask<{ retryAllJudgmentHolds: { resolved: number; stillHold: number; failed: number } }>(
+      `mutation { retryAllJudgmentHolds { resolved stillHold failed } }`,
       {},
       auth,
     );
     const r = d.retryAllJudgmentHolds;
-    return { rerunHeldJudgments: { __typename: 'RerunResult', processedCount: r.resolved, stillHeldCount: r.stillHold } };
+    // 돌리다 오류 난 건(failed)도 보류로 남는다 → 아직 보류인 수에 더한다 (흐름문구 20-6)
+    return { rerunHeldJudgments: { __typename: 'RerunResult', processedCount: r.resolved, stillHeldCount: r.stillHold + r.failed } };
   }
   // 한 건씩 다시 판정한다. 중간에 실패해도 멈추지 않고, 앞서 처리된 건수를 버리지 않는다.
   // 형식이 틀린 보류 id(hold:{회원}:{주} 아님)는 서버에 보내지 않고 실패로 센다
@@ -1296,13 +1331,15 @@ const adminRerunHeld: Op = async ({ judgmentIds }, auth) => {
       continue;
     }
     try {
-      const d = await ask<{ retryJudgmentHold: { resolved: boolean } }>(
-        `mutation($m: ID!, $w: String!) { retryJudgmentHold(memberId: $m, weekStart: $w) { resolved } }`,
+      const d = await ask<{ retryJudgmentHold: { status: string } }>(
+        `mutation($m: ID!, $w: String!) { retryJudgmentHold(memberId: $m, weekStart: $w) { status } }`,
         { m: parsed.memberId, w: parsed.weekStart },
         auth,
       );
-      if (d.retryJudgmentHold.resolved) processedCount += 1;
-      else stillHeldCount += 1;
+      // resolved가 아니라 돌려받은 결과로 센다: 다른 관리자가 그 사이 풀었으면 서버는 건너뛰고(resolved false)
+      // 확정 결과를 준다 — 그 건은 보류가 아니다 (흐름문구 20-6)
+      if (d.retryJudgmentHold.status === 'HOLD') stillHeldCount += 1;
+      else processedCount += 1;
     } catch (e) {
       if (!(e instanceof BridgeError)) throw e;
       stillHeldCount += 1;
@@ -1358,7 +1395,7 @@ const adminDeletedWarningsQuery: Op = async ({ after }, auth) => {
         restoreCategories: w.restoreTeams.map(teamLabel),
       })),
       pageInfo: cursorPage(p.nextCursor),
-      totalCount: p.items.length,
+      totalCount: knownTotal(p.items, p.nextCursor, after),
     },
   };
 };
@@ -1477,7 +1514,7 @@ const adminRequestsQuery: Op = async ({ status, after }, auth) => {
       __typename: 'PersonalExemptionRequestConnection',
       nodes: p.items.map(toRequest),
       pageInfo: cursorPage(p.nextCursor),
-      totalCount: p.items.length,
+      totalCount: knownTotal(p.items, p.nextCursor, after),
     },
   };
 };
@@ -1532,7 +1569,7 @@ const adminPostsQuery: Op = async ({ filter, search, after }, auth) => {
         createdAt: c.createdAt,
       })),
       pageInfo: cursorPage(p.nextCursor),
-      totalCount: p.items.length,
+      totalCount: knownTotal(p.items, p.nextCursor, after),
     },
   };
 };
@@ -1689,8 +1726,10 @@ export const BRIDGED: Record<string, Op> = {
   ProfileQuery: profileQuery,
   ProfileHistoryQuery: profileHistoryQuery,
   AdminMembersQuery: adminMembersQuery,
-  AdminMembersSummaryQuery: adminDashboardSummary,
-  AdminLayoutCountsQuery: adminDashboardSummary,
+  // 배지 · 탭 · 대시보드 요약이 모두 서버 adminDashboardSummary 한 곳에서 온다. 셋은 Apollo 캐시의 같은 객체
+  // (ROOT_QUERY.adminDashboardSummary, id 없음)에 쓰므로, 출처가 다르면 마지막에 돈 쿼리 값으로 화면마다 숫자가 바뀐다 (1-8, 동일성 ③)
+  AdminMembersSummaryQuery: adminDashboardSummaryQuery,
+  AdminLayoutCountsQuery: adminDashboardSummaryQuery,
   AdminDashboardSummaryQuery: adminDashboardSummaryQuery,
   AdminDashboardWeekQuery: adminDashboardWeekQuery,
   AdminDashboardCorrectionPreviewQuery: adminCorrectionPreview,

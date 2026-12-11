@@ -12,8 +12,11 @@ body {
   margin: 0;
 }
 
-/* 스크롤바가 생기고 사라져도 헤더 · 본문이 옆으로 흔들리지 않게 자리를 늘 비워 둔다 */
+/* 스크롤바가 생기고 사라져도 헤더 · 본문이 옆으로 흔들리지 않게 스크롤바 자리를 늘 둔다.
+   gutter만 비워 두면 스크롤 없는 화면에서 그 15px이 canvas색으로 남아 헤더 흰 배경이 끊긴다(QA 2-8) —
+   overflow-y: scroll로 트랙을 늘 그린다 (design-a 2026-12-05-visual 4-2절) */
 html {
+  overflow-y: scroll;
   scrollbar-gutter: stable;
 }
 
@@ -89,6 +92,8 @@ table {
   font-variant-numeric: tabular-nums;
 }
 
-body.scroll-locked {
+/* html에 overflow가 있으면 body의 overflow가 뷰포트로 넘어가지 않는다 — 잠금은 html에 건다(QA 2-8).
+   gutter가 stable이라 잠가도 폭이 흔들리지 않는다 */
+html:has(body.scroll-locked) {
   overflow: hidden;
 }

@@ -1,10 +1,10 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { MSG } from '@/domain/messages';
 import { useClock } from '@/session';
 import { useAction } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
-import { validateRequiredText } from '@/shared/lib/validators';
+import { trimBlank, validateRequiredText } from '@/shared/lib/validators';
 import { Button, InfoBox, Modal, Select, Skeleton, TextArea } from '@/shared/ui';
 import {
   AdminExemptionsCreatePeriod,
@@ -34,6 +34,7 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
   const [weekStart, setWeekStart] = useState(period?.weekStart ?? clock.currentWeekStart);
   const [reason, setReason] = useState(period?.reason ?? '');
   const [errors, setErrors] = useState<Errors>({});
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   /** null이면 입력 단계, 값이 있으면 미리보기 단계 */
   const [preview, setPreview] = useState<PeriodPreview | null>(null);
   const [stale, setStale] = useState(false);
@@ -61,7 +62,7 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
   const [update] = useMutation(AdminExemptionsUpdatePeriod);
   const commit = useAction(
     async (expectedBasis: string | null) => {
-      const input = { weekStart, reason: reason.trim(), expectedBasis };
+      const input = { weekStart, reason: trimBlank(reason), expectedBasis };
       const opts = { refetchQueries: exemptionsRefetch(), awaitRefetchQueries: true };
       if (period) await update({ variables: { id: period.id, input }, ...opts });
       else await create({ variables: { input }, ...opts });
@@ -97,6 +98,7 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
     const reasonError = validateReason(reason);
     if (reasonError) {
       setErrors({ reason: reasonError });
+      reasonRef.current?.focus();
       return;
     }
     const p = await check.run();
@@ -148,7 +150,7 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
       {preview ? (
         <>
           <p className={s.lead}>
-            {formatWeekRange(weekStart)} · {reason.trim()}
+            {formatWeekRange(weekStart)} · {trimBlank(reason)}
           </p>
           <PeriodImpact p={check.pending ? undefined : preview} />
           {stale ? (
@@ -174,6 +176,7 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
             }}
           />
           <TextArea
+            ref={reasonRef}
             label="사유"
             required
             rows={3}

@@ -1,11 +1,20 @@
 /* 목업 W-02 .wf-top · .ib · .logo · .me · .top-sep */
 
 .shell {
+  /* 경로 표시 줄의 콘텐츠 폭 = 그 화면 PageContainer 폭 (QA 2-7, design-a visual 4-1절). 기본 lg */
+  --crumb-w: var(--w-lg);
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--canvas);
+}
+
+.shell:has(main [data-page-width='md']) {
+  --crumb-w: var(--w-md);
+}
+.shell:has(main [data-page-width='xl']) {
+  --crumb-w: var(--w-xl);
 }
 
 .header {
@@ -61,10 +70,22 @@
   min-width: 0;
 }
 
-/* 중간 폭에서도 이름은 숨기고 아바타만 — 헤더가 한 줄을 넘지 않게 */
+/* 본문 바로가기(QA 3-1)로 포커스만 받는 자리 — 본문 전체에 링을 두르지 않는다 */
+.main:focus {
+  outline: none;
+}
+
+/* 중간 폭 이하에서는 이름을 숨기고 아바타만 — 헤더가 한 줄을 넘지 않게.
+   display:none이 아니라 잘라 숨겨 링크 읽기 이름 "{닉네임} 내 프로필"에 남긴다 (흐름문구 18절 M9-2 ④) */
 @media screen and (max-width: 1279px) {
   .nick {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    max-width: none;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 
@@ -79,10 +100,7 @@
     padding-bottom: calc(56px + env(safe-area-inset-bottom));
   }
 
-  /* 좁은 화면: 이름 숨김(아바타만) — A4 3-4 */
-  .nick {
-    display: none;
-  }
+  /* 좁은 화면: 이름 숨김(아바타만) — A4 3-4. 숨기는 방법은 위 1279 이하 규칙(잘라 숨기기)을 그대로 쓴다 */
 
   /* 아바타 링크도 손가락 권장 크기(44px) */
   .me {
@@ -90,5 +108,20 @@
     min-height: var(--tap);
     justify-content: center;
     padding: 0;
+  }
+}
+
+/* 359 이하(320 폭): 헤더 항목 합이 329.4라 아바타가 잘린다 → gap 8 → 4, 빈 칸(grow)을 빼고
+   로고 뒤를 auto 여백으로 밀어 오른쪽 묶음을 끝에 붙인다. 아이콘 44 · 로고 · 구분선 · padding 12는 그대로
+   (design-a visual 4-4절). grow 바로 뒤 HeaderNav는 767 이하에서 숨겨져 있어, grow 바로 앞(로고)에 여백을 준다 */
+@media screen and (max-width: 359px) {
+  .header {
+    gap: 4px;
+  }
+  .header > :has(+ .grow) {
+    margin-right: auto;
+  }
+  .grow {
+    display: none;
   }
 }

@@ -1,4 +1,5 @@
 import { Navigate, Outlet } from 'react-router';
+import { BootShell } from '@/layouts/BootShell';
 import { useSession } from '@/session';
 import { paths } from '@/shared/lib/paths';
 
@@ -10,7 +11,8 @@ export function RequireActiveMember() {
   const { status } = useSession();
   switch (status) {
     case 'LOADING':
-      return null;
+      // 세션 확인 중: index.html 정적 뼈대와 같은 로고 바를 바로 그린다 (QA 2-3)
+      return <BootShell />;
     case 'ACTIVE':
       return <Outlet />;
     case 'ANONYMOUS':

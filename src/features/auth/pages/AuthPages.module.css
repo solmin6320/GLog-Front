@@ -47,12 +47,6 @@
   color: var(--ink-2);
 }
 
-.message {
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  color: var(--ink);
-}
-
 .actions {
   margin-top: 28px;
   display: flex;

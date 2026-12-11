@@ -121,11 +121,21 @@ describe('AD-01 ②-3 ⑥ 면제 기간 등록', () => {
     expect(within(select).getByRole('option', { name: '9/28 ~ 10/4 (이번 주)' })).toBeInTheDocument();
   });
 
-  it('사유를 비우면 막히고 뮤테이션은 0건이다', async () => {
+  it('사유를 비우면 막히고 커서가 사유 칸으로 간다 · 뮤테이션은 0건이다 (화면정의서 153)', async () => {
     const { user } = renderRoute('/admin/exemptions');
     await ready();
     const dialog = await openRegister(user, '2026-10-05', '');
     expect(await within(dialog).findByText('사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: '사유' })).toHaveFocus();
+    expect(mutationsSent()).toEqual([]);
+  });
+
+  it('흐름문구 21 T14: 보이지 않는 글자만 넣은 사유는 빈 칸 — "사유를 입력해 주세요." · 뮤테이션 0건', async () => {
+    const { user } = renderRoute('/admin/exemptions');
+    await ready();
+    const dialog = await openRegister(user, '2026-10-05', '\u200B\u00AD');
+    expect(await within(dialog).findByText('사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: '사유' })).toHaveFocus();
     expect(mutationsSent()).toEqual([]);
   });
 
@@ -238,7 +248,7 @@ describe('AD-01 ②-3 ⑦ 개인 면제 요청', () => {
     expect(requestFx('5').status).toBe('APPROVED');
   });
 
-  it('ACC-ADM-08 거절: 사유를 비우면 막히고, 입력하면 행이 빠진다 (E-48)', async () => {
+  it('ACC-ADM-08 거절: 사유를 비우면 막히고 커서가 사유 칸으로 간다, 입력하면 행이 빠진다 (E-48)', async () => {
     const { user } = renderRoute('/admin/exemptions');
     await ready();
     await user.click(within(rowIn('개인 면제 요청', '한지우 → 조성민')).getByRole('button', { name: '거절: 조성민 9/28 ~ 10/4' }));
@@ -246,6 +256,7 @@ describe('AD-01 ②-3 ⑦ 개인 면제 요청', () => {
 
     await user.click(within(dialog).getByRole('button', { name: '거절' }));
     expect(await within(dialog).findByText('거절 사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: '거절 사유' })).toHaveFocus();
     expect(mutationsSent()).toEqual([]);
 
     await user.type(within(dialog).getByRole('textbox', { name: '거절 사유' }), '훈련 일정표를 첨부해 주세요.');
@@ -255,6 +266,39 @@ describe('AD-01 ②-3 ⑦ 개인 면제 요청', () => {
     expect(mutationsSent()).toEqual(['rejectPersonalExemption']);
     // 요청한 팀장의 TM-08 ⑤에 "거절됨 · 사유: …"로 보일 값
     expect(backend.calls('rejectPersonalExemption')[0]?.args).toEqual({ id: '4', reason: '훈련 일정표를 첨부해 주세요.' });
+  });
+
+  // 흐름문구 20-9 R12 (20-4-2): 보류가 남은 회원은 경고 수를 비교하지 않는다 — '0회 → 0회'가 아니다
+  it('흐름문구 21 T14: 거절 사유에 보이지 않는 글자만 → "거절 사유를 입력해 주세요." · 뮤테이션 0건', async () => {
+    const { user } = renderRoute('/admin/exemptions');
+    await ready();
+    await user.click(within(rowIn('개인 면제 요청', '한지우 → 조성민')).getByRole('button', { name: '거절: 조성민 9/28 ~ 10/4' }));
+    const dialog = await screen.findByRole('dialog', { name: '면제 요청을 거절할까요?' });
+    await user.type(within(dialog).getByRole('textbox', { name: '거절 사유' }), '\u2060\uFEFF');
+    await user.click(within(dialog).getByRole('button', { name: '거절' }));
+    expect(await within(dialog).findByText('거절 사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: '거절 사유' })).toHaveFocus();
+    expect(mutationsSent()).toEqual([]);
+  });
+
+  it('R12: 소급 미리보기가 보류(onHold)면 경고 줄이 "보류 중인 주가 있어 경고 수를 비교하지 않아요." (기간 · 승인 둘 다)', async () => {
+    ew.retroImpact = { onHold: true, warningCountBefore: null, warningCountAfter: null, entersPenalty: false, leavesPenalty: false, recordOnly: false, affectedWeeks: 2 };
+    requestFx('4').weekStart = '2026-09-21';
+    const { user } = renderRoute('/admin/exemptions');
+    await ready();
+    const period = await openRegister(user, '2026-09-21', '태풍 휴교');
+    const periodPreview = await within(period).findByRole('region', { name: '재계산 미리보기' });
+    await waitFor(() => expect(within(periodPreview).getAllByText('보류 중인 주가 있어 경고 수를 비교하지 않아요.')).toHaveLength(2));
+    expect(periodPreview).not.toHaveTextContent(/\d+회 → \d+회/);
+    await user.click(within(period).getByRole('button', { name: '이전' }));
+    await user.click(within(period).getByRole('button', { name: '취소' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.click(within(rowIn('개인 면제 요청', '한지우 → 조성민')).getByRole('button', { name: '승인: 조성민 9/21 ~ 9/27' }));
+    const approval = await screen.findByRole('dialog', { name: '면제를 승인할까요?' });
+    const preview = await within(approval).findByRole('region', { name: '재계산 미리보기' });
+    expect(await within(preview).findByText('보류 중인 주가 있어 경고 수를 비교하지 않아요.')).toBeInTheDocument();
+    expect(preview).not.toHaveTextContent(/회 → /);
   });
 
   it('ACC-ADM-09: 판정이 끝난 주의 요청 → 영향 미리보기형을 거쳐 승인한다 (E-45)', async () => {
@@ -315,7 +359,9 @@ describe('AD-01 ②-3 빈 상태', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: '요청 상태' }), 'REJECTED');
     const table = await screen.findByRole('table', { name: '개인 면제 요청' });
     await waitFor(() => expect(within(table).getByText('증빙이 없어요.')).toBeInTheDocument());
-    expect(within(table).getByText('반려')).toBeInTheDocument();
+    // 관리자 화면의 배지는 '거절함'(화면정의서 450). 팀 화면 TM-08 ⑤의 '거절됨'과 일부러 다르다
+    expect(within(table).getByText('거절함')).toBeInTheDocument();
+    expect(within(table).queryByText('거절됨')).not.toBeInTheDocument();
     expect(within(table).queryByRole('button', { name: /승인|거절/ })).not.toBeInTheDocument();
     await user.selectOptions(screen.getByRole('combobox', { name: '요청 상태' }), 'APPROVED');
     expect(await screen.findByText('승인한 요청이 없어요.')).toBeInTheDocument();

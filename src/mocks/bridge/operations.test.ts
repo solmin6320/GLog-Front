@@ -1,3 +1,4 @@
+import { addDays } from '@/shared/lib/kst';
 /**
  * 브리지 변환 단위 테스트. backend.ts의 callBackend · ask를 가짜로 바꿔
  * (가) 백엔드로 보낸 쿼리 · 변수와 (나) 프론트 계약 모양으로 바꾼 결과를 본다.
@@ -114,6 +115,14 @@ describe('팀 오류 코드 별칭 (TEAM_ERROR_ALIASES)', () => {
     const r = await runBridged('TeamJoinByInviteCode', { code: 'ABC123' }, AUTH);
     expect(r.data).toBeNull();
     expect(r.errors).toEqual([{ message: '원문 메시지', extensions: { code: frontCode, classification: 'BAD_REQUEST' } }]);
+  });
+
+  it('팀 삭제 TEAM_HAS_ACTIVE_WARNINGS는 화면 계약 코드와 이름이 같아 그대로 넘긴다', async () => {
+    const msg = '경고가 남아 있는 팀은 삭제할 수 없어요. 시스템 관리자에게 요청해 주세요.';
+    on('deleteTeam', fail('TEAM_HAS_ACTIVE_WARNINGS', msg));
+    const r = await runBridged('TeamDelete', { teamId: '3' }, AUTH);
+    expect(r.data).toBeNull();
+    expect(r.errors).toEqual([{ message: msg, extensions: { code: 'TEAM_HAS_ACTIVE_WARNINGS', classification: 'BAD_REQUEST' } }]);
   });
 
   it('별칭에 없는 코드는 바꾸지 않는다', async () => {
@@ -286,9 +295,10 @@ describe('관리자 주간 판정 (AdminDashboardWeekQuery)', () => {
       canRetry: false,
       canCorrect: true,
     });
+    // R7 (흐름문구 20-9): 서버 warningCount null(보류가 남아 계산 전)은 0으로 바꾸지 않고, 벌칙 대상도 말하지 않는다
     expect(rows.nodes[1]).toMatchObject({
       judgment: { id: 'hold:7:2026-09-21', status: 'HOLD', holdReason: 'GRASS_FETCH_FAILED' },
-      activeWarningCount: 0,
+      activeWarningCount: null,
       isPenaltyTarget: false,
       canRetry: true,
       canCorrect: false,
@@ -330,7 +340,7 @@ describe('관리자 주간 판정 (AdminDashboardWeekQuery)', () => {
 
 describe('보류 재시도 (AdminDashboardRerunHeld)', () => {
   it('hold id를 회원 · 주로 풀어 retryJudgmentHold를 한 건씩 부르고 결과를 센다', async () => {
-    on('retryJudgmentHold', (vars) => ok({ retryJudgmentHold: { resolved: vars.m === '7' } }));
+    on('retryJudgmentHold', (vars) => ok({ retryJudgmentHold: { status: vars.m === '7' ? 'PASS' : 'HOLD' } }));
     const r = await runBridged('AdminDashboardRerunHeld', { judgmentIds: ['hold:7:2026-09-21', 'hold:8:2026-09-14'] }, AUTH);
     const calls = callsOf('retryJudgmentHold');
     expect(calls.map((c) => c.vars)).toEqual([
@@ -341,12 +351,26 @@ describe('보류 재시도 (AdminDashboardRerunHeld)', () => {
     expect(r.data).toEqual({ rerunHeldJudgments: { __typename: 'RerunResult', processedCount: 1, stillHeldCount: 1 } });
   });
 
+  it('R11 행: resolved가 아니라 돌려받은 status로 센다 — 그 사이 다른 관리자가 풀어 건너뛴 건(PASS · resolved false)은 처리됨', async () => {
+    on('retryJudgmentHold', ok({ retryJudgmentHold: { status: 'PASS', resolved: false } }));
+    const r = await runBridged('AdminDashboardRerunHeld', { judgmentIds: ['hold:7:2026-09-21'] }, AUTH);
+    expect(callsOf('retryJudgmentHold')[0]!.query).toEqual(expect.stringContaining('{ status }'));
+    expect(r.data).toEqual({ rerunHeldJudgments: { __typename: 'RerunResult', processedCount: 1, stillHeldCount: 0 } });
+  });
+
   it('id 목록이 없으면 retryAllJudgmentHolds 한 번', async () => {
-    on('retryAllJudgmentHolds', ok({ retryAllJudgmentHolds: { resolved: 3, stillHold: 2 } }));
+    on('retryAllJudgmentHolds', ok({ retryAllJudgmentHolds: { resolved: 3, stillHold: 2, failed: 0 } }));
     const r = await runBridged('AdminDashboardRerunHeld', { judgmentIds: null }, AUTH);
     expect(callsOf('retryAllJudgmentHolds')).toHaveLength(1);
     expect(callsOf('retryJudgmentHold')).toHaveLength(0);
     expect(r.data).toEqual({ rerunHeldJudgments: { __typename: 'RerunResult', processedCount: 3, stillHeldCount: 2 } });
+  });
+
+  it('R11 전체: 돌리다 오류 난 건(failed)도 보류로 남아 아직 보류인 수에 더한다', async () => {
+    on('retryAllJudgmentHolds', ok({ retryAllJudgmentHolds: { attempted: 2, resolved: 0, stillHold: 1, failed: 1 } }));
+    const r = await runBridged('AdminDashboardRerunHeld', { judgmentIds: null }, AUTH);
+    expect(callsOf('retryAllJudgmentHolds')[0]!.query).toEqual(expect.stringContaining('resolved stillHold failed'));
+    expect(r.data).toEqual({ rerunHeldJudgments: { __typename: 'RerunResult', processedCount: 0, stillHeldCount: 2 } });
   });
 
   it('빈 목록이면 아무것도 부르지 않고 0 · 0 (전체 재시도로 바뀌지 않는다)', async () => {
@@ -356,21 +380,21 @@ describe('보류 재시도 (AdminDashboardRerunHeld)', () => {
   });
 
   it('형식이 틀린 id는 서버에 보내지 않는다 — 전부 틀리면 INVALID_INPUT 오류', async () => {
-    on('retryJudgmentHold', ok({ retryJudgmentHold: { resolved: true } }));
+    on('retryJudgmentHold', ok({ retryJudgmentHold: { status: 'PASS' } }));
     const r = await runBridged('AdminDashboardRerunHeld', { judgmentIds: ['j123', 'hold:7:2026-09-21:x'] }, AUTH);
     expect(callsOf('retryJudgmentHold')).toHaveLength(0);
     expect(r.errors?.[0]?.extensions?.code).toBe('INVALID_INPUT');
   });
 
   it('형식이 틀린 id가 섞여 있으면 그 건만 남은 보류로 세고 나머지는 처리한다', async () => {
-    on('retryJudgmentHold', ok({ retryJudgmentHold: { resolved: true } }));
+    on('retryJudgmentHold', ok({ retryJudgmentHold: { status: 'PASS' } }));
     const r = await runBridged('AdminDashboardRerunHeld', { judgmentIds: ['hold:7:2026-09-21', 'j123'] }, AUTH);
     expect(callsOf('retryJudgmentHold').map((c) => c.vars)).toEqual([{ m: '7', w: '2026-09-21' }]);
     expect(r.data).toEqual({ rerunHeldJudgments: { __typename: 'RerunResult', processedCount: 1, stillHeldCount: 1 } });
   });
 
   it('중간에 실패해도 멈추지 않고 끝까지 돌며, 앞서 처리된 건수를 돌려준다', async () => {
-    on('retryJudgmentHold', (vars) => (vars.m === '8' ? fail('INTERNAL_ERROR') : ok({ retryJudgmentHold: { resolved: true } })));
+    on('retryJudgmentHold', (vars) => (vars.m === '8' ? fail('INTERNAL_ERROR') : ok({ retryJudgmentHold: { status: 'PASS' } })));
     const r = await runBridged('AdminDashboardRerunHeld', { judgmentIds: ['hold:7:2026-09-21', 'hold:8:2026-09-21', 'hold:9:2026-09-21'] }, AUTH);
     expect(callsOf('retryJudgmentHold')).toHaveLength(3);
     expect(r.errors).toBeUndefined();
@@ -410,7 +434,7 @@ describe('판정 정정', () => {
     });
   });
 
-  it('미리보기: 벌칙 해제는 RELEASE, 보류 중(null 경고 수)은 0, recordOnly는 frozenByFulfillment', async () => {
+  it('미리보기: 벌칙 해제는 RELEASE, 보류 중(onHold)은 경고 수 null(0이 아님, 20-4-2), recordOnly는 frozenByFulfillment', async () => {
     on(
       'previewJudgmentCorrection',
       ok({
@@ -423,7 +447,7 @@ describe('판정 정정', () => {
     );
     const r = await runBridged('AdminDashboardCorrectionPreviewQuery', { judgmentId: 'j1', newStatus: 'PASS' }, AUTH);
     expect(r.data).toMatchObject({
-      judgmentCorrectionPreview: { warningCountBefore: 0, warningCountAfter: 0, penaltyChange: 'RELEASE', frozenByFulfillment: true, basis: 'FAIL' },
+      judgmentCorrectionPreview: { warningCountBefore: null, warningCountAfter: null, penaltyChange: 'RELEASE', frozenByFulfillment: true, basis: 'FAIL' },
     });
   });
 
@@ -536,6 +560,12 @@ describe('로그인 코드 교환 (SessionExchangeLoginCode)', () => {
         },
       },
     });
+  });
+
+  it('만료 · 재사용 코드: 서버 AUTH_CODE_INVALID → 화면 계약 LOGIN_CODE_INVALID (E-05 · E-06)', async () => {
+    on('exchangeAuthCode', fail('AUTH_CODE_INVALID'));
+    const r = await runBridged('SessionExchangeLoginCode', { code: 'x' }, null);
+    expect(r.errors?.[0]?.extensions?.code).toBe('LOGIN_CODE_INVALID');
   });
 
   it('다른 오류는 그대로', async () => {
@@ -731,7 +761,7 @@ describe('프로필 (ProfileQuery)', () => {
           profileImageUrl: null,
           postCount: 4,
           commentCount: 7,
-          grass: { fetchedAt: '2026-10-01T09:00:00+09:00', totalContributions: 13, days: [{ date: '2026-09-29', count: 0 }, { date: '2026-09-30', count: 3 }, { date: '2026-10-01', count: 10 }] },
+          grass: { from: '2026-09-29', to: '2026-10-01', fetchedAt: '2026-10-01T09:00:00+09:00', totalContributions: 13, days: [{ date: '2026-09-29', count: 0 }, { date: '2026-09-30', count: 3 }, { date: '2026-10-01', count: 10 }] },
           warning: { onHold: false, warningCount: 2, penaltyTarget: false },
           teams: [{ id: '3', name: '알고리즘' }, { id: '4', name: '웹' }, { id: '5', name: '남의 팀' }],
           teamWarnings: { onHold: false, teams: [{ name: '알고리즘', count: 1 }, { name: '비공개 팀', count: 1 }] },
@@ -750,6 +780,7 @@ describe('프로필 (ProfileQuery)', () => {
       __typename: 'GrassCalendar',
       status: 'OK',
       updatedAt: '2026-10-01T09:00:00+09:00',
+      from: '2026-09-29', // 받은 범위의 첫 날 — 총 기여 줄 기간에 쓴다 (1-4 짧은 범위)
       totalContributions: 13,
       days: [
         { __typename: 'GrassDay', date: '2026-09-29', count: 0, level: 0 },
@@ -803,5 +834,184 @@ describe('프로필 (ProfileQuery)', () => {
     expect(m.grassCalendar).toMatchObject({ status: 'FAILED', updatedAt: null, totalContributions: 0, days: [] });
     expect(m.warningState).toMatchObject({ activeCount: 0, isPenaltyTarget: false, byCategory: [] });
     expect((r.data as { grassRuleNotice: unknown }).grassRuleNotice).toBeNull();
+  });
+
+  it('D2: 전체 이력 캐시(가입일부터 여러 해)는 최근 365일로 자른다 — 달력 칸 · 총 기여 · from이 같은 구간', async () => {
+    // 2024-10-02 ~ 2026-10-01 (730일), 날마다 1회
+    const days = Array.from({ length: 730 }, (_, i) => ({ date: addDays('2024-10-02', i), count: 1 }));
+    on(
+      'profile',
+      ok({
+        profile: {
+          id: '2', nickname: '김철수', githubLogin: 'kim', profileImageUrl: null, postCount: 0, commentCount: 0,
+          grass: { from: '2024-10-02', to: '2026-10-01', fetchedAt: '2026-10-01T06:00:00+09:00', days },
+          warning: { onHold: false, warningCount: 0, penaltyTarget: false },
+          teams: [],
+          teamWarnings: { onHold: false, teams: [] },
+        },
+      }),
+    );
+    onMe({ id: '1', role: 'MEMBER' });
+    on('notices', ok({ notices: { items: [], nextCursor: null } }));
+    const r = await runBridged('ProfileQuery', { id: '2' }, AUTH);
+    const g = (r.data as { member: { grassCalendar: { from: string; totalContributions: number; days: { date: string }[] } } }).member.grassCalendar;
+    expect(g.days).toHaveLength(365);
+    expect(g.days[0]!.date).toBe('2025-10-02');
+    expect(g.from).toBe('2025-10-02');
+    expect(g.totalContributions).toBe(365);
+  });
+});
+
+describe('관리자 건수 (QA 2026-12-05 1-8)', () => {
+  const summary = { judgedWeekStart: '2026-09-21', pendingMembers: 1, failedMembers: 2, penaltyTargets: 3, pendingExemptions: 25 };
+
+  it('레이아웃 배지 · 회원 탭 요약 · 대시보드가 같은 서버 adminDashboardSummary에서 온다 — 목록 건수 · 고정 0을 쓰지 않는다', async () => {
+    expect(BRIDGED.AdminLayoutCountsQuery).toBe(BRIDGED.AdminDashboardSummaryQuery);
+    expect(BRIDGED.AdminMembersSummaryQuery).toBe(BRIDGED.AdminDashboardSummaryQuery);
+    on('adminDashboardSummary', ok({ adminDashboardSummary: summary, adminJudgmentHolds: { items: [], totalCount: 4 } }));
+    const r = await runBridged('AdminLayoutCountsQuery', {}, AUTH);
+    expect((r.data as { adminDashboardSummary: unknown }).adminDashboardSummary).toEqual({
+      __typename: 'AdminDashboardSummary',
+      pendingMemberCount: 1,
+      latestWeekFailCount: 2,
+      latestJudgedWeekStart: '2026-09-21',
+      penaltyTargetCount: 3,
+      pendingExemptionRequestCount: 25,
+      heldJudgmentCount: 4,
+    });
+    expect(callsOf('personalExemptionRequests')).toHaveLength(0);
+  });
+
+  it('총건수를 주지 않는 목록: 첫 쪽이고 다음 쪽이 없을 때만 건수, 그 밖에는 null(모름)', async () => {
+    const reply = (nextCursor: string | null) => ok({ adminPosts: { items: [], nextCursor } });
+    on('adminPosts', reply('c2'));
+    const first = await runBridged('AdminPostsQuery', {}, AUTH);
+    const total = (d: unknown) => Object.values(d as Record<string, { totalCount: unknown }>)[0]!.totalCount;
+    expect(total(first.data)).toBeNull();
+    on('adminPosts', reply(null));
+    expect(total((await runBridged('AdminPostsQuery', {}, AUTH)).data)).toBe(0);
+    expect(total((await runBridged('AdminPostsQuery', { after: 'c2' }, AUTH)).data)).toBeNull();
+  });
+});
+
+// 흐름문구 20-9 R1 ~ R3: 서버 IN_PROGRESS는 이번 주(onHold false)와 저장된 보류 주(onHold true) 둘이다 — onHold로 가른다(사용자 결정 2026-12-10)
+describe('프로필 판정 이력 (ProfileHistoryQuery · F-R1)', () => {
+  const w = (weekStart: string, result: string, verifiedDays: number | null, recordCount: number | null, onHold = false) => ({
+    weekStart,
+    weekEnd: addDays(weekStart, 6),
+    result,
+    verifiedDays,
+    recordCount,
+    onHold,
+  });
+  const history = (items: unknown[], nextCursor: string | null = null) => ok({ profile: { judgmentHistory: { items, nextCursor } } });
+  type Hist = { member: { currentWeek: Record<string, unknown> | null; judgmentHistory: { nodes: Record<string, unknown>[] } } };
+
+  it('R1: 이번 주 행만 currentWeek, 지난 보류 주(11-23 꼴)는 버리지 않고 HOLD · 인증일 · 기록글 null', async () => {
+    on('profile', history([w('2026-09-28', 'IN_PROGRESS', 2, 0), w('2026-09-21', 'PASS', 4, 1), w('2026-09-14', 'IN_PROGRESS', null, null, true), w('2026-09-07', 'FAIL', 1, 0)]));
+    const r = await runBridged('ProfileHistoryQuery', { id: '2' }, AUTH);
+    expect(callsOf('profile')[0]!.query).toEqual(expect.stringContaining('onHold'));
+    const m = (r.data as Hist).member;
+    expect(m.currentWeek).toEqual({ __typename: 'WeekActivity', weekStart: '2026-09-28', verifiedDays: 2, recordCount: 0 });
+    expect(m.judgmentHistory.nodes.map((n) => [n.weekStart, n.status])).toEqual([
+      ['2026-09-21', 'PASS'],
+      ['2026-09-14', 'HOLD'],
+      ['2026-09-07', 'FAIL'],
+    ]);
+    expect(m.judgmentHistory.nodes[1]).toMatchObject({ status: 'HOLD', skipReason: null, verifiedDays: null, recordCount: null, hasActiveWarning: false });
+  });
+
+  it('R2: 이번 주 행 없이 지난 보류 주가 맨 위면 currentWeek null, 그 주는 HOLD(진행 중이 아님)', async () => {
+    on('profile', history([w('2026-09-21', 'IN_PROGRESS', null, null, true), w('2026-09-14', 'PASS', 3, 1)]));
+    const m = ((await runBridged('ProfileHistoryQuery', { id: '2' }, AUTH)).data as Hist).member;
+    expect(m.currentWeek).toBeNull();
+    expect(m.judgmentHistory.nodes.map((n) => n.status)).toEqual(['HOLD', 'PASS']);
+  });
+
+  it('R3: 둘째 페이지의 보류 주도 HOLD로 남고, currentWeek는 첫 페이지의 이번 주 행을 유지한다', async () => {
+    on('profile', (vars) =>
+      vars.after
+        ? history([w('2026-05-04', 'IN_PROGRESS', null, null, true), w('2026-04-27', 'PASS', 3, 1)])
+        : history([w('2026-09-28', 'IN_PROGRESS', 1, 1), w('2026-09-21', 'PASS', 3, 1)], 'c20'),
+    );
+    const m = ((await runBridged('ProfileHistoryQuery', { id: '2', after: 'c20' }, AUTH)).data as Hist).member;
+    expect(m.currentWeek).toMatchObject({ weekStart: '2026-09-28' });
+    expect(m.judgmentHistory.nodes.map((n) => [n.weekStart, n.status])).toEqual([
+      ['2026-05-04', 'HOLD'],
+      ['2026-04-27', 'PASS'],
+    ]);
+  });
+
+  it('B-R5: 이번 주에 면제가 승인돼 EXEMPT로 오면 진행 중 줄 없이 이력 행 면제(수치 null)', async () => {
+    on('profile', history([w('2026-09-28', 'EXEMPT', null, null), w('2026-09-21', 'PASS', 3, 1)]));
+    const m = ((await runBridged('ProfileHistoryQuery', { id: '2' }, AUTH)).data as Hist).member;
+    expect(m.currentWeek).toBeNull();
+    expect(m.judgmentHistory.nodes[0]).toMatchObject({ weekStart: '2026-09-28', status: 'EXEMPT', verifiedDays: null, recordCount: null });
+  });
+});
+
+// 흐름문구 20-9 R5: 팀 현황판 경고 null(보류가 남아 계산 전)을 0으로 바꾸지 않는다 (F-R2)
+describe('팀 현황판 경고 (TeamBoardQuery · F-R2)', () => {
+  it('R5: 서버 warningCount null → teamWarningCount null, 숫자 0은 0 그대로', async () => {
+    const member = (memberId: string, warningCount: number | null) => ({
+      memberId,
+      nickname: `회원${memberId}`,
+      isMe: false,
+      verifiedDays: 3,
+      recordCount: 1,
+      warningCount,
+      status: 'PASS',
+      days: [],
+    });
+    on(
+      'teamBoard',
+      ok({
+        teamBoard: { weekStart: '2026-09-28', weekEnd: '2026-10-04', grassFetchedAt: null, members: [member('2', null), member('3', 0)], recentPosts: [] },
+      }),
+    );
+    const r = await runBridged('TeamBoardQuery', { id: '1' }, AUTH);
+    const rows = (r.data as { team: { currentWeekBoard: { rows: { teamWarningCount: number | null }[] } } }).team.currentWeekBoard.rows;
+    expect(rows.map((x) => x.teamWarningCount)).toEqual([null, 0]);
+  });
+});
+
+// Q-04 T15: 이번 주 inTeam = "그 주에 하루라도 팀 소속"(백엔드 PM 2026-12-10). 지금 소속(myTeams)은 보지 않는다
+describe('이번 주 판정 상태 (toWeek · Q-04)', () => {
+  const week = (o: Record<string, unknown>) => ({
+    weekStart: '2026-09-28',
+    weekEnd: '2026-10-04',
+    currentWeek: true,
+    inTeam: true,
+    days: [],
+    verifiedDays: 2,
+    recordCount: 1,
+    requiredVerifiedDays: 3,
+    requiredRecordCount: 1,
+    passExpected: false,
+    grassAvailable: true,
+    grassFetchedAt: '2026-10-01T06:00:00+09:00',
+    banner: null,
+    judgment: null,
+    ...o,
+  });
+  const liveOf = async (o: Record<string, unknown>) => {
+    on('myWeeklyActivity', ok({ myWeeklyActivity: week(o) }));
+    on('notices', ok({ notices: { items: [], nextCursor: null } }));
+    const r = await runBridged('WeeklyQuery', { weekStart: null }, AUTH);
+    return (r.data as { myWeek: { live: { status: string; skipReason: string | null } } }).myWeek.live;
+  };
+
+  it('inTeam=true · banner null · passExpected false → NOT_YET (myTeams를 묻지 않는다)', async () => {
+    expect(await liveOf({})).toMatchObject({ status: 'NOT_YET', skipReason: null, verifiedDaysNeeded: 1, recordsNeeded: 0 });
+    expect(callsOf('myTeams')).toHaveLength(0);
+    expect(fake.calls.some((c) => c.query.includes('myTeams'))).toBe(false);
+  });
+
+  it('inTeam=true · passExpected true → CONDITION_MET', async () => {
+    expect(await liveOf({ passExpected: true })).toMatchObject({ status: 'CONDITION_MET', skipReason: null });
+  });
+
+  it('inTeam=false → EXCLUDED/NO_TEAM (판정 대상 아님)', async () => {
+    expect(await liveOf({ inTeam: false, passExpected: null })).toMatchObject({ status: 'EXCLUDED', skipReason: 'NO_TEAM' });
   });
 });

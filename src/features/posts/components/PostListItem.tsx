@@ -10,8 +10,19 @@ import s from './PostListItem.module.css';
 
 export type PostListNode = PostListQueryQuery['posts']['nodes'][number];
 
-/** E-25 '인증 미포함' 배지 + 툴팁 */
-export function NotRecordBadge() {
+/**
+ * E-25 '인증 미포함' 배지. 목록은 툴팁 + 읽기 전용 설명, 글 상세는 설명을 배지 뒤 보이는 글자로 (U7).
+ * 보이는 글자가 있으면 툴팁 · 숨은 글자를 두지 않는다 — 화면 읽기에서 두 번 읽히지 않게
+ */
+export function NotRecordBadge({ explain = false }: { explain?: boolean }) {
+  if (explain) {
+    return (
+      <span className={s.notRecordExplain}>
+        <StatusBadge kind="notRecord" />
+        <span className={s.notRecordText}>{NOT_RECORD_TIP}</span>
+      </span>
+    );
+  }
   return (
     <span className={s.notRecord} title={NOT_RECORD_TIP}>
       <StatusBadge kind="notRecord" />

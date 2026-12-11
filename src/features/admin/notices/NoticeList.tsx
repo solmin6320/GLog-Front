@@ -105,7 +105,7 @@ function PinToggle({ notice }: { notice: Notice }) {
       icon="pin"
       aria-pressed={notice.isPinned}
       aria-label={`${notice.title} 고정`}
-      disabled={toggle.pending}
+      loading={toggle.pending}
       onClick={async () => {
         if (!notice.isPinned) {
           await toggle.run(true);

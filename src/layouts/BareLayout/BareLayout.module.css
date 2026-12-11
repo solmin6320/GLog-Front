@@ -21,6 +21,11 @@
   padding: 48px 24px 64px;
 }
 
+/* 본문 바로가기(QA 3-1)로 포커스만 받는 자리 — 본문 전체에 링을 두르지 않는다 */
+.body:focus {
+  outline: none;
+}
+
 .inner {
   width: 100%;
   max-width: var(--w-md);

@@ -27,10 +27,11 @@ const demoteMemberToLeaderOnly = () => {
 };
 
 describe('BD-03 글 상세', () => {
-  it('W-12: 종류 배지 · 제목 · 작성자 · 날짜 · 태그 · 공개 팀 · 본문 3칸(serif) · 커밋 카드 · 댓글 3', async () => {
+  it('W-12: 종류 배지 · 제목 · 작성자 · 날짜 · 태그 · 공개 팀 · 본문 3칸 · 커밋 카드 · 댓글 3', async () => {
     renderRouteB(postPath('redisTtl'));
     expect(await title('Redis TTL이 적용되지 않던 문제')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '트러블슈팅' })).toHaveAttribute('href', '/posts?type=troubleshooting');
+    // 경로 표시(main 밖 nav '현재 위치')에도 같은 이름 링크가 있다 — 본문 안으로 좁힌다 (front-a d94bde1 C3)
+    expect(within(screen.getByRole('main')).getByRole('link', { name: '트러블슈팅' })).toHaveAttribute('href', '/posts?type=troubleshooting');
     expect(screen.getAllByRole('link', { name: '한동관' })[0]).toHaveAttribute('href', '/profile/me');
     expect(screen.getByText('9/29 14:20')).toBeInTheDocument();
     // 서버는 태그를 소문자로 정규화해 준다 (post.graphqls Post.tags)
@@ -98,7 +99,9 @@ describe('BD-03 글 상세', () => {
     renderRouteB(postPath('graphqlN1'), { as: 'plain' });
     await title('GraphQL N+1을 @BatchMapping으로 해결하기');
     expect(screen.getByText('작성되지 않음')).toBeInTheDocument();
-    expect(screen.getByText('인증 미포함').closest('[title]')).toHaveAttribute('title', '필수 항목을 다 채우면 인증에 들어가요.');
+    // U7: 글 상세는 배지 뒤 보이는 설명 — 툴팁 · 숨은 글자 없이 한 번만 읽힌다
+    expect(screen.getByText('인증 미포함').closest('[title]')).toBeNull();
+    expect(screen.getAllByText('필수 항목이 비어 인증에 들어가지 않는 글이에요.')).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 2, name: '댓글 0' })).toBeInTheDocument();
     expect(screen.getByText('첫 댓글을 남겨보세요.')).toBeInTheDocument();
   });
@@ -110,9 +113,9 @@ describe('BD-03 글 상세', () => {
     expect(screen.queryByText(/댓글/)).not.toBeInTheDocument();
   });
 
-  it('ACC-BD03-06 없는 id · 형식이 틀린 id → "찾는 내용이 없어요. 삭제됐을 수 있어요." + [뒤로]', async () => {
+  it('ACC-BD03-06 없는 id · 형식이 틀린 id → "찾는 내용이 없어요." · "삭제됐을 수 있어요." + [뒤로]', async () => {
     renderRouteB('/posts/000000000000000000000000');
-    expect(await title('찾는 내용이 없어요. 삭제됐을 수 있어요.')).toBeInTheDocument();
+    expect(await title('찾는 내용이 없어요.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '뒤로' })).toBeInTheDocument();
     // R1: 404 화면이면 탭 제목도 404
     await waitFor(() => expect(document.title).toBe('페이지를 찾을 수 없음 · 잔디로그'));
@@ -120,7 +123,7 @@ describe('BD-03 글 상세', () => {
 
   it('ACC-BD03-06 형식이 틀린 postId는 부르지 않고 404', async () => {
     renderRouteB('/posts/not-an-id');
-    expect(await title('찾는 내용이 없어요. 삭제됐을 수 있어요.')).toBeInTheDocument();
+    expect(await title('찾는 내용이 없어요.')).toBeInTheDocument();
     expect(document.title).toBe('페이지를 찾을 수 없음 · 잔디로그');
   });
 
@@ -129,7 +132,9 @@ describe('BD-03 글 상세', () => {
     await title('Docker Compose로 로컬 DB 통일');
     await user.click(screen.getByRole('button', { name: '삭제' }));
     const dialog = await screen.findByRole('dialog', { name: '이 글을 삭제할까요?' });
-    expect(within(dialog).getByText('이미 끝난 주의 인증 결과는 바뀌지 않아요.')).toBeInTheDocument();
+    // B-R4: 글을 지우면 달린 댓글도 함께 지워진다 (흐름문구 20-8, 사용자 결정 2026-12-10)
+    expect(within(dialog).getByText('삭제한 글은 되돌릴 수 없어요. 달린 댓글도 함께 삭제돼요.')).toBeInTheDocument();
+    expect(within(dialog).getByText('확정된 판정은 글을 지워도 바뀌지 않아요. 판정 전에 지우면 판정에서 빠져요.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '삭제' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/posts'));
     expect(await screen.findByText('삭제했어요.')).toBeInTheDocument();
@@ -144,7 +149,7 @@ describe('BD-03 글 상세', () => {
     await title('Redis TTL이 적용되지 않던 문제');
     await user.click(screen.getByRole('button', { name: '삭제' }));
     const dialog = await screen.findByRole('dialog', { name: '이 글을 삭제할까요?' });
-    expect(within(dialog).queryByText('이미 끝난 주의 인증 결과는 바뀌지 않아요.')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('확정된 판정은 글을 지워도 바뀌지 않아요. 판정 전에 지우면 판정에서 빠져요.')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '취소' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(router.state.location.pathname).toBe(postPath('redisTtl'));
@@ -188,6 +193,31 @@ describe('BD-03 글 상세', () => {
     expect(await screen.findByText('커밋 링크를 고쳐 뒀어요.')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: '댓글 수정' })).not.toBeInTheDocument();
     expect(screen.getByText('9/29 15:30 (수정됨)')).toBeInTheDocument();
+  });
+
+  it('흐름문구 21 T13: 보이지 않는 글자(제로폭 · 소프트 하이픈 · NBSP)만 넣은 댓글은 빈 칸 — 쓰기 [등록] · 수정 [저장] 꺼짐', async () => {
+    const { user } = renderRouteB(postPath('redisTtl'));
+    await title('Redis TTL이 적용되지 않던 문제');
+    const input = screen.getByRole('textbox', { name: '댓글' });
+    await user.type(input, '\u200B\u00AD\u00A0');
+    expect(screen.getByRole('button', { name: '등록' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: '한동관 댓글 수정' }));
+    const box = screen.getByRole('textbox', { name: '댓글 수정' });
+    await user.clear(box);
+    await user.type(box, '\u2060\uFEFF');
+    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+    await user.type(box, '가');
+    expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
+  });
+
+  it('흐름문구 21: 댓글은 앞뒤 보이지 않는 글자를 지우고 보낸다', async () => {
+    const { user } = renderRouteB(postPath('redisTtl'), { as: 'plain' });
+    await title('Redis TTL이 적용되지 않던 문제');
+    await user.type(screen.getByRole('textbox', { name: '댓글' }), '\u200B좋아요\u00A0');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(backend.calls('createComment')).toHaveLength(1));
+    expect(backend.calls('createComment')[0]?.args).toMatchObject({ content: '좋아요' });
   });
 
   it('댓글 버튼: 일반 회원은 본인 댓글에만 [수정][삭제]', async () => {

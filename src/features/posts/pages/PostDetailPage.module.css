@@ -3,6 +3,7 @@
   min-width: 0;
 }
 .typeLink {
+  composes: tap from '../../tapTarget.module.css'; /* U3 */
   display: inline-flex;
 }
 .typeLink:hover span {
@@ -30,6 +31,7 @@
   margin-top: 18px;
 }
 .author {
+  composes: tap from '../../tapTarget.module.css';
   font-weight: 700;
   color: var(--ink);
 }
@@ -69,9 +71,9 @@
   margin-bottom: 10px;
 }
 .body {
-  font-family: var(--serif);
+  /* 명조 제거(QA 2026-12-05 4-1): body의 Pretendard 상속. 공지 본문(NoticeDetailPage.module.css)과 같은 16 / 1.85 (design-a 2026-12-05-visual 6절) */
   font-size: var(--fs-lg);
-  line-height: 1.95;
+  line-height: 1.85;
   color: var(--ink-2);
   white-space: pre-wrap;
 }
@@ -88,5 +90,12 @@
 @media (max-width: 767px) {
   .title {
     font-size: var(--fs-xl);
+  }
+}
+
+/* 3-4 (767 이하): 위아래 줄 칩의 누름 영역 44가 겹치지 않게 줄 간격만 넓힌다. 열 간격 8은 그대로 (design-a visual.md 5절) */
+@media (max-width: 767px) {
+  .meta {
+    row-gap: 12px;
   }
 }

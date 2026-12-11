@@ -12,6 +12,7 @@ import type {
 import { formatMD, formatWeekRange } from '@/shared/lib/format';
 import { addDays } from '@/shared/lib/kst';
 import type { AdminResultParam } from '@/shared/lib/paths';
+import { WARNING_COMPARE_ON_HOLD } from '../warnings/model';
 
 export type JudgmentRow = AdminDashboardWeekQueryQuery['adminJudgmentWeek']['rows']['nodes'][number];
 export type HeldRow = AdminDashboardSummaryQueryQuery['heldJudgments'][number];
@@ -65,10 +66,16 @@ export const COPY = {
   noTasks: '지금 처리할 일이 없어요.',
   emptyWeek: '이 주간의 판정 결과가 없어요.',
   emptyFiltered: '조건에 맞는 판정이 없어요.',
+  /** AD-01 ④ 표 아래 — 누적 경고가 '보류'(서버 null)인 행이 있을 때만 (흐름문구 20-4) */
+  warningOnHoldNote: '누적 경고 ‘보류’는 보류된 주가 풀린 뒤에 계산돼요.',
 } as const;
 
-/** E-49 (M-14 해요체): '경고가 3개에서 2개로 바뀌어요.' / 같으면 '경고 수는 2개 그대로예요.' */
-export function warningChangeText(before: number, after: number): string {
+/**
+ * E-49 (M-14 해요체): '경고가 3개에서 2개로 바뀌어요.' / 같으면 '경고 수는 2개 그대로예요.'
+ * 보류(서버 onHold, 둘 다 null)면 비교하지 않는다는 문장 (흐름문구 20-4-2)
+ */
+export function warningChangeText(before: number | null, after: number | null): string {
+  if (before === null || after === null) return WARNING_COMPARE_ON_HOLD;
   return before === after ? `경고 수는 ${after}개 그대로예요.` : `경고가 ${before}개에서 ${after}개로 바뀌어요.`;
 }
 
@@ -102,17 +109,29 @@ export function failKpiLabel(latestJudgedWeekStart: string | null | undefined, c
 
 /**
  * 판정이 아직 없는 주의 안내 (5-4-9). 이번 주는 '다음 월요일 오전에 실행'.
- * 지난 주는 이번 주 월요일 오전에 판정하므로, 오늘이 그 월요일일 때만 '오늘 오전에 실행'이고 화요일부터는 결과 없음이다.
+ * 지난 주는 이번 주 월요일 오전에 판정하므로, 오늘이 그 월요일일 때만 '월요일 오전에 실행'이고(요일은 브라우저 시계 추정이라 '오늘'이라고 쓰지 않는다, QA 1-7) 화요일부터는 결과 없음이다.
  */
 export function notExecutedText(weekStart: string, currentWeekStart: string, today: string): string {
   if (weekStart === currentWeekStart) return '이번 주 판정은 다음 월요일 오전에 실행돼요.';
-  if (weekStart === addDays(currentWeekStart, -7) && today === currentWeekStart) return '지난 주 판정은 오늘 오전에 실행돼요.';
+  if (weekStart === addDays(currentWeekStart, -7) && today === currentWeekStart) return '지난 주 판정은 월요일 오전에 실행돼요.';
   return COPY.emptyWeek;
 }
 
-/** E-35 토스트: '{n}명 처리했어요.' */
-export function rerunToast(processedCount: number): string {
-  return processedCount > 0 ? `${processedCount}명 처리했어요.` : '다시 판정할 수 있는 보류가 없어요.';
+export type RerunScope = 'one' | 'all';
+export type RerunToast = { tone: 'success' | 'info'; message: string };
+
+/**
+ * 보류 재시도 결과 토스트 (E-35, 흐름문구 20-6 · 시각규격 10-5 5항).
+ * p = 이번에 확정된 수, h = 아직 보류인 수. p > 0이면 success, 아니면 info(실패가 아니라 '다시 봤지만 아직').
+ * '다시 판정할 수 있는 보류가 없어요.'는 대상이 정말 없을 때(0, 0)만이다. 전부 오류는 bridge가 던져 오류 토스트가 된다
+ */
+export function rerunToast(p: number, h: number, scope: RerunScope): RerunToast {
+  if (p > 0) return { tone: 'success', message: h > 0 ? `${p}명 처리했어요. ${h}명은 아직 보류예요.` : `${p}명 처리했어요.` };
+  if (h > 0) {
+    const still = scope === 'one' ? '아직 보류예요.' : `${h}명은 아직 보류예요.`;
+    return { tone: 'info', message: `${still} 보류 목록에서 사유를 확인해 주세요.` };
+  }
+  return { tone: 'info', message: '다시 판정할 수 있는 보류가 없어요.' };
 }
 
 /** 인증일 · 기록글 칸 ('—' = 면제 · 제외 · 보류) */

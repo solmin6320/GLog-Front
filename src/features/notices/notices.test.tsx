@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach } from 'vitest';
+import { backend, backendError } from '@/test/backend';
 import { installNotices, type BackendNotice } from '@/test/fixtures/admin';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
 
@@ -107,12 +108,23 @@ describe('NT-02 공지 상세', () => {
     expect(body.querySelector('b')).toBeNull();
   });
 
-  it('ACC-NT02-03 없는 noticeId · 형식이 틀린 id → "찾는 내용이 없어요. 삭제됐을 수 있어요." + [뒤로]', async () => {
+  it('ACC-NT02-03 없는 noticeId · 형식이 틀린 id → "찾는 내용이 없어요." · "삭제됐을 수 있어요." + [뒤로]', async () => {
     const missing = renderRoute('/notices/999999');
-    expect(await screen.findByRole('heading', { level: 1, name: '찾는 내용이 없어요. 삭제됐을 수 있어요.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: '찾는 내용이 없어요.' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '뒤로' })).toBeInTheDocument();
     missing.unmount();
     renderRoute('/notices/abc');
-    expect(await screen.findByRole('heading', { level: 1, name: '찾는 내용이 없어요. 삭제됐을 수 있어요.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: '찾는 내용이 없어요.' })).toBeInTheDocument();
+    expect(document.title).toBe('페이지를 찾을 수 없음 · 잔디로그');
+  });
+
+  it('서버 오류 → "잠시 문제가 생겼어요." · 탭 제목 "잠시 문제가 생겼어요" · h1은 하나 (화면정의서 3-2, QA 12-09 M8-2)', async () => {
+    backend.on('notice', () => {
+      throw backendError('INTERNAL_ERROR');
+    });
+    renderRoute('/notices/2');
+    expect(await screen.findByRole('heading', { name: '잠시 문제가 생겼어요.' })).toBeInTheDocument();
+    expect(document.title).toBe('잠시 문제가 생겼어요 · 잔디로그');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 });

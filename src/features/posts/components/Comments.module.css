@@ -30,6 +30,7 @@
   flex-wrap: wrap;
 }
 .author {
+  composes: tap from '../../tapTarget.module.css';
   font-weight: 700;
   color: var(--ink);
 }
@@ -46,6 +47,7 @@
   gap: 4px;
 }
 .action {
+  composes: tap from '../../tapTarget.module.css'; /* U3 */
   border: 0;
   background: transparent;
   padding: 2px 6px;
@@ -121,4 +123,12 @@
 .submit {
   height: 46px;
   flex: none;
+}
+
+/* QA 2026-12-08 U3 (design-a visual.md 10-2 e28ef7f) */
+/* [수정][삭제]가 44로 늘며 양쪽 4씩 나간다 → 간격 8에서 맞닿고 겹치지 않는다 */
+@media (max-width: 767px) {
+  .actions {
+    gap: 8px;
+  }
 }

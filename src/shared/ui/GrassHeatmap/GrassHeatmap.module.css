@@ -93,6 +93,12 @@
   outline: 1px solid rgba(23, 32, 27, 0.04);
   outline-offset: -1px;
 }
+/* 잔디 못 불러옴: 채움 없음 + 안쪽 1px 실선. 기여 없음(--h0 채움)과 겹치지 않는다 (design-a 6-1절) */
+.missing {
+  background: var(--surface);
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
 .pad {
   display: block;
   width: var(--cell);
@@ -118,8 +124,17 @@
 .legend > span:first-child {
   margin-right: 4px;
 }
-.legend > span:last-child {
+.legend > .more {
   margin-left: 4px;
+}
+/* 잔디 못 불러옴 견본: 주간 범례와 같은 12 × 12, 채움 없음 + 안쪽 1px 실선 (design-a visual 6-1절) */
+.missingSwatch {
+  width: 12px;
+  height: 12px;
+  margin-left: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .swatch {
   width: var(--cell);

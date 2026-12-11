@@ -28,6 +28,21 @@ export type DrawerItemKey =
 /** 배지 숫자의 출처. invitations = viewer.pendingInvitationCount, 나머지 = adminDashboardSummary */
 export type DrawerBadgeKey = 'invitations' | 'penaltyTargets' | 'pendingMembers' | 'pendingExemptions';
 
+/**
+ * 배지 숫자를 읽는 설명 문장 — 그 숫자를 보여 주는 다른 화면의 말과 같게 한다(동일성 ①).
+ * 숫자는 링크 이름에 넣지 않고 설명(aria-describedby)으로 읽는다 (흐름문구 18절 M9-2 ②, WCAG 2.5.3)
+ */
+const BADGE_DESCRIPTION: Record<DrawerBadgeKey, (n: number) => string> = {
+  invitations: (n) => `받은 초대 ${n}건`, // 홈 ⑤ (화면정의서 247)
+  penaltyTargets: (n) => `벌칙 대상 ${n}명`,
+  pendingMembers: (n) => `정리할 승인 대기 ${n}명`, // MembersTab
+  pendingExemptions: (n) => `대기 면제 요청 ${n}건`,
+};
+
+export function badgeDescription(key: DrawerBadgeKey, count: number): string {
+  return BADGE_DESCRIPTION[key](count);
+}
+
 export type DrawerItem = { key: DrawerItemKey; label: string; to: string; badge?: DrawerBadgeKey };
 export type DrawerGroup = {
   key: DrawerGroupKey;
@@ -142,7 +157,7 @@ export function drawerActive(pathname: string, search = ''): DrawerActive | null
         const { type } = parsePostsSearch(new URLSearchParams(search));
         return { group: 'posts', item: type };
       }
-      // 글 상세 · 수정은 글 종류를 불러오기 전엔 모른다 → 대메뉴만
+      // 글 상세 · 수정은 주소에 글 종류가 없다 → 대메뉴만. 캐시에 글이 있으면 useDrawerActive가 소메뉴를 채운다
       if (seg.length === 2 || (seg.length === 3 && third === 'edit')) return { group: 'posts', item: null };
       return null;
     }
@@ -151,8 +166,12 @@ export function drawerActive(pathname: string, search = ''): DrawerActive | null
       return seg.length <= 2 ? { group: 'notices', item: 'noticeList' } : null;
 
     case 'profile':
-      // /profile/:userId(타인)은 강조하지 않는다
-      return seg.length === 2 && (second === 'me' || second === 'edit') ? { group: 'profile', item: 'profileMe' } : null;
+      if (seg.length !== 2) return null;
+      if (second === 'me') return { group: 'profile', item: 'profileMe' };
+      if (second === 'edit') return null;
+      // /profile/:userId(남의 프로필 · 없는 회원 · 잘못된 주소)는 대메뉴 '프로필'만 — 소메뉴 '내 프로필' 아래가 아니다.
+      // 내 id면 useDrawerActive가 '내 프로필'로 바꾼다 (흐름문구 18절 M8-3)
+      return { group: 'profile', item: null };
 
     case 'admin': {
       if (second === undefined) return { group: 'admin', item: 'adminDashboard' };
@@ -169,6 +188,5 @@ export function drawerActive(pathname: string, search = ''): DrawerActive | null
 export function leafLabel(pathname: string): string | null {
   if (/^\/posts\/new\/?$/.test(pathname)) return '글쓰기';
   if (/^\/posts\/[^/]+\/edit\/?$/.test(pathname)) return '글 수정';
-  if (/^\/profile\/edit\/?$/.test(pathname)) return '프로필 수정';
   return null;
 }

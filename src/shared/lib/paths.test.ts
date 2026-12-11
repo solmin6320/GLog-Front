@@ -72,6 +72,12 @@ describe('글 종류 변환 (URL 소문자 ↔ API 대문자)', () => {
 });
 
 describe('normalizeSearch (E-61 · E-63)', () => {
+  it('5-2-8 · 앞뒤 보이지 않는 글자(제로폭 · 소프트 하이픈)도 지운 뒤 2자 이상만', () => {
+    expect(normalizeSearch('\u200BRedis\u00AD')).toBe('Redis');
+    expect(normalizeSearch('\u200B\u2060')).toBeUndefined();
+    expect(normalizeSearch('a\uFEFF')).toBeUndefined();
+  });
+
   it('trim 후 2자 이상만', () => {
     expect(SEARCH_MIN).toBe(2);
     expect(normalizeSearch('  Redis  ')).toBe('Redis');
@@ -103,8 +109,8 @@ describe('/posts (BD-01 · 헤더 검색)', () => {
   it('왕복: 빌더 → 파서', () => {
     const cases = [
       { type: 'troubleshooting', q: 'Redis', tag: undefined },
-      { type: 'devlog', q: 'C++ 에러', tag: 'Spring Boot' },
-      { type: 'devlog', q: '50% & a=b?#', tag: 'C#' },
+      { type: 'devlog', q: 'C++ 에러', tag: 'spring boot' },
+      { type: 'devlog', q: '50% & a=b?#', tag: 'c#' },
       { type: 'troubleshooting', q: undefined, tag: '한글태그' },
     ] as const;
     for (const c of cases) {
@@ -127,7 +133,27 @@ describe('/posts (BD-01 · 헤더 검색)', () => {
     expect(parsePostsSearch(sp('q=%20%20Redis%20'))).toMatchObject({ q: 'Redis' });
     expect(parsePostsSearch(sp(`q=${'a'.repeat(80)}`)).q).toHaveLength(50);
     expect(parsePostsSearch(sp('tag=%20%20'))).toMatchObject({ tag: undefined });
-    expect(parsePostsSearch(sp(`tag=${'t'.repeat(30)}`)).tag).toHaveLength(20);
+    expect(parsePostsSearch(sp('tag=Redis'))).toMatchObject({ tag: 'redis' });
+  });
+
+  it('흐름문구 21-8 T9 · tag는 글쓰기 태그와 같이 정리하고, 정리 뒤 비었거나 20자를 넘으면 필터 없음(자르지 않는다)', () => {
+    expect(parsePostsSearch(sp(`tag=${encodeURIComponent('ＲＥＡＣＴ')}`)).tag).toBe('react');
+    expect(parsePostsSearch(sp(`tag=${'t'.repeat(21)}`)).tag).toBeUndefined();
+    expect(parsePostsSearch(sp(`tag=${'t'.repeat(30)}`)).tag).toBeUndefined();
+    expect(parsePostsSearch(sp(`tag=${'t'.repeat(20)}`)).tag).toBe('t'.repeat(20));
+    expect(parsePostsSearch(sp('tag=%E2%80%8B')).tag).toBeUndefined();
+    expect(parsePostsSearch(sp('tag=%C2%AD%E2%81%A0')).tag).toBeUndefined();
+    // 이모지가 섞인 20코드포인트 태그는 그대로(UTF-16으로는 20자를 넘지만 서버도 코드포인트로 센다)
+    const emojiTag = `${'😀'.repeat(5)}${'a'.repeat(15)}`;
+    expect(emojiTag.length).toBe(25);
+    expect(parsePostsSearch(sp(`tag=${encodeURIComponent(emojiTag)}`)).tag).toBe(emojiTag);
+    // NFKC로 늘어나 20자를 넘으면 필터 없음(㎏ 11개 → kg 22자)
+    expect(parsePostsSearch(sp(`tag=${encodeURIComponent('㎏'.repeat(11))}`)).tag).toBeUndefined();
+  });
+
+  it('5-2-8 · q는 앞뒤 보이지 않는 글자를 지운 뒤 2자 이상만', () => {
+    expect(parsePostsSearch(sp('q=%E2%80%8BRe%C2%AD')).q).toBe('Re');
+    expect(parsePostsSearch(sp('q=R%E2%80%8B')).q).toBeUndefined();
   });
 });
 
@@ -166,6 +192,19 @@ describe('/weekly?week= (AC-01)', () => {
     expect(parseWeekParam(sp('week=2026-02-30'))).toBeUndefined();
     expect(parseWeekParam(sp('week=last'))).toBeUndefined();
     expect(parseWeekParam(sp(''))).toBeUndefined();
+  });
+
+  it('흐름문구 21-8 T10 · 서버 날짜 입력 범위(2000-01-01~2100-12-31) 밖이면 undefined(이번 주)', () => {
+    expect(parseWeekParam(sp('week=1999-12-27'))).toBeUndefined();
+    expect(parseWeekParam(sp('week=2000-01-03'))).toBe('2000-01-03');
+    expect(parseWeekParam(sp('week=2100-12-27'))).toBe('2100-12-27');
+    expect(parseWeekParam(sp('week=2101-01-03'))).toBeUndefined();
+    expect(parseWeekParam(sp('week=0001-01-01'))).toBeUndefined();
+  });
+
+  it('관리자 대시보드 ?week=도 같은 범위 (AD-01 — 밖이면 최근 판정 주)', () => {
+    expect(parseAdminDashboardSearch(sp('week=1999-12-27')).week).toBeUndefined();
+    expect(parseAdminDashboardSearch(sp('week=2000-01-03')).week).toBe('2000-01-03');
   });
 });
 

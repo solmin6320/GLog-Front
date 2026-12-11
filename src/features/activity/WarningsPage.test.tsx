@@ -25,7 +25,7 @@ describe('AC-02 내 경고 · 벌칙', () => {
     const total = await screen.findByRole('region', { name: '누적 경고' });
     expect(total).toHaveTextContent(/1\s*\/\s*3회/);
     expect(within(total).getByText('경고 3회 중 1회')).toBeInTheDocument();
-    expect(within(total).getByText('벌칙까지 2회 남았어요')).toBeInTheDocument();
+    expect(within(total).getByText('벌칙까지 2회 남았어요.')).toBeInTheDocument();
     const streak = screen.getByRole('region', { name: '연속 통과' });
     expect(streak).toHaveTextContent(/1\s*\/\s*2주/);
     expect(within(streak).getByText('이번 주를 통과하면 경고 1개가 차감되고 연속 횟수는 0으로 돌아가요.')).toBeInTheDocument();
@@ -74,6 +74,9 @@ describe('AC-02 내 경고 · 벌칙', () => {
     renderRoute('/warnings', { as: 'plain' });
     const total = await screen.findByRole('region', { name: '누적 경고' });
     expect(within(total).getByText('받은 경고가 없어요. 잘하고 있어요.')).toBeInTheDocument();
+    // 2-4: 0회도 숫자 '0 / 3회' + 게이지(모두 꺼짐) — 홈 · 프로필과 같은 모양
+    expect(total).toHaveTextContent(/0\s*\/\s*3회/);
+    expect(within(total).getByText('경고 3회 중 0회')).toBeInTheDocument();
     expect(screen.queryByRole('table', { name: '경고 이력' })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: '경고가 쌓이는 기준' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: '벌칙 대상이 되면' })).toBeInTheDocument();

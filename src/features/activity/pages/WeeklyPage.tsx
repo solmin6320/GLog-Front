@@ -1,11 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { isNoTeamWeek } from '@/features/teams/lib';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock, useViewer } from '@/session';
 import { usePagedList } from '@/shared/api';
 import { formatWeekLabel } from '@/shared/lib/format';
-import { addDays } from '@/shared/lib/kst';
+import { addDays, INPUT_DATE_MIN } from '@/shared/lib/kst';
 import { parseWeekParam, paths } from '@/shared/lib/paths';
 import { CardSkeleton, IconButton, PageContainer, PageTitle, QueryBoundary, TableSkeleton } from '@/shared/ui';
 import { WeeklyHistoryQuery, WeeklyQuery } from '../api';
@@ -33,6 +34,9 @@ export default function WeeklyPage() {
   const thisWeek = clock.currentWeekStart;
   const weekStart = requested && requested < thisWeek ? requested : thisWeek;
   const isThisWeek = weekStart === thisWeek;
+  const prevWeek = addDays(weekStart, -7);
+  // 서버는 2000-01-01 앞 날짜를 받지 않는다(화면설계서 5-2-8 날짜 입력) — 2000년 첫 주에서 ‹를 끈다(› 미래 주와 같은 방식)
+  const isFirstWeek = prevWeek < INPUT_DATE_MIN;
   const hasParam = searchParams.has('week');
 
   // 잘못된 값 · 이번 주 · 미래 주는 주소를 /weekly로 정리한다
@@ -51,12 +55,26 @@ export default function WeeklyPage() {
   // 주차를 옮기는 중에는 이전 주 데이터를 다른 주 라벨 아래 보여 주지 않는다
   const current = week.data?.myWeek.weekStart === weekStart ? week.data : undefined;
 
+  // Q-04 D: 팀이 있는데 이번 주가 '팀 없음' — 참가 전 캐시가 남은 경우뿐이라 한 번만 서버에서 다시 받는다(19-5)
+  const stale = viewer.hasTeam && !!current?.myWeek.isCurrentWeek && isNoTeamWeek(current.myWeek.live);
+  const refetchWeek = week.refetch;
+  const refetched = useRef(false);
+  useEffect(() => {
+    if (!stale || refetched.current) return;
+    // 첫 응답을 받은 바로 그 틱에 부르면 아직 닫히지 않은 같은 요청에 합쳐져(Apollo 중복 제거) 서버를 다시 부르지 않는다 → 다음 틱에
+    const id = setTimeout(() => {
+      refetched.current = true;
+      void refetchWeek().catch(() => undefined);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [stale, refetchWeek]);
+
   return (
     <PageContainer>
       <PageTitle title={WEEKLY_COPY.title} sub={WEEKLY_COPY.sub} />
 
       <nav className={s.weekNav} aria-label="주차 이동">
-        <IconButton label={WEEKLY_COPY.prevWeek} icon="chevL" onClick={() => goTo(addDays(weekStart, -7))} />
+        <IconButton label={WEEKLY_COPY.prevWeek} icon="chevL" disabled={isFirstWeek} onClick={() => goTo(prevWeek)} />
         <p className={s.weekLabel} aria-live="polite">
           {formatWeekLabel(weekStart)}
         </p>

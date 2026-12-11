@@ -1,11 +1,12 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { Link, useLocation } from 'react-router';
 import { useIsAdmin, useViewer } from '@/session';
 import { Icon, IconButton, Logo } from '@/shared/ui';
 import { AdminLayoutCountsQuery } from '../api';
-import { DRAWER_GROUPS, drawerActive, type DrawerBadgeKey } from './drawerNav';
+import { badgeDescription, DRAWER_GROUPS, type DrawerBadgeKey } from './drawerNav';
 import { useLeafLabel } from './useLeafLabel';
+import { useDrawerActive } from './usePostScope';
 import s from './Drawer.module.css';
 
 export const DRAWER_ID = 'app-drawer';
@@ -25,6 +26,7 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
   const isAdmin = useIsAdmin();
   const { pathname, search } = useLocation();
   const panelRef = useRef<HTMLDivElement>(null);
+  const descId = useId();
 
   const { data } = useQuery(AdminLayoutCountsQuery, { skip: !isAdmin });
   const summary = data?.adminDashboardSummary;
@@ -35,10 +37,10 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
     pendingExemptions: summary?.pendingExemptionRequestCount ?? 0,
   };
 
-  const active = drawerActive(pathname, search);
+  const active = useDrawerActive(pathname, search);
   const groups = DRAWER_GROUPS.filter((g) => !g.adminOnly || isAdmin);
   const activeGroup = groups.find((g) => g.key === active?.group);
-  // 글쓰기 · 글 수정 · 프로필 수정 · 공지 상세는 소메뉴 대신 화면 이름 (이름을 아직 모르면 대메뉴까지만)
+  // 글쓰기 · 글 상세 · 글 수정 · 공지 상세는 소메뉴 대신 화면 이름 (이름을 아직 모르면 대메뉴까지만)
   const leaf = useLeafLabel(pathname);
   const here = activeGroup
     ? {
@@ -47,15 +49,22 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
       }
     : null;
 
+  // 열기 전 포커스(☰). 처음 연 순간에 한 번만 잡는다 — effect가 다시 돌 때(StrictMode 재실행 등) 다시 잡으면
+  // 그때는 포커스가 이미 [메뉴 닫기]에 있어(☰는 헤더 inert라 돌아가지 못한다) 닫을 때 사라지는 버튼으로 돌려보낸다 (QA 12-09 M9-1)
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
   // 열릴 때: 본문 스크롤 잠금 · 닫기 버튼에 포커스. 닫힐 때: 잠금 해제 · 열기 전 포커스(☰)로 복귀.
   useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!returnFocusRef.current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+      returnFocusRef.current = document.activeElement;
+    }
     document.body.classList.add('scroll-locked');
     const panel = panelRef.current;
     (panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>(FOCUSABLE))?.focus();
     return () => {
       document.body.classList.remove('scroll-locked');
-      previous?.focus();
+      const target = returnFocusRef.current;
+      if (target?.isConnected && !panel?.contains(target)) target.focus();
     };
   }, []);
 
@@ -148,6 +157,8 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
                       {g.items.map((item) => {
                         const on = groupOn && active?.item === item.key;
                         const count = item.badge ? counts[item.badge] : 0;
+                        // 이름은 메뉴 이름 그대로, 배지 숫자는 설명으로 읽는다 (흐름문구 18절 M9-2 ②)
+                        const desc = item.badge && count > 0 ? badgeDescription(item.badge, count) : null;
                         return (
                           <li key={item.key}>
                             <Link
@@ -155,7 +166,7 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
                               className={`${s.subLink} ${on ? s.subOn : ''}`}
                               onClick={onClose}
                               aria-current={on ? 'page' : undefined}
-                              aria-label={count > 0 ? `${item.label} ${count}건` : undefined}
+                              aria-describedby={desc ? `${descId}-${item.key}` : undefined}
                             >
                               <span>{item.label}</span>
                               {count > 0 && (
@@ -164,6 +175,11 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
                                 </span>
                               )}
                             </Link>
+                            {desc ? (
+                              <span id={`${descId}-${item.key}`} hidden>
+                                {desc}
+                              </span>
+                            ) : null}
                           </li>
                         );
                       })}

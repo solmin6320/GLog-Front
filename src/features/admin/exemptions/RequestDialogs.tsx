@@ -1,9 +1,9 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { MSG } from '@/domain/messages';
 import { useAction } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
-import { validateRequiredText } from '@/shared/lib/validators';
+import { trimBlank, validateRequiredText } from '@/shared/lib/validators';
 import { Button, InfoBox, Modal, TextArea } from '@/shared/ui';
 import { AdminExemptionsApprovalPreviewQuery, AdminExemptionsApprove, AdminExemptionsReject } from './api';
 import { ApprovalImpact } from './ImpactSummary';
@@ -112,6 +112,7 @@ export function RejectDialog({ request, onClose }: { request: RequestRow; onClos
   const formId = useId();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
 
   const [reject] = useMutation(AdminExemptionsReject);
   const action = useAction(
@@ -133,9 +134,10 @@ export function RejectDialog({ request, onClose }: { request: RequestRow; onClos
     const invalid = validateRejectReason(reason);
     if (invalid) {
       setError(invalid);
+      reasonRef.current?.focus();
       return;
     }
-    if (await action.run(reason.trim())) onClose();
+    if (await action.run(trimBlank(reason))) onClose();
   };
 
   return (
@@ -160,6 +162,7 @@ export function RejectDialog({ request, onClose }: { request: RequestRow; onClos
       </p>
       <form id={formId} className={s.form} onSubmit={(e) => void submit(e)} noValidate>
         <TextArea
+          ref={reasonRef}
           label="거절 사유"
           required
           rows={3}

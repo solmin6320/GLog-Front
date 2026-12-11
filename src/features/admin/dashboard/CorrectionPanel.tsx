@@ -5,6 +5,7 @@ import { MSG } from '@/domain/messages';
 import type { CorrectableJudgmentStatus, CorrectJudgmentInput } from '@/gql/graphql';
 import { normalizeError, useAction } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
+import { isBlankText, trimBlank } from '@/shared/lib/validators';
 import { Avatar, Button, Card, CardSkeleton, Hint, IconButton, InfoBox, RadioCard, Skeleton, TextArea, useConfirm } from '@/shared/ui';
 import { AdminDashboardCorrectionPreviewQuery, AdminDashboardCorrectJudgment, dashboardRefetch } from './api';
 import {
@@ -18,6 +19,7 @@ import {
   type CorrectionPreview,
   type JudgmentRow,
 } from './model';
+import { warningCountChange } from '../warnings/model';
 import s from './Dashboard.module.css';
 
 /** 패널이 그릴 대상: 목록에서 찾는 중 · 못 찾음 · 보류(정정 불가) · 정정 가능 행 */
@@ -127,10 +129,10 @@ function CorrectionForm({ row, onClose, onCorrected }: { row: JudgmentRow; onClo
     setStale(false);
   };
 
-  const canSubmit = !!newStatus && !!p && reason.trim().length > 0 && !action.pending;
+  const canSubmit = !!newStatus && !!p && !isBlankText(reason) && !action.pending;
 
   const submit = async () => {
-    if (!newStatus || !p || !reason.trim()) return;
+    if (!newStatus || !p || isBlankText(reason)) return;
     const ok = await confirm({
       title: '판정을 정정할까요?',
       body: <ConfirmBody p={p} />,
@@ -138,7 +140,7 @@ function CorrectionForm({ row, onClose, onCorrected }: { row: JudgmentRow; onClo
     });
     if (!ok) return;
     setStale(false);
-    const r = await action.run({ judgmentId: j.id, newStatus, reason: reason.trim(), expectedBasis: p.basis ?? null });
+    const r = await action.run({ judgmentId: j.id, newStatus, reason: trimBlank(reason), expectedBasis: p.basis ?? null });
     if (r) onCorrected();
   };
 
@@ -233,9 +235,7 @@ function PreviewDetails({ p }: { p: CorrectionPreview }) {
       <dl className={s.previewTable}>
         <div className={s.previewRow}>
           <dt>경고</dt>
-          <dd>
-            {p.warningCountBefore}회 → {p.warningCountAfter}회
-          </dd>
+          <dd>{warningCountChange(p.warningCountBefore, p.warningCountAfter)}</dd>
         </div>
         <div className={s.previewRow}>
           <dt>벌칙 대상</dt>

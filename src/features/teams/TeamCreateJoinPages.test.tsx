@@ -2,6 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { backend, backendError, type BackendCtx } from '@/test/backend';
 import { dropInvitation, findTeam, serveTeams, teamAs, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
+import { currentWeek, NO_WARNINGS } from '@/test/fixtures/activity';
+import { noticePage } from '@/test/fixtures/home';
 import { renderRoute } from '@/test/render';
 
 let world: TeamWorld;
@@ -54,16 +56,29 @@ describe('TM-02 팀 생성', () => {
     expect(screen.queryByText('팀 이름을 입력해 주세요.')).not.toBeInTheDocument();
   });
 
+  it('흐름문구 21 T14: 팀 이름에 보이지 않는 글자만 → "팀 이름을 입력해 주세요." · 요청 없음, 보낼 때는 앞뒤를 지운다', async () => {
+    const { user } = renderRoute('/teams/new', { as: 'noteam', bridge: true });
+    const name = await screen.findByRole('textbox', { name: /팀 이름/ });
+    await user.type(name, '\u200D');
+    await user.click(screen.getByRole('button', { name: '팀 만들기' }));
+    expect(await screen.findByText('팀 이름을 입력해 주세요.')).toBeInTheDocument();
+    expect(backend.calls('createTeam')).toHaveLength(0);
+    await user.type(name, '스터디\u00A0');
+    await user.click(screen.getByRole('button', { name: '팀 만들기' }));
+    await waitFor(() => expect(backend.calls('createTeam')).toHaveLength(1));
+    expect(backend.calls('createTeam')[0]?.args).toMatchObject({ input: { name: '스터디' } });
+  });
+
   it('ACC-TM02-02 생성 성공: 초대코드 + 재발급 불가 안내 + [복사](토스트) + [팀 보러 가기] → TM-05', async () => {
     const { user, router } = renderRoute('/teams/new', { as: 'noteam', bridge: true });
     await user.type(await screen.findByRole('textbox', { name: /팀 이름/ }), '스터디 C팀');
     await user.click(screen.getByRole('radio', { name: '비공개' }));
     await user.click(screen.getByRole('button', { name: '팀 만들기' }));
 
-    expect(await screen.findByRole('heading', { name: '팀을 만들었어요' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '팀을 만들었어요.' })).toBeInTheDocument(); // C16 h1 마침표
     const code = screen.getByTestId('invite-code').textContent ?? '';
     expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-    expect(screen.getByText('팀원 관리 화면에서 언제든 다시 볼 수 있어요.')).toBeInTheDocument();
+    expect(screen.getByText('팀 관리 화면에서 언제든 다시 볼 수 있어요.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '초대코드 복사' }));
     expect(await screen.findByText('복사했어요.')).toBeInTheDocument();
@@ -126,10 +141,12 @@ describe('TM-04 받은 초대', () => {
   async function openDrawerBadge(user: ReturnType<typeof renderRoute>['user']) {
     await user.click(screen.getByRole('button', { name: '전체 메뉴 열기' }));
     const drawer = await screen.findByRole('dialog', { name: '전체 메뉴' });
-    const link = within(drawer).getByRole('link', { name: /받은 초대/ });
-    const name = link.getAttribute('aria-label') ?? link.textContent ?? '';
+    // 이름은 메뉴 이름 "받은 초대" 그대로, 배지 숫자는 설명으로 읽는다 (흐름문구 18절 M9-2 ②)
+    const link = within(drawer).getByRole('link', { name: '받은 초대' });
+    const descId = link.getAttribute('aria-describedby');
+    const description = descId ? (document.getElementById(descId)?.textContent ?? '') : '';
     await user.click(within(drawer).getByRole('button', { name: '메뉴 닫기' }));
-    return name;
+    return description;
   }
 
   it('ACC-TM04-01 카드 2장: 팀 이름(비공개도 실명) · "{팀장} 님이 초대했어요" · 받은 날짜', async () => {
@@ -163,6 +180,27 @@ describe('TM-04 받은 초대', () => {
     expect(screen.getByText('웹 프로젝트 B팀')).toBeInTheDocument();
   });
 
+  it('버튼 로딩(2026-12-08): 처리 중에는 누른 카드의 [거절]만 aria-busy · 다른 버튼은 disabled · 읽기 이름 그대로', async () => {
+    let release: () => void = () => {};
+    backend.on('declineTeamInvitation', async ({ invitationId }, ctx) => {
+      await new Promise<void>((r) => (release = r));
+      dropInvitation(world, me(ctx), invitationId);
+      return true;
+    });
+    const { user } = renderRoute('/teams/invitations', { bridge: true });
+    await user.click(await screen.findByRole('button', { name: '클라우드 인프라 스터디 초대 거절' }));
+    const pressed = screen.getByRole('button', { name: '클라우드 인프라 스터디 초대 거절' });
+    await waitFor(() => expect(pressed).toHaveAttribute('aria-busy', 'true'));
+    expect(pressed).toBeDisabled();
+    for (const name of ['클라우드 인프라 스터디 초대 수락', '웹 프로젝트 B팀 초대 수락', '웹 프로젝트 B팀 초대 거절']) {
+      const other = screen.getByRole('button', { name });
+      expect(other).toBeDisabled();
+      expect(other).not.toHaveAttribute('aria-busy');
+    }
+    release();
+    expect(await screen.findByText('거절했어요.')).toBeInTheDocument();
+  });
+
   it('ACC-TM04-04 수락 순간 팀이 삭제됨(E-18) → "없어진 팀이에요." + 카드 사라짐', async () => {
     const { user } = renderRoute('/teams/invitations', { bridge: true });
     await screen.findByRole('list', { name: '받은 초대' });
@@ -183,5 +221,62 @@ describe('TM-04 받은 초대', () => {
   it('ACC-TM04-05 받은 초대 0건 → "받은 초대가 없어요."', async () => {
     renderRoute('/teams/invitations', { as: 'plain', bridge: true });
     expect(await screen.findByText('받은 초대가 없어요.')).toBeInTheDocument();
+  });
+});
+
+// Q-04 T14 (디자인_흐름문구 19-5 D 막기): 팀이 없던 주의 옛 myWeek(NO_TEAM)가 캐시에 남지 않게, 팀이 생기는 세 뮤테이션 뒤 myWeek를 지운다
+describe('Q-04 T14 팀이 생긴 뒤 홈은 이번 주를 서버에서 다시 받는다', () => {
+  /** 이번 주 inTeam = 지금 world에서 소속 팀이 있는가 (이 테스트 안에서는 '그 주에 하루라도 소속'과 같다) */
+  beforeEach(() => {
+    backend
+      .on('myWeeklyActivity', (_a, ctx) => {
+        const inTeam = world.teams.some((t) => t.memberIds.includes(me(ctx)));
+        return currentWeek(inTeam ? {} : { inTeam: false, passExpected: null });
+      })
+      .on('myWarningSummary', NO_WARNINGS)
+      .on('notices', noticePage());
+  });
+
+  /** 홈(C)을 한 번 그려 캐시에 옛 myWeek를 넣고, 팀을 얻은 뒤 홈으로 돌아온다 */
+  async function homeAfter(gainTeam: (r: ReturnType<typeof renderRoute>) => Promise<void>) {
+    const r = renderRoute('/', { as: 'noteam', bridge: true });
+    expect(await screen.findByText('팀에 참가해야 판정이 시작돼요')).toBeInTheDocument();
+    expect(backend.calls('myWeeklyActivity')).toHaveLength(1);
+    await gainTeam(r);
+    await r.router.navigate('/');
+    // 옛 myWeek가 지워졌으면 캐시로 바로 그리지 않고 서버에서 다시 받는다 (뼈대 먼저)
+    expect(screen.queryByRole('region', { name: '이번 주 진행' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: '이번 주 진행' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: '서연님, 이번 주도 잔디 심어볼까요' })).toBeInTheDocument();
+    expect(backend.calls('myWeeklyActivity')).toHaveLength(2);
+    expect(screen.queryByText('팀에 참가해야 판정이 시작돼요')).not.toBeInTheDocument();
+    expect(screen.queryByText('지금 소속된 팀이 없어요')).not.toBeInTheDocument();
+  }
+
+  it('팀 참가 뒤', async () => {
+    await homeAfter(async ({ user, router }) => {
+      await router.navigate('/teams/join');
+      await user.type(await screen.findByRole('textbox', { name: '초대코드' }), 'WB3N-7KQX');
+      await user.click(screen.getByRole('button', { name: '팀 참가' }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/teams/3'));
+    });
+  });
+
+  it('팀 만들기 뒤', async () => {
+    await homeAfter(async ({ user, router }) => {
+      await router.navigate('/teams/new');
+      await user.type(await screen.findByRole('textbox', { name: /팀 이름/ }), '스터디 C팀');
+      await user.click(screen.getByRole('button', { name: '팀 만들기' }));
+      expect(await screen.findByRole('heading', { name: '팀을 만들었어요.' })).toBeInTheDocument();
+    });
+  });
+
+  it('초대 수락 뒤', async () => {
+    world.received['5'] = [{ id: '51', teamId: '3', teamName: '웹 프로젝트 B팀', inviterId: '8', createdAt: '2026-09-29T11:00:00+09:00' }];
+    await homeAfter(async ({ user, router }) => {
+      await router.navigate('/teams/invitations');
+      await user.click(await screen.findByRole('button', { name: '웹 프로젝트 B팀 초대 수락' }));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/teams/3'));
+    });
   });
 });

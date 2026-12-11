@@ -26,7 +26,7 @@
 .primary:hover:not(:disabled) {
   background: var(--green-h);
 }
-.primary:disabled {
+.primary:disabled:not(.busy) {
   background: var(--green-disabled);
   cursor: not-allowed;
 }
@@ -63,7 +63,7 @@
   background: var(--surface-2);
 }
 
-.btn:disabled:not(.primary) {
+.btn:disabled:not(.primary):not(.busy) {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -94,27 +94,62 @@
 }
 
 .busy {
+  position: relative;
   cursor: progress;
 }
 
-.spinner {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
+/* 라벨 · 아이콘 묶음. 버튼의 gap을 그대로 물려받아 지금 모양과 같다 */
+.content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+  min-width: 0;
 }
 
-@keyframes spin {
+/* 로딩: disabled · aria-busy는 바로, 라벨 숨김과 점 보이기는 300ms 뒤(짧은 요청의 깜빡임 방지, design-a visual 10-1절).
+   라벨은 opacity만 0 — visibility · display는 화면 읽기 이름이 빠져 쓰지 않는다 */
+.busy .content {
+  animation: busyHide 0s linear 300ms forwards;
+}
+.busyDots {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  animation: busyShow 0s linear 300ms forwards;
+}
+@keyframes busyHide {
   to {
-    transform: rotate(360deg);
+    opacity: 0;
+  }
+}
+@keyframes busyShow {
+  to {
+    opacity: 1;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation-duration: 2s;
+@media (max-width: 767px) {
+  .btn:not(.xs):not(.sm):not(.lg) {
+    height: var(--tap);
+  }
+  .xs,
+  .sm {
+    position: relative;
+  }
+  .xs::after,
+  .sm::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, var(--tap));
+    height: max(100%, var(--tap));
+    transform: translate(-50%, -50%);
   }
 }
+

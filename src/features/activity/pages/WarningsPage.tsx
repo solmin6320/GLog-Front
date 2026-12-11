@@ -46,7 +46,7 @@ const COLUMNS: Column<Row>[] = [
     header: '사유',
     render: (r) => (r.verifiedDays == null ? '—' : `인증일 ${r.verifiedDays}일 · 기록글 ${r.recordCount ?? 0}개`),
   },
-  { key: 'teams', header: '팀 카테고리', render: (r) => categoryText(r.categories) },
+  { key: 'teams', header: '받은 팀', render: (r) => categoryText(r.categories) },
   // 유효 · 차감됨 · 이행 완료(Q-13 A)
   { key: 'standing', header: '상태', render: (r) => <StatusBadge kind="warning" standing={r.standing} /> },
 ];
@@ -96,7 +96,8 @@ function WarningsBody({ data }: { data: MyWarnings }) {
               <StatusBadge kind="judgment" status="HOLD" context="member" />
               <p className={s.calm}>{WARNINGS_COPY.onHold}</p>
             </>
-          ) : state.activeCount > 0 ? (
+          ) : (
+            // 0회도 숫자 · 게이지를 그린다 — 홈 · 프로필과 같은 모양 (design-a visual.md 2절, QA 2-4)
             <>
               <BigStat label="누적 경고" value={state.activeCount} unit="/ 3회" />
               <div className={s.gauge}>
@@ -106,14 +107,11 @@ function WarningsBody({ data }: { data: MyWarnings }) {
                 <div className={s.penaltyBadge}>
                   <StatusBadge kind="penalty" />
                 </div>
+              ) : state.activeCount === 0 ? (
+                <p className={s.lead}>{WARNINGS_COPY.noWarning}</p>
               ) : left > 0 ? (
                 <p className={s.lead}>{WARNINGS_COPY.remaining(left)}</p>
               ) : null}
-            </>
-          ) : (
-            <>
-              <p className={s.label}>누적 경고</p>
-              <p className={s.calm}>{WARNINGS_COPY.noWarning}</p>
             </>
           )}
         </section>

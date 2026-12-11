@@ -9,3 +9,10 @@
   margin-left: 6px;
   font-size: var(--fs-sm);
 }
+
+/* 3-4 (767 이하): 위아래 줄 칩의 누름 영역 44가 겹치지 않게 줄 간격만 넓힌다. 열 간격 8은 그대로 (design-a visual.md 5절) */
+@media (max-width: 767px) {
+  .row {
+    row-gap: 12px;
+  }
+}

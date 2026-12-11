@@ -55,6 +55,7 @@ const SERVER_MESSAGES: Record<string, string> = {
   TEAM_GONE: "없어진 팀이에요.",
   LEADER_MUST_TRANSFER: "팀장은 다른 팀원에게 팀장을 넘긴 뒤에 나갈 수 있어요.",
   LEADER_LAST_MEMBER: "혼자 있는 팀이에요. 나가면 팀이 삭제돼요. 삭제할까요?",
+  TEAM_HAS_ACTIVE_WARNINGS: "경고가 남아 있는 팀은 삭제할 수 없어요. 시스템 관리자에게 요청해 주세요.",
   TEAM_NAME_REQUIRED: "팀 이름을 입력해 주세요.",
   TEAM_MEMBER_NOT_FOUND: "그 팀원을 찾을 수 없어요.",
   POST_TEAM_INVALID: "연결할 수 없는 팀이에요. 내가 속한 팀만 고를 수 있어요.",

@@ -75,7 +75,9 @@
   outline: none;
 }
 
-.esc {
+/* 키 표시는 칸 오른쪽 끝 — 닫힌 칸의 "/"와 열린 칸의 Esc가 같은 자리 (목업 .srch kbd{margin-left:auto}, design-a visual 10-4) */
+.esc,
+.slash {
   margin-left: auto;
   display: inline-flex;
 }

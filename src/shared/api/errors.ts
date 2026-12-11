@@ -24,6 +24,7 @@ export type ErrorCode =
   | 'TEAM_GONE'
   | 'LEADER_MUST_TRANSFER'
   | 'LAST_MEMBER'
+  | 'TEAM_HAS_ACTIVE_WARNINGS'
   | 'EXEMPTION_DUPLICATE'
   | 'JUDGMENT_NOT_CORRECTABLE'
   | 'SYSTEM_NOTICE_UNDELETABLE'
@@ -56,6 +57,8 @@ const CATEGORY: Record<ErrorCode, ErrorCategory> = {
   INVITATION_DUPLICATE: 'validation',
   LEADER_MUST_TRANSFER: 'validation',
   LAST_MEMBER: 'validation',
+  /** 409 · classification BAD_REQUEST — 팀장의 deleteTeam만 (기능명세서 2장 팀 삭제, 2026-12-09) */
+  TEAM_HAS_ACTIVE_WARNINGS: 'validation',
   EXEMPTION_DUPLICATE: 'validation',
   JUDGMENT_NOT_CORRECTABLE: 'validation',
   SYSTEM_NOTICE_UNDELETABLE: 'validation',
@@ -134,6 +137,8 @@ function fromBody(bodyText: string): AppError | null {
 
 function fromHttpStatus(status: number, bodyText: string): AppError {
   if (status === 401) return appError('UNAUTHENTICATED');
+  // 운영 앞단(Caddy) 본문 상한 256KB. 본문이 비어 있어 상태 코드만 본다 → 입력 검증 표준형 (5-2-8 요청 크기 · 흐름문구 21-4)
+  if (status === 413) return appError('VALIDATION_FAILED');
   const body = status < 500 ? fromBody(bodyText) : null;
   return body ?? appError('INTERNAL');
 }

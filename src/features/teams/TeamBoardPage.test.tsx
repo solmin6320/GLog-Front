@@ -4,6 +4,8 @@ import { backend, backendError } from '@/test/backend';
 import { findTeam, serveTeams, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
 import { renderRoute } from '@/test/render';
 
+const NOTE = '오늘 GitHub 기여는 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
+
 let world: TeamWorld;
 const teamA = () => findTeam(world, '1')!;
 
@@ -29,8 +31,10 @@ describe('TM-05 팀 현황판', () => {
   it('ACC-TM05-03 · 04 · 06 W-09 A팀: 머리 · 갱신 기준 · 5개 칸 · 본인 행 강조 · 이 팀 경고만 · 미달 없음', async () => {
     renderRoute('/teams/1', { bridge: true });
     expect(await screen.findByRole('heading', { level: 1, name: '사이드 프로젝트 A팀' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: '이번 주 (9/28 월 ~ 10/4 일)' })).toBeInTheDocument();
-    expect(screen.getByText('인증일은 오늘 오전 6시 기준이에요')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '이번 주 (9/28 ~ 10/4)' })).toBeInTheDocument();
+    // H-01 T7: 다른 화면과 같은 모양 ('인증일은'이 없다)
+    expect(screen.getByText('오늘 오전 6시 기준')).toBeInTheDocument();
+    expect(screen.queryByText(/인증일은/)).not.toBeInTheDocument();
 
     const table = screen.getByRole('table', { name: '이번 주 팀원 현황' });
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['이름', '인증일', '기록글', '경고', '상태']);
@@ -49,6 +53,37 @@ describe('TM-05 팀 현황판', () => {
     // ACC-TM05-05 벌칙 대상 표시는 넣지 않는다
     expect(screen.queryByText('벌칙 대상')).not.toBeInTheDocument();
     expect(screen.getByText(/경고는 이 팀에서 받은 것만 세요/)).toBeInTheDocument();
+    // H-01 T7: 표 아래 첫 줄은 반영 안내, 다음 줄이 경고 문장
+    expect(screen.getByText(NOTE).nextElementSibling).toHaveTextContent(/^경고는 이 팀에서 받은 것만 세요/);
+  });
+
+  // 흐름문구 20-9 R6 · 시각규격 10-5 V1(잴 수 있는 것): 판정 보류가 남은 팀원(서버 warningCount null)
+  it('R6 F-R2: 경고 null 팀원은 경고 칸 "확인 중"(회원 화면 배지), 표 아래 같은 문단 끝에 안내 한 문장. 숫자 0 행은 0', async () => {
+    teamA().board!.rows.find((r) => r.memberId === '2')!.warningCount = null;
+    renderRoute('/teams/1', { bridge: true });
+    expect(await boardRows()).toEqual([
+      ['한동관(나)', '2일', '1개', '1', '아직'],
+      ['김철수', '4일', '2개', '확인 중', '통과'],
+      ['이영희', '0일', '0개', '2', '아직'],
+      ['박민수', '4일', '0개', '0', '아직'],
+    ]);
+    // 프로필 · 홈 경고 칸과 같은 배지(mute) — 0도 '—'도 아니다. 벌칙 대상도 없다
+    const table = screen.getByRole('table', { name: '이번 주 팀원 현황' });
+    const chulsoo = within(table).getAllByRole('row')[2] as HTMLElement;
+    expect(within(chulsoo).getByText('확인 중')).toHaveAttribute('data-tone', 'mute');
+    expect(screen.queryByText('벌칙 대상')).not.toBeInTheDocument();
+    // V1: 새 줄 · 새 문단이 아니라 지금 경고 문단 하나에 덧붙인다
+    expect(screen.getByText(NOTE).nextElementSibling).toHaveTextContent(
+      '경고는 이 팀에서 받은 것만 세요. “아직”은 주가 끝나지 않아 만회할 수 있다는 뜻이에요. 경고 “확인 중”은 판정 확인이 끝나면 숫자로 보여 드려요.',
+    );
+    expect(screen.getByText(NOTE).nextElementSibling?.nextElementSibling ?? null).toBeNull();
+  });
+
+  it('R6: 경고 null 행이 없으면 "확인 중" 안내 문장이 없다', async () => {
+    renderRoute('/teams/1', { bridge: true });
+    await boardRows();
+    expect(screen.queryByText(/판정 확인이 끝나면 숫자로 보여 드려요/)).not.toBeInTheDocument();
+    expect(screen.queryByText('확인 중')).not.toBeInTheDocument();
   });
 
   it('ACC-TM05-10 · 13 이 팀의 기록글 5건(전체보기 없음) · 이름 클릭 → PR-01', async () => {
@@ -70,10 +105,10 @@ describe('TM-05 팀 현황판', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/profile/2'));
   });
 
-  it('ACC-TM05-08 팀장: "팀장 전용" [팀원 관리] [개인 면제 요청], [팀 나가기] 없음', async () => {
+  it('ACC-TM05-08 팀장: "팀장 전용" [팀 관리](QA C1) [개인 면제 요청], [팀 나가기] 없음', async () => {
     renderRoute('/teams/1', { bridge: true });
     const group = await screen.findByRole('group', { name: '팀장 전용' });
-    expect(within(group).getByRole('link', { name: '팀원 관리' })).toHaveAttribute('href', '/teams/1/manage');
+    expect(within(group).getByRole('link', { name: '팀 관리' })).toHaveAttribute('href', '/teams/1/manage');
     expect(within(group).getByRole('link', { name: '개인 면제 요청' })).toHaveAttribute('href', '/teams/1/exemption');
     expect(screen.queryByRole('button', { name: '팀 나가기' })).not.toBeInTheDocument();
   });
@@ -88,12 +123,14 @@ describe('TM-05 팀 현황판', () => {
     await user.click(await screen.findByRole('button', { name: '팀 나가기' }));
     expect(screen.queryByRole('group', { name: '팀장 전용' })).not.toBeInTheDocument();
     const dialog = await screen.findByRole('dialog', { name: '팀에서 나갈까요?' });
+    // Q-04 T12: 나가는 순간 이번 주 판정이 남는다는 것을 알린다 (마지막 팀이든 아니든 같은 문장)
+    expect(within(dialog).getByText('나가도 받은 경고는 그대로 남아요. 이번 주 판정은 이 팀 소속으로 해요.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '나가기' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/teams'));
     expect(await screen.findByText('팀에서 나왔어요.')).toBeInTheDocument();
     expect(backend.calls('leaveTeam').map((c) => c.args)).toEqual([{ teamId: '1' }]);
-    // 김철수는 A팀뿐이었다 → 빈 목록 (나간 팀 카드가 잠깐도 남지 않는다)
-    expect(await screen.findByText('아직 참가한 팀이 없어요.')).toBeInTheDocument();
+    // 김철수는 A팀뿐이었다 → 빈 목록 (나간 팀 카드가 잠깐도 남지 않는다). Q-04 T13: 막 나간 사람에게 '아직'을 쓰지 않는다
+    expect(await screen.findByText('참가한 팀이 없어요.')).toBeInTheDocument();
     expect(screen.queryByText('사이드 프로젝트 A팀')).not.toBeInTheDocument();
   });
 
@@ -118,14 +155,14 @@ describe('TM-05 팀 현황판', () => {
 
   it('ACC-TM05-02 없는 teamId → 404', async () => {
     renderRoute('/teams/999', { bridge: true });
-    expect(await screen.findByText('찾는 내용이 없어요. 삭제됐을 수 있어요.')).toBeInTheDocument();
+    expect(await screen.findByText('찾는 내용이 없어요.')).toBeInTheDocument();
   });
 
   it('ACC-TM05-12 잔디 조회 실패: 인증일 "—" + 배너', async () => {
     // E-32: 잔디를 못 불러온 팀원은 서버가 인증일 null
     teamA().board!.rows[0]!.verifiedDays = null;
     renderRoute('/teams/1', { bridge: true });
-    expect(await screen.findByText('잔디를 아직 못 불러왔어요. 곧 다시 확인할게요.')).toBeInTheDocument();
+    expect(await screen.findByText('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.')).toBeInTheDocument();
     const rows = await boardRows();
     expect(rows[0]?.[1]).toBe('—');
   });
@@ -136,5 +173,54 @@ describe('TM-05 팀 현황판', () => {
     expect(await screen.findByText('이번 주 활동이 아직 없어요.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '기록 쓰러 가기' }).getAttribute('href')).toMatch(/^\/posts\/new/);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByText(NOTE)).toBeInTheDocument(); // H-01 T7: 빈 상태 카드 아래 같은 자리
+  });
+});
+
+describe('TM-08 개인 면제 요청 — 흐름문구 21 T14', () => {
+  beforeEach(() => {
+    world = teamWorld();
+    serveTeams(world);
+    backend.on('myPersonalExemptionRequests', { items: [] });
+  });
+
+  it('사유에 보이지 않는 글자만 넣으면 "사유를 입력해 주세요." · 요청 없음', async () => {
+    const { user } = renderRoute('/teams/1/exemption', { bridge: true });
+    const target = await screen.findByRole('combobox', { name: /대상/ });
+    const firstMember = within(target)
+      .getAllByRole('option')
+      .map((o) => (o as HTMLOptionElement).value)
+      .find((v) => v !== '');
+    await user.selectOptions(target, firstMember ?? '');
+    await user.type(screen.getByRole('textbox', { name: /사유/ }), '​­ ');
+    // 빈 목록 안내에도 '면제 요청하기'(입력칸으로 가기)가 있어 폼 안 [면제 요청하기]를 누른다
+    await user.click(within(target.closest('form') as HTMLFormElement).getByRole('button', { name: '면제 요청하기' }));
+    expect(await screen.findByText('사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /사유/ })).toHaveFocus();
+    expect(backend.calls('requestPersonalExemption')).toHaveLength(0);
+  });
+
+  it('화면정의서 153: 사유를 비우고 누르면 커서가 사유 칸으로 간다 · 요청 없음', async () => {
+    const { user } = renderRoute('/teams/1/exemption', { bridge: true });
+    const target = await screen.findByRole('combobox', { name: /대상/ });
+    const firstMember = within(target)
+      .getAllByRole('option')
+      .map((o) => (o as HTMLOptionElement).value)
+      .find((v) => v !== '');
+    await user.selectOptions(target, firstMember ?? '');
+    await user.click(within(target.closest('form') as HTMLFormElement).getByRole('button', { name: '면제 요청하기' }));
+    expect(await screen.findByText('사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /사유/ })).toHaveFocus();
+    expect(backend.calls('requestPersonalExemption')).toHaveLength(0);
+  });
+
+  it('화면정의서 153: 대상과 사유가 모두 비면 안내는 둘 다, 커서는 첫 칸인 대상으로 간다', async () => {
+    const { user } = renderRoute('/teams/1/exemption', { bridge: true });
+    const target = await screen.findByRole('combobox', { name: /대상/ });
+    await user.click(within(target.closest('form') as HTMLFormElement).getByRole('button', { name: '면제 요청하기' }));
+    expect(await screen.findByText('대상을 골라 주세요.')).toBeInTheDocument();
+    expect(screen.getByText('사유를 입력해 주세요.')).toBeInTheDocument();
+    expect(target).toHaveFocus();
+    expect(backend.calls('requestPersonalExemption')).toHaveLength(0);
   });
 });

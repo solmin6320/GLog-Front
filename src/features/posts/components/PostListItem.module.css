@@ -73,6 +73,7 @@
   margin-top: 0;
 }
 .author {
+  composes: tap from '../../tapTarget.module.css';
   color: var(--ink-2);
   font-weight: 600;
 }
@@ -94,4 +95,23 @@
 .skeletonTags {
   display: flex;
   gap: 8px;
+}
+
+/* 3-4 (767 이하): 위아래 줄 칩의 누름 영역 44가 겹치지 않게 줄 간격만 넓힌다. 열 간격 8은 그대로 (design-a visual.md 5절) */
+@media (max-width: 767px) {
+  .meta {
+    row-gap: 12px;
+  }
+}
+
+/* U7 글 상세: 배지 바로 뒤 설명 글자 */
+.notRecordExplain {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.notRecordText {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
 }

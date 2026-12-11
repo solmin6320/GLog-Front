@@ -113,9 +113,40 @@ export const WEEK_0914 = pastWeek(
   { ...judgment('FAIL', 1, 0), judgedAt: '2026-09-21T07:00:00+09:00' },
 );
 
+/**
+ * 9/7 주: 판정 없이 잔디를 못 받은 지난 주 (QA 1-5). 실서버(be-dev1 12-08 확인)처럼 7일 hasGrass가 모두 null,
+ * grassAvailable=false, verifiedDays null. 기록글은 화요일 1개.
+ */
+export const WEEK_0907_NO_GRASS = {
+  weekStart: '2026-09-07',
+  weekEnd: '2026-09-13',
+  currentWeek: false,
+  inTeam: true,
+  days: Array.from({ length: 7 }, (_, i): Day => ({
+    date: addDays('2026-09-07', i),
+    hasGrass: null,
+    grassCount: null,
+    hasRecord: i === 1,
+    recordCount: i === 1 ? 1 : 0,
+  })),
+  verifiedDays: null,
+  recordCount: 1,
+  requiredVerifiedDays: 3,
+  requiredRecordCount: 1,
+  passExpected: null,
+  grassAvailable: false,
+  grassFetchedAt: null,
+  banner: null,
+  judgment: null,
+};
+
 /** myWeeklyActivity(weekStart) — null이면 이번 주, 모르는 주는 실서버처럼 INVALID_INPUT */
 export function weeklyActivity(current = currentWeek()) {
-  const weeks: Record<string, unknown> = { [WEEK_0921.weekStart]: WEEK_0921, [WEEK_0914.weekStart]: WEEK_0914 };
+  const weeks: Record<string, unknown> = {
+    [WEEK_0921.weekStart]: WEEK_0921,
+    [WEEK_0914.weekStart]: WEEK_0914,
+    [WEEK_0907_NO_GRASS.weekStart]: WEEK_0907_NO_GRASS,
+  };
   return ({ weekStart }: Record<string, unknown>) => {
     if (weekStart == null || weekStart === THIS_WEEK) return current;
     const w = weeks[String(weekStart)];

@@ -1,0 +1,21 @@
+/* QA 3-1 — 평소엔 화면 밖, 포커스를 받으면 왼쪽 위에 뜬다 */
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 16px;
+  border-radius: var(--radius);
+  background: var(--green);
+  color: var(--surface);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  transform: translateY(calc(-100% - 16px));
+}
+
+.skip:focus {
+  transform: none;
+}

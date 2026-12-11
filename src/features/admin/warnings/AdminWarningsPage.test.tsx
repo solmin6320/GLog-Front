@@ -5,7 +5,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MSG } from '@/domain/messages';
-import { backend } from '@/test/backend';
+import { backend, backendError } from '@/test/backend';
 import { installJudgments, installWarnings, judgmentWorld, warningsWorld, type DeletedWarningFx, type JudgmentWorld } from '@/test/fixtures/admin';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
 
@@ -55,6 +55,17 @@ describe('AD-01 ②-1 진입', () => {
     expect(screen.queryByText('벌칙 대상')).not.toBeInTheDocument();
   });
 
+  it('서버 오류: 탭 제목 "잠시 문제가 생겼어요" · h1은 화면 제목 "관리자" 하나 — 오류 제목은 h2 (화면정의서 3-2, QA 12-09 M8-2)', async () => {
+    const fail = () => {
+      throw backendError('INTERNAL_ERROR');
+    };
+    backend.on('adminPenaltyTargets', fail).on('adminDeletedWarnings', fail);
+    renderRoute('/admin/warnings');
+    await waitFor(() => expect(screen.getAllByRole('heading', { level: 2, name: '잠시 문제가 생겼어요.' })).toHaveLength(2));
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['관리자']);
+    expect(document.title).toBe('잠시 문제가 생겼어요 · 잔디로그');
+  });
+
   it('ACC-PEN-01: 벌칙 대상 2명 — 경고 3 + 배지 · 도달 M/D · 비공개 팀도 실명 + (비공개) · 각주', async () => {
     renderRoute('/admin/warnings');
     await ready();
@@ -69,14 +80,14 @@ describe('AD-01 ②-1 진입', () => {
     expect(screen.getByText('벌칙을 누구에게 통보할지 판단할 수 있도록, 이 화면에서만 비공개 팀 이름도 그대로 보여요.')).toBeInTheDocument();
   });
 
-  it('ACC-PEN-05: 삭제된 경고 2건 — 부여 주차 · 사유(추방 / 팀 삭제) · 복구 후 카테고리(팀 / 삭제된 팀) · 각주', async () => {
+  it('ACC-PEN-05: 삭제된 경고 2건 — 부여 주차 · 사유(추방 / 팀 삭제) · 복구 후 팀(팀 / 삭제된 팀) · 각주', async () => {
     renderRoute('/admin/warnings');
     await ready();
     await waitFor(() => expect(within(table('삭제된 경고')).getAllByRole('row')).toHaveLength(3));
-    expect(headersOf('삭제된 경고')).toEqual(['회원', '부여 주차', '삭제 사유', '복구 후 카테고리', '처리']);
+    expect(headersOf('삭제된 경고')).toEqual(['회원', '부여 주차', '삭제 사유', '복구 후 팀', '처리']);
     expect(rowIn('삭제된 경고', '이영희')).toHaveTextContent(/9\/14 ~ 9\/20\s*추방\s*웹 프로젝트 B팀\s*복구/);
     expect(rowIn('삭제된 경고', '최유진')).toHaveTextContent(/8\/31 ~ 9\/6\s*팀 삭제\s*삭제된 팀\s*복구/);
-    expect(screen.getByText('추방 · 팀 삭제로 카테고리가 모두 빠진 경고')).toBeInTheDocument();
+    expect(screen.getByText('추방 · 팀 삭제로 붙은 팀이 모두 빠진 경고')).toBeInTheDocument();
     expect(screen.getByText('판정 정정이나 소급 면제로 회수된 경고는 여기에 나오지 않아요.')).toBeInTheDocument();
   });
 
@@ -175,6 +186,16 @@ describe('AD-01 ②-1 ⑧ 경고 복구', () => {
     expect(await within(dialog).findByText('이미 벌칙을 이행한 주간의 경고예요. 기록만 되살리고 경고 수는 그대로 둬요.')).toBeInTheDocument();
     expect(within(dialog).getByText('0회 → 0회')).toBeInTheDocument();
     expect(within(dialog).queryByText('복구하면 이 회원은 다시 벌칙 대상이 돼요. 복구할까요?')).not.toBeInTheDocument();
+  });
+
+  it('R12 (20-4-2): 복구 미리보기가 보류(onHold)면 경고 줄이 "보류 중인 주가 있어 경고 수를 비교하지 않아요."', async () => {
+    deleted[0]!.impact = { onHold: true, warningCountBefore: null, warningCountAfter: null, entersPenalty: false, leavesPenalty: false, recordOnly: false, affectedWeeks: 2 };
+    const { user } = renderRoute('/admin/warnings');
+    await ready();
+    await user.click(await screen.findByRole('button', { name: '이영희 9/14 ~ 9/20 경고 복구' }));
+    const dialog = await screen.findByRole('dialog', { name: '경고를 복구할까요?' });
+    expect(await within(dialog).findByText('보류 중인 주가 있어 경고 수를 비교하지 않아요.')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/회 → /)).not.toBeInTheDocument();
   });
 
   it('미리보기 뒤 다른 관리자가 먼저 복구했으면 "이미 복구됐거나 없는 경고예요." · 창이 닫히고 목록에서 빠진다', async () => {

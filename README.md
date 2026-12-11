@@ -3,73 +3,65 @@
 동아리 회원이 매주 GitHub 잔디와 기록글로 활동을 인증하고, 팀 · 경고 · 벌칙 · 면제를 관리하는 **잔디로그의 웹 프론트엔드**입니다.
 
 - React 19 · TypeScript · React Router 7 · Apollo Client 4 (GraphQL) · CSS Modules · Vite
-- 백엔드(Spring for GraphQL)가 아직 없어서 **목(mock) API로 전 화면이 동작**합니다. MSW가 네트워크 계층에서 `/graphql`과 업로드 REST를 가로채고, `docs/api/schema.graphql`을 그대로 실행합니다.
-- 실제 백엔드로 바꿀 때 **화면 코드는 고치지 않습니다.** 환경 변수와 계약 파일만 바뀝니다.
+- 배포: **Vercel**(`vercel.json`). 브라우저는 같은 출처의 `/__backend/*`로 묻고, Vercel이 백엔드 GraphQL로 넘깁니다.
+- 화면은 프론트 계약(`docs/api/schema.graphql`)으로 묻고, **브리지**(`src/mocks/bridge/operations.ts`의 `BRIDGED`)가 이를 백엔드 GraphQL 호출로 바꿔 부른 뒤 화면 계약 모양으로 되돌립니다. 브리지에 없는 연산은 `NOT_AVAILABLE`("아직 서버에 연결되지 않은 기능이에요. 저장되지 않았어요.", `src/domain/messages.ts`)로 막습니다.
+- 예전의 목 모드(MSW 워커 · DevToolbar · 페르소나 · `VITE_API_MODE=mock`)는 지웠습니다(`docs/handoff-2026-10-30.md` 6절). MSW는 **테스트에서만** 가짜 백엔드로 씁니다.
+
+## 프로젝트 목적
+
+GitHub(꾸준함: 잔디로 매일의 개발 확인)와 Slack(기록: 팀이 함께 보는 공간에 경험과 해결 과정을 남김)을 참고했다. 사용자가 여러 사이트를 돌아다니지 않고 한 사이트에서 자주 쓰는 기능을 쓰게 하는 것이 목표다. 기능을 더하거나 바꿀 때 이 목적으로 판단한다.
 
 ## 빠르게 시작하기
 
 Node 24 · npm 11이 필요합니다(`.nvmrc`).
 
-```bash
-npm ci
-npm run dev          # http://localhost:5173 — 기본 목 모드
-```
+> **Windows**: 작업 폴더를 **대문자 드라이브 경로**(`D:\…`)로 엽니다. 소문자(`d:\…`)로 열면 Vitest가 모든 테스트 파일에서 "failed to find the runner"로 실패합니다(QA 2026-12-05 5-1). 터미널 · 에디터가 경로를 소문자로 바꿔 열었다면 `cd D:\...`로 다시 들어갑니다.
 
-1. 로그인 화면에서 **페르소나**(목 모드에서만 보이는 선택 상자)를 고르고 로그인합니다. GitHub에 가지 않습니다.
-2. 왼쪽 아래 **DevToolbar**(목 모드 전용 알약 버튼)로 시나리오를 바꿉니다.
-   - 장애: 없음 · 네트워크 끊김 · 서버 오류 · 느림(3초), 특정 연산 한 번만 실패
-   - 기준 시각: 기본(2026-10-01 목 10:00 KST) · 일요일 23:40 · 월요일 판정 전/후
-   - 잔디 조회 상태 강제(정상 · 실패 · 아이디 변경), 데이터 초기화
-3. 목 데이터는 메모리에만 있어서 **새로고침하면 시드로 돌아갑니다.**
-
-| 페르소나 | 회원 | 상태 | 확인할 수 있는 것 |
-|---|---|---|---|
-| `member` (기본) | 한동관 | 활동 중 · A팀 팀장 · 관리자 | 목업 W-02 ~ W-16 전부 |
-| `plain` | 김철수 | 활동 중 · A팀 팀원 | 권한 없는 화면 · 남의 글 |
-| `noteam` | 서연 | 팀 없음 · 받은 초대 1 | 팀 미소속 홈 |
-| `penalty` | 박지훈 | 경고 3 · 벌칙 대상 | 벌칙 배너 · 경고 화면 |
-| `pending` | 정다은 | 승인 대기 | 승인 대기 화면 |
-| `rejected` | 최민재 | 거절 | 거절 안내 |
-
-## 로컬 백엔드 연결 (bridge 모드)
-
-`VITE_API_MODE=bridge`는 백엔드가 이미 지원하는 연산(세션 · 홈 · 주간 활동 · 내 팀 목록)만 실서버 GraphQL로 보내고, 나머지는 브라우저 안 목이 받습니다. 연산 목록은 `src/mocks/bridge/operations.ts`의 `BRIDGED`입니다. 연산을 옮길 때는 여기에 한 줄 추가합니다.
+로컬 개발은 백엔드(GLog-Backend)를 같이 띄워 브리지로 붙습니다.
 
 ```bash
-cd ../GLog-Backend && docker compose up -d && ./gradlew bootRun   # JDK 21, .env 필요
+# 1) 백엔드 (JDK 21, 백엔드 저장소의 .env 필요)
+cd ../GLog-Backend && docker compose up -d && ./gradlew bootRun
 docker exec -i jandilog-mariadb mariadb -ujandilog -pjandilog jandilog < scripts/dev-seed.sql
-npm run dev -- --port 5180    # .env.local: VITE_API_MODE=bridge
+
+# 2) 프론트
+cp .env.example .env.local    # VITE_DEV_LOGIN=1 을 켜면 GitHub 없이 로그인
+npm ci
+npm run dev -- --port 5180    # 백엔드 CORS 허용 출처에 맞춘 포트(vite.config.ts 프록시 참고)
 ```
 
-`/__dev-login`을 열면 GitHub OAuth 없이 시드 회원(한동관)으로 로그인합니다(개발 서버 전용).
+- 개발 서버는 `/__backend/*`를 `VITE_BRIDGE_ORIGIN`(기본 `http://localhost:8080`)으로 프록시합니다(`vite.config.ts`). 프록시 설정은 **셸 환경 변수**(`process.env`)로만 읽으므로, 바꿀 때는 `VITE_BRIDGE_ORIGIN=… npm run dev`처럼 줍니다. `.env.local` 값은 브라우저 코드(로그인 시작 주소)에만 쓰입니다.
+- `VITE_DEV_LOGIN=1`이면 로그인 버튼이 `/__dev-login`으로 가서 GitHub OAuth 없이 시드 회원(기본 id 1, `?member=2`처럼 바꿈)으로 들어갑니다. 개발 서버 전용이고 빌드 결과에는 없습니다. Redis 컨테이너 `jandilog-redis`가 떠 있어야 합니다.
+- 브리지로 옮길 연산이 생기면 `BRIDGED`에 한 줄을 더하고, 테스트용 백엔드 스키마(`src/test/backend-schema.graphqls`)도 배포 백엔드와 맞춥니다.
 
 ## 스크립트
 
 | 명령 | 하는 일 |
 |---|---|
-| `npm run dev` | 개발 서버 (목 모드면 MSW 워커가 먼저 뜹니다) |
+| `npm run dev` | 개발 서버 (브리지 + `/__backend` 프록시) |
 | `npm run build` | 타입 검사 + 프로덕션 빌드 (`dist/`) |
 | `npm run preview` | 빌드 결과 미리 보기 |
 | `npm run typecheck` | `tsc -b --noEmit` |
-| `npm run lint` | ESLint (화면 → 목 · fetch · Apollo 링크 직접 사용 금지 규칙 포함) |
-| `npm test` · `npm run test:watch` | Vitest (jsdom + Testing Library + msw/node) |
+| `npm run lint` | ESLint (화면 → 브리지 · fetch · Apollo 링크 직접 사용 금지 규칙 포함) |
+| `npm test` · `npm run test:watch` | Vitest (jsdom + Testing Library + msw/node 가짜 백엔드) |
 | `npm run test:tz` | 테스트를 `UTC` · `Asia/Seoul` · `America/Los_Angeles`에서 세 번 |
 | `npm run codegen` | `docs/api/schema.graphql` + 연산 문서 → `src/gql/` 타입 생성 |
-| `npm run codegen:check` | 생성 타입이 최신인지 확인 (CI) |
+| `npm run codegen:check` | 생성 타입이 최신인지 확인 (CI). 생성 파일은 `.gitattributes`로 LF 고정(QA 5-3) |
 | `npm run check` | typecheck + lint + test + codegen:check |
 
-CI(`.github/workflows/ci.yml`)는 PR마다 `npm ci` → typecheck → lint → test:tz → codegen:check → build(목 모드)를 돌립니다.
+CI(`.github/workflows/ci.yml`)는 PR마다 `npm ci` → typecheck → lint → test:tz → codegen:check → build를 돌립니다. `main`에 머지되면 CI가 통과한 뒤 Vercel 운영(https://glog-front.vercel.app)에 자동 배포합니다(deploy 작업, 2026-12-08).
 
 ## 환경 변수
 
-`.env.example`을 `.env.local`로 복사해서 씁니다. 모두 선택입니다.
+`.env.example`을 `.env.local`로 복사해서 씁니다. 모두 선택입니다. 비밀 값은 없습니다.
 
 | 변수 | 값 | 기본 | 설명 |
 |---|---|---|---|
-| `VITE_API_MODE` | `mock` \| `real` | `mock` | `mock`이면 MSW가 API를 흉내 냅니다 |
-| `VITE_API_ORIGIN` | 예: `https://api.example.com` | 빈 값(같은 출처) | `real` 모드의 백엔드 출처. 끝에 `/` 없이 |
-| `VITE_MOCK_NOW` | ISO 시각 | `2026-10-01T10:00:00+09:00` | 목 기준 시각 |
-| `VITE_MOCK_LATENCY` | ms | `250` | 목 응답 지연 |
+| `VITE_API_MODE` | `bridge` \| `real` | `bridge` | `real`이 아니면 모두 bridge(`src/shared/config/env.ts`). `real`은 백엔드가 화면 계약을 그대로 줄 때용(아직 없음) |
+| `VITE_BRIDGE_ORIGIN` | 예: `http://localhost:8080` | `http://localhost:8080` | 백엔드 출처. GitHub 로그인 시작 주소(브라우저) · 개발 서버 프록시 대상(셸 환경 변수로만). Vercel에서는 `vercel.json`의 `/__backend` 리라이트 대상과 같은 값 |
+| `VITE_DEV_LOGIN` | `1` | 꺼짐 | 개발 서버에서 GitHub 없이 시드 회원으로 로그인(`/__dev-login`) |
+| `VITE_BRIDGE_WEB_ORIGIN` | 예: `http://localhost:5180` | `http://localhost:5180` | 셸 환경 변수로만. 개발 서버 프록시가 백엔드에 보내는 `Origin`(백엔드 CORS 허용 출처와 맞춤) |
+| `VITE_API_ORIGIN` | 예: `https://api.example.com` | 빈 값 | `real` 모드의 백엔드 출처(아직 쓰지 않음) |
 
 ## 폴더 한눈에 보기
 
@@ -83,37 +75,38 @@ src/
   domain/     웹 · 앱이 같이 쓸 수 있는 순수 TS (배지 · 문구 · 배너 규칙)
   shared/     공통 UI(ui/) · Apollo · 오류 정규화(api/) · 경로 · 날짜 · 검증(lib/) · 토큰 CSS(styles/)
   gql/        codegen 결과 (손대지 않음, 커밋함)
-  mocks/      MSW 핸들러 · 목 스키마 실행 · 시드 · DevToolbar
-  test/       테스트 준비(setup) · 하네스(renderRoute · renderWithProviders)
+  mocks/      bridge/ — 화면 연산 → 백엔드 GraphQL 변환(BRIDGED) · 전송
+  test/       테스트 준비(setup) · 하네스(renderRoute) · 가짜 백엔드(backend.ts · backend-schema.graphqls) · 픽스처
 ```
 
 자세한 구조 · 의존 방향 · 규칙은 [`docs/02-design.md`](docs/02-design.md)에 있습니다.
 
-## 실제 백엔드로 바꾸기
+## 실제 백엔드로 바꾸기 (real 모드)
 
-설계서 11장 체크리스트입니다.
+설계서 11장 체크리스트입니다. 지금 배포는 bridge이고, 아래는 백엔드가 화면 계약을 그대로 줄 때의 일입니다.
 
 1. `docs/api/schema.graphql`을 백엔드 SDL로 교체하고 `npm run codegen`이 통과하는지 확인합니다. 실패하면 계약이 어긋난 것입니다.
-2. `VITE_API_MODE=real`, `VITE_API_ORIGIN=<백엔드 출처>`로 빌드합니다. 이때는 MSW 워커와 DevToolbar를 불러오지 않습니다.
+2. `VITE_API_MODE=real`, `VITE_API_ORIGIN=<백엔드 출처>`로 빌드합니다.
 3. 백엔드 CORS에 프론트 출처를 허용하고, GitHub OAuth 콜백이 프론트 `/auth/callback?code=…`로 돌아오게 맞춥니다.
-4. 프로필 사진 업로드 한도(5MB)를 Nginx 등 앞단에서도 맞춥니다.
 
 ## 테스트 쓰기
 
 ```tsx
 import { screen } from '@testing-library/react';
+import { backend } from '@/test/backend';
 import { renderRoute } from '@/test/render';
 
 it('ACC-TM05-01 팀원이 현황판을 본다', async () => {
+  backend.on('myTeams', () => [/* 백엔드 스키마 모양 */]);
   renderRoute('/teams/1', { as: 'plain' });
   expect(await screen.findByRole('heading', { name: '사이드 프로젝트 A팀' })).toBeInTheDocument();
 });
 ```
 
-- `renderRoute(path, { as, now })`: 실제 라우트 트리 + Apollo + 세션 + 목 핸들러. `as` 기본 `member`, `null`이면 비로그인.
-- `renderWithProviders(ui, { as })`: 컴포넌트 하나를 프로바이더 + 메모리 라우터 안에서.
-- 테스트마다 localStorage와 목 DB가 초기화됩니다. 핸들러에 없는 요청은 실패합니다.
-- 테스트 이름에 수용 기준 번호(`ACC-*`)를 적습니다.
+- 화면 테스트는 실제 브리지 전송을 타고, 백엔드 GraphQL 요청만 msw/node 가짜 백엔드(`src/test/backend.ts`)가 받습니다. 응답은 **백엔드 스키마 모양**으로 줍니다. 브리지가 배포 백엔드에 없는 필드를 쓰면 `backend-schema.graphqls` 검증에서 먼저 실패합니다.
+- `renderRoute(path, { as, now })`: 실제 라우트 트리 + Apollo + 세션. `as`는 테스트 페르소나(`src/test/personas.ts`, 기본 `member`), `null`이면 비로그인.
+- 테스트마다 localStorage와 가짜 백엔드 응답이 기본값으로 돌아갑니다. 등록하지 않은 요청은 실패합니다.
+- 테스트 이름에 수용 기준 번호(`ACC-*`)나 QA 항목 번호를 적습니다.
 
 ## 문서
 

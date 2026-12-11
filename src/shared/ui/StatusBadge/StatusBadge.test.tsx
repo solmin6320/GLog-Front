@@ -4,7 +4,8 @@ import { StatusBadge } from './StatusBadge';
 describe('StatusBadge', () => {
   it('색 · 아이콘 · 글자', () => {
     const { container } = render(<StatusBadge kind="judgment" status="FAIL" context="profile" />);
-    expect(screen.getByText('미달 (경고)')).toHaveAttribute('data-tone', 'bad');
+    // 글자는 domain/badges.ts가 정한다(QA 12-08 C2로 프로필도 '미달' — front-b 06856cc). 이 테스트는 색 · 아이콘만 본다
+    expect(screen.getByText(/^미달/)).toHaveAttribute('data-tone', 'bad');
     expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 

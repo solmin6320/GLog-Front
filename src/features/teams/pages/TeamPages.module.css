@@ -163,6 +163,7 @@
   gap: 10px;
 }
 .nameLink {
+  composes: tap from '../../tapTarget.module.css'; /* U3 */
   font-size: var(--fs-lg);
   font-weight: 700;
   color: var(--ink);
@@ -231,4 +232,11 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px 12px;
+}
+
+/* QA 2026-12-08 U2 (design-a visual.md 10-2): 767 이하에서는 감긴 버튼 줄도 h1과 같은 왼쪽 시작선 */
+@media (max-width: 767px) {
+  .titleActions {
+    justify-content: flex-start;
+  }
 }

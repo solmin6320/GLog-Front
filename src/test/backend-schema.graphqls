@@ -1,4 +1,4 @@
-# 배포 백엔드 GraphQL 스키마 사본 (GLog-Backend origin/main 0a060a5의 src/main/resources/graphql/*.graphqls를 이어 붙임).
+# 배포 백엔드 GraphQL 스키마 사본 (GLog-Backend main 5084a27의 src/main/resources/graphql/*.graphqls를 이어 붙임).
 # 테스트용 가짜 백엔드(src/test/backend.ts)가 bridge 요청을 이 스키마로 검사한다 — 서버에 없는 필드를 쓰면 테스트가 실패한다.
 # 백엔드 스키마가 바뀌면 다시 만든다: GLog-Backend에서 git show origin/main:<각 .graphqls> 를 이어 붙인다.
 
@@ -389,8 +389,8 @@ type Query {
 }
 
 type Mutation {
-    "GitHub 로그인 뒤 받은 일회용 코드를 액세스 토큰으로 바꾼다. 코드는 한 번만 쓸 수 있다"
-    exchangeAuthCode(code: String!): AuthPayload!
+    "GitHub 로그인 뒤 받은 일회용 코드를 액세스 토큰으로 바꾼다. 코드는 한 번만 쓸 수 있다. codeVerifier는 로그인 시작 때 보낸 code_challenge의 원래 값"
+    exchangeAuthCode(code: String!, codeVerifier: String): AuthPayload!
 }
 
 enum MemberStatus {
@@ -551,7 +551,8 @@ type RetroExemptionImpact {
 extend type Query {
     """
     내 주간 활동. weekStart는 월요일 날짜(yyyy-MM-dd), 생략하면 이번 주, 미래 주는 INVALID_INPUT.
-    잔디는 하루 한 번 새벽에 갱신한 캐시를 그대로 보여주고 이 쿼리가 GitHub를 부르지 않는다(grassFetchedAt이 갱신 기준 시각).
+    잔디는 하루 한 번 새벽에 갱신한 캐시를 그대로 보여준다(grassFetchedAt이 갱신 기준 시각).
+    이번 주를 볼 때 캐시가 없으면 본인 잔디(지난 주 월요일~오늘)를 GitHub에서 한 번 불러 채운다. 실패하면 10분 동안 다시 부르지 않고 grassAvailable이 false다.
     기록글 수는 실시간이다. 판정이 끝난 주는 판정 시점에 저장한 값을 보여준다
     """
     myWeeklyActivity(weekStart: String): WeeklyActivity!
@@ -603,7 +604,7 @@ type WeeklyActivity {
     "그 주 일요일 (yyyy-MM-dd)"
     weekEnd: String!
     currentWeek: Boolean!
-    "지금 소속된 팀이 있는가. 없으면 판정 대상이 아니다"
+    "그 주에 하루라도 팀 소속이었는가(이번 주는 지금까지). 아니면 판정 대상이 아니다"
     inTeam: Boolean!
     "월~일 7행"
     days: [ActivityDay!]!
@@ -909,7 +910,8 @@ input UpdatePostInput {
 extend type Profile {
     """
     주간 판정 이력 (PR-01 ⑩). 최근 주부터 커서 기반 20개 (E-57).
-    첫 페이지 맨 위에는 이번 주 IN_PROGRESS 행이 하나 더 붙는다(판정 대상 주이고 아직 판정 전일 때만, 20개에 세지 않는다).
+    첫 페이지 맨 위에는 이번 주 행이 하나 더 붙는다(판정 대상 주이고 아직 판정 전일 때만, 20개에 세지 않는다).
+    이번 주 행은 IN_PROGRESS이고, 이번 주에 면제 기간 · 개인 면제가 승인됐으면 EXEMPT다.
     팀이 없던 주(제외 · NO_TEAM)는 나오지 않고 첫 참가 주와 면제 주는 나온다. 판정 기록이 없으면 빈 목록이다 (팀 미소속 · 첫 주, EX-PR01-03)
     """
     judgmentHistory(
@@ -940,6 +942,10 @@ type ProfileJudgmentWeek {
     "인증일 수. 진행 중인 이번 주는 잔디 캐시가 없으면 null"
     verifiedDays: Int
     recordCount: Int
+    "제외 주(EXCLUDED)의 사유. 지금은 FIRST_WEEK만 나온다(NO_TEAM 행은 목록에 없다). 면제 주는 전체 · 개인 면제를 나누지 않아 null이고 나머지 결과도 null이다"
+    skipReason: JudgmentSkipReason
+    "그 주 판정이 보류 중인가(GitHub 응답 실패 등). 사유는 주지 않는다"
+    onHold: Boolean!
 }
 
 type ProfileJudgmentPage {
@@ -972,7 +978,7 @@ type ProfileTeamWarning {
 }
 
 # 프로필 조회 (기능명세서 8장, 화면설계서 PR-01).
-# 사진 변경(S3 업로드)은 보류 중이라 없고, 팀별 경고(PR-01 ⑨)는 profile-warning.graphqls, 주간 판정 이력(⑩)은 profile-history.graphqls에서 확장한다
+# 사진은 GitHub 프로필 사진만 쓰고(로그인 때 갱신, 업로드 없음), 팀별 경고(PR-01 ⑨)는 profile-warning.graphqls, 주간 판정 이력(⑩)은 profile-history.graphqls에서 확장한다
 
 extend type Query {
     "프로필 (승인된 회원 누구나, 본인 · 타인 같은 모양). 없는 회원이나 승인되지 않은 회원은 NOT_FOUND"
@@ -984,7 +990,7 @@ type Profile {
     "GitHub 계정 이름. 수정할 수 없다"
     nickname: String!
     githubLogin: String!
-    "S3 주소. null이면 기본 이미지"
+    "GitHub 프로필 사진 주소(로그인 때 갱신). null이면 기본 이미지"
     profileImageUrl: String
     "내 프로필인가 (프로필 수정 · 관리자 메뉴 버튼 노출 판단)"
     isMine: Boolean!
@@ -992,12 +998,28 @@ type Profile {
     postCount: Int!
     "삭제되지 않은 댓글 수 (MongoDB 집계)"
     commentCount: Int!
-    "GitHub 잔디. 캐시가 없으면 null (E-32). 하루 한 번 갱신한 캐시이고 이 쿼리가 GitHub를 부르지 않는다"
+    "GitHub 잔디. GitHub 가입일부터 오늘까지 전체 이력이고, 그 캐시가 없으면 지난 주 월요일부터 오늘까지. 둘 다 없으면 null (E-32). 하루 한 번 갱신한 캐시다. 본인 프로필에서 둘 다 없을 때만 지난 주 월요일~오늘을 GitHub에서 한 번 불러 채우고(실패하면 10분 동안 다시 부르지 않음), 남의 프로필은 캐시만 읽는다"
     grass: ProfileGrass
+    "잔디 상태 (PR-01 ⑦ 자리 표시). 본인 · 타인이 같은 값이다"
+    grassStatus: ProfileGrassStatus!
     "경고 합계 카드 (n / 3)"
     warning: ProfileWarning!
     "소속 팀. 공개 팀만 나오고 비공개 팀은 빠진다"
     teams: [ProfileTeam!]!
+}
+
+"""
+프로필 잔디 상태. 여러 조건이 겹치면 IDENTITY_MISMATCH > NOT_LOADED > CONTRIBUTIONS_HIDDEN > OK 순으로 하나만 나온다
+"""
+enum ProfileGrassStatus {
+    "잔디를 불러왔다"
+    OK
+    "잔디 캐시가 없다 (E-32). grass가 null이다"
+    NOT_LOADED
+    "최근 잔디 조회가 GitHub 아이디 변경으로 실패했다 (E-08, 다시 로그인하면 풀린다). grass는 이전 캐시가 있으면 그 값, 없으면 null"
+    IDENTITY_MISMATCH
+    "지난 주 월요일~오늘 기여 합이 0인데 이번 주 기록글이 있다 (E-39, 주간 활동 배너 CONTRIBUTIONS_HIDDEN과 같은 기준)"
+    CONTRIBUTIONS_HIDDEN
 }
 
 type ProfileGrass {
@@ -1023,6 +1045,8 @@ type ProfileWarning {
     warningCount: Int
     "경고 3개 이상이면 벌칙 대상 (E-40)"
     penaltyTarget: Boolean
+    "지금 연속 통과 수 (myWarningSummary.streak와 같은 값). 차감하면 0, 벌칙 대상이면 쌓지 않아 0이다"
+    streak: Int
 }
 
 type ProfileTeam {
@@ -1112,7 +1136,7 @@ type TeamBoardPost {
     isRecord: Boolean!
 }
 
-"이번 주 요약. 판정 제외·면제인 팀원은 어느 쪽에도 세지 않는다"
+"이번 주 요약. 네 인원의 합은 그 팀 현재 팀원 수(현황판 members 수)와 같다"
 type TeamWeekSummary {
     "이번 주 월요일 (yyyy-MM-dd)"
     weekStart: String!
@@ -1121,6 +1145,8 @@ type TeamWeekSummary {
     failCount: Int!
     "아직 못 채웠지만 주가 진행 중인 인원"
     notYetCount: Int!
+    "판정 제외·면제 인원 (첫 참가 주·면제 주). 현황판 status가 EXCLUDED인 팀원 수와 같다"
+    excludedCount: Int!
 }
 
 # 팀 글 관리 (기능명세서 2장, TM-06 ⑧): 팀에 연결된 글·댓글 목록. 그 팀의 팀장만 호출할 수 있고 관리자도 예외 없다
@@ -1201,7 +1227,7 @@ extend type Mutation {
     leaveTeam(teamId: ID!): Boolean!
     "팀장을 다른 팀원에게 넘긴다 (팀장과 시스템 관리자만). 새 팀장은 현재 팀원이어야 하고, 되돌릴 수 없다"
     transferTeamLeadership(teamId: ID!, newLeaderId: ID!): Team!
-    "팀을 삭제한다 (팀장과 시스템 관리자만). 글은 남고 팀 연결만 끊기며, 팀 경고 카테고리가 빠진다"
+    "팀을 삭제한다 (팀장과 시스템 관리자만). 글은 남고 팀 연결만 끊기며, 팀 경고 카테고리가 빠진다. 이 팀 카테고리의 유효 경고(옛 팀원 포함)가 남아 있으면 팀장은 TEAM_HAS_ACTIVE_WARNINGS, 시스템 관리자는 삭제할 수 있다"
     deleteTeam(teamId: ID!): Boolean!
 }
 

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@apollo/client/react';
 import type { TeamExemptionQueryQuery } from '@/gql/graphql';
 import { useTeamScope } from '@/guards';
@@ -7,7 +7,7 @@ import { useClock, useViewer } from '@/session';
 import { useAction } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
 import { addDays } from '@/shared/lib/kst';
-import { LIMITS, validateReason } from '@/shared/lib/validators';
+import { LIMITS, trimBlank, validateReason } from '@/shared/lib/validators';
 import {
   Button,
   Card,
@@ -48,6 +48,7 @@ function RequestForm({ team }: { team: ExemptionTeam }) {
   const [weekStart, setWeekStart] = useState(thisWeek);
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState<Errors>({});
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
 
   // ① 이 팀 팀원 + 본인 (팀장도 팀원 목록에 있다)
   const memberOptions = [
@@ -102,8 +103,11 @@ function RequestForm({ team }: { team: ExemptionTeam }) {
       document.getElementById(MEMBER_SELECT_ID)?.focus();
       return;
     }
-    if (next.reason) return;
-    const res = await request.run({ memberId, weekStart, reason: reason.trim() });
+    if (next.reason) {
+      reasonRef.current?.focus();
+      return;
+    }
+    const res = await request.run({ memberId, weekStart, reason: trimBlank(reason) });
     if (res !== undefined) {
       setMemberId('');
       setReason('');
@@ -137,6 +141,7 @@ function RequestForm({ team }: { team: ExemptionTeam }) {
           }}
         />
         <TextArea
+          ref={reasonRef}
           label="사유"
           required
           value={reason}

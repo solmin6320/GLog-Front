@@ -45,7 +45,18 @@
 
 @media (max-width: 767px) {
   .item {
+    position: relative;
     padding: 0 14px;
     font-size: var(--fs-md);
+  }
+  /* 칸 모양(32)은 두고 누름 영역만 44 (QA 3-4, design-a visual 5절) */
+  .item::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, var(--tap));
+    height: max(100%, var(--tap));
+    transform: translate(-50%, -50%);
   }
 }

@@ -4,7 +4,7 @@ import { useBlocker, useNavigate } from 'react-router';
 import { MSG } from '@/domain/messages';
 import { DEFAULT_PAGE_SIZE, useAction } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
-import { validateRequiredText } from '@/shared/lib/validators';
+import { trimBlank, validateRequiredText } from '@/shared/lib/validators';
 import { Button, Card, CardSkeleton, InfoBox, Modal, QueryBoundary, Switch, TextArea, TextField } from '@/shared/ui';
 import { AdminNoticesCreate, AdminNoticesEditorQuery, AdminNoticesQuery, AdminNoticesUpdate } from './api';
 import s from './Notices.module.css';
@@ -94,7 +94,7 @@ function NoticeForm({ id, isSystem = false, initial }: { id?: string; isSystem?:
     setErrors(next);
     if (next.title) return titleRef.current?.focus();
     if (next.content) return contentRef.current?.focus();
-    const ok = await save.run({ title: values.title.trim(), content: values.content, isPinned: values.isPinned });
+    const ok = await save.run({ title: trimBlank(values.title), content: values.content, isPinned: values.isPinned });
     if (ok) navigate(paths.adminNotices(), { replace: true, state: { saved: true } });
   };
 
@@ -129,7 +129,7 @@ function NoticeForm({ id, isSystem = false, initial }: { id?: string; isSystem?:
           ref={contentRef}
           label="본문"
           required
-          serif
+          long
           rows={12}
           value={values.content}
           maxLength={CONTENT_MAX}

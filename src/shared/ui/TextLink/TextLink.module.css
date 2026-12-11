@@ -10,3 +10,20 @@
 .lnk:hover {
   color: var(--link-h);
 }
+
+/* 혼자 선 글자 링크: 767 이하에서 모양은 두고 누름 영역만 44 (QA 3-4, design-a visual 5절).
+   문장 안 글자 링크는 WCAG 2.5.8 inline 예외라 이 컴포넌트를 쓰더라도 이웃과 겹치지 않는 범위에서만 늘어난다 */
+@media (max-width: 767px) {
+  .lnk {
+    position: relative;
+  }
+  .lnk::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, var(--tap));
+    height: max(100%, var(--tap));
+    transform: translate(-50%, -50%);
+  }
+}

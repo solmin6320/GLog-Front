@@ -27,15 +27,34 @@ export const PEOPLE = {
 } as const;
 
 /**
- * 관리자 레이아웃 배지(AdminLayoutCountsQuery)가 묻는 세 목록의 기본값.
- * bridge의 요약은 adminMembers{totalCount} · adminPenaltyTargets{totalCount} · personalExemptionRequests{items}를 따로 묻는다.
+ * 가짜 서버 adminDashboardSummary가 세는 값. 실서버처럼 목록 상태에서 센다 — 설치 함수(installAdminMembers ·
+ * installExemptions)가 자기 목록을 세는 함수로 바꿔 끼운다. 승인 · 처리 뒤 배지가 줄어드는 것을 이 값으로 확인한다.
+ */
+const summarySource = {
+  pendingMembers: () => 0,
+  penaltyTargets: () => 0,
+  pendingExemptions: () => 0,
+};
+
+/**
+ * 관리자 레이아웃 배지(AdminLayoutCountsQuery)의 기본값.
+ * bridge는 배지 · 탭 · 대시보드 요약을 모두 서버 adminDashboardSummary(+ adminJudgmentHolds) 한 번으로 묻는다 (QA 1-8).
  */
 export function adminBaseline() {
+  summarySource.pendingMembers = () => 0;
+  summarySource.penaltyTargets = () => 0;
+  summarySource.pendingExemptions = () => 0;
   backend
     .on('adminMembers', { items: [], nextCursor: null, totalCount: 0 })
     .on('adminPenaltyTargets', { items: [], nextCursor: null, totalCount: 0 })
     .on('personalExemptionRequests', { items: [], nextCursor: null })
-    .on('adminDashboardSummary', { judgedWeekStart: '2026-09-21', pendingMembers: 0, failedMembers: 0, penaltyTargets: 0, pendingExemptions: 0 })
+    .on('adminDashboardSummary', () => ({
+      judgedWeekStart: '2026-09-21',
+      pendingMembers: summarySource.pendingMembers(),
+      failedMembers: 0,
+      penaltyTargets: summarySource.penaltyTargets(),
+      pendingExemptions: summarySource.pendingExemptions(),
+    }))
     .on('adminJudgmentHolds', { items: [], nextCursor: null, totalCount: 0, identityMismatchCount: 0 });
 }
 
@@ -172,6 +191,7 @@ export function installAdminMembers(initial: AdminMember[] = seedAdminMembers())
     .on('rejectMember', change({ status: 'REJECTED' }))
     .on('revertMemberToPending', change({ status: 'PENDING' }))
     .on('promoteMemberToAdmin', change({ role: 'ADMIN' }));
+  summarySource.pendingMembers = () => rows.filter((m) => m.status === 'PENDING').length;
   return rows;
 }
 
@@ -273,6 +293,8 @@ export type JudgmentWorld = {
   impacts: Record<string, ImpactFx>;
   /** 다음 correctJudgment 한 번을 JUDGMENT_CHANGED로 (다른 관리자가 먼저 바꿈) */
   changeBehindBack: boolean;
+  /** GitHub가 아직 응답하지 않음 — 재시도해도 API_ERROR 보류가 풀리지 않는다 (F-R6 '아직 보류예요') */
+  githubDown?: boolean;
 };
 
 const brief = (id: string, nickname: string, githubLogin: string) => ({ id, nickname, githubLogin });
@@ -437,7 +459,8 @@ export function installJudgments(jw: JudgmentWorld = judgmentWorld()) {
       adminOnly<{ memberId: string; weekStart: string }>(({ memberId, weekStart }) => {
         const r = jw.weeks.find((w) => w.weekStart === weekStart)?.rows.find((x) => x.member.id === String(memberId));
         if (!r) throw backendError('NOT_FOUND');
-        const wasHold = r.status === 'HOLD' && r.holdReason === 'API_ERROR';
+        // 서버처럼 이미 확정된 건은 건너뛰고 현재 결과를 준다(resolved false). GitHub가 아직이면 보류 그대로
+        const wasHold = r.status === 'HOLD' && r.holdReason === 'API_ERROR' && !jw.githubDown;
         if (wasHold) resolveHold(r);
         return { member: r.member, weekStart, status: r.status, holdReason: r.holdReason, resolved: wasHold };
       }),
@@ -445,10 +468,11 @@ export function installJudgments(jw: JudgmentWorld = judgmentWorld()) {
     .on(
       'retryAllJudgmentHolds',
       adminOnly(() => {
-        const targets = jw.weeks.flatMap((w) => w.rows.filter((r) => r.status === 'HOLD' && r.holdReason === 'API_ERROR'));
-        const still = jw.weeks.flatMap((w) => w.rows.filter((r) => r.status === 'HOLD' && r.holdReason !== 'API_ERROR')).length;
+        // 사람이 처리할 보류 전부(API 오류 · 아이디 변경)를 돌린다 (JudgmentHoldService rerunAll)
+        const all = jw.weeks.flatMap((w) => w.rows.filter((r) => r.status === 'HOLD'));
+        const targets = jw.githubDown ? [] : all.filter((r) => r.holdReason === 'API_ERROR');
         targets.forEach(resolveHold);
-        return { attempted: targets.length, resolved: targets.length, stillHold: still, failed: 0 };
+        return { attempted: all.length, resolved: targets.length, stillHold: all.length - targets.length, failed: 0 };
       }),
     );
   return jw;
@@ -557,7 +581,13 @@ export type RequestFx = {
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   rejectReason: string | null;
 };
-export type ExemptionWorld = { periods: PeriodFx[]; requests: RequestFx[]; currentWeekStart: string };
+export type ExemptionWorld = {
+  periods: PeriodFx[];
+  requests: RequestFx[];
+  currentWeekStart: string;
+  /** 소급 미리보기 영향값. 없으면 기본(경고 2 → 1). 보류(onHold) 사례는 테스트가 넣는다 */
+  retroImpact?: ImpactFx;
+};
 
 /** 면제 기간 9/7(지난 주) · 10/19 · 10/26, 대기 요청 2건(한지우 → 조성민 9/28 · 한동관 → 김철수 10/5) */
 export function exemptionWorld(): ExemptionWorld {
@@ -592,7 +622,7 @@ export function installExemptions(ew: ExemptionWorld = exemptionWorld()) {
   const retro = (weekStart: string, members: { id: string; nickname: string; githubLogin: string }[]) => ({
     weekStart,
     retroactive: judged(weekStart),
-    items: judged(weekStart) ? members.map((member) => ({ member, currentStatus: 'FAIL', impact: retroImpact })) : [],
+    items: judged(weekStart) ? members.map((member) => ({ member, currentStatus: 'FAIL', impact: ew.retroImpact ?? retroImpact })) : [],
   });
   const findRequest = (id: unknown) => {
     const r = ew.requests.find((x) => x.id === String(id));
@@ -647,5 +677,6 @@ export function installExemptions(ew: ExemptionWorld = exemptionWorld()) {
       Object.assign(r, { status: 'REJECTED', rejectReason: reason });
       return requestOut(r);
     }));
+  summarySource.pendingExemptions = () => ew.requests.filter((r) => r.status === 'PENDING').length;
   return ew;
 }

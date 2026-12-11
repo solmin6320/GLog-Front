@@ -1,0 +1,35 @@
+/* 로딩 중 로고 바 — index.html 정적 뼈대(#root 안 .boot)와 같은 모양 · 같은 위치 (QA 2-3, design-a visual 4-3절).
+   값을 바꾸면 index.html의 <style>도 같이 바꾼다 */
+.shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--canvas);
+}
+.bar {
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+/* 로그인 상태(토큰 있음)면 AppLayout 헤더의 로고 자리: padding 20 + ☰ 40 + gap 14 = 74 */
+.app {
+  padding-left: 74px;
+}
+
+@media screen and (max-width: 767px) {
+  .bar {
+    padding: 0 16px;
+  }
+  /* 767 이하 AppLayout: padding 12 + ☰ 44 + gap 8 = 64 */
+  .app {
+    padding-left: 64px;
+  }
+}
+/* 359 이하 AppLayout: 헤더 gap 4 → padding 12 + ☰ 44 + gap 4 = 60 (design-a visual 4-4절) */
+@media screen and (max-width: 359px) {
+  .app {
+    padding-left: 60px;
+  }
+}

@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router';
 import type { ProfileHistoryQueryQuery, ProfileQueryQuery } from '@/gql/graphql';
+import { GRASS_REFILL_LIVE, GRASS_RELOAD_DAILY, GRASS_RETRY_LATER } from '@/domain/banner';
 import { useClock, useSession } from '@/session';
 import type { PagedList } from '@/shared/api';
-import { asOfLabel, formatStamp, formatWeekRange } from '@/shared/lib/format';
+import { asOfLabel, formatMonthDay, formatStamp, formatWeekRange } from '@/shared/lib/format';
+import { addDays, kstDateOf } from '@/shared/lib/kst';
 import { paths } from '@/shared/lib/paths';
 import {
   Avatar,
@@ -14,6 +16,7 @@ import {
   CategoryChip,
   DataTable,
   EmptyState,
+  ExternalLinkButton,
   Foot,
   GrassHeatmap,
   Icon,
@@ -27,6 +30,7 @@ import {
   StatusBadge,
   TableSkeleton,
   VisuallyHidden,
+  WarningGauge,
   type Column,
 } from '@/shared/ui';
 import { PROFILE_COPY } from '../copy';
@@ -57,9 +61,14 @@ function SectionError({ message, onRetry }: { message: string; onRetry: () => vo
   );
 }
 
-/** ①~⑤ 사진 · 닉네임 · GitHub · [프로필 수정](본인) · [관리자 메뉴](본인 + 관리자) */
+/**
+ * ①~⑤ 사진 · 닉네임 · GitHub · [GitHub에서 바꾸기](본인) · [관리자 메뉴](본인 + 관리자).
+ * 프로필 수정 화면은 없앴다(QA 2026-12-05 1-3). 이름 · 사진은 GitHub 계정 값이라 GitHub 설정으로 보낸다.
+ */
 export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOwn: boolean; isAdmin: boolean }) {
   const { signOut } = useSession();
+  // logout 뮤테이션이 끝나면 /login으로 바뀌므로 되돌리지 않는다
+  const [signingOut, setSigningOut] = useState(false);
   return (
     <div className={s.head}>
       <Avatar name={member.nickname} imageUrl={member.profileImageUrl} size={88} />
@@ -77,9 +86,9 @@ export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOw
         </a>
         {isOwn ? (
           <div className={s.actions}>
-            <LinkButton to={paths.profileEdit()} variant="outline" size="sm">
-              {PROFILE_COPY.edit}
-            </LinkButton>
+            <ExternalLinkButton href={PROFILE_COPY.editOnGithubUrl} variant="outline" size="sm">
+              {PROFILE_COPY.editOnGithub}
+            </ExternalLinkButton>
             {/* 관리자 메뉴 · 로그아웃은 보조 동작 — 테두리 없는 글자 버튼으로 무게를 낮춘다 */}
             {isAdmin ? (
               <LinkButton to={paths.admin()} variant="text" size="sm" icon="shield">
@@ -87,7 +96,16 @@ export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOw
               </LinkButton>
             ) : null}
             {/* 로그아웃은 여기 한 곳 — 헤더 · 드로어에서는 뺐다 (되돌릴 수 없는 동작이라 자주 쓰는 메뉴와 떨어뜨린다) */}
-            <Button variant="text" size="sm" icon="logout" onClick={() => void signOut()}>
+            <Button
+              variant="text"
+              size="sm"
+              icon="logout"
+              loading={signingOut}
+              onClick={() => {
+                setSigningOut(true);
+                void signOut();
+              }}
+            >
               로그아웃
             </Button>
           </div>
@@ -113,6 +131,26 @@ export function ActivityCounts({ member }: { member: Member }) {
   );
 }
 
+/** E-08 [다시 로그인] — 프로필 [로그아웃]과 같은 signOut 뒤 /login. 확인창 없음 (사용자 결정 Q2 2026-12-05) */
+function ReloginButton() {
+  const { signOut } = useSession();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      loading={busy}
+      onClick={() => {
+        setBusy(true);
+        void signOut().then(() => navigate(paths.login(), { replace: true }));
+      }}
+    >
+      {PROFILE_COPY.relogin}
+    </Button>
+  );
+}
+
 /** ⑦ GitHub 잔디 12개월 + 갱신 기준(M-15). E-32 빈 상태 + [다시 시도] · E-08 배너 · E-39 하단 안내(본인만) */
 export function GrassSection({
   member,
@@ -129,15 +167,16 @@ export function GrassSection({
   const grass = member.grassCalendar;
   const asOf = asOfLabel(grass.updatedAt, clock.now);
   let body: ReactNode;
+  const retryable = isOwn && GRASS_REFILL_LIVE;
   if (grass.status === 'FAILED') {
     body = (
       <Card>
         <EmptyState
           title={PROFILE_COPY.grassFailed}
-          body={isOwn ? undefined : '잔디는 매일 아침 다시 불러와요.'}
+          body={retryable ? GRASS_RETRY_LATER : `잔디는 ${GRASS_RELOAD_DAILY}`}
           action={
-            // 남의 프로필에서 다시 눌러도 저장된 값을 다시 읽을 뿐이라 본인에게만 둔다
-            isOwn ? (
+            // 남의 프로필은 캐시만 읽어 다시 눌러도 같다. 본인도 바로 채움 배포 전에는 같다(flow-copy 1-4)
+            retryable ? (
               <Button variant="outline" size="sm" icon="refresh" onClick={onRetry}>
                 다시 시도
               </Button>
@@ -147,16 +186,21 @@ export function GrassSection({
       </Card>
     );
   } else if (grass.status === 'IDENTITY_MISMATCH') {
-    body = (
-      <InfoBox tone="warn" icon="alert" role="status">
+    // E-08 (QA 2026-12-05 1-4 · Q2): 본인만 안내 + [다시 로그인]. 남에게는 아이디 변경 사정을 드러내지 않고 제목만 (flow-copy 1-4 표)
+    body = isOwn ? (
+      <InfoBox tone="warn" icon="alert" role="status" action={<ReloginButton />}>
         {PROFILE_COPY.grassIdentity}
       </InfoBox>
+    ) : (
+      <Card>
+        <EmptyState title={PROFILE_COPY.grassFailed} />
+      </Card>
     );
   } else {
     body = (
       <Card padding={18}>
         <p className={s.total}>
-          지난 1년 동안 기여 <strong>{grass.totalContributions.toLocaleString('ko-KR')}</strong>회
+          {grassPeriodLabel(grass.from, kstDateOf(clock.now))} 기여 <strong>{grass.totalContributions.toLocaleString('ko-KR')}</strong>회
         </p>
         <GrassHeatmap days={grass.days} />
         {grass.updatedAt ? (
@@ -198,6 +242,17 @@ function labelText(label: TeamLabel): string {
   return label.name ?? PROFILE_COPY.deletedTeam;
 }
 
+/**
+ * 총 기여 줄의 기간. 받은 잔디가 1년보다 짧으면(본인 바로 채움 직후 — 지난 주 월요일부터) '9월 21일부터'로
+ * 실제 기간을 쓴다. 합계가 짧은 기간의 합인데 '지난 1년 동안'이라고 쓰지 않기 위해서다 (QA 1-4 '짧은 범위', 동일성 ③)
+ */
+function grassPeriodLabel(from: string | null | undefined, today: string): string {
+  // 짧은 범위는 길어야 14일이라 1년 전 + 7일 여유로 가른다. 정상 1년(브리지가 365일로 자름, from = 1년 전 다음 날)과 헷갈리지 않는다
+  // (design-b flow-copy 15절 e27fbb7)
+  const oneYearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  return from && from > addDays(oneYearAgo, 7) ? `${formatMonthDay(from)}부터` : '지난 1년 동안';
+}
+
 /** ⑧ 경고 합계(사람 단위) + ⑨ 팀별 경고(중복 집계 + 안내문) */
 export function WarningSection({ member }: { member: Member }) {
   const ws = member.warningState;
@@ -223,8 +278,12 @@ function WarningNumbers({ ws }: { ws: Member['warningState'] }) {
   return (
     <>
       <div className={s.warnBig}>
-        <BigStat label={<VisuallyHidden>누적 경고</VisuallyHidden>} value={ws.activeCount} unit="/ 3" size="md" />
+        <BigStat label={<VisuallyHidden>누적 경고</VisuallyHidden>} value={ws.activeCount} unit="/ 3회" size="md" />
         {ws.isPenaltyTarget ? <StatusBadge kind="penalty" /> : null}
+      </div>
+      {/* 게이지 — 홈 · 내 경고와 같은 모양 (QA 2-4) */}
+      <div className={s.warnGauge}>
+        <WarningGauge count={ws.activeCount} />
       </div>
       {ws.isPenaltyTarget ? <p className={s.penaltyText}>{PROFILE_COPY.penalty}</p> : null}
       {ws.activeCount === 0 ? (
@@ -267,8 +326,8 @@ export function HistorySection({ list }: { list: PagedList<ProfileHistoryQueryQu
     body = <TableSkeleton rows={5} cols={4} />;
   } else if (!list.data && list.error) {
     body = <SectionError message={PROFILE_COPY.historyFailed} onRetry={list.refetch} />;
-  } else if (list.nodes.length === 0) {
-    // 팀 미소속 · 첫 주 (EX-PR01-03)
+  } else if (list.nodes.length === 0 && !list.data?.member?.currentWeek) {
+    // 팀 미소속 · 첫 주 (EX-PR01-03). 이번 주 '진행 중' 행만 있어도 표를 그린다 — 빈 상태가 그 행을 가리지 않게 (Q-04 19-5)
     body = <EmptyState size="sm" title={PROFILE_COPY.noHistory} />;
   } else {
     const current = list.data?.member?.currentWeek ?? null;

@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
-import type { HomeBanner } from '@/domain/banner';
+import { GRASS_TODAY_NOTE, type HomeBanner } from '@/domain/banner';
 import { deductionText, liveProgressText } from '@/domain/weekly';
 import type { HomeNoticesQueryQuery, HomeQueryQuery } from '@/gql/graphql';
+import { TEAMLESS_COPY, TeamLostBody, TeamlessActions, TeamlessBody } from '@/features/teams/components/Teamless';
+import { TEAM_LOST_COPY } from '@/features/teams/lib';
 import { useClock } from '@/session';
-import { asOfLabel, formatDotDate, formatWeekRangeWithDay } from '@/shared/lib/format';
+import { asOfLabel, formatDotDate, formatWeekRange } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
 import {
   BigStat,
@@ -12,6 +13,7 @@ import {
   Card,
   CardSkeleton,
   EmptyState,
+  Foot,
   Icon,
   InfoBox,
   LinkButton,
@@ -40,7 +42,7 @@ export function WeekProgress({ week, weeksUntilDeduction }: { week: Week; weeksU
   const deduction = deductionText(weeksUntilDeduction);
   return (
     <section className={s.progress} aria-labelledby="home-progress-title">
-      <SectionHeader id="home-progress-title" title="이번 주 진행" right={formatWeekRangeWithDay(week.weekStart)} />
+      <SectionHeader id="home-progress-title" title="이번 주 진행" right={formatWeekRange(week.weekStart)} />
       <div className={s.progressBody}>
         <div className={s.strip}>
           <WeekStrip days={week.days} size={46} legend />
@@ -60,6 +62,8 @@ export function WeekProgress({ week, weeksUntilDeduction }: { week: Week; weeksU
           {deduction ? <span className={s.muted}>{deduction}</span> : null}
         </p>
       ) : null}
+      {/* 반영 안내 — 잔디 정상일 때만 (FAILED · IDENTITY_MISMATCH는 E-32 · E-08 배너가 이미 있다, H-01) */}
+      {week.grassStatus === 'OK' ? <Foot>{GRASS_TODAY_NOTE}</Foot> : null}
       <NextAction week={week} />
     </section>
   );
@@ -101,13 +105,15 @@ export function WarningSummary({ state }: { state: WarningState }) {
         <div className={s.warnMain}>
           {state.isOnHold ? (
             <HoldNotice text={HOME_COPY.onHold} />
-          ) : state.activeCount > 0 ? (
-            <>
-              <BigStat label={<VisuallyHidden>누적 경고</VisuallyHidden>} value={state.activeCount} unit="/ 3" size="md" />
-              <WarningGauge count={state.activeCount} />
-            </>
           ) : (
-            <p className={s.noWarning}>{HOME_COPY.noWarning}</p>
+            // 0회도 숫자 · 게이지 — 내 경고 · 프로필과 같은 모양 · 같은 단위 '/ 3회' (QA 2-4)
+            <>
+              <BigStat label={<VisuallyHidden>누적 경고</VisuallyHidden>} value={state.activeCount} unit="/ 3회" size="md" />
+              <div className={s.warnGauge}>
+                <WarningGauge count={state.activeCount} />
+              </div>
+              {state.activeCount === 0 ? <p className={s.warnNote}>{HOME_COPY.noWarning}</p> : null}
+            </>
           )}
         </div>
         <TextLink to={paths.warnings()} className={s.more}>
@@ -161,43 +167,26 @@ export function StatusBanner({ banner, ruleNoticeId }: { banner: HomeBanner; rul
   );
 }
 
-/** ⑨ 팀 미소속 (5-2-7) — ②③④ 대신 */
+/** ⑨ 팀 미소속 (5-2-7) — ②③④ 대신. 글자 · 버튼은 주간 활동 ④와 같은 조각(2-1) */
 export function TeamlessCard() {
   return (
     <div className={s.teamless}>
       <Card as="section" aria-label="팀 참가 안내">
-        <EmptyState
-          icon="users"
-          title={HOME_COPY.teamlessTitle}
-          body={
-            <div className={s.teamlessBody}>
-              {HOME_COPY.teamlessBody.map((line, i) => (
-                <p key={line}>
-                  {line}
-                  {/* 첫 줄("지금도 쓸 수 있어요") 바로 뒤에 글쓰기로 가는 길을 둔다. 주요 버튼 두 개(팀 만들기 · 초대코드)는 그대로 */}
-                  {i === 0 ? (
-                    <>
-                      {' '}
-                      <Link to={paths.postNew()} className={s.teamlessLink}>
-                        {HOME_COPY.teamlessWrite}
-                      </Link>
-                    </>
-                  ) : null}
-                </p>
-              ))}
-            </div>
-          }
-          action={
-            <>
-              <LinkButton to={paths.teamNew()} icon="plus">
-                팀 만들기
-              </LinkButton>
-              <LinkButton to={paths.teamJoin()} variant="outline">
-                팀 참가
-              </LinkButton>
-            </>
-          }
-        />
+        <EmptyState icon="users" title={TEAMLESS_COPY.title} body={<TeamlessBody />} action={<TeamlessActions />} />
+      </Card>
+    </div>
+  );
+}
+
+/**
+ * ⑨' 팀 잃음 (Q-04 조합 B, 19-3) — 이번 주는 판정하지만 지금 팀이 없을 때. ②③④⑤⑥은 팀 있음 그대로 두고 ⑥ 아래 · ⑦ 위에 둔다.
+ * 모양 · 읽기 이름은 ⑨와 같다. 글자는 주간 활동 ④ 아래쪽 조각과 같은 TEAM_LOST_COPY
+ */
+export function TeamLostCard({ live }: { live: Week['live'] }) {
+  return (
+    <div className={s.teamLost}>
+      <Card as="section" aria-label="팀 참가 안내">
+        <EmptyState icon="users" title={TEAM_LOST_COPY.title} body={<TeamLostBody live={live} />} action={<TeamlessActions />} />
       </Card>
     </div>
   );

@@ -8,6 +8,7 @@ import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { DEFAULT_PAGE_SIZE, useAction, usePagedList } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib/format';
 import { paths, parseAdminPostsSearch, SEARCH_MAX, type AdminPostKindParam } from '@/shared/lib/paths';
+import { isBlankText, trimBlank } from '@/shared/lib/validators';
 import {
   Button,
   CategoryChip,
@@ -154,9 +155,9 @@ function ContentSearch({ q, onSearch }: { q: string | undefined; onSearch: (q: s
       value={draft}
       onChange={(v) => {
         setDraft(v);
-        if (!v.trim() && q) onSearch(undefined);
+        if (isBlankText(v) && q) onSearch(undefined);
       }}
-      onSubmit={(v) => onSearch(v.trim() || undefined)}
+      onSubmit={(v) => onSearch(trimBlank(v) || undefined)}
       placeholder="제목 · 내용 · 작성자"
       maxLength={SEARCH_MAX}
       ariaLabel="게시물 검색"
@@ -196,8 +197,9 @@ function DeleteContent({ row }: { row: Row }) {
       onClick={async () => {
         const ok = await confirm({
           title: `이 ${what}을 삭제할까요?`,
+          // 글을 지우면 댓글도 함께 지워진다 (B-R4, 흐름문구 20-8)
           body: isPost
-            ? '삭제하면 되돌릴 수 없어요. 이미 확정된 판정은 바뀌지 않아요.'
+            ? '삭제하면 되돌릴 수 없어요. 달린 댓글도 함께 삭제돼요. 이미 확정된 판정은 바뀌지 않아요.'
             : '삭제하면 되돌릴 수 없어요.',
           confirmLabel: '삭제',
           tone: 'danger',
