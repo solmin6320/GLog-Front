@@ -36,7 +36,8 @@ const STATE_DOC_TITLE: Partial<Record<FullStateKind, string>> = {
  * 권한 없음 · 없음 · 서버 오류 · 연결 끊김 · 삭제된 글 — 본문 전체를 바꾸는 상태 화면.
  * 기본 버튼: forbidden [홈으로] · notFound [뒤로](히스토리 없으면 홈) · server/network [홈으로][다시 시도](홈에서는 [다시 시도]만) · deleted [목록으로].
  * action을 주면 기본 버튼 대신 그린다. onRetry가 없으면 [다시 시도]는 페이지를 새로 고친다.
- * 버튼은 모두 테두리(outline) md다 — 채운 초록은 [글쓰기] · 폼 제출에만 쓴다 (design-a visual 3-2절, Q-1).
+ * 버튼은 모두 테두리(outline) md다 — 채운 초록은 [글쓰기] · 폼 제출 · [팀 만들기]에만 쓰고, 예외 화면 버튼은 테두리 그대로다
+ * (design-a visual 3-2절 · 10-8절, Q-1, 사용자 결정 2026-12-12).
  * body를 생략하면 종류별 기본 보조 문장을 쓰고, null이면 보조 문장을 그리지 않는다.
  * 탭 제목은 종류별 상태 이름(STATE_DOC_TITLE)으로 바꾸고, docTitle을 주면 그 이름을 쓴다(null이면 바꾸지 않는다).
  * 같은 화면에 화면 제목 h1(PageTitle)이 있으면 상태 제목은 h2다 — h1은 한 화면에 하나 (QA 12-09 M8-2). 모양은 같다.
