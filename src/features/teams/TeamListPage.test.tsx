@@ -48,9 +48,14 @@ describe('TM-01 내 팀 목록', () => {
 
     // M-06: 진행 중인 주에는 '미달'을 쓰지 않는다
     expect(screen.queryByText(/미달/)).not.toBeInTheDocument();
-    // ② 상단 액션
-    expect(screen.getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
-    expect(screen.getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
+    // ② 상단 액션 — [팀 참가] 테두리 → [+ 팀 만들기] 채운 초록 (시각규격 10-8, 채움이 오른쪽 끝)
+    const create = screen.getByRole('link', { name: '팀 만들기' });
+    const join = screen.getByRole('link', { name: '팀 참가' });
+    expect(create).toHaveAttribute('href', '/teams/new');
+    expect(join).toHaveAttribute('href', '/teams/join');
+    expect(create).toHaveClass('primary');
+    expect(join).toHaveClass('outline');
+    expect(join.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('③ 받은 초대 배너: "받은 초대 2건" + [보러 가기] → TM-04', async () => {
@@ -61,7 +66,7 @@ describe('TM-01 내 팀 목록', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/teams/invitations'));
   });
 
-  it('ACC-TM01-01 · Q-04 T13 팀 0개: 빈 상태 "참가한 팀이 없어요." + [팀 만들기] [팀 참가], 상단 ② 버튼은 숨김 (받은 초대 배너는 유지)', async () => {
+  it('ACC-TM01-01 · Q-04 T13 팀 0개: 빈 상태 "참가한 팀이 없어요." + [팀 참가] [팀 만들기], 상단 ② 버튼은 숨김 (받은 초대 배너는 유지)', async () => {
     backend.on('myTeams', []).on('receivedTeamInvitations', invitations(1));
     renderRoute('/teams', { as: 'noteam', bridge: true });
     expect(await screen.findByText('참가한 팀이 없어요.')).toBeInTheDocument(); // Q-04 T13
@@ -69,6 +74,12 @@ describe('TM-01 내 팀 목록', () => {
     expect(screen.getByText('팀을 만들거나 초대코드로 참가해 보세요.')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: '팀 만들기' })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: '팀 참가' })).toHaveLength(1);
+    // 빈 상태도 머리와 같은 순서 · 모양 (시각규격 10-8 §1-4, 동일성 ①)
+    const create = screen.getByRole('link', { name: '팀 만들기' });
+    const join = screen.getByRole('link', { name: '팀 참가' });
+    expect(create).toHaveClass('primary');
+    expect(join).toHaveClass('outline');
+    expect(join.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // 헤더 '팀' 배지 설명(숨김, 흐름문구 18절 M9-2 ①)도 같은 글자라 본문 안에서 찾는다
     expect(within(screen.getByRole('main')).getByText('받은 초대 1건')).toBeInTheDocument();
   });
