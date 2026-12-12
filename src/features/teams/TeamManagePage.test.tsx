@@ -188,6 +188,7 @@ describe('TM-06 팀 관리', () => {
     await user.click(await screen.findByRole('button', { name: '팀장 넘기기: 이영희' }));
     const dialog = await screen.findByRole('dialog', { name: '이영희님에게 팀장을 넘길까요?' });
     expect(within(dialog).getByText('넘기면 되돌릴 수 없어요.')).toBeInTheDocument();
+    expect(within(dialog).queryByText('지금 팀장은 팀원이 돼요.')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '팀장 넘기기' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/teams/1'));
@@ -198,6 +199,20 @@ describe('TM-06 팀 관리', () => {
 
     await router.navigate('/teams/1/manage');
     expect(await screen.findByText('이 페이지에 들어올 권한이 없어요.')).toBeInTheDocument();
+  });
+
+  // 관리자 겸 팀장(한동관)도 본문은 관리자 것 — 넘긴 뒤 이동은 팀장과 같이 TM-05 (흐름문구 26-5 G1 (A))
+  it('G1 관리자 겸 팀장: [팀장 넘기기] → 본문 "지금 팀장은 팀원이 돼요." → TM-05로(replace)', async () => {
+    const { user, router } = renderRoute('/teams/1/manage', { bridge: true });
+    await user.click(await screen.findByRole('button', { name: '팀장 넘기기: 김철수' }));
+    const dialog = await screen.findByRole('dialog', { name: '김철수님에게 팀장을 넘길까요?' });
+    expect(within(dialog).getByText('지금 팀장은 팀원이 돼요.')).toBeInTheDocument();
+    expect(within(dialog).queryByText('넘기면 되돌릴 수 없어요.')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: '팀장 넘기기' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/teams/1'));
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(await screen.findByText('팀장을 넘겼어요.')).toBeInTheDocument();
   });
 
   it('ACC-TM06-08 공개 설정 끄기 → 확인 없이 반영 + 토스트, 현황판 배지도 비공개', async () => {

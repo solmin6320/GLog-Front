@@ -3,6 +3,7 @@ import { useMutation } from '@apollo/client/react';
 import { Link, useNavigate } from 'react-router';
 import type { TeamManageQueryQuery } from '@/gql/graphql';
 import { useTeamScope } from '@/guards';
+import { useIsAdmin } from '@/session';
 import { useAction } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
 import { Avatar, Button, RowItem, RowList, SectionHeader, StatusBadge, useConfirm } from '@/shared/ui';
@@ -16,7 +17,8 @@ type MemberInfo = Membership['member'];
 /**
  * TM-06 ④ 팀원 목록 + ⑤ 추방 + ⑥ 팀장 넘기기. 위험한 동작은 전부 확인 다이얼로그.
  * 팀장 행에는 [팀장 넘기기] [추방]이 없다(본인이 팀장이든, 팀장이 아닌 관리자가 보든).
- * asAdmin = 팀장이 아닌 관리자. 넘긴 뒤에도 이 화면을 쓰고 다시 바꿀 수 있어 확인창 본문이 다르고, 넘긴 뒤 그 자리에 남는다 (흐름문구 25-2 ⑤)
+ * asAdmin = 팀장이 아닌 관리자. 넘긴 뒤 그 자리에 남는다 (흐름문구 25-2 ⑤).
+ * 확인창 본문은 관리자면(팀장이어도) 다르다 — 넘긴 뒤에도 이 화면을 쓰고 다시 바꿀 수 있다 (흐름문구 26-5 G1).
  */
 export function MembersSection({
   teamId,
@@ -32,6 +34,7 @@ export function MembersSection({
   const confirm = useConfirm();
   const navigate = useNavigate();
   const scope = useTeamScope();
+  const isAdmin = useIsAdmin();
 
   const [kickMember] = useMutation(TeamKickMemberMutation);
   const [transferLeadership] = useMutation(TeamTransferLeadershipMutation);
@@ -66,8 +69,8 @@ export function MembersSection({
   const onTransfer = async (target: MemberInfo) => {
     const ok = await confirm({
       title: `${target.nickname}님에게 팀장을 넘길까요?`,
-      // 관리자에게 "되돌릴 수 없어요"는 사실이 아니다 (흐름문구 25-2 ⑤ W5)
-      body: asAdmin ? TEAM_COPY.transferBodyAdmin : TEAM_COPY.transferBody,
+      // 관리자에게는(팀장이어도) "되돌릴 수 없어요"가 사실이 아니다 (흐름문구 25-2 ⑤ W5 · 26-5 G1)
+      body: isAdmin ? TEAM_COPY.transferBodyAdmin : TEAM_COPY.transferBody,
       confirmLabel: '팀장 넘기기',
       tone: 'danger',
     });
