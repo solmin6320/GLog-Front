@@ -759,14 +759,28 @@ const profileHistoryQuery: Op = async ({ id, after }, auth) => {
 
 /* ---------------- 팀 만들기 · 참가 · 받은 초대 ---------------- */
 
-type BackendTeam = { id: string; name: string; isPublic: boolean; isLeader: boolean; memberCount: number };
-const TEAM_FIELDS = 'id name isPublic isLeader memberCount';
+type BackendTeam = {
+  id: string;
+  name: string;
+  description: string | null;
+  isPublic: boolean;
+  isLeader: boolean;
+  memberCount: number;
+  joinedAt: string | null;
+};
+const TEAM_FIELDS = 'id name description isPublic isLeader memberCount joinedAt';
+/**
+ * 내 역할: 팀장 → LEADER, 참가 시각이 있으면 MEMBER, 없으면 비소속(null).
+ * 서버는 팀원이 아닌 시스템 관리자에게도 팀을 주고 그때 joinedAt이 null이다 (team.graphqls, Q-18)
+ */
+const viewerRoleOf = (t: Pick<BackendTeam, 'isLeader' | 'joinedAt'>) => (t.isLeader ? 'LEADER' : t.joinedAt ? 'MEMBER' : null);
 const toTeam = (t: BackendTeam) => ({
   __typename: 'Team',
   id: t.id,
   name: t.name,
+  description: t.description,
   isPublic: t.isPublic,
-  viewerRole: t.isLeader ? 'LEADER' : 'MEMBER',
+  viewerRole: viewerRoleOf(t),
   memberCount: t.memberCount,
 });
 
@@ -799,9 +813,9 @@ const teamInvitationsQuery: Op = async (_v, auth) => {
   const d = await ask<{
     me: { id: string };
     receivedTeamInvitations: {
-      items: { id: string; teamId: string; teamName: string; inviter: { id: string; nickname: string }; createdAt: string }[];
+      items: { id: string; teamId: string; teamName: string; invitedBy: { id: string; nickname: string }; createdAt: string }[];
     };
-  }>(`{ me { id } receivedTeamInvitations { items { id teamId teamName inviter { id nickname } createdAt } } }`, {}, auth);
+  }>(`{ me { id } receivedTeamInvitations { items { id teamId teamName invitedBy { id nickname } createdAt } } }`, {}, auth);
   const items = d.receivedTeamInvitations.items;
   return {
     me: { __typename: 'Me', id: d.me.id, pendingInvitationCount: items.length },
@@ -810,7 +824,8 @@ const teamInvitationsQuery: Op = async (_v, auth) => {
       id: i.id,
       createdAt: i.createdAt,
       team: { __typename: 'Team', id: i.teamId, name: i.teamName },
-      invitedBy: { __typename: 'Member', id: i.inviter.id, nickname: i.inviter.nickname },
+      // 실제로 보낸 사람(팀장 또는 관리자). 예전 초대는 서버가 현재 팀장으로 채운다 (Q-20, 흐름문구 25-3 ①)
+      invitedBy: { __typename: 'Member', id: i.invitedBy.id, nickname: i.invitedBy.nickname },
     })),
   };
 };
@@ -868,6 +883,9 @@ const BOARD_STATUS: Record<BoardMember['status'], string> = { PASS: 'CONDITION_M
 const teamBoardQuery: Op = async ({ id }, auth) => {
   const r = await callBackend<{
     teamBoard: {
+      teamName: string;
+      teamDescription: string | null;
+      teamIsPublic: boolean;
       weekStart: string;
       weekEnd: string;
       grassFetchedAt: string | null;
@@ -876,7 +894,7 @@ const teamBoardQuery: Op = async ({ id }, auth) => {
     };
   }>(
     `query($id: ID!) { teamBoard(teamId: $id) {
-      weekStart weekEnd grassFetchedAt
+      teamName teamDescription teamIsPublic weekStart weekEnd grassFetchedAt
       members { memberId nickname isMe verifiedDays recordCount warningCount status days { date hasGrass hasRecord verified } }
       recentPosts { id type title createdAt author { id nickname } } } }`,
     { id },
@@ -890,6 +908,10 @@ const teamBoardQuery: Op = async ({ id }, auth) => {
     team: {
       __typename: 'Team',
       id,
+      // 머리 값: team 조회와 같은 서버 값이다 (흐름문구 25-2 ⑥ · 동일성 ③)
+      name: b.teamName,
+      isPublic: b.teamIsPublic,
+      description: b.teamDescription,
       currentWeekBoard: {
         __typename: 'TeamWeekBoard',
         weekStart: b.weekStart,
@@ -961,12 +983,28 @@ async function loadTeamMembers(teamId: unknown, auth: Auth): Promise<BackendTeam
   return all;
 }
 
+type BackendSentInvitation = {
+  id: string;
+  createdAt: string;
+  invitee: { id: string; nickname: string; githubLogin: string };
+  invitedBy: { id: string; nickname: string };
+};
+const SENT_INVITATION_FIELDS = 'id createdAt invitee { id nickname githubLogin } invitedBy { id nickname }';
+/** 보낸 초대. invitedBy = 실제로 보낸 팀장 또는 관리자 (Q-20, 흐름문구 25-3 ②) */
+const toSentInvitation = (i: BackendSentInvitation) => ({
+  __typename: 'SentInvitation',
+  id: i.id,
+  createdAt: i.createdAt,
+  invitee: { __typename: 'Member', ...i.invitee },
+  invitedBy: { __typename: 'Member', ...i.invitedBy },
+});
+
 const teamManageQuery: Op = async ({ id }, auth) => {
   const [members, code, sent] = await Promise.all([
     loadTeamMembers(id, auth),
     askTeam<{ teamInviteCode: string }>(`query($id: ID!) { teamInviteCode(teamId: $id) }`, { id }, auth),
-    askTeam<{ sentTeamInvitations: { items: { id: string; createdAt: string; invitee: { id: string; nickname: string; githubLogin: string } }[] } }>(
-      `query($id: ID!) { sentTeamInvitations(teamId: $id) { items { id createdAt invitee { id nickname githubLogin } } } }`,
+    askTeam<{ sentTeamInvitations: { items: BackendSentInvitation[] } }>(
+      `query($id: ID!) { sentTeamInvitations(teamId: $id) { items { ${SENT_INVITATION_FIELDS} } } }`,
       { id },
       auth,
     ),
@@ -978,12 +1016,7 @@ const teamManageQuery: Op = async ({ id }, auth) => {
       inviteCode: code.teamInviteCode,
       memberCount: members.length,
       members: members.map(toMembership),
-      pendingInvitations: sent.sentTeamInvitations.items.map((i) => ({
-        __typename: 'SentInvitation',
-        id: i.id,
-        createdAt: i.createdAt,
-        invitee: { __typename: 'Member', ...i.invitee },
-      })),
+      pendingInvitations: sent.sentTeamInvitations.items.map(toSentInvitation),
     },
   };
 };
@@ -1030,13 +1063,12 @@ const teamManagedContentsQuery: Op = async ({ id }, auth) => {
 };
 
 const teamInviteMember: Op = async ({ teamId, githubLogin }, auth) => {
-  const d = await askTeam<{ inviteToTeam: { id: string; createdAt: string; invitee: { id: string; nickname: string; githubLogin: string } } }>(
-    `mutation($teamId: ID!, $login: String!) { inviteToTeam(teamId: $teamId, githubLogin: $login) { id createdAt invitee { id nickname githubLogin } } }`,
+  const d = await askTeam<{ inviteToTeam: BackendSentInvitation }>(
+    `mutation($teamId: ID!, $login: String!) { inviteToTeam(teamId: $teamId, githubLogin: $login) { ${SENT_INVITATION_FIELDS} } }`,
     { teamId, login: githubLogin },
     auth,
   );
-  const i = d.inviteToTeam;
-  return { inviteMember: { __typename: 'SentInvitation', id: i.id, createdAt: i.createdAt, invitee: { __typename: 'Member', ...i.invitee } } };
+  return { inviteMember: toSentInvitation(d.inviteToTeam) };
 };
 
 const teamCancelInvitation: Op = async ({ invitationId }, auth) =>
@@ -1054,8 +1086,9 @@ const teamTransferLeadership: Op = async ({ teamId, memberId }, auth) => {
     { t: teamId, m: memberId },
     auth,
   );
-  // 넘긴 뒤에는 초대코드를 볼 권한이 없다
-  return { transferLeadership: { ...toTeam(d.transferTeamLeadership), inviteCode: null } };
+  // 넘긴 팀장은 초대코드를 볼 권한을 잃고, 관리자는 그대로 본다 (흐름문구 25-2 ⑤) — 서버에 다시 물어 권한대로 채운다
+  const code = await callBackend<{ teamInviteCode: string }>(`query($t: ID!) { teamInviteCode(teamId: $t) }`, { t: teamId }, auth);
+  return { transferLeadership: { ...toTeam(d.transferTeamLeadership), inviteCode: code.errors?.length ? null : (code.data?.teamInviteCode ?? null) } };
 };
 
 const teamSetVisibility: Op = async ({ teamId, isPublic }, auth) => {
@@ -1266,6 +1299,26 @@ const adminDashboardWeekQuery: Op = async ({ weekStart, filter, search, after },
         pageInfo: cursorPage(p.nextCursor),
         totalCount: knownTotal(p.items, p.nextCursor, after),
       },
+    },
+  };
+};
+
+/** AD-01 ⑧ 전체 팀 (Q-18). 서버 adminTeams: 삭제되지 않은 팀, 최근 만든 순 20개. 비공개 팀도 실제 이름 */
+type BackendAdminTeam = { id: string; name: string; isPublic: boolean; memberCount: number; createdAt: string; leader: { id: string; nickname: string } };
+
+const adminTeamsQuery: Op = async ({ after }, auth) => {
+  const d = await ask<{ adminTeams: { items: BackendAdminTeam[]; nextCursor: string | null } }>(
+    `query($a: String) { adminTeams(after: $a) { items { id name isPublic memberCount createdAt leader { id nickname } } nextCursor } }`,
+    { a: after ?? null },
+    auth,
+  );
+  const p = d.adminTeams;
+  return {
+    adminTeams: {
+      __typename: 'AdminTeamConnection',
+      nodes: p.items.map((t) => ({ __typename: 'AdminTeamRow', ...t, leader: { __typename: 'Member', ...t.leader } })),
+      pageInfo: cursorPage(p.nextCursor),
+      totalCount: knownTotal(p.items, p.nextCursor, after),
     },
   };
 };
@@ -1732,6 +1785,7 @@ export const BRIDGED: Record<string, Op> = {
   AdminLayoutCountsQuery: adminDashboardSummaryQuery,
   AdminDashboardSummaryQuery: adminDashboardSummaryQuery,
   AdminDashboardWeekQuery: adminDashboardWeekQuery,
+  AdminTeamsQuery: adminTeamsQuery,
   AdminDashboardCorrectionPreviewQuery: adminCorrectionPreview,
   AdminDashboardCorrectJudgment: adminCorrectJudgment,
   AdminDashboardRerunHeld: adminRerunHeld,

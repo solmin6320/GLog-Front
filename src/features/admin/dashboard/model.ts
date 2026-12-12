@@ -21,6 +21,8 @@ export type CorrectionPreview = AdminDashboardCorrectionPreviewQueryQuery['judgm
 
 /** 판정 목록 한 번에 20행 (E-57) */
 export const JUDGMENT_PAGE_SIZE = 20;
+/** ⑧ 전체 팀 한 쪽 (서버 adminTeams 20개) */
+export const TEAMS_PAGE_SIZE = 20;
 /** 주차 셀렉트: 이번 주 + 지난 12주 */
 export const PAST_WEEK_OPTIONS = 12;
 /** 정정 사유 최대 길이 (DB 1-14 VARCHAR(500), ACC-FIX-06) */
@@ -68,6 +70,17 @@ export const COPY = {
   emptyFiltered: '조건에 맞는 판정이 없어요.',
   /** AD-01 ④ 표 아래 — 누적 경고가 '보류'(서버 null)인 행이 있을 때만 (흐름문구 20-4) */
   warningOnHoldNote: '누적 경고 ‘보류’는 보류된 주가 풀린 뒤에 계산돼요.',
+  /**
+   * AD-01 ④ 표 아래 — 인증일이 '—'인(서버 null) 정정 없는 미달이 있을 때만 (흐름문구 25-5 W9).
+   * 보류 사유 '본인 재로그인 필요'(⑥)와 같은 말로 잇는다
+   */
+  failUnloadedNote: "인증일이 '—'인 미달은 본인 재로그인을 기다리다 기한이 지난 주예요. 필요하면 [정정]으로 바꿀 수 있어요.",
+  /** ⑧ 전체 팀 (흐름문구 25-2 ② W1 · W3 · W4) */
+  teamsTitle: '전체 팀',
+  emptyTeams: '아직 만든 팀이 없어요.',
+  /** ⑧ 오류 — ① 처리 대기 요약 오류와 같은 꼴 (시각규격 10-7 7항 Q3 = A) */
+  teamsFailed: '전체 팀을 불러오지 못했어요.',
+  manageTeamLabel: (teamName: string) => `팀 관리: ${teamName}`,
 } as const;
 
 /**

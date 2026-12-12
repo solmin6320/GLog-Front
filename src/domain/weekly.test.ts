@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLeftToPass, deductionText, groupJudgmentWeeks, liveProgressText } from './weekly';
+import { daysLeftToPass, deductionText, groupJudgmentWeeks, isUnloadedFail, liveProgressText } from './weekly';
 
 describe('daysLeftToPass', () => {
   it('max(0, needed − v)', () => {
@@ -75,6 +75,21 @@ describe('groupJudgmentWeeks (2-2 · Q5)', () => {
     ]);
   });
 
+  // 흐름문구 25-4: 묶음 조건은 같은 skipReason이 아니라 같은 결과 글자(배지 이름)
+  it('T11 같은 "면제"는 사유(면제 기간 · 기한 지남 · 개인 면제)가 달라도 한 행', () => {
+    const rows = [row('2026-11-30', 'EXEMPT', 'EXEMPTION_PERIOD'), row('2026-11-23', 'EXEMPT', 'LOOKUP_EXPIRED'), row('2026-11-16', 'EXEMPT', 'PERSONAL_EXEMPTION')];
+    expect(shape(rows)).toEqual([['2026-11-16', '2026-11-30', 3]]);
+  });
+
+  it('T11 제외는 사유마다 글자가 달라(첫 참가 · 팀 없음) 따로', () => {
+    const rows = [row('2026-11-30', 'EXCLUDED', 'NO_TEAM'), row('2026-11-23', 'EXCLUDED', 'FIRST_WEEK'), row('2026-11-16', 'EXEMPT', 'LOOKUP_EXPIRED')];
+    expect(shape(rows)).toEqual([
+      ['2026-11-30', '2026-11-30', 1],
+      ['2026-11-23', '2026-11-23', 1],
+      ['2026-11-16', '2026-11-16', 1],
+    ]);
+  });
+
   it('주가 끊기거나 · 사유가 다르거나 · 정정됐거나 · 값이 있으면 나눈다', () => {
     const rows = [
       row('2026-11-30', 'EXEMPT'),
@@ -93,5 +108,18 @@ describe('groupJudgmentWeeks (2-2 · Q5)', () => {
       ['2026-10-19', '2026-10-19', 1],
       ['2026-10-12', '2026-10-12', 1],
     ]);
+  });
+});
+
+describe("isUnloadedFail (흐름문구 25-5 — 인증일 '—' 미달 각주를 붙일 행)", () => {
+  it.each([
+    [{ status: 'FAIL', verifiedDays: null, corrected: false }, true],
+    [{ status: 'FAIL', verifiedDays: null }, true],
+    [{ status: 'FAIL', verifiedDays: null, corrected: true }, false],
+    [{ status: 'FAIL', verifiedDays: 1, corrected: false }, false],
+    [{ status: 'HOLD', verifiedDays: null, corrected: false }, false],
+    [{ status: 'EXEMPT', verifiedDays: null, corrected: false }, false],
+  ])('%o → %s', (r, expected) => {
+    expect(isUnloadedFail(r)).toBe(expected);
   });
 });

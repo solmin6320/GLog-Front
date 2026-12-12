@@ -4,6 +4,8 @@ export type TeamScopeTeam = {
   id: string;
   name: string;
   isPublic: boolean;
+  /** 팀 소개. 없으면 null (TM-05 h1 아래 줄, 흐름문구 25-2 ⑥) */
+  description: string | null;
   viewerRole: 'LEADER' | 'MEMBER' | null;
   memberCount: number;
 };

@@ -3,6 +3,7 @@ import { useMutation } from '@apollo/client/react';
 import { Link, useNavigate } from 'react-router';
 import type { TeamManageQueryQuery } from '@/gql/graphql';
 import { useTeamScope } from '@/guards';
+import { useIsAdmin } from '@/session';
 import { useAction } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
 import { Avatar, Button, RowItem, RowList, SectionHeader, StatusBadge, useConfirm } from '@/shared/ui';
@@ -13,19 +14,41 @@ import m from './Manage.module.css';
 type Membership = NonNullable<TeamManageQueryQuery['team']>['members'][number];
 type MemberInfo = Membership['member'];
 
-/** TM-06 ④ 팀원 목록 + ⑤ 추방 + ⑥ 팀장 넘기기. 위험한 동작은 전부 확인 다이얼로그 */
-export function MembersSection({ teamId, members, viewerMemberId }: { teamId: string; members: Membership[]; viewerMemberId: string }) {
+/**
+ * TM-06 ④ 팀원 목록 + ⑤ 추방 + ⑥ 팀장 넘기기. 위험한 동작은 전부 확인 다이얼로그.
+ * 팀장 행에는 [팀장 넘기기] [추방]이 없다(본인이 팀장이든, 팀장이 아닌 관리자가 보든).
+ * asAdmin = 팀장이 아닌 관리자. 넘긴 뒤 그 자리에 남는다 (흐름문구 25-2 ⑤).
+ * 확인창 본문은 관리자면(팀장이어도) 다르다 — 넘긴 뒤에도 이 화면을 쓰고 다시 바꿀 수 있다 (흐름문구 26-5 G1).
+ */
+export function MembersSection({
+  teamId,
+  members,
+  viewerMemberId,
+  asAdmin = false,
+}: {
+  teamId: string;
+  members: Membership[];
+  viewerMemberId: string;
+  asAdmin?: boolean;
+}) {
   const confirm = useConfirm();
   const navigate = useNavigate();
   const scope = useTeamScope();
+  const isAdmin = useIsAdmin();
 
   const [kickMember] = useMutation(TeamKickMemberMutation);
   const [transferLeadership] = useMutation(TeamTransferLeadershipMutation);
   // 결과 Team.members가 캐시를 고쳐 목록에서 행이 바로 빠진다
   const kick = useAction((memberId: string) => kickMember({ variables: { teamId, memberId } }), { success: TEAM_COPY.kicked });
-  const transfer = useAction((memberId: string) => transferLeadership({ variables: { teamId, memberId } }), {
-    success: TEAM_COPY.transferred,
-  });
+  const transfer = useAction(
+    (memberId: string) =>
+      transferLeadership({
+        variables: { teamId, memberId },
+        // 관리자는 이 화면에 남는다 — 팀원 목록을 다시 받아 팀장 표시를 옮긴다
+        ...(asAdmin ? { refetchQueries: ['TeamManageQuery'], awaitRefetchQueries: true } : {}),
+      }),
+    { success: TEAM_COPY.transferred },
+  );
   const busy = kick.pending || transfer.pending;
   // 확인창에서 확정한 행 · 동작에만 로딩 표시 (나머지는 busy로 disabled)
   const [acting, setActing] = useState<{ id: string; act: 'kick' | 'transfer' } | null>(null);
@@ -46,7 +69,8 @@ export function MembersSection({ teamId, members, viewerMemberId }: { teamId: st
   const onTransfer = async (target: MemberInfo) => {
     const ok = await confirm({
       title: `${target.nickname}님에게 팀장을 넘길까요?`,
-      body: '넘기면 되돌릴 수 없어요.',
+      // 관리자에게는(팀장이어도) "되돌릴 수 없어요"가 사실이 아니다 (흐름문구 25-2 ⑤ W5 · 26-5 G1)
+      body: isAdmin ? TEAM_COPY.transferBodyAdmin : TEAM_COPY.transferBody,
       confirmLabel: '팀장 넘기기',
       tone: 'danger',
     });
@@ -54,24 +78,25 @@ export function MembersSection({ teamId, members, viewerMemberId }: { teamId: st
     setActing({ id: target.id, act: 'transfer' });
     const res = await transfer.run(target.id);
     if (res === undefined) return;
-    // 이 화면 권한을 잃는다 → 팀 정보를 다시 받고 TM-05로 (요구사항 4-2)
     scope.refetch();
+    if (asAdmin) return;
+    // 팀장은 이 화면 권한을 잃는다 → 팀 정보를 다시 받고 TM-05로 (요구사항 4-2)
     navigate(paths.team(teamId), { replace: true });
   };
 
-  const others = members.filter((x) => x.member.id !== viewerMemberId);
+  const others = members.filter((x) => x.role !== 'LEADER');
 
   return (
     <section className={m.section} aria-labelledby="manage-members-heading">
       <SectionHeader id="manage-members-heading" title="팀원" right={`${members.length}명`} />
       <RowList ariaLabel="팀원">
         {members.map((x) => {
-          const self = x.member.id === viewerMemberId;
+          const noActions = x.member.id === viewerMemberId || x.role === 'LEADER';
           return (
             <RowItem
               key={x.member.id}
               right={
-                self ? null : (
+                noActions ? null : (
                   <span className={m.rowActions}>
                     <Button
                       variant="outline"

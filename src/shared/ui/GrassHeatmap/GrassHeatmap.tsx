@@ -1,14 +1,12 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { formatMonthDay } from '@/shared/lib/format';
-import { addDays, weekdayIndex, weekdayLabel } from '@/shared/lib/kst';
+import { addDays, WEEKDAYS, weekdayIndex, weekdayLabel } from '@/shared/lib/kst';
 import { useOverflowX } from '../useOverflowX';
 import { VisuallyHidden } from '../VisuallyHidden';
 import styles from './GrassHeatmap.module.css';
 
 const clampLevel = (n: number) => Math.max(0, Math.min(4, Math.round(n)));
 const LEVELS = [0, 1, 2, 3, 4] as const;
-/** 왼쪽 요일 라벨: 월 · 수 · 금만 (GitHub와 같은 밀도) */
-const ROW_LABELS = ['월', '', '수', '', '금', '', ''] as const;
 
 type Day = { date: string; count: number; level: number };
 /** 서버가 값을 주지 않은 날 — "잔디 못 불러옴" 칸으로 그린다 */
@@ -51,7 +49,8 @@ function monthLabels(days: Cell[], lead: number, columns: number): (string | nul
 
 /**
  * 1년 잔디 히트맵 (GitHub 프로필 달력과 같은 모양). 열 = 주(월~일 행), 칸은 11px 고정.
- * 위에 월 라벨, 왼쪽에 월 · 수 · 금 라벨, 아래에 적음 → 많음 범례. 좁은 화면에서는 칸이 너무 작아지지 않게 가로 스크롤.
+ * 위에 월 라벨, 왼쪽에 월~일 7개 요일 라벨, 아래에 적음 → 많음 범례. 좁은 화면에서는 칸이 너무 작아지지 않게 가로 스크롤.
+ * 요일 라벨은 주간 잔디 · 툴팁과 같은 WEEKDAYS를 쓴다 (사용자 결정 2026-12-12, design-a visual 10-8절 §2).
  */
 export function GrassHeatmap({ days: given }: { days: Day[] }) {
   const [ref, overflow] = useOverflowX<HTMLDivElement>();
@@ -119,8 +118,8 @@ export function GrassHeatmap({ days: given }: { days: Day[] }) {
               ))}
             </div>
             <div className={styles.rows} aria-hidden="true">
-              {ROW_LABELS.map((l, i) => (
-                <span key={i}>{l}</span>
+              {WEEKDAYS.map((l) => (
+                <span key={l}>{l}</span>
               ))}
             </div>
             <ul className={styles.grid} style={cols} onMouseOver={showTip} onMouseLeave={() => setTip(null)}>

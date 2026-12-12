@@ -155,11 +155,14 @@ describe('팀 오류 코드 별칭 (TEAM_ERROR_ALIASES)', () => {
   });
 
   it('성공하면 코드 · 변수를 보내고 Team으로 바꾼다', async () => {
-    on('joinTeamByCode', ok({ joinTeamByCode: { id: '3', name: '알고리즘', isPublic: true, isLeader: false, memberCount: 4 } }));
+    on(
+      'joinTeamByCode',
+      ok({ joinTeamByCode: { id: '3', name: '알고리즘', description: null, isPublic: true, isLeader: false, memberCount: 4, joinedAt: '2026-10-01T10:00:00+09:00' } }),
+    );
     const r = await runBridged('TeamJoinByInviteCode', { code: 'ABC123' }, AUTH);
     expect(callsOf('joinTeamByCode')[0]!.vars).toEqual({ code: 'ABC123' });
     expect(r.data).toEqual({
-      joinTeamByInviteCode: { __typename: 'Team', id: '3', name: '알고리즘', isPublic: true, viewerRole: 'MEMBER', memberCount: 4 },
+      joinTeamByInviteCode: { __typename: 'Team', id: '3', name: '알고리즘', description: null, isPublic: true, viewerRole: 'MEMBER', memberCount: 4 },
     });
   });
 });
@@ -1013,5 +1016,124 @@ describe('이번 주 판정 상태 (toWeek · Q-04)', () => {
 
   it('inTeam=false → EXCLUDED/NO_TEAM (판정 대상 아님)', async () => {
     expect(await liveOf({ inTeam: false, passExpected: null })).toMatchObject({ status: 'EXCLUDED', skipReason: 'NO_TEAM' });
+  });
+});
+
+// 백엔드 #110 (d3fcdc1) 반영 — 흐름문구 25절
+describe('백엔드 #110: 관리자 경로 · 초대한 사람 · 기한 지난 면제', () => {
+  const backendTeam = (o: Record<string, unknown>) => ({
+    id: '3',
+    name: '웹 프로젝트 B팀',
+    description: '함께 만드는 웹',
+    isPublic: false,
+    isLeader: false,
+    memberCount: 2,
+    joinedAt: null,
+    ...o,
+  });
+
+  it.each([
+    [{ isLeader: true, joinedAt: '2026-09-01T10:00:00+09:00' }, 'LEADER'],
+    [{ isLeader: false, joinedAt: '2026-09-01T10:00:00+09:00' }, 'MEMBER'],
+    [{ isLeader: false, joinedAt: null }, null],
+  ])('팀 범위: %o → viewerRole %s (팀원이 아닌 관리자는 joinedAt null → 비소속)', async (o, role) => {
+    on('team', ok({ team: backendTeam(o) }));
+    const r = await runBridged('TeamScopeQuery', { id: '3' }, AUTH);
+    expect(callsOf('team')[0]!.query).toEqual(expect.stringContaining('joinedAt'));
+    expect(r.data).toEqual({
+      team: { __typename: 'Team', id: '3', name: '웹 프로젝트 B팀', description: '함께 만드는 웹', isPublic: false, viewerRole: role, memberCount: 2 },
+    });
+  });
+
+  it('현황판: teamName · teamDescription · teamIsPublic을 Team 머리 값으로', async () => {
+    on(
+      'teamBoard',
+      ok({
+        teamBoard: {
+          teamName: '웹 프로젝트 B팀',
+          teamDescription: null,
+          teamIsPublic: true,
+          weekStart: '2026-09-28',
+          weekEnd: '2026-10-04',
+          grassFetchedAt: null,
+          members: [],
+          recentPosts: [],
+        },
+      }),
+    );
+    const r = await runBridged('TeamBoardQuery', { id: '3' }, AUTH);
+    expect(callsOf('teamBoard')[0]!.query).toEqual(expect.stringContaining('teamName teamDescription teamIsPublic'));
+    expect(r.data).toMatchObject({ team: { id: '3', name: '웹 프로젝트 B팀', description: null, isPublic: true } });
+  });
+
+  it('T9 받은 초대: invitedBy(실제로 보낸 사람)를 읽고 inviter(지금 팀장)는 묻지 않는다', async () => {
+    on(
+      'me',
+      ok({
+        me: { id: '2' },
+        receivedTeamInvitations: { items: [{ id: '41', teamId: '6', teamName: '클라우드', invitedBy: { id: '1', nickname: '한동관' }, createdAt: '2026-09-30T18:00:00+09:00' }] },
+      }),
+    );
+    const r = await runBridged('TeamInvitationsQuery', {}, AUTH);
+    expect(callsOf('me')[0]!.query).not.toEqual(expect.stringContaining('inviter'));
+    expect(r.data).toMatchObject({ myInvitations: [{ id: '41', invitedBy: { __typename: 'Member', id: '1', nickname: '한동관' } }] });
+  });
+
+  it('T10 보낸 초대 · 초대하기: invitedBy를 SentInvitation으로 넘긴다', async () => {
+    const sent = { id: '21', createdAt: '2026-09-30T12:00:00+09:00', invitee: brief('5', '서연'), invitedBy: { id: '1', nickname: '한동관' } };
+    on('inviteToTeam', ok({ inviteToTeam: sent }));
+    const r = await runBridged('TeamInviteMember', { teamId: '1', githubLogin: 'gh5' }, AUTH);
+    expect(callsOf('inviteToTeam')[0]!.query).toEqual(expect.stringContaining('invitedBy { id nickname }'));
+    expect(r.data).toEqual({
+      inviteMember: {
+        __typename: 'SentInvitation',
+        id: '21',
+        createdAt: '2026-09-30T12:00:00+09:00',
+        invitee: { __typename: 'Member', ...brief('5', '서연') },
+        invitedBy: { __typename: 'Member', id: '1', nickname: '한동관' },
+      },
+    });
+  });
+
+  it.each([
+    [ok({ teamInviteCode: 'WB3N-7KQX' }), 'WB3N-7KQX'],
+    [fail('FORBIDDEN'), null],
+  ])('T6 팀장 넘기기 뒤 초대코드는 서버 권한대로 (관리자는 계속 보고 넘긴 팀장은 못 본다)', async (codeReply, code) => {
+    on('transferTeamLeadership', ok({ transferTeamLeadership: backendTeam({}) }));
+    on('teamInviteCode', codeReply);
+    const r = await runBridged('TeamTransferLeadership', { teamId: '3', memberId: '6' }, AUTH);
+    expect(r.data).toMatchObject({ transferLeadership: { id: '3', viewerRole: null, inviteCode: code } });
+  });
+
+  it('T1 · T2 전체 팀: adminTeams → AdminTeamConnection (다음 쪽이 있으면 총건수 모름)', async () => {
+    const row = { id: '6', name: '클라우드 인프라 스터디', isPublic: false, memberCount: 1, createdAt: '2026-09-01T10:00:00+09:00', leader: { id: '7', nickname: '문지아' } };
+    on('adminTeams', (vars) => ok({ adminTeams: { items: [row], nextCursor: vars.a ? null : 'c1' } }));
+    const first = await runBridged('AdminTeamsQuery', { first: 20 }, AUTH);
+    expect(callsOf('adminTeams')[0]!.vars).toEqual({ a: null });
+    expect(first.data).toEqual({
+      adminTeams: {
+        __typename: 'AdminTeamConnection',
+        nodes: [{ __typename: 'AdminTeamRow', ...row, leader: { __typename: 'Member', id: '7', nickname: '문지아' } }],
+        pageInfo: { __typename: 'PageInfo', hasNextPage: true, endCursor: 'c1' },
+        totalCount: null,
+      },
+    });
+    const next = await runBridged('AdminTeamsQuery', { first: 20, after: 'c1' }, AUTH);
+    expect(callsOf('adminTeams')[1]!.vars).toEqual({ a: 'c1' });
+    expect(next.data).toMatchObject({ adminTeams: { pageInfo: { hasNextPage: false, endCursor: null } } });
+  });
+
+  it('T11 LOOKUP_EXPIRED 면제는 지난 판정 · 관리자 표에 그대로 넘어간다', async () => {
+    on(
+      'myJudgmentHistory',
+      ok({
+        myJudgmentHistory: {
+          items: [{ weekStart: '2026-07-06', weekEnd: '2026-07-12', status: 'EXEMPT', skipReason: 'LOOKUP_EXPIRED', holdReason: null, verifiedDays: null, recordCount: null, corrected: false }],
+          nextCursor: null,
+        },
+      }),
+    );
+    const r = await runBridged('WeeklyHistoryQuery', { memberId: '1' }, AUTH);
+    expect(r.data).toMatchObject({ member: { judgmentHistory: { nodes: [{ status: 'EXEMPT', skipReason: 'LOOKUP_EXPIRED' }] } } });
   });
 });

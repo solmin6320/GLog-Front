@@ -117,7 +117,7 @@
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
-/* [팀 만들기] [팀 참가] — 홈 ⑨ EmptyState .action과 같은 간격(12 · 8) */
+/* [팀 참가] [팀 만들기] — 홈 ⑨ EmptyState .action과 같은 간격(12 · 8) */
 .teamlessActions {
   margin-top: 12px;
   display: flex;

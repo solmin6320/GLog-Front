@@ -46,15 +46,18 @@ export function TeamlessBody({ className }: { className?: string }) {
   );
 }
 
-/** [팀 만들기] [팀 참가] — 안내 화면 버튼이라 둘 다 테두리 (design-a Q-1 · A, 사용자 결정 2026-12-05) */
+/**
+ * [팀 참가] [팀 만들기] — [팀 만들기]만 채운 초록, [팀 참가]는 테두리. 채움이 오른쪽 끝이라 내 팀 머리(TopActions)와 순서가 같다
+ * (시각규격 10-8, 사용자 결정 2026-12-12 — Q-1 A "안내 버튼은 테두리"를 [팀 만들기]에 한해 바꿈).
+ */
 export function TeamlessActions() {
   return (
     <>
-      <LinkButton to={paths.teamNew()} variant="outline" icon="plus">
-        팀 만들기
-      </LinkButton>
       <LinkButton to={paths.teamJoin()} variant="outline">
         팀 참가
+      </LinkButton>
+      <LinkButton to={paths.teamNew()} icon="plus">
+        팀 만들기
       </LinkButton>
     </>
   );

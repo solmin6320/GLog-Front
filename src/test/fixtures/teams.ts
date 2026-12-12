@@ -1,7 +1,9 @@
 /**
  * 팀 영역 가짜 백엔드 응답 (F18). 응답은 백엔드 스키마 모양(team.graphqls · team-board.graphqls · team-post.graphqls)이다.
  * `serveTeams(world)`가 조회 필드(myTeams · team · teamBoard · teamMembers · teamInviteCode · sentTeamInvitations ·
- * teamPosts · teamComments · receivedTeamInvitations)를 등록하고, 응답은 늘 world를 그때그때 읽는다.
+ * teamPosts · teamComments · receivedTeamInvitations · adminTeams)를 등록하고, 응답은 늘 world를 그때그때 읽는다.
+ * 권한은 배포 백엔드(#110, d3fcdc1)와 같다: 시스템 관리자는 소속과 상관없이 team · teamBoard · teamMembers · teamInviteCode ·
+ * sentTeamInvitations를 쓰고, 팀 글 관리(teamPosts · teamComments)에는 관리자 예외가 없다.
  * 뮤테이션은 테스트가 직접 `backend.on(...)`으로 등록하고, 그 안에서 world를 바꿔 다시 조회한 결과를 정한다.
  *
  *   const world = teamWorld();
@@ -35,13 +37,16 @@ export type BoardRowFx = {
   status: 'PASS' | 'NOT_YET' | 'FAIL' | 'EXCLUDED';
 };
 export type BoardPostFx = { id: string; type: 'TROUBLESHOOTING' | 'DEVLOG'; title: string; authorId: string; createdAt: string; isRecord?: boolean };
-export type SentFx = { id: string; inviteeId: string; createdAt: string };
+/** invitedById = 보낸 사람(팀장 또는 관리자). 없으면 그 팀의 지금 팀장 (서버가 예전 초대를 채우는 방식) */
+export type SentFx = { id: string; inviteeId: string; createdAt: string; invitedById?: string };
 export type TeamPostFx = { id: string; type: 'TROUBLESHOOTING' | 'DEVLOG'; title: string; authorId: string; createdAt: string };
 export type TeamCommentFx = { id: string; postId: string; content: string; authorId: string; createdAt: string };
 
 export type TeamFx = {
   id: string;
   name: string;
+  /** 팀 소개. 없으면 null */
+  description?: string | null;
   isPublic: boolean;
   leaderId: string;
   /** 참가 순서. 팀장도 포함 */
@@ -54,8 +59,11 @@ export type TeamFx = {
   sent?: SentFx[];
   posts?: TeamPostFx[];
   comments?: TeamCommentFx[];
+  /** 만든 시각 (adminTeams). 없으면 2026-09-01 */
+  createdAt?: string;
 };
-export type ReceivedFx = { id: string; teamId: string; teamName: string; inviterId: string; createdAt: string };
+/** inviterId = 그 팀의 지금 팀장(서버 inviter), invitedById = 실제로 보낸 사람(없으면 inviterId) */
+export type ReceivedFx = { id: string; teamId: string; teamName: string; inviterId: string; invitedById?: string; createdAt: string };
 export type TeamWorld = { teams: TeamFx[]; received: Record<string, ReceivedFx[]> };
 
 /** 이번 주 (TEST_NOW = 2026-10-01 목) */
@@ -156,16 +164,21 @@ const viewerId = (ctx: BackendCtx) => {
 
 export const findTeam = (w: TeamWorld, id: unknown) => w.teams.find((t) => t.id === String(id));
 
-/** 팀원 · 팀장만 (비소속 · 관리자 FORBIDDEN, 없는 팀 NOT_FOUND) */
-function memberTeam(w: TeamWorld, id: unknown, ctx: BackendCtx) {
+const isAdmin = (ctx: BackendCtx) => ctx.viewer?.role === 'ADMIN';
+
+/**
+ * 팀원 · 팀장 (+ adminToo면 시스템 관리자). 그 밖의 비소속은 FORBIDDEN, 없는 팀은 관리자도 NOT_FOUND
+ */
+function memberTeam(w: TeamWorld, id: unknown, ctx: BackendCtx, adminToo = true) {
   const t = findTeam(w, id);
   if (!t) throw backendError('NOT_FOUND');
-  if (!t.memberIds.includes(viewerId(ctx))) throw backendError('FORBIDDEN');
+  if (!t.memberIds.includes(viewerId(ctx)) && !(adminToo && isAdmin(ctx))) throw backendError('FORBIDDEN');
   return t;
 }
-function leaderTeam(w: TeamWorld, id: unknown, ctx: BackendCtx) {
-  const t = memberTeam(w, id, ctx);
-  if (t.leaderId !== viewerId(ctx)) throw backendError('FORBIDDEN');
+/** 팀장 (+ adminToo면 시스템 관리자) */
+function leaderTeam(w: TeamWorld, id: unknown, ctx: BackendCtx, adminToo = true) {
+  const t = memberTeam(w, id, ctx, adminToo);
+  if (t.leaderId !== viewerId(ctx) && !(adminToo && isAdmin(ctx))) throw backendError('FORBIDDEN');
   return t;
 }
 
@@ -173,13 +186,14 @@ function leaderTeam(w: TeamWorld, id: unknown, ctx: BackendCtx) {
 export const toBackendTeam = (t: TeamFx, viewer: string) => ({
   id: t.id,
   name: t.name,
-  description: null,
+  description: t.description ?? null,
   isPublic: t.isPublic,
   leader: person(t.leaderId),
   isLeader: t.leaderId === viewer,
   memberCount: t.memberIds.length,
-  joinedAt: '2026-09-01T10:00:00+09:00',
-  createdAt: '2026-09-01T10:00:00+09:00',
+  // 팀원이 아닌 시스템 관리자는 null (team.graphqls)
+  joinedAt: t.memberIds.includes(viewer) ? '2026-09-01T10:00:00+09:00' : null,
+  createdAt: t.createdAt ?? '2026-09-01T10:00:00+09:00',
   weekSummary: { weekStart: WEEK_START, ...(t.weekSummary ?? { passCount: 0, failCount: 0, notYetCount: t.memberIds.length }) },
 });
 
@@ -201,6 +215,9 @@ function toBoard(t: TeamFx, viewer: string) {
     (id) => board.rows.find((r) => r.memberId === id) ?? { memberId: id, verifiedDays: 0, recordCount: 0, warningCount: 0, status: 'NOT_YET' as const },
   );
   return {
+    teamName: t.name,
+    teamDescription: t.description ?? null,
+    teamIsPublic: t.isPublic,
     weekStart: WEEK_START,
     weekEnd: WEEK[6],
     grassFetchedAt: board.grassFetchedAt,
@@ -225,22 +242,54 @@ export function serveTeams(w: TeamWorld) {
     }))
     .on('teamInviteCode', ({ teamId }, ctx) => leaderTeam(w, teamId, ctx).inviteCode)
     .on('sentTeamInvitations', ({ teamId }, ctx) => ({
-      items: (leaderTeam(w, teamId, ctx).sent ?? []).map((s) => ({ id: s.id, createdAt: s.createdAt, invitee: person(s.inviteeId) })),
+      items: (leaderTeam(w, teamId, ctx).sent ?? []).map((s) => sentInvitation(findTeam(w, teamId)!, s)),
       nextCursor: null,
     }))
+    // 팀 글 관리는 그 팀 팀장만, 관리자도 예외 없다 (team-post.graphqls)
     .on('teamPosts', ({ teamId }, ctx) => ({
-      items: (leaderTeam(w, teamId, ctx).posts ?? []).map((p) => ({ ...p, author: person(p.authorId) })),
+      items: (leaderTeam(w, teamId, ctx, false).posts ?? []).map((p) => ({ ...p, author: person(p.authorId) })),
       nextCursor: null,
     }))
     .on('teamComments', ({ teamId }, ctx) => ({
-      items: (leaderTeam(w, teamId, ctx).comments ?? []).map((c) => ({ ...c, author: person(c.authorId) })),
+      items: (leaderTeam(w, teamId, ctx, false).comments ?? []).map((c) => ({ ...c, author: person(c.authorId) })),
       nextCursor: null,
     }))
     .on('receivedTeamInvitations', (_a, ctx) => ({
-      items: (w.received[viewerId(ctx)] ?? []).map((i) => ({ id: i.id, teamId: i.teamId, teamName: i.teamName, inviter: person(i.inviterId), createdAt: i.createdAt })),
+      items: (w.received[viewerId(ctx)] ?? []).map((i) => ({
+        id: i.id,
+        teamId: i.teamId,
+        teamName: i.teamName,
+        inviter: person(i.inviterId),
+        invitedBy: person(i.invitedById ?? i.inviterId),
+        createdAt: i.createdAt,
+      })),
       nextCursor: null,
-    }));
+    }))
+    // 관리자 전체 팀 (Q-18): 관리자만, 최근 만든 순, 한 쪽에 다 준다. 쪽을 나누는 시험은 이 필드를 직접 덮는다
+    .on('adminTeams', (_a, ctx) => {
+      viewerId(ctx);
+      if (!isAdmin(ctx)) throw backendError('FORBIDDEN');
+      return { items: [...w.teams].reverse().map(adminTeam), nextCursor: null };
+    });
 }
+
+/** 보낸 초대 한 건 (team.graphqls SentTeamInvitation) */
+export const sentInvitation = (t: TeamFx, s: SentFx) => ({
+  id: s.id,
+  createdAt: s.createdAt,
+  invitee: person(s.inviteeId),
+  invitedBy: person(s.invitedById ?? t.leaderId),
+});
+
+/** 관리자 전체 팀 한 줄 (team.graphqls AdminTeam) */
+export const adminTeam = (t: TeamFx) => ({
+  id: t.id,
+  name: t.name,
+  leader: person(t.leaderId),
+  memberCount: t.memberIds.length,
+  isPublic: t.isPublic,
+  createdAt: t.createdAt ?? '2026-09-01T10:00:00+09:00',
+});
 
 /** 뮤테이션 응답용: 그 팀을 지금 시청자 기준 Team 모양으로 */
 export const teamAs = (w: TeamWorld, id: unknown, ctx: BackendCtx) => toBackendTeam(findTeam(w, id)!, viewerId(ctx));

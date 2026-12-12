@@ -240,3 +240,10 @@
     justify-content: flex-start;
   }
 }
+
+/* TM-05 h1 아래 팀 소개 (시각규격 10-7 2항) — 버튼 자리는 h1 · 배지 폭으로만 정해지고 소개는 .main 폭 안에서 감긴다 */
+.description {
+  display: block;
+  width: 0;
+  min-width: 100%;
+}

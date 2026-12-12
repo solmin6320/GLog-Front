@@ -49,6 +49,7 @@ export function createTypePolicies(): TypePolicies {
         deletedWarnings: nodesConnection(['first']),
         exemptionPeriods: nodesConnection(['first']),
         personalExemptionRequests: nodesConnection(['status', 'first']),
+        adminTeams: nodesConnection(['first']),
       },
     },
     Member: { fields: { judgmentHistory: nodesConnection(['first']) } },
