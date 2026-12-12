@@ -33,6 +33,7 @@ const CLASSIFICATION: Record<string, string> = {
   TEAM_GONE: 'NOT_FOUND',
   TEAM_MEMBER_NOT_FOUND: 'NOT_FOUND',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
+  GRASS_FETCH_FAILED: 'INTERNAL_ERROR',
 };
 
 /** 실서버가 함께 보내는 사용자 문구 (GLog-Backend common/exception/ErrorCode.java 그대로) */
@@ -83,18 +84,34 @@ const SERVER_MESSAGES: Record<string, string> = {
   PROFILE_IMAGE_TOO_LARGE: "5MB 이하 이미지만 올릴 수 있어요.",
   PROFILE_IMAGE_TYPE_NOT_ALLOWED: "jpg, png, webp만 올릴 수 있어요.",
   INTERNAL_ERROR: "잠시 문제가 생겼어요. 조금 뒤에 다시 시도해 주세요.",
+  GRASS_REFRESH_TOO_SOON: "잔디는 10분에 한 번 새로고침할 수 있어요. 잠시 뒤에 다시 눌러 주세요.",
+  GRASS_FETCH_FAILED: "GitHub 잔디를 불러오지 못했어요.",
+  GRASS_IDENTITY_MISMATCH: "GitHub 아이디가 바뀌었어요. 다시 로그인하면 잔디가 연결돼요.",
 };
 
 export class BackendFailure extends Error {
   readonly code: string;
-  constructor(code: string, message?: string) {
+  /** code · classification 말고 더 싣는 extensions (예: GRASS_REFRESH_TOO_SOON의 retryAfterSeconds · reason) */
+  readonly extra: Record<string, unknown>;
+  constructor(code: string, message?: string, extra: Record<string, unknown> = {}) {
     super(message ?? SERVER_MESSAGES[code] ?? code);
     this.code = code;
+    this.extra = extra;
   }
 }
 
 /** 실서버 오류 하나 (`extensions.code`) */
 export const backendError = (code: string, message?: string) => new BackendFailure(code, message);
+
+/**
+ * 잔디 [새로고침] 거부 (백엔드 #115 · #117). reason을 undefined로 주면 extensions에 싣지 않는다(보완 전 서버)
+ *   backend.on('refreshMyGrass', () => { throw grassTooSoon(530, 'INTERVAL'); });
+ */
+export const grassTooSoon = (retryAfterSeconds?: number, reason?: string) =>
+  new BackendFailure('GRASS_REFRESH_TOO_SOON', undefined, {
+    ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
+    ...(reason === undefined ? {} : { reason }),
+  });
 
 let resolvers = new Map<string, Resolver>();
 let log: BackendCall[] = [];
@@ -155,7 +172,7 @@ export const backendHandler = http.post('*/__backend/graphql', async ({ request 
   const vars = body.variables ?? {};
   const ctx: BackendCtx = { auth, viewer: personaByToken(auth), query: body.query, vars };
   const data: Record<string, unknown> = {};
-  const errors: { message: string; path: string[]; extensions: { code: string; classification: string } }[] = [];
+  const errors: { message: string; path: string[]; extensions: Record<string, unknown> }[] = [];
 
   const invalid = validate(schema, parse(body.query));
   if (invalid.length) throw new Error(`test backend: 배포 백엔드 스키마에 맞지 않는 요청 — ${invalid.map((e) => e.message).join(' / ')}\n${body.query}`);
@@ -171,7 +188,7 @@ export const backendHandler = http.post('*/__backend/graphql', async ({ request 
       data[key] = await resolver(args, ctx);
     } catch (e) {
       if (!(e instanceof BackendFailure)) throw e;
-      errors.push({ message: e.message, path: [key], extensions: { code: e.code, classification: CLASSIFICATION[e.code] ?? 'BAD_REQUEST' } });
+      errors.push({ message: e.message, path: [key], extensions: { ...e.extra, code: e.code, classification: CLASSIFICATION[e.code] ?? 'BAD_REQUEST' } });
     }
   }
   return HttpResponse.json(errors.length ? { data: null, errors } : { data });

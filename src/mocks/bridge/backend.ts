@@ -16,7 +16,12 @@ import { env } from '@/shared/config/env';
  */
 const backendUrl = (): string => (import.meta.env.PROD ? `${env.bridgeOrigin}/graphql` : new URL('/__backend/graphql', location.origin).href);
 
-export type GqlError = { message: string; path?: unknown; extensions?: { code?: string; classification?: string } };
+/** extensions: 잔디 [새로고침] 거부(GRASS_REFRESH_TOO_SOON)는 retryAfterSeconds · reason을 더 싣는다 — 브리지는 그대로 넘긴다 */
+export type GqlError = {
+  message: string;
+  path?: unknown;
+  extensions?: { code?: string; classification?: string; retryAfterSeconds?: number; reason?: string };
+};
 export type GqlResult<T> = { data: T | null; errors?: GqlError[] };
 
 /** 백엔드에 닿지 못함(연결 끊김 · 서버 꺼짐). fetch 실패와 같은 TypeError 계열이라 화면은 네트워크 오류로 본다 */

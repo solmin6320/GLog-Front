@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { ProfileHistoryQueryQuery, ProfileQueryQuery } from '@/gql/graphql';
-import { GRASS_REFILL_LIVE, GRASS_RELOAD_DAILY, GRASS_RETRY_LATER } from '@/domain/banner';
+import { GRASS_REFRESH_HINT, GRASS_RELOAD_DAILY } from '@/domain/banner';
 import { FAIL_UNLOADED_NOTE, isUnloadedFail } from '@/domain/weekly';
+import { GrassRefreshButton } from '@/features/grass/GrassRefreshButton';
 import { useClock, useSession } from '@/session';
 import type { PagedList } from '@/shared/api';
 import { asOfLabel, formatMonthDay, formatStamp, formatWeekRange } from '@/shared/lib/format';
@@ -152,37 +153,24 @@ function ReloginButton() {
   );
 }
 
-/** ⑦ GitHub 잔디 12개월 + 갱신 기준(M-15). E-32 빈 상태 + [다시 시도] · E-08 배너 · E-39 하단 안내(본인만) */
-export function GrassSection({
-  member,
-  isOwn,
-  ruleNoticeId,
-  onRetry,
-}: {
-  member: Member;
-  isOwn: boolean;
-  ruleNoticeId: string | null;
-  onRetry: () => void;
-}) {
+/**
+ * ⑦ GitHub 잔디 12개월 + 갱신 기준(M-15). E-32 빈 상태 · E-08 배너 · E-39 하단 안내(본인만).
+ * 본인이고 E-08이 아니면 머리 오른쪽에 [기준 시각 · 8 · 새로고침] 묶음 (시각규격 14절 V2, 흐름문구 27-2).
+ * 잔디를 못 불러왔을 때도 같은 자리의 [새로고침] 하나다 — 빈 상태 안 [다시 시도]는 없앴다(D1 = A)
+ */
+export function GrassSection({ member, isOwn, ruleNoticeId }: { member: Member; isOwn: boolean; ruleNoticeId: string | null }) {
   const clock = useClock();
   const grass = member.grassCalendar;
   const asOf = asOfLabel(grass.updatedAt, clock.now);
+  const refreshable = isOwn && grass.status !== 'IDENTITY_MISMATCH';
   let body: ReactNode;
-  const retryable = isOwn && GRASS_REFILL_LIVE;
   if (grass.status === 'FAILED') {
     body = (
       <Card>
         <EmptyState
           title={PROFILE_COPY.grassFailed}
-          body={retryable ? GRASS_RETRY_LATER : `잔디는 ${GRASS_RELOAD_DAILY}`}
-          action={
-            // 남의 프로필은 캐시만 읽어 다시 눌러도 같다. 본인도 바로 채움 배포 전에는 같다(flow-copy 1-4)
-            retryable ? (
-              <Button variant="outline" size="sm" icon="refresh" onClick={onRetry}>
-                다시 시도
-              </Button>
-            ) : undefined
-          }
+          // 남의 잔디는 캐시만 읽어 버튼이 없다 — '매일 아침' 그대로 (27-8)
+          body={isOwn ? GRASS_REFRESH_HINT : `잔디는 ${GRASS_RELOAD_DAILY}`}
         />
       </Card>
     );
@@ -215,7 +203,20 @@ export function GrassSection({
   }
   return (
     <section className={s.section} aria-labelledby="profile-grass-title">
-      <SectionHeader id="profile-grass-title" title="GitHub 잔디" right={asOf ?? undefined} />
+      <SectionHeader
+        id="profile-grass-title"
+        title="GitHub 잔디"
+        right={
+          refreshable ? (
+            <span className={s.headRight}>
+              {asOf ? <span>{asOf}</span> : null}
+              <GrassRefreshButton />
+            </span>
+          ) : (
+            (asOf ?? undefined)
+          )
+        }
+      />
       {body}
       {isOwn && grass.privateContributionSuspected ? (
         <div className={s.note}>

@@ -116,6 +116,32 @@ describe('normalizeError', () => {
     expect(normalizeError(e)).toBe(e);
   });
 
+  it('잔디 [새로고침] 거부(GRASS_REFRESH_TOO_SOON)는 retryAfterSeconds · reason을 싣는다 — 꼴이 틀리면 빼고 (흐름문구 27-4)', () => {
+    const gql = (extensions: Record<string, unknown>) => new CombinedGraphQLErrors({ errors: [{ message: 'x', extensions }] });
+    expect(normalizeError(gql({ code: 'GRASS_REFRESH_TOO_SOON', classification: 'BAD_REQUEST', retryAfterSeconds: 530, reason: 'INTERVAL' }))).toEqual({
+      code: 'GRASS_REFRESH_TOO_SOON',
+      category: 'conflict',
+      retryAfterSeconds: 530,
+      reason: 'INTERVAL',
+    });
+    // 보완 전 서버: reason 없음
+    expect(normalizeError(gql({ code: 'GRASS_REFRESH_TOO_SOON', retryAfterSeconds: 24000 }))).toEqual({
+      code: 'GRASS_REFRESH_TOO_SOON',
+      category: 'conflict',
+      retryAfterSeconds: 24000,
+    });
+    // 숫자가 아닌 남은 초 · 문자열이 아닌 사유는 싣지 않는다 → 화면은 '잠시 뒤에' · 사유 없음
+    expect(normalizeError(gql({ code: 'GRASS_REFRESH_TOO_SOON', retryAfterSeconds: 'abc', reason: 3 }))).toEqual({
+      code: 'GRASS_REFRESH_TOO_SOON',
+      category: 'conflict',
+    });
+    expect(normalizeError(gql({ code: 'GRASS_FETCH_FAILED', classification: 'INTERNAL_ERROR' }))).toEqual({ code: 'GRASS_FETCH_FAILED', category: 'server' });
+    expect(normalizeError(gql({ code: 'GRASS_IDENTITY_MISMATCH', classification: 'BAD_REQUEST' }))).toEqual({
+      code: 'GRASS_IDENTITY_MISMATCH',
+      category: 'conflict',
+    });
+  });
+
   it('isAppError', () => {
     expect(isAppError({ code: 'NETWORK', category: 'network' })).toBe(true);
     expect(isAppError({ code: 'NOPE', category: 'network' })).toBe(false);

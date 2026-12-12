@@ -8,7 +8,7 @@ import { renderRoute } from '@/test/render';
 
 // CM-01 홈 (화면설계서 5-1-3 · 목업 W-02). 기준 시각: TEST_NOW 2026-10-01(목) 10:00 KST · 이번 주 9/28 ~ 10/4
 
-const NOTE = '오늘 GitHub 기여는 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
+const NOTE = '오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
 const E40 = '벌칙을 이행해야 경고가 사라져요. 지금은 차감되지 않아요.';
 
 async function progressRegion() {
@@ -109,7 +109,8 @@ describe('CM-01 홈', () => {
       weeklyActivity(currentWeek({ banner: 'GRASS_NOT_LOADED', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null })),
     );
     renderRoute('/', { bridge: true });
-    expect(await screen.findByText('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.')).toBeInTheDocument();
+    // D1 = A (흐름문구 27-8): 본인 홈은 기준 시각 자리의 [새로고침]을 가리킨다
+    expect(await screen.findByText('잔디를 불러오지 못했어요. 새로고침을 누르면 다시 불러와요.')).toBeInTheDocument();
     expect(screen.queryByText('이번 주는 면제 주간이에요.')).not.toBeInTheDocument();
     // 잔디를 못 불러오면 인증일은 서버가 비워 준다 → '—'
     expect(screen.getByRole('region', { name: '이번 주 진행' })).toHaveTextContent(/인증일\s*—/);

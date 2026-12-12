@@ -442,6 +442,18 @@ type WeeklyJudgmentConnection {
   pageInfo: PageInfo!
 }
 
+"""
+잔디 [새로고침] 결과 (백엔드 GrassRefreshResult 그대로, 흐름문구 27-1).
+화면은 두 값을 쓰지 않는다 — 기준 시각은 다시 조회한 값(grassUpdatedAt · grassCalendar.updatedAt)을 보이고(B2),
+nextAvailableAt으로 버튼을 끄지 않는다(27-5)
+"""
+type GrassRefreshResult {
+  "새 잔디 갱신 기준 시각"
+  fetchedAt: DateTime!
+  "다음에 누를 수 있는 시각 (10분 간격만 담는다)"
+  nextAvailableAt: DateTime!
+}
+
 
 # ---------------------------------------------------------------------
 # 6. 경고
@@ -1227,6 +1239,20 @@ type Mutation {
   # --- 프로필 ---------------------------------------------------------
   "PR-02 ③ 기본 이미지로. 파일 업로드는 REST(계약서 5장)"
   resetProfileImage: Member!
+
+  # --- 잔디 [새로고침] (CM-01 ② · PR-01 ④, 흐름문구 27절 · 백엔드 #115 · #117) ---
+  """
+  내 잔디의 최근 구간(지난주 월요일~오늘)을 GitHub에서 바로 다시 불러온다. 로그인한 ACTIVE 본인만.
+  오류 (extensions.code)
+  - GRASS_REFRESH_TOO_SOON: 지금은 누를 수 없음. extensions.retryAfterSeconds = 남은 정수 초,
+    extensions.reason = INTERVAL(10분 간격) | JUDGMENT_PROTECTION(월요일 00:00~07:40 판정 보호) | GLOBAL_QUOTA(서버 전체 시간당 상한).
+    reason은 없을 수 있다(보완 전 서버) — 화면은 남은 때만 말한다(27-4)
+  - GRASS_FETCH_FAILED: GitHub 조회 실패. 그래도 10분 간격이 잡힌다. 저장된 값은 바뀌지 않는다(B3)
+  - GRASS_IDENTITY_MISMATCH: GitHub 아이디가 바뀜(E-08). grassStatus가 IDENTITY_MISMATCH로 바뀔 수 있다(B3)
+  - INTERNAL: 서버 오류(Redis 장애 포함)
+  성공하면 화면이 myWeek · member.grassCalendar · 열린 팀 현황판을 다시 조회한다(27-7)
+  """
+  refreshMyGrass: GrassRefreshResult!
 
   # --- 관리자: 판정 (AD-01 대시보드) ----------------------------------
   "AD-01 ⑦ [재시도] · ⑨ [전체 재시도]. judgmentIds 생략 = 재시도 가능한 보류 전부. 확정 건은 건드리지 않는다(E-35)"

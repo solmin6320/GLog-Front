@@ -862,6 +862,51 @@ describe('프로필 (ProfileQuery)', () => {
   });
 });
 
+describe('잔디 [새로고침] (GrassRefresh · 흐름문구 27절 · 백엔드 #115 · #117)', () => {
+  it('refreshMyGrass를 부르고 두 시각을 받은 그대로 넘긴다', async () => {
+    on('refreshMyGrass', ok({ refreshMyGrass: { fetchedAt: '2026-10-01T09:59:00', nextAvailableAt: '2026-10-01T10:09:00' } }));
+    const r = await runBridged('GrassRefresh', {}, AUTH);
+    expect(callsOf('refreshMyGrass')[0]!.query).toEqual(expect.stringContaining('mutation { refreshMyGrass { fetchedAt nextAvailableAt } }'));
+    expect(callsOf('refreshMyGrass')[0]!.auth).toBe(AUTH);
+    expect(r).toEqual({
+      data: { refreshMyGrass: { __typename: 'GrassRefreshResult', fetchedAt: '2026-10-01T09:59:00', nextAvailableAt: '2026-10-01T10:09:00' } },
+    });
+  });
+
+  it('TOO_SOON의 extensions(retryAfterSeconds · reason)는 그대로 화면에 넘긴다', async () => {
+    const extensions = { code: 'GRASS_REFRESH_TOO_SOON', classification: 'BAD_REQUEST', retryAfterSeconds: 24000, reason: 'JUDGMENT_PROTECTION' };
+    on('refreshMyGrass', { data: null, errors: [{ message: 'too soon', extensions }] });
+    const r = await runBridged('GrassRefresh', {}, AUTH);
+    expect(r).toEqual({ data: null, errors: [{ message: 'too soon', extensions }] });
+  });
+
+  it('프로필 grassStatus IDENTITY_MISMATCH는 잔디가 있어도 E-08 상태로, 그 밖은 grass 유무로 OK · FAILED', async () => {
+    const profile = (grassStatus: string, grass: unknown) => ({
+      profile: {
+        id: '1', nickname: '한동관', githubLogin: 'hdg', profileImageUrl: null, postCount: 0, commentCount: 0,
+        grass, grassStatus,
+        warning: { onHold: false, warningCount: 0, penaltyTarget: false },
+        teams: [],
+        teamWarnings: { onHold: false, teams: [] },
+      },
+    });
+    const grass = { from: '2026-09-29', to: '2026-10-01', fetchedAt: '2026-10-01T06:00:00', days: [{ date: '2026-09-29', count: 1 }] };
+    onMe({ id: '1', role: 'MEMBER' });
+    on('notices', ok({ notices: { items: [], nextCursor: null } }));
+    const statusOf = async (grassStatus: string, g: unknown) => {
+      on('profile', ok(profile(grassStatus, g)));
+      const r = await runBridged('ProfileQuery', { id: '1' }, AUTH);
+      return (r.data as { member: { grassCalendar: { status: string; updatedAt: string | null } } }).member.grassCalendar;
+    };
+    expect(await statusOf('IDENTITY_MISMATCH', grass)).toMatchObject({ status: 'IDENTITY_MISMATCH', updatedAt: '2026-10-01T06:00:00' });
+    expect(await statusOf('IDENTITY_MISMATCH', null)).toMatchObject({ status: 'IDENTITY_MISMATCH', updatedAt: null });
+    expect(await statusOf('NOT_LOADED', null)).toMatchObject({ status: 'FAILED' });
+    expect(await statusOf('OK', grass)).toMatchObject({ status: 'OK' });
+    expect(await statusOf('CONTRIBUTIONS_HIDDEN', grass)).toMatchObject({ status: 'OK' });
+    expect(callsOf('profile')[0]!.query).toEqual(expect.stringContaining('grassStatus'));
+  });
+});
+
 describe('관리자 건수 (QA 2026-12-05 1-8)', () => {
   const summary = { judgedWeekStart: '2026-09-21', failedMembers: 2, penaltyTargets: 3, pendingExemptions: 25 };
 

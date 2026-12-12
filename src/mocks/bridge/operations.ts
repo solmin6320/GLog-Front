@@ -561,6 +561,8 @@ type BackendProfile = {
   postCount: number;
   commentCount: number;
   grass: { from: string; to: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
+  /** 백엔드 ProfileGrassStatus. 화면은 IDENTITY_MISMATCH(E-08)만 따로 본다 — 나머지는 grass 유무로 OK · FAILED */
+  grassStatus?: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
   teams: { id: string; name: string }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
@@ -595,6 +597,7 @@ const profileQuery: Op = async ({ id }, auth) => {
       `query($id: ID!) { profile(memberId: $id) {
         id nickname githubLogin profileImageUrl postCount commentCount
         grass { from to fetchedAt days { date count } }
+        grassStatus
         warning { onHold warningCount penaltyTarget }
         teams { id name }
         teamWarnings { onHold teams { name count } } } }`,
@@ -618,7 +621,9 @@ const profileQuery: Op = async ({ id }, auth) => {
       commentCount: p.commentCount,
       grassCalendar: {
         __typename: 'GrassCalendar',
-        status: p.grass ? 'OK' : 'FAILED',
+        // IDENTITY_MISMATCH(E-08)는 서버 상태 그대로 — 잔디 [새로고침]이 이 상태에서 사라지고 [다시 로그인]이 보인다(흐름문구 27-2).
+        // CONTRIBUTIONS_HIDDEN(E-39)은 아직 잇지 않았다(privateContributionSuspected false 그대로)
+        status: p.grassStatus === 'IDENTITY_MISMATCH' ? 'IDENTITY_MISMATCH' : p.grass ? 'OK' : 'FAILED',
         updatedAt: p.grass?.fetchedAt ?? null,
         from: year?.from ?? null,
         // 배포 서버에는 총합 필드가 없어 날짜별 기여 수를 더한다 — 달력과 같은 최근 365일만
@@ -649,6 +654,21 @@ const profileQuery: Op = async ({ id }, auth) => {
     },
     grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null,
   };
+};
+
+/* ---------------- 잔디 [새로고침] (흐름문구 27절 · 백엔드 #115 · #117) ---------------- */
+
+/**
+ * refreshMyGrass — 두 시각은 다른 연산(grassFetchedAt 등)처럼 받은 그대로 넘긴다(오프셋 없는 KST, parseServerDateTime이 읽는다).
+ * 오류(GRASS_REFRESH_TOO_SOON의 extensions.retryAfterSeconds · reason 포함)는 ask가 그대로 BridgeError로 넘긴다
+ */
+const refreshMyGrass: Op = async (_v, auth) => {
+  const { refreshMyGrass: r } = await ask<{ refreshMyGrass: { fetchedAt: string; nextAvailableAt: string } }>(
+    `mutation { refreshMyGrass { fetchedAt nextAvailableAt } }`,
+    {},
+    auth,
+  );
+  return { refreshMyGrass: { __typename: 'GrassRefreshResult', fetchedAt: r.fetchedAt, nextAvailableAt: r.nextAvailableAt } };
 };
 
 type BackendProfileWeek = { weekStart: string; weekEnd: string; result: string; verifiedDays: number | null; recordCount: number | null; onHold: boolean };
@@ -1723,6 +1743,7 @@ export const BRIDGED: Record<string, Op> = {
   PostDeleteComment: commentDelete,
   ProfileQuery: profileQuery,
   ProfileHistoryQuery: profileHistoryQuery,
+  GrassRefresh: refreshMyGrass,
   // 배지 · 탭 · 대시보드 요약이 모두 서버 adminDashboardSummary 한 곳에서 온다. 셋은 Apollo 캐시의 같은 객체
   // (ROOT_QUERY.adminDashboardSummary, id 없음)에 쓰므로, 출처가 다르면 마지막에 돈 쿼리 값으로 화면마다 숫자가 바뀐다 (1-8, 동일성 ③)
   AdminLayoutCountsQuery: adminDashboardSummaryQuery,
