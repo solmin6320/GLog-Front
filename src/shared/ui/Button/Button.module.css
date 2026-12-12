@@ -133,6 +133,27 @@
   }
 }
 
+/* 아이콘 회전 처리 중(loadingStyle 'spin'): 라벨 · 아이콘은 그대로, 아이콘만 시계 방향으로 돈다 (design-a visual 14절 V4).
+   disabled · aria-busy · .busy 색(흐리지 않음)은 위와 같다. 회전도 300ms 뒤에 시작해 짧은 요청에서 움찔하지 않는다.
+   회전 중심은 svg 상자 가운데(바깥 svg의 transform-origin 기본값 50% 50%) — transform이라 폭 · 높이가 바뀌지 않는다 */
+.busy.spinMode .content {
+  animation: none;
+}
+.spinIcon {
+  animation: iconSpin 0.8s linear 300ms infinite;
+}
+@keyframes iconSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* 움직임 줄이기: 멈추지 않고 느리게 — 한 바퀴 2.4s(LoadingDots reduce 주기와 같다, 10절) */
+@media (prefers-reduced-motion: reduce) {
+  .spinIcon {
+    animation-duration: 2.4s;
+  }
+}
+
 @media (max-width: 767px) {
   .btn:not(.xs):not(.sm):not(.lg) {
     height: var(--tap);
