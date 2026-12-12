@@ -131,6 +131,53 @@ describe('AC-01 주간 활동', () => {
     expect(within(rows[2]!).getByText('8월 24일부터 9월 20일까지 4주')).toBeInTheDocument();
   });
 
+  it('T11 면제 기간 주와 기한 지난 면제(LOOKUP_EXPIRED) 주가 이어지면 "면제" 한 행', async () => {
+    const exempt = (weekStart: string, skipReason: string) => ({ weekStart, weekEnd: weekStart, status: 'EXEMPT', skipReason, holdReason: null, verifiedDays: null, recordCount: null, corrected: false });
+    backend.on('myJudgmentHistory', judgmentHistory([exempt('2026-09-21', 'EXEMPTION_PERIOD'), exempt('2026-09-14', 'LOOKUP_EXPIRED')] as never));
+    renderRoute('/weekly');
+    const rows = within(await screen.findByRole('table', { name: '지난 판정' })).getAllByRole('row');
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toHaveTextContent('9/14 ~ 9/27 (2주)');
+    expect(within(rows[1]!).getByText('면제')).toBeInTheDocument();
+  });
+
+  describe("T12 인증일 '—' 미달 각주 (흐름문구 25-5 W8)", () => {
+    const W8 = "인증일이 '—'인 미달 주는 잔디를 끝내 불러오지 못한 주예요. 잘못된 결과라면 관리자에게 문의해 주세요.";
+    const week = (weekStart: string, status: string, o: Record<string, unknown> = {}) => ({
+      weekStart,
+      weekEnd: weekStart,
+      status,
+      skipReason: null,
+      holdReason: null,
+      verifiedDays: null,
+      recordCount: null,
+      corrected: false,
+      ...o,
+    });
+
+    it('정정 없는 미달 · 인증일 null 행이 있으면 붙는다 — 확인 중 각주 다음, 불변 안내 앞', async () => {
+      backend.on('myJudgmentHistory', judgmentHistory([week('2026-09-21', 'HOLD'), week('2026-09-14', 'FAIL')] as never));
+      renderRoute('/weekly');
+      await screen.findByRole('table', { name: '지난 판정' });
+      const section = screen.getByRole('heading', { name: '지난 판정' }).closest('section') as HTMLElement;
+      const notes = within(section)
+        .getAllByText(/./, { selector: 'p' })
+        .map((p) => p.textContent);
+      const hold = notes.findIndex((t) => t?.startsWith('확인 중인 주는'));
+      const w8 = notes.indexOf(W8);
+      expect(hold).toBeGreaterThanOrEqual(0);
+      expect(w8).toBe(hold + 1);
+      expect(w8).toBeLessThan(notes.length - 1);
+    });
+
+    it('미달이어도 인증일이 있거나 정정된 행뿐이면 붙지 않는다', async () => {
+      backend.on('myJudgmentHistory', judgmentHistory([week('2026-09-21', 'FAIL', { verifiedDays: 1, recordCount: 0 }), week('2026-09-14', 'FAIL', { corrected: true })] as never));
+      renderRoute('/weekly');
+      await screen.findByRole('table', { name: '지난 판정' });
+      expect(screen.queryByText(W8)).not.toBeInTheDocument();
+    });
+  });
+
   it('ACC-AC01-02: ‹ 로 9/21 주 — ④ 없음 · 판정 때 저장한 값(단계 없음) · › 로 돌아오면 › 비활성', async () => {
     const { user, router } = renderRoute('/weekly');
     await screen.findByRole('table', { name: '날짜별 인증' });

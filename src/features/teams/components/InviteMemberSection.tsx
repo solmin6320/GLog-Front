@@ -14,8 +14,11 @@ type PendingInvitation = NonNullable<TeamManageQueryQuery['team']>['pendingInvit
 /** 아이디 초대에서 인라인으로 보여 줄 서버 오류 (E-15 · E-16) */
 const INLINE_CODES = new Set(['INVITEE_NOT_FOUND', 'ALREADY_TEAM_MEMBER', 'INVITATION_DUPLICATE', 'VALIDATION_FAILED']);
 
-/** TM-06 ② 아이디로 초대 + ③ 보낸 초대 목록 */
-export function InviteMemberSection({ teamId, pending }: { teamId: string; pending: PendingInvitation[] }) {
+/**
+ * TM-06 ② 아이디로 초대 + ③ 보낸 초대 목록.
+ * 내가 보내지 않은 초대(invitedBy가 나 아님)에만 '{닉네임} 님이 보냄'을 붙인다 — 관리자 · 앞 팀장이 보낸 초대를 모르고 취소하지 않게 (Q-20, 흐름문구 25-3 ②)
+ */
+export function InviteMemberSection({ teamId, pending, viewerMemberId }: { teamId: string; pending: PendingInvitation[]; viewerMemberId: string }) {
   const [login, setLogin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -108,8 +111,12 @@ export function InviteMemberSection({ teamId, pending }: { teamId: string; pendi
                 </Button>
               }
             >
-              <b className={m.login}>@{inv.invitee.githubLogin}</b>
-              <span className={m.mutedXs}>대기 중</span>
+              {/* 세 칸을 한 묶음으로 — 모자라면 칸째로 다음 줄로 감긴다 (시각규격 10-7 3항) */}
+              <span className={m.sentCells}>
+                <b className={m.login}>@{inv.invitee.githubLogin}</b>
+                <span className={m.mutedXs}>대기 중</span>
+                {inv.invitedBy.id === viewerMemberId ? null : <span className={m.mutedXs}>{TEAM_COPY.sentBy(inv.invitedBy.nickname)}</span>}
+              </span>
             </RowItem>
           ))}
         </RowList>

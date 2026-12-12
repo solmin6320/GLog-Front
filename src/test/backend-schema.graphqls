@@ -1,4 +1,4 @@
-# 배포 백엔드 GraphQL 스키마 사본 (GLog-Backend main 5084a27의 src/main/resources/graphql/*.graphqls를 이어 붙임).
+# 배포 백엔드 GraphQL 스키마 사본 (GLog-Backend main d3fcdc1의 src/main/resources/graphql/*.graphqls를 이어 붙임).
 # 테스트용 가짜 백엔드(src/test/backend.ts)가 bridge 요청을 이 스키마로 검사한다 — 서버에 없는 필드를 쓰면 테스트가 실패한다.
 # 백엔드 스키마가 바뀌면 다시 만든다: GLog-Backend에서 git show origin/main:<각 .graphqls> 를 이어 붙인다.
 
@@ -128,12 +128,14 @@ enum AdminJudgmentFilter {
     HOLD_ONLY
 }
 
-"판정에서 빠진 이유. NO_TEAM · FIRST_WEEK은 제외, EXEMPTION_PERIOD · PERSONAL_EXEMPTION은 면제"
+"판정에서 빠진 이유. NO_TEAM · FIRST_WEEK은 제외, EXEMPTION_PERIOD · PERSONAL_EXEMPTION · LOOKUP_EXPIRED는 면제"
 enum AdminSkipReason {
     NO_TEAM
     FIRST_WEEK
     EXEMPTION_PERIOD
     PERSONAL_EXEMPTION
+    "잔디 조회 한도(62일)를 넘어 판정할 수 없게 된 보류 주를 면제로 확정 (서버가 오래 멈췄던 경우)"
+    LOOKUP_EXPIRED
 }
 
 "보류 이유. API_ERROR는 재시도로 풀리고 IDENTITY_MISMATCH는 본인이 다시 로그인해야 풀린다 (E-08)"
@@ -380,7 +382,6 @@ type AdminPostPage {
     "다음 페이지 커서. null이면 마지막"
     nextCursor: String
 }
-
 # 로그인·회원 (기능명세서 1장). 다른 도메인 스키마는 `extend type Query`·`extend type Mutation`으로 잇는다
 
 type Query {
@@ -419,7 +420,86 @@ type AuthPayload {
     expiresIn: Int!
     me: Me!
 }
+# 팀 채팅 (기능명세서 12장). 지금 그 팀의 팀원만 쓴다. 시스템 관리자도 팀원이 아니면 FORBIDDEN.
+# 없는 팀·채널·메시지는 NOT_FOUND. 실시간 소식은 STOMP 웹소켓 /ws 로 받는다
 
+extend type Query {
+    "팀 채널 목록(만든 순서). 안 읽은 수·알림 끄기는 내 기준"
+    teamChannels(teamId: ID!): [ChatChannel!]!
+    "채널의 최상위 메시지, 최신순 20개. nextCursor는 더 옛날 쪽. 답글 없는 삭제 메시지는 빠진다"
+    chatMessages(channelId: ID!, "이전 페이지의 nextCursor" after: String): ChatMessagePage!
+    "스레드 답글, 오래된 순 20개. messageId는 최상위 메시지(답글이면 INVALID_INPUT)"
+    chatThread(messageId: ID!, "이전 페이지의 nextCursor" after: String): ChatMessagePage!
+}
+
+extend type Mutation {
+    "채널 만들기(팀장만). 이름 20자, 같은 팀 안 중복 불가(대소문자 무시)"
+    createChatChannel(teamId: ID!, name: String!): ChatChannel!
+    "채널 이름 바꾸기(팀장만)"
+    renameChatChannel(channelId: ID!, name: String!): ChatChannel!
+    "채널 지우기(팀장만). 그 채널의 메시지와 레포 연결도 함께 지운다"
+    deleteChatChannel(channelId: ID!): Boolean!
+    "메시지 보내기. 4000자. parentId를 주면 스레드 답글(답글의 답글은 INVALID_INPUT)"
+    sendChatMessage(channelId: ID!, content: String!, parentId: ID): ChatMessage!
+    "내 메시지 수정. 새로 넣은 멘션은 알림을 보내지 않는다"
+    editChatMessage(messageId: ID!, content: String!): ChatMessage!
+    "내 메시지 삭제. 답글이 있으면 삭제 표시 자리로 남는다"
+    deleteChatMessage(messageId: ID!): Boolean!
+    "읽음 위치를 그 최상위 메시지까지 옮긴다. 앞으로만 간다"
+    markChannelRead(channelId: ID!, messageId: ID!): ChatChannel!
+    "채널 알림 끄기·켜기. 꺼도 나를 부른 멘션은 알림이 온다"
+    setChannelMuted(channelId: ID!, muted: Boolean!): ChatChannel!
+}
+
+type ChatChannel {
+    id: ID!
+    teamId: ID!
+    name: String!
+    "스레드 답글·내 메시지·삭제된 메시지는 세지 않는다"
+    unreadCount: Int!
+    muted: Boolean!
+    "만든 시각 (KST, ISO-8601)"
+    createdAt: String!
+}
+
+type ChatMessage {
+    id: ID!
+    channelId: ID!
+    "스레드 답글이면 최상위 메시지 id"
+    parentId: ID
+    "봇 메시지와 삭제 표시 자리는 null"
+    author: TeamPerson
+    "GitHub 이슈 봇 메시지만"
+    bot: ChatBot
+    "삭제 표시 자리는 빈 문자열"
+    content: String!
+    "보낼 때 알림을 보낸 팀원"
+    mentions: [TeamPerson!]!
+    "@전체 · @all"
+    mentionAll: Boolean!
+    "최상위 메시지의 남은 답글 수"
+    replyCount: Int!
+    lastReplyAt: String
+    createdAt: String!
+    "수정했으면 수정 시각('수정됨' 표시)"
+    editedAt: String
+    "답글이 남은 삭제 메시지('삭제된 메시지예요')"
+    deleted: Boolean!
+}
+
+type ChatBot {
+    repo: String!
+    event: String!
+    issueNumber: Int
+    issueTitle: String
+    issueUrl: String
+    actorLogin: String
+}
+
+type ChatMessagePage {
+    items: [ChatMessage!]!
+    nextCursor: String
+}
 # 면제 (기능명세서 7장, 관리자 9장 면제 관리). 면제 기간 관리와 개인 면제 승인·거절은 관리자,
 # 개인 면제 요청은 그 팀의 팀장. 소급 면제는 재계산 미리보기(무변경)를 먼저 부른 뒤 확인하고 반영한다
 
@@ -545,7 +625,6 @@ type RetroExemptionImpact {
     currentStatus: AdminJudgmentStatus!
     impact: AdminRecalcImpact!
 }
-
 # 내 주간 활동·판정 (기능명세서 5장, 화면설계서 CM-01 이번 주 진행·AC-01). 본인 것만 조회한다
 
 extend type Query {
@@ -572,12 +651,14 @@ enum JudgmentStatus {
     HOLD
 }
 
-"판정에서 빠진 이유. NO_TEAM·FIRST_WEEK은 제외, EXEMPTION_PERIOD·PERSONAL_EXEMPTION은 면제"
+"판정에서 빠진 이유. NO_TEAM·FIRST_WEEK은 제외, EXEMPTION_PERIOD·PERSONAL_EXEMPTION·LOOKUP_EXPIRED는 면제"
 enum JudgmentSkipReason {
     NO_TEAM
     FIRST_WEEK
     EXEMPTION_PERIOD
     PERSONAL_EXEMPTION
+    "잔디 조회 한도(62일)를 넘어 판정할 수 없게 된 보류 주를 면제로 확정 (서버가 오래 멈췄던 경우)"
+    LOOKUP_EXPIRED
 }
 
 "보류 이유. API_ERROR는 재시도로 풀리고 IDENTITY_MISMATCH는 본인이 다시 로그인해야 풀린다"
@@ -636,7 +717,7 @@ type ActivityDay {
     recordCount: Int
 }
 
-"한 주의 판정 결과. 제외·면제·보류 주는 인증일·기록글이 null"
+"한 주의 판정 결과. 제외·면제·보류 주와 조회 한도를 넘겨 미달로 확정한 주는 인증일·기록글이 null"
 type WeekJudgment {
     status: JudgmentStatus!
     skipReason: JudgmentSkipReason
@@ -665,7 +746,6 @@ type JudgmentHistoryPage {
     "다음 페이지 커서. null이면 마지막"
     nextCursor: String
 }
-
 # 가입 승인 (기능명세서 1·9장)과 관리자 지정 (2026-10-29 사용자 지시), 관리자 전용
 
 extend type Query {
@@ -714,7 +794,6 @@ type AdminMemberPage {
     "현재 조건의 전체 건수"
     totalCount: Int!
 }
-
 # 공지 (기능명세서 4장). 조회는 전체 회원, 작성·수정·삭제·고정은 관리자. 댓글 없음
 
 extend type Query {
@@ -764,7 +843,61 @@ type NoticePage {
     "다음 페이지 커서. null이면 마지막"
     nextCursor: String
 }
+# 사이트 안 알림 (기능명세서 12장, DB명세서 3-4). ACTIVE 회원이 자기 알림만 본다. 30일 뒤 자동 삭제
 
+extend type Query {
+    "내 알림 목록. 최신순, 커서 기반 20개. 지금 그 팀원이 아니면 accessible=false이고 내용은 비어 있다"
+    myNotifications("이전 페이지의 nextCursor" after: String): NotificationPage!
+    "안 읽은 알림 수 (종 아이콘)"
+    unreadNotificationCount: Int!
+}
+
+extend type Mutation {
+    "고른 알림을 읽음으로 바꾼다(한 번에 100개까지, 내 알림만). 남은 안 읽은 알림 수를 돌려준다"
+    markNotificationsRead(ids: [ID!]!): Int!
+    "내 알림을 모두 읽음으로 바꾼다. 남은 안 읽은 알림 수를 돌려준다"
+    markAllNotificationsRead: Int!
+}
+
+enum NotificationType {
+    "알림을 켠 채널의 새 메시지"
+    CHANNEL_MESSAGE
+    "나를 부른 멘션(@아이디 · @전체 · @all). 채널 알림을 꺼도 온다"
+    MENTION
+    "내가 쓴 메시지나 내가 답글을 단 스레드의 새 답글"
+    THREAD_REPLY
+    "알림을 켠 채널의 GitHub 이슈 봇 메시지"
+    BOT
+}
+
+type Notification {
+    id: ID!
+    type: NotificationType!
+    "지금 그 팀원인가. false면 '볼 수 없는 알림'으로 보이고 아래 팀·채널·메시지·보낸 사람·미리보기는 null"
+    accessible: Boolean!
+    teamId: ID
+    teamName: String
+    channelId: ID
+    "채널 이름. 채널이 지워졌으면 null"
+    channelName: String
+    "알림이 가리키는 메시지 id"
+    messageId: ID
+    "스레드 답글이면 최상위 메시지 id"
+    parentId: ID
+    "보낸 사람. 봇 메시지거나 볼 수 없는 알림이면 null"
+    actor: BoardAuthor
+    "메시지 앞 100자"
+    preview: String
+    "만든 시각 (KST, ISO-8601)"
+    createdAt: String!
+    read: Boolean!
+}
+
+type NotificationPage {
+    items: [Notification!]!
+    "다음 페이지 커서. null이면 마지막"
+    nextCursor: String
+}
 # 게시판 (기능명세서 3장): 트러블슈팅·개발일지 글, 태그, 검색, 댓글. 모든 회원 호출 가능, 삭제는 작성자 본인만,
 # 수정은 작성자 본인 또는 그 글이 연결된 팀의 현재 팀장(기능명세서 2장)
 
@@ -904,79 +1037,6 @@ input UpdatePostInput {
     commitUrls: [String!]
     teamId: ID
 }
-
-# 프로필 주간 판정 이력 (화면설계서 PR-01 ⑩, 기능명세서 5·8장). 본인 · 타인이 같은 모양이고 팀 이름은 싣지 않는다
-
-extend type Profile {
-    """
-    주간 판정 이력 (PR-01 ⑩). 최근 주부터 커서 기반 20개 (E-57).
-    첫 페이지 맨 위에는 이번 주 행이 하나 더 붙는다(판정 대상 주이고 아직 판정 전일 때만, 20개에 세지 않는다).
-    이번 주 행은 IN_PROGRESS이고, 이번 주에 면제 기간 · 개인 면제가 승인됐으면 EXEMPT다.
-    팀이 없던 주(제외 · NO_TEAM)는 나오지 않고 첫 참가 주와 면제 주는 나온다. 판정 기록이 없으면 빈 목록이다 (팀 미소속 · 첫 주, EX-PR01-03)
-    """
-    judgmentHistory(
-        "이전 페이지의 nextCursor"
-        after: String
-    ): ProfileJudgmentPage!
-}
-
-"""
-판정 이력의 결과 (PR-01 ⑩). PASS 통과 / FAIL 미달(경고) / EXEMPT 면제 / EXCLUDED 제외 / IN_PROGRESS 진행 중.
-이번 주와 아직 확정되지 않은 보류 주가 IN_PROGRESS로 나온다
-"""
-enum ProfileJudgmentResult {
-    PASS
-    FAIL
-    EXEMPT
-    EXCLUDED
-    IN_PROGRESS
-}
-
-"판정 이력 한 행. 면제·제외 주와 보류 주는 인증일·기록글이 null이다 (AC-01 ⑤ '—')"
-type ProfileJudgmentWeek {
-    "그 주 월요일 (yyyy-MM-dd)"
-    weekStart: String!
-    "그 주 일요일 (yyyy-MM-dd)"
-    weekEnd: String!
-    result: ProfileJudgmentResult!
-    "인증일 수. 진행 중인 이번 주는 잔디 캐시가 없으면 null"
-    verifiedDays: Int
-    recordCount: Int
-    "제외 주(EXCLUDED)의 사유. 지금은 FIRST_WEEK만 나온다(NO_TEAM 행은 목록에 없다). 면제 주는 전체 · 개인 면제를 나누지 않아 null이고 나머지 결과도 null이다"
-    skipReason: JudgmentSkipReason
-    "그 주 판정이 보류 중인가(GitHub 응답 실패 등). 사유는 주지 않는다"
-    onHold: Boolean!
-}
-
-type ProfileJudgmentPage {
-    items: [ProfileJudgmentWeek!]!
-    "다음 페이지 커서. null이면 마지막"
-    nextCursor: String
-}
-
-# 프로필 팀별 경고 (화면설계서 PR-01 ⑨, 기능명세서 8장, Q-13 확정). 본인 · 타인이 같은 모양이다
-
-extend type Profile {
-    """
-    팀별 경고 (PR-01 ⑨). 경고 1개에 팀이 여러 개 붙으므로 중복 집계이고, 줄마다 센 값을 더한 합계는 누적 경고 수와 다를 수 있다.
-    ⑧ 경고 합계와 같은 기준으로 센다: 현재 경고 수에 들어가는 경고만 세고 이행 완료·차감된 경고는 뺀다.
-    경고가 없으면 빈 목록이고, 판정 보류가 남아 있으면 계산하지 않아 onHold만 true다
-    """
-    teamWarnings: ProfileTeamWarnings!
-}
-
-type ProfileTeamWarnings {
-    onHold: Boolean!
-    "공개 팀(이름순) → 비공개 팀 → 삭제된 팀 순"
-    teams: [ProfileTeamWarning!]!
-}
-
-"{팀 이름} {count}회. 비공개 팀은 '비공개 팀', 삭제된 팀은 '삭제된 팀'으로 나오고 열람자를 구분하지 않는다. 비공개·삭제된 팀은 여러 팀이어도 한 줄이다"
-type ProfileTeamWarning {
-    name: String!
-    count: Int!
-}
-
 # 프로필 조회 (기능명세서 8장, 화면설계서 PR-01).
 # 사진은 GitHub 프로필 사진만 쓰고(로그인 때 갱신, 업로드 없음), 팀별 경고(PR-01 ⑨)는 profile-warning.graphqls, 주간 판정 이력(⑩)은 profile-history.graphqls에서 확장한다
 
@@ -1053,124 +1113,76 @@ type ProfileTeam {
     id: ID!
     name: String!
 }
+# 프로필 주간 판정 이력 (화면설계서 PR-01 ⑩, 기능명세서 5·8장). 본인 · 타인이 같은 모양이고 팀 이름은 싣지 않는다
 
-# 팀 현황판 (기능명세서 2장 팀 현황판, 화면설계서 TM-05)와 내 팀 목록의 이번 주 요약 (TM-01 ⑧).
-# 이번 주(월~일, KST) 값만 다룬다. 잔디는 하루 한 번 새벽에 갱신한 캐시를 그대로 보여주고 GitHub를 부르지 않는다
-
-extend type Query {
+extend type Profile {
     """
-    팀 현황판 (TM-05). 그 팀의 현재 팀원·팀장과 시스템 관리자만 볼 수 있다 (그 밖의 비소속 FORBIDDEN, 없거나 삭제된 팀은 관리자도 NOT_FOUND).
-    인증일·잔디는 새벽 갱신 시점 값(grassFetchedAt이 기준 시각)이고, 기록글 수·경고 수는 조회할 때 읽는다.
-    잔디를 못 불러온 팀원은 인증일이 null이고 나머지 값은 그대로 내려온다
+    주간 판정 이력 (PR-01 ⑩). 최근 주부터 커서 기반 20개 (E-57).
+    첫 페이지 맨 위에는 이번 주 행이 하나 더 붙는다(판정 대상 주이고 아직 판정 전일 때만, 20개에 세지 않는다).
+    이번 주 행은 IN_PROGRESS이고, 이번 주에 면제 기간 · 개인 면제가 승인됐으면 EXEMPT다.
+    팀이 없던 주(제외 · NO_TEAM)는 나오지 않고 첫 참가 주와 면제 주는 나온다. 판정 기록이 없으면 빈 목록이다 (팀 미소속 · 첫 주, EX-PR01-03)
     """
-    teamBoard(teamId: ID!): TeamBoard!
+    judgmentHistory(
+        "이전 페이지의 nextCursor"
+        after: String
+    ): ProfileJudgmentPage!
 }
 
-extend type Team {
-    "이번 주 요약 (TM-01 ⑧). 내 팀 목록에서 팀마다 불러도 쿼리가 팀 수만큼 늘지 않는다. 팀 조회가 허용된 시스템 관리자에게도 열린다"
-    weekSummary: TeamWeekSummary!
-}
-
-"팀 현황판 상태 칸. 미달은 주가 끝나고 판정이 확정된 뒤에만 나온다"
-enum TeamBoardStatus {
-    "인증일 3일 이상 그리고 기록글 1개 이상을 이미 채움"
+"""
+판정 이력의 결과 (PR-01 ⑩). PASS 통과 / FAIL 미달(경고) / EXEMPT 면제 / EXCLUDED 제외 / IN_PROGRESS 진행 중.
+이번 주와 아직 확정되지 않은 보류 주가 IN_PROGRESS로 나온다
+"""
+enum ProfileJudgmentResult {
     PASS
-    "아직 못 채웠지만 주가 진행 중이라 만회할 수 있음"
-    NOT_YET
-    "판정이 미달로 확정됨"
     FAIL
-    "판정 제외·면제 주 (첫 참가 주·면제 주간)"
+    EXEMPT
     EXCLUDED
+    IN_PROGRESS
 }
 
-type TeamBoard {
-    "이번 주 월요일 (yyyy-MM-dd)"
+"판정 이력 한 행. 면제·제외 주와 보류 주는 인증일·기록글이 null이다 (AC-01 ⑤ '—')"
+type ProfileJudgmentWeek {
+    "그 주 월요일 (yyyy-MM-dd)"
     weekStart: String!
-    "이번 주 일요일 (yyyy-MM-dd)"
+    "그 주 일요일 (yyyy-MM-dd)"
     weekEnd: String!
-    "잔디 갱신 기준 시각 (KST, ISO-8601). 잔디 캐시가 있는 팀원 중 가장 오래된 시각이고, 하나도 없으면 null"
-    grassFetchedAt: String
-    "잔디를 못 불러온 팀원이 있는가 (E-32 배너)"
-    grassNotLoaded: Boolean!
-    "팀장이 맨 앞, 나머지는 참가한 순서"
-    members: [TeamBoardMember!]!
-    "이 팀에 연결된 글 최신 5건. 필수 항목이 빈 글도 포함한다(isRecord로 구분)"
-    recentPosts: [TeamBoardPost!]!
-}
-
-type TeamBoardMember {
-    memberId: ID!
-    nickname: String!
-    githubLogin: String!
-    "내 행인가"
-    isMe: Boolean!
-    "월~일 7행"
-    days: [TeamBoardDay!]!
-    "인증일 수 (잔디 또는 기록글이 있는 날, 같은 날 둘 다여도 1일). 잔디를 못 불러와 알 수 없으면 null"
+    result: ProfileJudgmentResult!
+    "인증일 수. 진행 중인 이번 주는 잔디 캐시가 없으면 null"
     verifiedDays: Int
-    "이번 주 기록글 수. 팀 연결과 무관한 개인 기준"
-    recordCount: Int!
-    "이 팀 카테고리가 붙은 지금 경고 수. 차감된 경고·벌칙 이행 이전 경고는 세지 않고, 다른 팀 경고와 벌칙 대상 여부는 담지 않는다. 판정 보류가 남아 알 수 없으면 null"
-    warningCount: Int
-    status: TeamBoardStatus!
+    recordCount: Int
+    "제외 주(EXCLUDED)의 사유. 지금은 FIRST_WEEK만 나온다(NO_TEAM 행은 목록에 없다). 면제 주는 전체 · 개인 면제를 나누지 않아 null이고 나머지 결과도 null이다"
+    skipReason: JudgmentSkipReason
+    "그 주 판정이 보류 중인가(GitHub 응답 실패 등). 사유는 주지 않는다"
+    onHold: Boolean!
 }
 
-"날짜별 한 칸. null은 알 수 없음(잔디를 못 불러왔거나 캐시 구간 밖)"
-type TeamBoardDay {
-    date: String!
-    hasGrass: Boolean
-    hasRecord: Boolean!
-    "인증일인가 (잔디 또는 기록글). 둘 다 없는데 잔디를 모르면 null"
-    verified: Boolean
-}
-
-"이 팀에 연결된 글 한 줄 (말머리·제목·작성자·날짜)"
-type TeamBoardPost {
-    id: ID!
-    type: PostType!
-    title: String!
-    author: BoardAuthor!
-    "작성 시각 (KST, ISO-8601)"
-    createdAt: String!
-    "필수 항목을 모두 채운 기록글인가. false면 인증 미포함 글"
-    isRecord: Boolean!
-}
-
-"이번 주 요약. 네 인원의 합은 그 팀 현재 팀원 수(현황판 members 수)와 같다"
-type TeamWeekSummary {
-    "이번 주 월요일 (yyyy-MM-dd)"
-    weekStart: String!
-    passCount: Int!
-    "판정이 미달로 확정된 인원. 주가 끝나기 전에는 0"
-    failCount: Int!
-    "아직 못 채웠지만 주가 진행 중인 인원"
-    notYetCount: Int!
-    "판정 제외·면제 인원 (첫 참가 주·면제 주). 현황판 status가 EXCLUDED인 팀원 수와 같다"
-    excludedCount: Int!
-}
-
-# 팀 글 관리 (기능명세서 2장, TM-06 ⑧): 팀에 연결된 글·댓글 목록. 그 팀의 팀장만 호출할 수 있고 관리자도 예외 없다
-# (비소속·비팀장 FORBIDDEN, 없는/삭제된 팀 NOT_FOUND). 삭제된 글·댓글은 나오지 않는다. 수정은 updatePost·updateComment를 쓴다
-
-extend type Query {
-    "팀에 연결된 글 목록 (TM-06 ⑧). 팀장만. 최신순, 커서 기반 20개"
-    teamPosts(teamId: ID!, "이전 페이지의 nextCursor" after: String): TeamPostPage!
-    "팀에 연결된 글에 달린 댓글 목록 (TM-06 ⑧). 팀장만. 최신순, 커서 기반 20개. 댓글이 달린 글은 postId로 안다"
-    teamComments(teamId: ID!, "이전 페이지의 nextCursor" after: String): TeamCommentPage!
-}
-
-type TeamPostPage {
-    items: [Post!]!
+type ProfileJudgmentPage {
+    items: [ProfileJudgmentWeek!]!
     "다음 페이지 커서. null이면 마지막"
     nextCursor: String
 }
+# 프로필 팀별 경고 (화면설계서 PR-01 ⑨, 기능명세서 8장, Q-13 확정). 본인 · 타인이 같은 모양이다
 
-type TeamCommentPage {
-    items: [Comment!]!
-    "다음 페이지 커서. null이면 마지막"
-    nextCursor: String
+extend type Profile {
+    """
+    팀별 경고 (PR-01 ⑨). 경고 1개에 팀이 여러 개 붙으므로 중복 집계이고, 줄마다 센 값을 더한 합계는 누적 경고 수와 다를 수 있다.
+    ⑧ 경고 합계와 같은 기준으로 센다: 현재 경고 수에 들어가는 경고만 세고 이행 완료·차감된 경고는 뺀다.
+    경고가 없으면 빈 목록이고, 판정 보류가 남아 있으면 계산하지 않아 onHold만 true다
+    """
+    teamWarnings: ProfileTeamWarnings!
 }
 
+type ProfileTeamWarnings {
+    onHold: Boolean!
+    "공개 팀(이름순) → 비공개 팀 → 삭제된 팀 순"
+    teams: [ProfileTeamWarning!]!
+}
+
+"{팀 이름} {count}회. 비공개 팀은 '비공개 팀', 삭제된 팀은 '삭제된 팀'으로 나오고 열람자를 구분하지 않는다. 비공개·삭제된 팀은 여러 팀이어도 한 줄이다"
+type ProfileTeamWarning {
+    name: String!
+    count: Int!
+}
 # 팀 (기능명세서 2장): 생성·참가·아이디 초대·추방·탈퇴·위임·삭제·공개 설정. ACTIVE 회원만 호출할 수 있고,
 # 팀장 전용·팀원 전용은 팀을 읽어서 검사한다(비소속·비팀장 FORBIDDEN, 없는/삭제된 팀 NOT_FOUND).
 # 시스템 관리자(ADMIN)는 team·teamMembers·teamInviteCode·sentTeamInvitations·updateTeam·inviteToTeam·cancelTeamInvitation·
@@ -1190,6 +1202,14 @@ extend type Query {
     receivedTeamInvitations("이전 페이지의 nextCursor" after: String): ReceivedTeamInvitationPage!
     "보낸 초대 중 대기 중인 목록 (TM-06). 그 팀의 팀장과 시스템 관리자만. 최신순, 커서 기반 20개"
     sentTeamInvitations(teamId: ID!, "이전 페이지의 nextCursor" after: String): SentTeamInvitationPage!
+}
+
+extend type Query {
+    """
+    전체 팀 목록 (시스템 관리자 전용, Q-18). 삭제되지 않은 팀만, 최근 만든 순, 커서 기반 20개.
+    비공개 팀도 실제 이름이다. 팀을 누르면 team·teamBoard·teamMembers 같은 기존 팀 API를 관리자 권한으로 쓴다
+    """
+    adminTeams("이전 페이지의 nextCursor" after: String): AdminTeamPage!
 }
 
 extend type Mutation {
@@ -1272,14 +1292,18 @@ type ReceivedTeamInvitation {
     id: ID!
     teamId: ID!
     teamName: String!
-    "초대한 팀장"
+    "그 팀의 현재 팀장. 프론트가 invitedBy로 옮기면 뺀다"
     inviter: TeamPerson!
+    "초대를 보낸 사람(팀장 또는 시스템 관리자). 보낸 사람이 저장되지 않은 예전 초대는 그 팀의 현재 팀장"
+    invitedBy: TeamPerson!
     createdAt: String!
 }
 
 type SentTeamInvitation {
     id: ID!
     invitee: TeamPerson!
+    "초대를 보낸 사람(팀장 또는 시스템 관리자). 보낸 사람이 저장되지 않은 예전 초대는 그 팀의 현재 팀장"
+    invitedBy: TeamPerson!
     createdAt: String!
 }
 
@@ -1320,6 +1344,211 @@ input UpdateTeamInput {
     isPublic: Boolean!
 }
 
+"관리자 전체 팀 목록 한 줄"
+type AdminTeam {
+    id: ID!
+    name: String!
+    leader: TeamPerson!
+    "지금 팀원 수 (팀장 포함)"
+    memberCount: Int!
+    isPublic: Boolean!
+    "만든 시각 (KST, ISO-8601)"
+    createdAt: String!
+}
+
+type AdminTeamPage {
+    items: [AdminTeam!]!
+    "다음 페이지 커서. null이면 마지막"
+    nextCursor: String
+}
+# 팀 현황판 (기능명세서 2장 팀 현황판, 화면설계서 TM-05)와 내 팀 목록의 이번 주 요약 (TM-01 ⑧).
+# 이번 주(월~일, KST) 값만 다룬다. 잔디는 하루 한 번 새벽에 갱신한 캐시를 그대로 보여주고 GitHub를 부르지 않는다
+
+extend type Query {
+    """
+    팀 현황판 (TM-05). 그 팀의 현재 팀원·팀장과 시스템 관리자만 볼 수 있다 (그 밖의 비소속 FORBIDDEN, 없거나 삭제된 팀은 관리자도 NOT_FOUND).
+    인증일·잔디는 새벽 갱신 시점 값(grassFetchedAt이 기준 시각)이고, 기록글 수·경고 수는 조회할 때 읽는다.
+    잔디를 못 불러온 팀원은 인증일이 null이고 나머지 값은 그대로 내려온다
+    """
+    teamBoard(teamId: ID!): TeamBoard!
+}
+
+extend type Team {
+    "이번 주 요약 (TM-01 ⑧). 내 팀 목록에서 팀마다 불러도 쿼리가 팀 수만큼 늘지 않는다. 팀 조회가 허용된 시스템 관리자에게도 열린다"
+    weekSummary: TeamWeekSummary!
+}
+
+"팀 현황판 상태 칸. 미달은 주가 끝나고 판정이 확정된 뒤에만 나온다"
+enum TeamBoardStatus {
+    "인증일 3일 이상 그리고 기록글 1개 이상을 이미 채움"
+    PASS
+    "아직 못 채웠지만 주가 진행 중이라 만회할 수 있음"
+    NOT_YET
+    "판정이 미달로 확정됨"
+    FAIL
+    "판정 제외·면제 주 (첫 참가 주·면제 주간)"
+    EXCLUDED
+}
+
+type TeamBoard {
+    "팀 이름. 비공개 팀도 실제 이름 (볼 수 있는 사람이 팀원·팀장·시스템 관리자뿐이다)"
+    teamName: String!
+    "팀 소개. 없으면 null"
+    teamDescription: String
+    "공개 팀인가"
+    teamIsPublic: Boolean!
+    "이번 주 월요일 (yyyy-MM-dd)"
+    weekStart: String!
+    "이번 주 일요일 (yyyy-MM-dd)"
+    weekEnd: String!
+    "잔디 갱신 기준 시각 (KST, ISO-8601). 잔디 캐시가 있는 팀원 중 가장 오래된 시각이고, 하나도 없으면 null"
+    grassFetchedAt: String
+    "잔디를 못 불러온 팀원이 있는가 (E-32 배너)"
+    grassNotLoaded: Boolean!
+    "팀장이 맨 앞, 나머지는 참가한 순서"
+    members: [TeamBoardMember!]!
+    "이 팀에 연결된 글 최신 5건. 필수 항목이 빈 글도 포함한다(isRecord로 구분)"
+    recentPosts: [TeamBoardPost!]!
+}
+
+type TeamBoardMember {
+    memberId: ID!
+    nickname: String!
+    githubLogin: String!
+    "내 행인가"
+    isMe: Boolean!
+    "월~일 7행"
+    days: [TeamBoardDay!]!
+    "인증일 수 (잔디 또는 기록글이 있는 날, 같은 날 둘 다여도 1일). 잔디를 못 불러와 알 수 없으면 null"
+    verifiedDays: Int
+    "이번 주 기록글 수. 팀 연결과 무관한 개인 기준"
+    recordCount: Int!
+    "이 팀 카테고리가 붙은 지금 경고 수. 차감된 경고·벌칙 이행 이전 경고는 세지 않고, 다른 팀 경고와 벌칙 대상 여부는 담지 않는다. 판정 보류가 남아 알 수 없으면 null"
+    warningCount: Int
+    status: TeamBoardStatus!
+}
+
+"날짜별 한 칸. null은 알 수 없음(잔디를 못 불러왔거나 캐시 구간 밖)"
+type TeamBoardDay {
+    date: String!
+    hasGrass: Boolean
+    hasRecord: Boolean!
+    "인증일인가 (잔디 또는 기록글). 둘 다 없는데 잔디를 모르면 null"
+    verified: Boolean
+}
+
+"이 팀에 연결된 글 한 줄 (말머리·제목·작성자·날짜)"
+type TeamBoardPost {
+    id: ID!
+    type: PostType!
+    title: String!
+    author: BoardAuthor!
+    "작성 시각 (KST, ISO-8601)"
+    createdAt: String!
+    "필수 항목을 모두 채운 기록글인가. false면 인증 미포함 글"
+    isRecord: Boolean!
+}
+
+"이번 주 요약. 네 인원의 합은 그 팀 현재 팀원 수(현황판 members 수)와 같다"
+type TeamWeekSummary {
+    "이번 주 월요일 (yyyy-MM-dd)"
+    weekStart: String!
+    passCount: Int!
+    "판정이 미달로 확정된 인원. 주가 끝나기 전에는 0"
+    failCount: Int!
+    "아직 못 채웠지만 주가 진행 중인 인원"
+    notYetCount: Int!
+    "판정 제외·면제 인원 (첫 참가 주·면제 주). 현황판 status가 EXCLUDED인 팀원 수와 같다"
+    excludedCount: Int!
+}
+# 팀 글 관리 (기능명세서 2장, TM-06 ⑧): 팀에 연결된 글·댓글 목록. 그 팀의 팀장만 호출할 수 있고 관리자도 예외 없다
+# (비소속·비팀장 FORBIDDEN, 없는/삭제된 팀 NOT_FOUND). 삭제된 글·댓글은 나오지 않는다. 수정은 updatePost·updateComment를 쓴다
+
+extend type Query {
+    "팀에 연결된 글 목록 (TM-06 ⑧). 팀장만. 최신순, 커서 기반 20개"
+    teamPosts(teamId: ID!, "이전 페이지의 nextCursor" after: String): TeamPostPage!
+    "팀에 연결된 글에 달린 댓글 목록 (TM-06 ⑧). 팀장만. 최신순, 커서 기반 20개. 댓글이 달린 글은 postId로 안다"
+    teamComments(teamId: ID!, "이전 페이지의 nextCursor" after: String): TeamCommentPage!
+}
+
+type TeamPostPage {
+    items: [Post!]!
+    "다음 페이지 커서. null이면 마지막"
+    nextCursor: String
+}
+
+type TeamCommentPage {
+    items: [Comment!]!
+    "다음 페이지 커서. null이면 마지막"
+    nextCursor: String
+}
+# GitHub 레포 연결 (기능명세서 12장, DB명세서 1-20). 지금 그 팀의 팀장만 쓴다(시스템 관리자도 팀장이 아니면 FORBIDDEN).
+# 없는/삭제된 팀·연결·다른 팀의 채널은 NOT_FOUND. 레포 관리자가 webhookUrl·webhookSecret으로 레포 설정에 웹훅을 추가한다
+# (Content type application/json, 이벤트 Issues·Issue comments)
+
+extend type Query {
+    "팀의 레포 연결 목록. 연결한 순서"
+    teamRepoLinks(teamId: ID!): [TeamRepoLink!]!
+}
+
+extend type Mutation {
+    """
+    레포를 연결하고 웹훅 비밀값을 새로 만든다. repoFullName은 owner/name(140자, GitHub 이름 규칙), 틀리면 INVALID_INPUT.
+    같은 팀에 같은 레포(대소문자 무시)가 이미 있으면 CONFLICT. channelId는 같은 팀의 채널
+    """
+    linkTeamRepo(teamId: ID!, repoFullName: String!, channelId: ID!): TeamRepoLink!
+    "봇 메시지를 올릴 채널을 바꾼다. 같은 팀의 채널만"
+    changeTeamRepoChannel(linkId: ID!, channelId: ID!): TeamRepoLink!
+    """
+    웹훅 비밀값을 새로 만들어 돌려준다. 옛 값으로 서명한 요청은 바로 401이 된다.
+    GitHub 레포 웹훅 설정의 Secret도 새 값으로 바꿔야 한다
+    """
+    regenerateTeamRepoSecret(linkId: ID!): TeamRepoLink!
+    "레포 연결을 해제한다. 이후 그 웹훅 주소로 오는 요청은 404"
+    unlinkTeamRepo(linkId: ID!): Boolean!
+}
+
+type TeamRepoLink {
+    id: ID!
+    "owner/name. 입력한 그대로"
+    repoFullName: String!
+    "봇 메시지가 올라갈 채널"
+    channel: TeamRepoLinkChannel!
+    "레포 웹훅 설정의 Payload URL"
+    webhookUrl: String!
+    "레포 웹훅 설정의 Secret. 평문으로 다시 볼 수 있다"
+    webhookSecret: String!
+    "연결한 시각 (KST, ISO-8601)"
+    createdAt: String!
+}
+
+type TeamRepoLinkChannel {
+    id: ID!
+    name: String!
+}
+# 내 경고 요약 (기능명세서 6장, 화면설계서 CM-01 ④·AC-02 ①②). 경고 이력 표는 Q-13 결정 뒤에 잇는다
+
+extend type Query {
+    """
+    내 경고 요약. 저장된 카운트가 아니라 판정 이력을 처음부터 다시 훑어 계산한 값이다.
+    판정 보류가 남아 있으면 계산을 미뤄 onHold만 true이고 숫자는 null이다
+    """
+    myWarningSummary: WarningSummary!
+}
+
+type WarningSummary {
+    onHold: Boolean!
+    "보류 중인 주차 월요일 목록 (yyyy-MM-dd)"
+    holdWeeks: [String!]!
+    "벌칙 이행 이후 살아 있고 차감되지 않은 경고 수. 3을 넘을 수 있다"
+    warningCount: Int
+    "지금 연속 통과 수. 2가 되면 경고 1개를 차감하고 0으로 돌아간다. 벌칙 대상이면 쌓지 않아 0"
+    streak: Int
+    "경고 3개 이상이면 벌칙 대상. 이 상태에서는 연속 통과해도 차감되지 않는다"
+    penaltyTarget: Boolean
+    "경고가 3개에 도달한 주 월요일 (yyyy-MM-dd). 벌칙 대상일 때만"
+    penaltyReachedWeek: String
+}
 # 내 경고 이력 표 (화면설계서 AC-02 ③, 기능명세서 6장, Q-13 확정). 본인 것만 조회한다
 
 extend type Query {
@@ -1367,28 +1596,3 @@ type WarningHistoryPage {
     "다음 페이지 커서. null이면 마지막"
     nextCursor: String
 }
-
-# 내 경고 요약 (기능명세서 6장, 화면설계서 CM-01 ④·AC-02 ①②). 경고 이력 표는 Q-13 결정 뒤에 잇는다
-
-extend type Query {
-    """
-    내 경고 요약. 저장된 카운트가 아니라 판정 이력을 처음부터 다시 훑어 계산한 값이다.
-    판정 보류가 남아 있으면 계산을 미뤄 onHold만 true이고 숫자는 null이다
-    """
-    myWarningSummary: WarningSummary!
-}
-
-type WarningSummary {
-    onHold: Boolean!
-    "보류 중인 주차 월요일 목록 (yyyy-MM-dd)"
-    holdWeeks: [String!]!
-    "벌칙 이행 이후 살아 있고 차감되지 않은 경고 수. 3을 넘을 수 있다"
-    warningCount: Int
-    "지금 연속 통과 수. 2가 되면 경고 1개를 차감하고 0으로 돌아간다. 벌칙 대상이면 쌓지 않아 0"
-    streak: Int
-    "경고 3개 이상이면 벌칙 대상. 이 상태에서는 연속 통과해도 차감되지 않는다"
-    penaltyTarget: Boolean
-    "경고가 3개에 도달한 주 월요일 (yyyy-MM-dd). 벌칙 대상일 때만"
-    penaltyReachedWeek: String
-}
-

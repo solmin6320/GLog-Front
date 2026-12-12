@@ -33,6 +33,30 @@ export const AdminDashboardSummaryQuery = graphql(`
   }
 `);
 
+/** ⑧ 전체 팀 (Q-18, 흐름문구 25-2 ① ②). 최근 만든 순 20개씩, 검색 · 필터 없음 */
+export const AdminTeamsQuery = graphql(`
+  query AdminTeamsQuery($first: Int, $after: String) {
+    adminTeams(first: $first, after: $after) {
+      nodes {
+        id
+        name
+        isPublic
+        memberCount
+        createdAt
+        leader {
+          id
+          nickname
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      totalCount
+    }
+  }
+`);
+
 /** ⑥⑦ 한 주차의 판정 결과. weekStart 생략 = 가장 최근 판정 주 (M-07). 목록은 usePagedList(first · after) */
 export const AdminDashboardWeekQuery = graphql(`
   query AdminDashboardWeekQuery($weekStart: Date, $filter: AdminJudgmentFilter, $search: String, $first: Int, $after: String) {

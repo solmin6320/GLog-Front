@@ -8,6 +8,7 @@ import { useClock } from '@/session';
 import { useAction } from '@/shared/api';
 import { asOfLabel, formatDateTimeMD, formatWeekRange } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
+import { trimBlank } from '@/shared/lib/validators';
 import {
   Avatar,
   Button,
@@ -83,8 +84,11 @@ const COLUMNS: Column<Row>[] = [
   },
 ];
 
-/** ⑤ 이번 주 현황표 (+ ⑨ 빈 상태) */
-function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
+/**
+ * ⑤ 이번 주 현황표 (+ ⑨ 빈 상태).
+ * canWrite = 이 팀으로 글을 쓸 수 있는 사람(팀원 · 팀장). 팀원이 아닌 관리자는 글을 이 팀에 연결할 수 없어 [기록 쓰러 가기]를 숨긴다 (흐름문구 25-2 ④)
+ */
+function WeekBoard({ board, teamId, canWrite }: { board: Board; teamId: string; canWrite: boolean }) {
   const clock = useClock();
   const asOf = asOfLabel(board.grassUpdatedAt, clock.now);
   const grassMissing = board.rows.some((r) => r.grassStatus !== 'OK');
@@ -117,9 +121,11 @@ function WeekBoard({ board, teamId }: { board: Board; teamId: string }) {
               icon="calendar"
               title="이번 주 활동이 아직 없어요."
               action={
-                <LinkButton to={paths.postNew({ team: teamId })} variant="outline" icon="pencil">
-                  기록 쓰러 가기
-                </LinkButton>
+                canWrite ? (
+                  <LinkButton to={paths.postNew({ team: teamId })} variant="outline" icon="pencil">
+                    기록 쓰러 가기
+                  </LinkButton>
+                ) : undefined
               }
             />
           </Card>
@@ -242,21 +248,30 @@ export default function TeamBoardPage() {
   useDocumentTitle(team.name);
   const q = useQuery(TeamBoardQuery, { variables: { id: team.id } });
   const isLeader = team.viewerRole === 'LEADER';
+  // 팀원이 아니면서 이 화면에 들어온 사람은 시스템 관리자뿐이다(서버가 다른 비소속은 FORBIDDEN). 같은 머리를 보되
+  // 글 연결 · 팀장 보조 메뉴 · 팀 나가기는 관리자 예외가 없어 숨긴다 (Q-18, 흐름문구 25-2 ④)
+  const isMember = team.viewerRole != null;
+  // 소개가 없거나 보이지 않는 글자뿐이면 줄을 두지 않는다 — 대체 문구도 쓰지 않는다 (흐름문구 25-2 ⑥ · 21-3 ①)
+  const description = trimBlank(team.description) || undefined;
 
   return (
     <PageContainer>
-      {/* ① 소속 팀원이 보는 화면이라 비공개여도 실제 이름 · ② 공개 설정 배지 */}
+      {/* ① 볼 수 있는 사람(팀원 · 팀장 · 관리자)만 들어오므로 비공개여도 실제 이름 · 공개 설정 배지 · h1 아래 팀 소개 */}
       <PageTitle
         title={team.name}
+        // 소개 길이가 버튼 자리를 바꾸지 않게 폭 0 · 최소 100% 블록 (시각규격 10-7 2항). 말줄임 없음
+        sub={description ? <span className={s.description}>{description}</span> : undefined}
         meta={<StatusBadge kind="visibility" isPublic={team.isPublic} />}
         actions={
-          <div className={s.titleActions}>
-            {/* 글쓰기 진입이지만 헤더 [글쓰기]와 한 화면에 있어 테두리 (design-a Q-1 · A) */}
-            <LinkButton to={paths.postNew({ team: team.id })} variant="outline" icon="pencil">
-              이 팀으로 글쓰기
-            </LinkButton>
-            {isLeader ? <LeaderMenu teamId={team.id} /> : <LeaveButton teamId={team.id} />}
-          </div>
+          isMember ? (
+            <div className={s.titleActions}>
+              {/* 글쓰기 진입이지만 헤더 [글쓰기]와 한 화면에 있어 테두리 (design-a Q-1 · A) */}
+              <LinkButton to={paths.postNew({ team: team.id })} variant="outline" icon="pencil">
+                이 팀으로 글쓰기
+              </LinkButton>
+              {isLeader ? <LeaderMenu teamId={team.id} /> : <LeaveButton teamId={team.id} />}
+            </div>
+          ) : undefined
         }
       />
       <QueryBoundary
@@ -270,7 +285,7 @@ export default function TeamBoardPage() {
       >
         {(t) => (
           <>
-            <WeekBoard board={t.currentWeekBoard} teamId={team.id} />
+            <WeekBoard board={t.currentWeekBoard} teamId={team.id} canWrite={isMember} />
             <RecentPosts posts={t.recentPosts} />
           </>
         )}

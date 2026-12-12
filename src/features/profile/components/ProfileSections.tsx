@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { ProfileHistoryQueryQuery, ProfileQueryQuery } from '@/gql/graphql';
 import { GRASS_REFILL_LIVE, GRASS_RELOAD_DAILY, GRASS_RETRY_LATER } from '@/domain/banner';
+import { FAIL_UNLOADED_NOTE, isUnloadedFail } from '@/domain/weekly';
 import { useClock, useSession } from '@/session';
 import type { PagedList } from '@/shared/api';
 import { asOfLabel, formatMonthDay, formatStamp, formatWeekRange } from '@/shared/lib/format';
@@ -363,6 +364,8 @@ export function HistorySection({ list }: { list: PagedList<ProfileHistoryQueryQu
           endText={list.nodes.length > HISTORY_PAGE ? undefined : null}
         />
         {list.nodes.some((j) => j.status === 'HOLD') ? <Foot>{PROFILE_COPY.holdNote}</Foot> : null}
+        {/* 주간 활동과 같은 각주 — 남의 프로필에도 같다. 서버가 정정 여부를 주지 않아 미달 · 인증일 null로만 고른다 (흐름문구 25-5 W8) */}
+        {list.nodes.some((j) => isUnloadedFail({ status: j.status, verifiedDays: j.verifiedDays })) ? <Foot>{FAIL_UNLOADED_NOTE}</Foot> : null}
       </>
     );
   }

@@ -3,6 +3,7 @@ import { useQuery } from '@apollo/client/react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { AdminDashboardSummaryQuery, AdminDashboardWeekQuery } from '@/features/admin/dashboard/api';
 import { CorrectionPanel, type PanelTarget } from '@/features/admin/dashboard/CorrectionPanel';
+import { AdminTeamsSection } from '@/features/admin/dashboard/AdminTeamsSection';
 import { DashboardKpis } from '@/features/admin/dashboard/DashboardKpis';
 import { JudgmentResults } from '@/features/admin/dashboard/JudgmentResults';
 import { JUDGMENT_PAGE_SIZE, RESULT_FILTER, weekOptions, type HeldRow } from '@/features/admin/dashboard/model';
@@ -136,6 +137,9 @@ export default function AdminDashboardPage() {
           </div>
         ) : null}
       </div>
+
+      {/* ⑧ 전체 팀 — 맨 아래. 위 주차 · 검색 · 결과 필터와 상관없다 (Q-18, 사용자 결정 2026-12-12 Q1 = A) */}
+      <AdminTeamsSection />
     </>
   );
 }

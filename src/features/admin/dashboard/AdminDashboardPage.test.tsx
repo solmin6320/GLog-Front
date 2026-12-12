@@ -5,7 +5,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MSG } from '@/domain/messages';
-import { backend } from '@/test/backend';
+import { backend, backendError } from '@/test/backend';
 import { HYUNWOO, installJudgments, judgmentIdOf, judgmentWorld, SEOYUN, type JudgmentWorld } from '@/test/fixtures/admin';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
 
@@ -410,5 +410,130 @@ describe('F-R3 누적 경고 보류 · F-R6 재시도 토스트 · 20-4-2 미리
     const dialog = await screen.findByRole('dialog', { name: '판정을 정정할까요?' });
     expect(within(dialog).getByText('보류 중인 주가 있어 경고 수를 비교하지 않아요.')).toBeInTheDocument();
     expect(within(dialog).queryByText(/개에서|그대로예요/)).not.toBeInTheDocument();
+  });
+});
+
+/* ---------- 백엔드 #110 (흐름문구 25절) ---------- */
+
+describe('AD-01 ⑧ 전체 팀 (Q-18, 흐름문구 25-2 ① ②)', () => {
+  const team = (i: number, o: Record<string, unknown> = {}) => ({
+    id: String(100 + i),
+    name: `팀${i}`,
+    // 판정 표 가짜 데이터(회원 1~30)와 겹치지 않는 id — 같은 Member 캐시에 다른 닉네임이 섞이지 않게
+    leader: { id: '77', nickname: '문지아', githubLogin: 'jia-moon', profileImageUrl: null },
+    memberCount: 3,
+    isPublic: true,
+    createdAt: '2026-09-01T10:00:00+09:00',
+    ...o,
+  });
+  const teamsTable = () => screen.findByRole('table', { name: '전체 팀' });
+  const bodyRows = async () => within(await teamsTable()).getAllByRole('row').slice(1);
+
+  it('T1 · T3 대시보드 맨 아래 "전체 팀": 팀 이름(→ 현황판) · 공개 배지 · 팀장(→ 프로필) · n명 · YYYY.MM.DD · [팀 관리](→ 팀 관리). 비공개 팀도 실제 이름', async () => {
+    backend.on('adminTeams', {
+      items: [
+        team(1, { id: '6', name: '클라우드 인프라 스터디', isPublic: false, memberCount: 1, createdAt: '2025-12-31T23:30:00+09:00' }),
+        team(2, { id: '1', name: '사이드 프로젝트 A팀', leader: { id: '1', nickname: '한동관', githubLogin: 'handong-gwan', profileImageUrl: null }, memberCount: 4 }),
+      ],
+      nextCursor: null,
+    });
+    renderRoute('/admin');
+    const heading = await screen.findByRole('heading', { level: 2, name: '전체 팀' });
+    // 맨 아래 섹션
+    expect(screen.getAllByRole('heading', { level: 2 }).at(-1)).toBe(heading);
+    expect(within(await teamsTable()).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['팀', '팀장', '팀원', '만든 날', '처리']);
+
+    const [first, second] = await bodyRows();
+    const cells = within(first!).getAllByRole('cell');
+    expect(within(cells[0]!).getByRole('link', { name: '클라우드 인프라 스터디' })).toHaveAttribute('href', '/teams/6');
+    expect(cells[0]).toHaveTextContent('비공개');
+    expect(within(cells[1]!).getByRole('link', { name: '문지아' })).toHaveAttribute('href', '/profile/77');
+    expect(cells[2]).toHaveTextContent('1명');
+    // 연도까지 (KST)
+    expect(cells[3]).toHaveTextContent('2025.12.31');
+    expect(within(first!).getByRole('link', { name: '팀 관리: 클라우드 인프라 스터디' })).toHaveAttribute('href', '/teams/6/manage');
+    expect(within(second!).getAllByRole('cell')[0]).toHaveTextContent('공개');
+    expect(within(second!).getAllByRole('cell')[2]).toHaveTextContent('4명');
+    expect(within(second!).getByRole('link', { name: '팀 관리: 사이드 프로젝트 A팀' })).toBeInTheDocument();
+  });
+
+  // 끝 문장: 판정 표 · 공지 관리와 같이 두 쪽 이상 본 뒤 끝이면 '여기까지예요.' (PM 결정 2026-12-12, 시각규격 10-7 7항 Q1 = A — 25-2 ② '쓰지 않는다'보다 화면 사이 동일성)
+  it('T2 20개를 넘으면 [더 보기], 마지막 쪽에서 버튼이 사라지고 "여기까지예요."', async () => {
+    backend.on('adminTeams', ({ after }) =>
+      after ? { items: [team(21)], nextCursor: null } : { items: Array.from({ length: 20 }, (_, i) => team(i + 1)), nextCursor: 'c20' },
+    );
+    const { user } = renderRoute('/admin');
+    expect(await bodyRows()).toHaveLength(20);
+    const section = screen.getByRole('heading', { name: '전체 팀' }).closest('section') as HTMLElement;
+    await user.click(within(section).getByRole('button', { name: '더 보기' }));
+    await waitFor(async () => expect(await bodyRows()).toHaveLength(21));
+    expect(backend.calls('adminTeams').at(-1)?.args).toEqual({ after: 'c20' });
+    expect(within(section).queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
+    expect(within(section).getByText('여기까지예요.')).toBeInTheDocument();
+  });
+
+  it('T2 한 쪽뿐이면 [더 보기] · 끝 문장이 없다', async () => {
+    backend.on('adminTeams', { items: [team(1)], nextCursor: null });
+    renderRoute('/admin');
+    expect(await bodyRows()).toHaveLength(1);
+    const section = screen.getByRole('heading', { name: '전체 팀' }).closest('section') as HTMLElement;
+    expect(within(section).queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
+    expect(within(section).queryByText('여기까지예요.')).not.toBeInTheDocument();
+  });
+
+  it('오류면 섹션 안 빨간 안내 "전체 팀을 불러오지 못했어요." + [다시 시도] (① 처리 대기 요약과 같은 모양)', async () => {
+    let fail = true;
+    backend.on('adminTeams', () => {
+      if (fail) throw backendError('INTERNAL_ERROR');
+      return { items: [team(1)], nextCursor: null };
+    });
+    const { user } = renderRoute('/admin');
+    const section = (await screen.findByRole('heading', { name: '전체 팀' })).closest('section') as HTMLElement;
+    expect(await within(section).findByText('전체 팀을 불러오지 못했어요.')).toBeInTheDocument();
+    // 판정 표는 그대로 보인다 — 화면 전체 예외가 아니다
+    expect(screen.getByRole('table', { name: '판정 결과' })).toBeInTheDocument();
+    fail = false;
+    await user.click(within(section).getByRole('button', { name: '다시 시도' }));
+    expect(await bodyRows()).toHaveLength(1);
+  });
+
+  it('T2 0개면 "아직 만든 팀이 없어요."', async () => {
+    renderRoute('/admin');
+    const section = (await screen.findByRole('heading', { name: '전체 팀' })).closest('section') as HTMLElement;
+    expect(await within(section).findByText('아직 만든 팀이 없어요.')).toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
+  });
+});
+
+describe("AD-01 ④ 인증일 '—' 미달 각주 (흐름문구 25-5 W9)", () => {
+  const W9 = "인증일이 '—'인 미달은 본인 재로그인을 기다리다 기한이 지난 주예요. 필요하면 [정정]으로 바꿀 수 있어요.";
+
+  it('T12 정정 없는 미달 · 인증일 null 행이 있으면 표 아래 W9', async () => {
+    Object.assign(rowFx('3'), { verifiedDays: null, recordCount: null });
+    renderRoute('/admin');
+    await screen.findByRole('table', { name: '판정 결과' });
+    expect(await screen.findByText(W9)).toBeInTheDocument();
+    expect(within(rowOf('이민수')).getAllByRole('cell')[1]).toHaveTextContent('—');
+  });
+
+  it('T12 그런 행이 없으면 붙지 않는다', async () => {
+    renderRoute('/admin');
+    await screen.findByRole('table', { name: '판정 결과' });
+    expect(screen.queryByText(W9)).not.toBeInTheDocument();
+  });
+
+  it('T12 정정된 미달 행만 인증일이 null이면 붙지 않는다', async () => {
+    Object.assign(rowFx('3'), { verifiedDays: null, recordCount: null, corrected: true });
+    renderRoute('/admin');
+    await screen.findByRole('table', { name: '판정 결과' });
+    await screen.findByText('정정됨');
+    expect(screen.queryByText(W9)).not.toBeInTheDocument();
+  });
+
+  it('T11 EXEMPT + LOOKUP_EXPIRED → 관리자 표에서도 "면제"', async () => {
+    Object.assign(rowFx('8'), { skipReason: 'LOOKUP_EXPIRED' });
+    renderRoute('/admin');
+    await screen.findByRole('table', { name: '판정 결과' });
+    expect(within(rowOf('최수진')).getByText('면제')).toBeInTheDocument();
   });
 });

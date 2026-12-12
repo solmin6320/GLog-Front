@@ -12,6 +12,7 @@ import {
   RequireActiveMember,
   RequireAdmin,
   RequireTeamLeader,
+  RequireTeamManager,
   TeamScope,
 } from '@/guards';
 import { AdminLayout } from '@/layouts/AdminLayout';
@@ -42,12 +43,14 @@ const memberRoutes: RouteObject[] = [
     Component: TeamScope,
     children: [
       { index: true, lazy: page(() => import('@/features/teams/pages/TeamBoardPage')) },
+      // TM-06은 팀장 또는 관리자, TM-08은 팀장만 (Q-18, 흐름문구 25-2 ⑤)
+      {
+        Component: RequireTeamManager,
+        children: [{ path: 'manage', lazy: page(() => import('@/features/teams/pages/TeamManagePage')) }],
+      },
       {
         Component: RequireTeamLeader,
-        children: [
-          { path: 'manage', lazy: page(() => import('@/features/teams/pages/TeamManagePage')) },
-          { path: 'exemption', lazy: page(() => import('@/features/teams/pages/TeamExemptionPage')) },
-        ],
+        children: [{ path: 'exemption', lazy: page(() => import('@/features/teams/pages/TeamExemptionPage')) }],
       },
     ],
   },

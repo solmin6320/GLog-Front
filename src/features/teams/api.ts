@@ -114,6 +114,10 @@ export const TeamBoardQuery = graphql(`
   query TeamBoardQuery($id: ID!) {
     team(id: $id) {
       id
+      # 머리(이름 · 공개 · 소개)를 현황판 응답(teamBoard.teamName · teamIsPublic · teamDescription)으로도 맞춘다 — 같은 Team 캐시 칸 (흐름문구 25-2 ⑥)
+      name
+      isPublic
+      description
       currentWeekBoard {
         weekStart
         weekEnd
@@ -191,6 +195,10 @@ export const TeamManageQuery = graphql(`
           nickname
           githubLogin
         }
+        invitedBy {
+          id
+          nickname
+        }
       }
     }
   }
@@ -232,6 +240,10 @@ export const TeamInviteMemberMutation = graphql(`
         id
         nickname
         githubLogin
+      }
+      invitedBy {
+        id
+        nickname
       }
     }
   }

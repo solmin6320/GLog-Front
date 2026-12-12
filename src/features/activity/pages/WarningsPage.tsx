@@ -133,6 +133,8 @@ function WarningsBody({ data }: { data: MyWarnings }) {
         <section className={s.warnHistory} aria-labelledby="warnings-history-title">
           <SectionHeader id="warnings-history-title" title="경고 이력" />
           <DataTable caption="경고 이력" columns={COLUMNS} rows={history} rowKey={(r) => r.id} />
+          {/* 사유 칸이 '—'(인증일 null)인 경고가 있을 때만, 늘 있는 안내 앞 (흐름문구 25-5 W8, 시각규격 10-7 4항 · 7항 Q2 = A) */}
+          {history.some((r) => r.verifiedDays == null) ? <Foot>{WARNINGS_COPY.failUnloadedNote}</Foot> : null}
           <Foot>{WARNINGS_COPY.historyNote.join(' ')}</Foot>
         </section>
       ) : null}

@@ -35,8 +35,14 @@ export const TEAM_COPY = {
   declined: '거절했어요.',
   invited: '초대를 보냈어요.',
   inviteCanceled: '초대를 취소했어요.',
+  /** TM-06 ③ 내가 보내지 않은 초대의 셋째 칸 (흐름문구 25-3 ② W6) */
+  sentBy: (nickname: string) => `${nickname} 님이 보냄`,
   kicked: '추방했어요.',
   transferred: '팀장을 넘겼어요.',
+  /** TM-06 [팀장 넘기기] 확인창 본문 — 팀장 */
+  transferBody: '넘기면 되돌릴 수 없어요.',
+  /** 같은 확인창 본문 — 팀장이 아닌 관리자 (흐름문구 25-2 ⑤ W5) */
+  transferBodyAdmin: '지금 팀장은 팀원이 돼요.',
   visibilityChanged: '공개 설정을 바꿨어요.',
   deleted: '팀을 삭제했어요.',
   requested: '요청을 보냈어요.',
