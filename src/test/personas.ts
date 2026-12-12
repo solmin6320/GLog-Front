@@ -2,7 +2,7 @@
  * 테스트 로그인 사용자 (F18). 토큰 `test.<key>`로 가짜 백엔드의 `me`가 이 회원을 돌려준다.
  * id는 실서버처럼 숫자 문자열. 이름은 목업(v2) 인물을 그대로 쓴다.
  */
-export type PersonaKey = 'member' | 'plain' | 'noteam' | 'penalty' | 'pending' | 'rejected' | 'suspended';
+export type PersonaKey = 'member' | 'plain' | 'noteam' | 'penalty' | 'suspended';
 
 export type TestPersona = {
   key: PersonaKey;
@@ -10,7 +10,8 @@ export type TestPersona = {
   nickname: string;
   githubLogin: string;
   profileImageUrl: string | null;
-  status: 'PENDING' | 'ACTIVE' | 'REJECTED' | 'SUSPENDED';
+  /** 가입은 바로 ACTIVE. 그 밖에는 이용 정지뿐이다 (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제) */
+  status: 'ACTIVE' | 'SUSPENDED';
   role: 'MEMBER' | 'ADMIN';
 };
 
@@ -19,8 +20,6 @@ export const PERSONAS: Record<PersonaKey, TestPersona> = {
   plain: { key: 'plain', id: '2', nickname: '김철수', githubLogin: 'chulsoo-kim', profileImageUrl: null, status: 'ACTIVE', role: 'MEMBER' },
   noteam: { key: 'noteam', id: '5', nickname: '서연', githubLogin: 'seoyeon-lee', profileImageUrl: null, status: 'ACTIVE', role: 'MEMBER' },
   penalty: { key: 'penalty', id: '6', nickname: '박지훈', githubLogin: 'jihoon-park', profileImageUrl: null, status: 'ACTIVE', role: 'MEMBER' },
-  pending: { key: 'pending', id: '9', nickname: '정다은', githubLogin: 'daeun-jung', profileImageUrl: null, status: 'PENDING', role: 'MEMBER' },
-  rejected: { key: 'rejected', id: '10', nickname: '최민재', githubLogin: 'minjae-choi', profileImageUrl: null, status: 'REJECTED', role: 'MEMBER' },
   suspended: { key: 'suspended', id: '11', nickname: '오정지', githubLogin: 'suspended-user', profileImageUrl: null, status: 'SUSPENDED', role: 'MEMBER' },
 };
 

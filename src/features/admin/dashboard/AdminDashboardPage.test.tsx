@@ -57,13 +57,12 @@ describe('AD-01 대시보드 진입', () => {
     expect(screen.queryByText('판정 결과')).not.toBeInTheDocument();
   });
 
-  it('ACC-ADM-01: 요약 카드 4개 = 3 · 4 · 2 · 2 (W-15), 카드는 해당 탭으로 간다', async () => {
+  it('ACC-ADM-01: 요약 카드 3개 고정 = 4 · 2 · 2 (화면정의서 AD-01 ①), 카드는 해당 탭으로 간다', async () => {
     renderRoute('/admin');
-    await waitFor(() => expect(kpi('pending')).toHaveTextContent(/승인 대기\s*3/));
-    expect(kpi('fail')).toHaveTextContent(/지난 주 미달\s*4/);
+    await waitFor(() => expect(kpi('fail')).toHaveTextContent(/지난 주 미달\s*4/));
+    expect(document.querySelectorAll('[data-kpi]')).toHaveLength(3);
     expect(kpi('penalty')).toHaveTextContent(/벌칙 대상\s*2/);
     expect(kpi('exemption')).toHaveTextContent(/면제 요청 대기\s*2/);
-    expect(kpi('pending')).toHaveAttribute('href', '/admin/members?status=pending');
     expect(kpi('penalty')).toHaveAttribute('href', '/admin/warnings');
     expect(kpi('exemption')).toHaveAttribute('href', '/admin/exemptions');
     expect(kpi('fail')).toHaveAttribute('href', '/admin?result=fail');
@@ -325,7 +324,7 @@ describe('AD-01 ⑦⑧⑨ 보류', () => {
     Object.assign(rowFx(HYUNWOO.id), { status: 'PASS', holdReason: null, verifiedDays: 3, recordCount: 1, warningCount: 0 });
     renderRoute('/admin');
     const executed = await screen.findByText('9/28 07:00 실행');
-    await waitFor(() => expect(kpi('pending')).toHaveTextContent('3'));
+    await waitFor(() => expect(kpi('penalty')).toHaveTextContent('2'));
     expect(executed.parentElement).not.toHaveTextContent('보류');
     expect(screen.queryByRole('list', { name: '보류 회원' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '전체 재시도' })).not.toBeInTheDocument();

@@ -28,7 +28,8 @@ describe('drawerActive — A1 3-2 활성 항목 매핑', () => {
     ['/profile/abc', '', { group: 'profile', item: null }],
     ['/admin', '?week=2026-09-21&fix=4', { group: 'admin', item: 'adminDashboard' }],
     ['/admin/warnings', '', { group: 'admin', item: 'adminWarnings' }],
-    ['/admin/members', '?status=rejected', { group: 'admin', item: 'adminMembers' }],
+    // 회원 · 관리자 권한 탭은 숨겼다(사용자 결정 2026-12-12) — 없는 탭 주소와 같다
+    ['/admin/members', '', { group: 'admin', item: null }],
     ['/admin/exemptions', '', { group: 'admin', item: 'adminExemptions' }],
     ['/admin/notices', '?editor=new', { group: 'admin', item: 'adminNotices' }],
     ['/admin/posts', '', { group: 'admin', item: 'adminPosts' }],
@@ -50,10 +51,10 @@ describe('DRAWER_GROUPS — 목업 W-03 + 관리자 그룹 (M-09)', () => {
     expect(DRAWER_GROUPS.map((g) => g.label)).toEqual(['홈', '내 활동', '팀', '게시판', '공지', '프로필', '관리자']);
   });
 
-  it('관리자 그룹만 adminOnly이고 서브 6개', () => {
+  it('관리자 그룹만 adminOnly이고 서브 5개 (회원 · 관리자 권한 숨김)', () => {
     const admin = DRAWER_GROUPS.filter((g) => g.adminOnly);
     expect(admin.map((g) => g.key)).toEqual(['admin']);
-    expect(admin[0]?.items).toHaveLength(6);
+    expect(admin[0]?.items).toHaveLength(5);
   });
 
   it('회원 "내 경고 · 벌칙"과 관리자 "경고 복구 · 벌칙"은 이름이 다르다', () => {

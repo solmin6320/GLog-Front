@@ -1,6 +1,6 @@
 /**
- * 관리자 화면 테스트용 가짜 백엔드 데이터 (F18). 모양은 백엔드 admin · exemption · member-approval · notice .graphqls 그대로.
- * 상태가 있는 목록(게시물 · 공지 · 회원 등)은 작은 메모리 저장소로 두고, 뮤테이션 응답이 그 저장소를 바꿔 재조회가 새 상태를 보게 한다.
+ * 관리자 화면 테스트용 가짜 백엔드 데이터 (F18). 모양은 백엔드 admin · exemption · notice .graphqls 그대로.
+ * 상태가 있는 목록(게시물 · 공지 등)은 작은 메모리 저장소로 두고, 뮤테이션 응답이 그 저장소를 바꿔 재조회가 새 상태를 보게 한다.
  */
 import { backend, backendError } from '@/test/backend';
 import { PERSONAS, type TestPersona } from '@/test/personas';
@@ -17,8 +17,6 @@ export const PEOPLE = {
   plain: adminBrief(PERSONAS.plain),
   noteam: adminBrief(PERSONAS.noteam),
   penalty: adminBrief(PERSONAS.penalty),
-  pending: adminBrief(PERSONAS.pending),
-  rejected: adminBrief(PERSONAS.rejected),
   suspended: adminBrief(PERSONAS.suspended),
   minsu: { id: '3', nickname: '이민수', githubLogin: 'minsu-lee' },
   younghee: { id: '4', nickname: '박영희', githubLogin: 'younghee-park' },
@@ -27,11 +25,10 @@ export const PEOPLE = {
 } as const;
 
 /**
- * 가짜 서버 adminDashboardSummary가 세는 값. 실서버처럼 목록 상태에서 센다 — 설치 함수(installAdminMembers ·
- * installExemptions)가 자기 목록을 세는 함수로 바꿔 끼운다. 승인 · 처리 뒤 배지가 줄어드는 것을 이 값으로 확인한다.
+ * 가짜 서버 adminDashboardSummary가 세는 값. 실서버처럼 목록 상태에서 센다 — 설치 함수(installExemptions)가
+ * 자기 목록을 세는 함수로 바꿔 끼운다. 처리 뒤 배지가 줄어드는 것을 이 값으로 확인한다.
  */
 const summarySource = {
-  pendingMembers: () => 0,
   penaltyTargets: () => 0,
   pendingExemptions: () => 0,
 };
@@ -41,16 +38,13 @@ const summarySource = {
  * bridge는 배지 · 탭 · 대시보드 요약을 모두 서버 adminDashboardSummary(+ adminJudgmentHolds) 한 번으로 묻는다 (QA 1-8).
  */
 export function adminBaseline() {
-  summarySource.pendingMembers = () => 0;
   summarySource.penaltyTargets = () => 0;
   summarySource.pendingExemptions = () => 0;
   backend
-    .on('adminMembers', { items: [], nextCursor: null, totalCount: 0 })
     .on('adminPenaltyTargets', { items: [], nextCursor: null, totalCount: 0 })
     .on('personalExemptionRequests', { items: [], nextCursor: null })
     .on('adminDashboardSummary', () => ({
       judgedWeekStart: '2026-09-21',
-      pendingMembers: summarySource.pendingMembers(),
       failedMembers: 0,
       penaltyTargets: summarySource.penaltyTargets(),
       pendingExemptions: summarySource.pendingExemptions(),
@@ -134,65 +128,6 @@ export function installAdminPosts(initial: AdminPostItem[]) {
     .on('adminDeletePost', ({ postId }: Args) => drop('POST', String(postId)))
     .on('adminDeleteComment', ({ commentId }: Args) => drop('COMMENT', String(commentId)));
   return items;
-}
-
-/* ---------------- 회원 · 관리자 권한 (adminMembers · adminMemberRoster) ---------------- */
-
-export type AdminMember = { id: string; githubLogin: string; nickname: string; status: 'PENDING' | 'ACTIVE' | 'REJECTED' | 'SUSPENDED'; role: 'MEMBER' | 'ADMIN'; createdAt: string };
-
-const member = (p: { id: string; nickname: string; githubLogin: string }, status: AdminMember['status'], createdAt: string, role: AdminMember['role'] = 'MEMBER'): AdminMember => ({
-  ...p,
-  status,
-  role,
-  createdAt,
-});
-
-/** 목업과 같은 회원들: 활성 4명(한동관 관리자) · 승인 대기 3명 · 거절 1명 */
-export const seedAdminMembers = (): AdminMember[] => [
-  member(PEOPLE.member, 'ACTIVE', '2026-08-20T10:00:00+09:00', 'ADMIN'),
-  member(PEOPLE.plain, 'ACTIVE', '2026-08-21T10:00:00+09:00'),
-  member(PEOPLE.minsu, 'ACTIVE', '2026-08-22T10:00:00+09:00'),
-  member(PEOPLE.younghee, 'ACTIVE', '2026-08-23T10:00:00+09:00'),
-  member(PEOPLE.pending, 'PENDING', '2026-09-30T21:15:00+09:00'),
-  member(PEOPLE.rejected, 'REJECTED', '2026-09-20T13:00:00+09:00'),
-  member({ id: '13', nickname: '윤서준', githubLogin: 'seojun-yoon' }, 'PENDING', '2026-09-29T08:40:00+09:00'),
-  member({ id: '12', nickname: '강지민', githubLogin: 'jimin-kang' }, 'PENDING', '2026-10-01T09:10:00+09:00'),
-];
-
-/**
- * 회원 저장소. adminMembers(status: PENDING 기본 · REJECTED · ALL=대기+거절, 신청 오래된 순),
- * 승인 · 거절 · 되돌리기 · 승격(promoteMemberToAdmin). 배포 서버 main 기준이라 활성 명단 · 정지는 없다.
- */
-export function installAdminMembers(initial: AdminMember[] = seedAdminMembers()) {
-  const rows = initial.map((m) => ({ ...m }));
-  const match = (m: AdminMember, keyword: unknown) => {
-    const k = typeof keyword === 'string' ? keyword.toLowerCase() : '';
-    return !k || m.nickname.toLowerCase().includes(k) || m.githubLogin.toLowerCase().includes(k);
-  };
-  const page = (items: AdminMember[]) => ({ items: items.map((m) => ({ ...m })), nextCursor: null, totalCount: items.length });
-  const change = (to: Partial<AdminMember>) => (args: Record<string, unknown>) => {
-    const m = rows.find((x) => x.id === args.memberId);
-    if (!m) throw backendError('NOT_FOUND');
-    Object.assign(m, to);
-    return { ...m };
-  };
-  backend
-    .on(
-      'adminMembers',
-      adminOnly<{ status?: string; keyword?: string | null }>(({ status = 'PENDING', keyword }) =>
-        page(
-          rows
-            .filter((m) => (status === 'ALL' ? m.status === 'PENDING' || m.status === 'REJECTED' : m.status === status) && match(m, keyword))
-            .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
-        ),
-      ),
-    )
-    .on('approveMember', change({ status: 'ACTIVE' }))
-    .on('rejectMember', change({ status: 'REJECTED' }))
-    .on('revertMemberToPending', change({ status: 'PENDING' }))
-    .on('promoteMemberToAdmin', change({ role: 'ADMIN' }));
-  summarySource.pendingMembers = () => rows.filter((m) => m.status === 'PENDING').length;
-  return rows;
 }
 
 /* ---------------- 공지 관리 (notices) ---------------- */
@@ -286,7 +221,6 @@ export type JudgmentWorld = {
   weeks: JudgmentWeekFx[];
   /** 가장 최근 판정 주 (adminJudgments 기본값 · 요약 judgedWeekStart) */
   judgedWeekStart: string;
-  pendingMembers: number;
   pendingExemptions: number;
   penaltyTargets: PenaltyTargetFx[];
   /** `${judgmentId}:${status}` → 영향값. 없으면 경고 수 그대로 */
@@ -345,7 +279,6 @@ export function judgmentWorld(): JudgmentWorld {
       { weekStart: '2026-09-14', executedAt: '2026-09-21T07:00:00', rows: [row('2026-09-14', JIHOON, 'FAIL', { warningCount: 2 }), row('2026-09-14', brief('2', '김철수', 'chulsoo-kim'), 'PASS')] },
     ],
     judgedWeekStart: w,
-    pendingMembers: 3,
     pendingExemptions: 2,
     penaltyTargets: [
       { member: JIHOON, warningCount: 3, reachedWeek: '2026-09-21', teams: [{ id: '1', name: '사이드 프로젝트 A팀' }] },
@@ -367,7 +300,7 @@ const findRow = (jw: JudgmentWorld, judgmentId: unknown) => {
   throw backendError('NOT_FOUND');
 };
 
-/** 대시보드 조회 · 정정 · 보류 재시도 + 레이아웃 배지(adminMembers · adminPenaltyTargets · personalExemptionRequests) */
+/** 대시보드 조회 · 정정 · 보류 재시도 + 레이아웃 배지(adminPenaltyTargets · personalExemptionRequests) */
 export function installJudgments(jw: JudgmentWorld = judgmentWorld()) {
   const PAGE = 20;
   const holds = () =>
@@ -381,14 +314,12 @@ export function installJudgments(jw: JudgmentWorld = judgmentWorld()) {
   backend
     // 대시보드 맨 아래 ⑧ 전체 팀 (Q-18). 팀을 다루는 시험은 serveTeams나 직접 on('adminTeams')로 덮는다
     .on('adminTeams', adminOnly(() => ({ items: [], nextCursor: null })))
-    .on('adminMembers', adminOnly(() => ({ items: [], nextCursor: null, totalCount: jw.pendingMembers })))
     .on('adminPenaltyTargets', adminOnly(() => ({ items: jw.penaltyTargets, nextCursor: null, totalCount: jw.penaltyTargets.length })))
     .on('personalExemptionRequests', adminOnly(() => ({ items: Array.from({ length: jw.pendingExemptions }, (_, i) => ({ id: String(i + 1) })), nextCursor: null })))
     .on(
       'adminDashboardSummary',
       adminOnly(() => ({
         judgedWeekStart: jw.judgedWeekStart,
-        pendingMembers: jw.pendingMembers,
         failedMembers: failCount(),
         penaltyTargets: jw.penaltyTargets.length,
         pendingExemptions: jw.pendingExemptions,

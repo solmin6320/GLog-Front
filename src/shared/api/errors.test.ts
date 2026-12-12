@@ -23,7 +23,7 @@ describe('normalizeError', () => {
       category: 'forbidden',
     });
     expect(normalizeError(gqlErrors({ code: 'PREVIEW_STALE' })).category).toBe('conflict');
-    expect(normalizeError(gqlErrors({ code: 'ACCOUNT_PENDING' })).category).toBe('status');
+    expect(normalizeError(gqlErrors({ code: 'ACCOUNT_SUSPENDED' })).category).toBe('status');
     expect(normalizeError(gqlErrors({ code: 'POST_DELETED' })).category).toBe('notFound');
     expect(normalizeError(gqlErrors({ code: 'RECALC_BUSY' })).category).toBe('server');
     // 팀 삭제 409 — classification BAD_REQUEST보다 code가 먼저 (VALIDATION_FAILED로 뭉개지 않는다)
@@ -31,6 +31,12 @@ describe('normalizeError', () => {
       code: 'TEAM_HAS_ACTIVE_WARNINGS',
       category: 'validation',
     });
+  });
+
+  // 가입 승인제를 없앴다(사용자 결정 2026-12-12). 백엔드가 스키마에서 지우기 전에 옛 계정 코드를 보내도
+  // 세션 상태로 바꾸지 않고 분류(FORBIDDEN)대로 일반 '권한 없음' 오류가 된다 → 'status-changed' 사건도 없다
+  it.each(['ACCOUNT_PENDING', 'ACCOUNT_REJECTED'])('없앤 계정 코드 %s → 분류대로 FORBIDDEN', (code) => {
+    expect(normalizeError(gqlErrors({ code, classification: 'FORBIDDEN' }))).toEqual({ code: 'FORBIDDEN', category: 'forbidden' });
   });
 
   it.each([

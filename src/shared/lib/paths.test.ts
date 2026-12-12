@@ -1,7 +1,6 @@
 import {
   normalizeSearch,
   parseAdminDashboardSearch,
-  parseAdminMembersSearch,
   parseAdminNoticesSearch,
   parseAdminPostsSearch,
   parsePostNewSearch,
@@ -48,7 +47,6 @@ describe('고정 경로', () => {
   it('관리자', () => {
     expect(paths.admin()).toBe('/admin');
     expect(paths.adminWarnings()).toBe('/admin/warnings');
-    expect(paths.adminMembers()).toBe('/admin/members');
     expect(paths.adminExemptions()).toBe('/admin/exemptions');
     expect(paths.adminNotices()).toBe('/admin/notices');
     expect(paths.adminPosts()).toBe('/admin/posts');
@@ -237,18 +235,7 @@ describe('/admin (대시보드)', () => {
   });
 });
 
-describe('/admin/members · /admin/posts · /admin/notices', () => {
-  it('members: 기본 active는 뺀다, 왕복', () => {
-    expect(paths.adminMembers({ status: 'active' })).toBe('/admin/members');
-    expect(paths.adminMembers({ status: 'pending' })).toBe('/admin/members?status=pending');
-    expect(paths.adminMembers({ status: 'rejected', q: 'kim' })).toBe('/admin/members?status=rejected&q=kim');
-    expect(parseAdminMembersSearch(searchOf(paths.adminMembers({ status: 'all', q: '서연' })))).toEqual({
-      status: 'all',
-      q: '서연',
-    });
-    expect(parseAdminMembersSearch(sp('status=approved'))).toEqual({ status: 'active', q: undefined });
-  });
-
+describe('/admin/posts · /admin/notices', () => {
   it('posts: 기본 all은 뺀다, 왕복', () => {
     expect(paths.adminPosts({ kind: 'all' })).toBe('/admin/posts');
     expect(parseAdminPostsSearch(searchOf(paths.adminPosts({ kind: 'comment', q: 'Redis' })))).toEqual({

@@ -20,13 +20,12 @@ export type DrawerItemKey =
   | 'profileMe'
   | 'adminDashboard'
   | 'adminWarnings'
-  | 'adminMembers'
   | 'adminExemptions'
   | 'adminNotices'
   | 'adminPosts';
 
 /** 배지 숫자의 출처. invitations = viewer.pendingInvitationCount, 나머지 = adminDashboardSummary */
-export type DrawerBadgeKey = 'invitations' | 'penaltyTargets' | 'pendingMembers' | 'pendingExemptions';
+export type DrawerBadgeKey = 'invitations' | 'penaltyTargets' | 'pendingExemptions';
 
 /**
  * 배지 숫자를 읽는 설명 문장 — 그 숫자를 보여 주는 다른 화면의 말과 같게 한다(동일성 ①).
@@ -35,7 +34,6 @@ export type DrawerBadgeKey = 'invitations' | 'penaltyTargets' | 'pendingMembers'
 const BADGE_DESCRIPTION: Record<DrawerBadgeKey, (n: number) => string> = {
   invitations: (n) => `받은 초대 ${n}건`, // 홈 ⑤ (화면정의서 247)
   penaltyTargets: (n) => `벌칙 대상 ${n}명`,
-  pendingMembers: (n) => `정리할 승인 대기 ${n}명`, // MembersTab
   pendingExemptions: (n) => `대기 면제 요청 ${n}건`,
 };
 
@@ -105,7 +103,6 @@ export const DRAWER_GROUPS: readonly DrawerGroup[] = [
     items: [
       { key: 'adminDashboard', label: '관리자 대시보드', to: paths.admin() },
       { key: 'adminWarnings', label: '경고 복구 · 벌칙', to: paths.adminWarnings(), badge: 'penaltyTargets' },
-      { key: 'adminMembers', label: '회원 · 관리자 권한', to: paths.adminMembers(), badge: 'pendingMembers' },
       { key: 'adminExemptions', label: '면제 관리', to: paths.adminExemptions(), badge: 'pendingExemptions' },
       { key: 'adminNotices', label: '공지 관리', to: paths.adminNotices() },
       { key: 'adminPosts', label: '게시물 관리', to: paths.adminPosts() },
@@ -123,7 +120,6 @@ const TEAM_STATIC: Record<string, DrawerItemKey> = {
 
 const ADMIN_TABS: Record<string, DrawerItemKey> = {
   warnings: 'adminWarnings',
-  members: 'adminMembers',
   exemptions: 'adminExemptions',
   notices: 'adminNotices',
   posts: 'adminPosts',

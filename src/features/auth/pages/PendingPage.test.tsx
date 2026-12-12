@@ -1,21 +1,21 @@
-import { screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { backend } from '@/test/backend';
+import { screen, waitFor } from '@testing-library/react';
 import { renderRoute } from '@/test/render';
 
-// 가입 대기 버튼 로딩 — 라벨을 바꾸지 않고 공용 Button loading(점 3개)을 쓴다 (design-a visual 10-1절, 2026-12-08)
-describe('가입 대기 화면 버튼 로딩', () => {
-  it('[승인됐는지 확인]: 확인하는 동안 이름은 그대로, disabled · aria-busy', async () => {
-    renderRoute('/pending', { as: 'pending', bridge: true });
-    const btn = await screen.findByRole('button', { name: '승인됐는지 확인' });
+// AU-03 이용 정지 안내 — 가입은 바로 활성이라 이 화면은 정지 회원만 본다 (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제)
+describe('이용 정지 안내 화면', () => {
+  it('탭 제목은 "이용 정지", [로그아웃]만 있고 누르면 로그인 화면으로', async () => {
+    const { user, router } = renderRoute('/pending', { as: 'suspended', bridge: true });
+    expect(await screen.findByRole('heading', { name: '이용이 정지된 계정이에요.' })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toMatch(/^이용 정지/));
+    expect(screen.getByText('@suspended-user')).toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
 
-    // 세션 다시 읽기(me)를 붙잡아 확인 중 상태를 유지한다
-    backend.on('me', () => new Promise(() => {}));
-    await userEvent.click(btn);
+    await user.click(screen.getByRole('button', { name: '로그아웃' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+  });
 
-    const busy = await screen.findByRole('button', { name: '승인됐는지 확인' });
-    expect(busy).toHaveAttribute('aria-busy', 'true');
-    expect(busy).toBeDisabled();
-    expect(screen.queryByText('확인 중...')).not.toBeInTheDocument();
+  it('활성 회원이 /pending에 오면 홈으로 (EX-AU03-01)', async () => {
+    const { router } = renderRoute('/pending', { as: 'plain', bridge: true });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
 });

@@ -2,7 +2,7 @@
  * 세션 사건 (설계서 3-1). 링크 · REST는 라우터나 토스트를 직접 부르지 않고 사건만 내보낸다.
  * SessionProvider가 듣고 처리한다.
  * - 'expired'        : 지금 토큰이 거절됐다 (UNAUTHENTICATED · HTTP 401) → 토큰 폐기 · 캐시 비우기 · 토스트(E-03)
- * - 'status-changed' : 계정 상태가 바뀌었다 (ACCOUNT_PENDING · ACCOUNT_REJECTED) → me 재조회 → 가드가 /pending으로
+ * - 'status-changed' : 계정이 정지됐다 (ACCOUNT_SUSPENDED) → me 재조회 → 가드가 /pending(이용 정지 안내)으로
  */
 export type SessionEvent = 'expired' | 'status-changed';
 

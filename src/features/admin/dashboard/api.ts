@@ -5,11 +5,10 @@ import { graphql } from '@/gql';
  * 재계산 조작(정정 · 보류 재시도)은 부분 패치하지 않고 DASHBOARD_REFETCH를 다시 부른다 (설계서 3-6, awaitRefetchQueries).
  */
 
-/** ⑤ 처리 대기 요약 4칸 + ⑧⑨ 보류(주차 무관 미해결 전부) */
+/** ⑤ 처리 대기 요약 3칸 + ⑧⑨ 보류(주차 무관 미해결 전부) */
 export const AdminDashboardSummaryQuery = graphql(`
   query AdminDashboardSummaryQuery {
     adminDashboardSummary {
-      pendingMemberCount
       latestWeekFailCount
       latestJudgedWeekStart
       penaltyTargetCount

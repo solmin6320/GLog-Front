@@ -8,7 +8,8 @@ import { AdminLayoutCountsQuery } from '../api';
 import s from './AdminLayout.module.css';
 
 /**
- * AD-01 6개 URL 공용 (W-15 · W-16): 제목 '관리자' + 오늘 날짜 + 가로 탭 6 + 처리 대기 배지. 본문 폭 1120.
+ * AD-01 5개 URL 공용 (W-15 · W-16): 제목 '관리자' + 오늘 날짜 + 가로 탭 5 + 처리 대기 배지. 본문 폭 1120.
+ * '회원 · 관리자 권한' 탭은 숨겼다(사용자 결정 2026-12-12: 가입 승인제 흔적 삭제) — `/admin/members`는 관리자 레이아웃 안 404.
  * 배지 숫자는 adminDashboardSummary 한 번 (드로어 관리자 그룹과 공유).
  */
 export function AdminLayout() {
@@ -24,7 +25,6 @@ export function AdminLayout() {
         items={[
           { to: paths.admin(), label: '관리자 대시보드', end: true },
           { to: paths.adminWarnings(), label: '경고 복구 · 벌칙', count: summary?.penaltyTargetCount },
-          { to: paths.adminMembers(), label: '회원 · 관리자 권한', count: summary?.pendingMemberCount },
           { to: paths.adminExemptions(), label: '면제 관리', count: summary?.pendingExemptionRequestCount },
           { to: paths.adminNotices(), label: '공지 관리' },
           { to: paths.adminPosts(), label: '게시물 관리' },

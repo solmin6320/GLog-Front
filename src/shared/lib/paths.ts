@@ -9,7 +9,6 @@ import { isInputDateInRange, isMonday } from './kst';
 export type PostTypeParam = 'troubleshooting' | 'devlog';
 export type PostTypeEnum = 'TROUBLESHOOTING' | 'DEVLOG';
 export type AdminResultParam = 'all' | 'fail' | 'hold';
-export type AdminMemberStatusParam = 'active' | 'pending' | 'rejected' | 'suspended' | 'all';
 export type AdminPostKindParam = 'all' | 'post' | 'comment';
 
 export const SEARCH_MIN = 2;
@@ -82,8 +81,6 @@ export const paths = {
   admin: (q: { week?: string; q?: string; result?: AdminResultParam; fix?: string } = {}) =>
     withQuery('/admin', { week: q.week, q: q.q, result: q.result === 'all' ? undefined : q.result, fix: q.fix }),
   adminWarnings: () => '/admin/warnings',
-  adminMembers: (q: { status?: AdminMemberStatusParam; q?: string } = {}) =>
-    withQuery('/admin/members', { status: q.status === 'active' ? undefined : q.status, q: q.q }),
   adminExemptions: () => '/admin/exemptions',
   adminNotices: (q: { editor?: 'new' | string } = {}) => withQuery('/admin/notices', { editor: q.editor }),
   adminPosts: (q: { kind?: AdminPostKindParam; q?: string } = {}) =>
@@ -130,13 +127,6 @@ export function parseAdminDashboardSearch(sp: URLSearchParams) {
     q: (sp.get('q') ?? '').trim() || undefined,
     result: oneOf<AdminResultParam>(sp.get('result'), ['all', 'fail', 'hold'], 'all'),
     fix: fix && isBigintId(fix) ? fix : undefined,
-  };
-}
-
-export function parseAdminMembersSearch(sp: URLSearchParams) {
-  return {
-    status: oneOf<AdminMemberStatusParam>(sp.get('status'), ['active', 'pending', 'rejected', 'suspended', 'all'], 'active'),
-    q: (sp.get('q') ?? '').trim() || undefined,
   };
 }
 

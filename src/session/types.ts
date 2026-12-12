@@ -1,8 +1,9 @@
 /**
  * 세션 모델 (요구사항 4-1 · 계약서 3장). 화면은 status · viewer · clock만 본다.
- * 토큰이 어디 있는지, 대기 회원에게 토큰이 있는지는 세션 계층만 안다(B-01).
+ * 토큰이 어디 있는지, 정지 회원에게 토큰이 있는지는 세션 계층만 안다(B-01).
+ * 가입은 바로 ACTIVE다. 회원 상태는 ACTIVE · SUSPENDED(이용 정지)뿐이다(사용자 결정 2026-12-12: 가입 승인제 흔적 삭제).
  */
-export type SessionStatus = 'LOADING' | 'ANONYMOUS' | 'PENDING' | 'REJECTED' | 'SUSPENDED' | 'ACTIVE';
+export type SessionStatus = 'LOADING' | 'ANONYMOUS' | 'SUSPENDED' | 'ACTIVE';
 
 export type Viewer = {
   /** Me.id (= Member.id) */
@@ -31,7 +32,7 @@ export type Session = {
   status: SessionStatus;
   viewer: Viewer | null;
   clock: Clock | null;
-  /** me 재조회 (AU-03 [승인됐는지 확인]). 연결 · 서버 실패면 AppError로 reject하고 status는 그대로 둔다 */
+  /** me 재조회 (계정 상태가 바뀌었다는 사건 뒤). 연결 · 서버 실패면 AppError로 reject하고 status는 그대로 둔다 */
   refresh(): Promise<SessionStatus>;
   /** 일회용 code 교환 → 토큰 저장 → 캐시 비우기 → me 재조회. 같은 code는 진행 중인 교환을 같이 쓴다(StrictMode) */
   completeLogin(code: string): Promise<SessionStatus>;

@@ -76,7 +76,6 @@ const memberRoutes: RouteObject[] = [
         children: [
           { index: true, lazy: page(() => import('@/features/admin/pages/AdminDashboardPage')) },
           { path: 'warnings', lazy: page(() => import('@/features/admin/pages/AdminWarningsPage')) },
-          { path: 'members', lazy: page(() => import('@/features/admin/pages/AdminMembersPage')) },
           { path: 'exemptions', lazy: page(() => import('@/features/admin/pages/AdminExemptionsPage')) },
           { path: 'notices', lazy: page(() => import('@/features/admin/pages/AdminNoticesPage')) },
           { path: 'posts', lazy: page(() => import('@/features/admin/pages/AdminPostsPage')) },
@@ -131,7 +130,7 @@ export const routes: RouteObject[] = [
         ],
       },
       {
-        // 미지 경로: 로그인이면 헤더 유지 404 · 비로그인이면 Bare 404 · 대기/거절이면 /pending
+        // 미지 경로: 로그인이면 헤더 유지 404 · 비로그인이면 Bare 404 · 이용 정지면 /pending
         Component: UnknownRouteLayout,
         children: [
           {

@@ -313,7 +313,7 @@ describe('관리자 주간 판정 (AdminDashboardWeekQuery)', () => {
     on(
       'adminDashboardSummary',
       ok({
-        adminDashboardSummary: { judgedWeekStart: '2026-09-21', pendingMembers: 2, failedMembers: 3, penaltyTargets: 1, pendingExemptions: 4 },
+        adminDashboardSummary: { judgedWeekStart: '2026-09-21', failedMembers: 3, penaltyTargets: 1, pendingExemptions: 4 },
         adminJudgmentHolds: {
           items: [
             { member: brief('7', '보류'), weekStart: '2026-09-14', reason: 'GRASS_FETCH_FAILED', retriesExhausted: false },
@@ -326,7 +326,6 @@ describe('관리자 주간 판정 (AdminDashboardWeekQuery)', () => {
     const r = await runBridged('AdminDashboardSummaryQuery', {}, AUTH);
     expect(r.data).toMatchObject({
       adminDashboardSummary: {
-        pendingMemberCount: 2,
         latestWeekFailCount: 3,
         latestJudgedWeekStart: '2026-09-21',
         penaltyTargetCount: 1,
@@ -525,22 +524,20 @@ describe('세션', () => {
     expect((r.data as { me: Record<string, unknown> }).me).toMatchObject({ hasTeam: false, pendingInvitationCount: 0 });
   });
 
-  it('PENDING이면 팀 · 초대를 묻지 않고 false · 0', async () => {
-    onMe({ ...ME, id: '9', status: 'PENDING', role: 'MEMBER' });
+  it('SUSPENDED면 팀 · 초대를 묻지 않고 false · 0', async () => {
+    onMe({ ...ME, id: '11', status: 'SUSPENDED', role: 'MEMBER' });
     const r = await runBridged('SessionQuery', {}, AUTH);
     expect(callsOf('myTeams')).toHaveLength(0);
-    expect((r.data as { me: Record<string, unknown> }).me).toMatchObject({ id: '9', status: 'PENDING', role: 'MEMBER', hasTeam: false, pendingInvitationCount: 0 });
+    expect((r.data as { me: Record<string, unknown> }).me).toMatchObject({ id: '11', status: 'SUSPENDED', role: 'MEMBER', hasTeam: false, pendingInvitationCount: 0 });
   });
 });
 
 describe('로그인 코드 교환 (SessionExchangeLoginCode)', () => {
-  it('ACCOUNT_REJECTED는 오류가 아니라 REJECTED 응답', async () => {
-    on('exchangeAuthCode', fail('ACCOUNT_REJECTED'));
+  it('계정 상태 오류는 데이터로 바꾸지 않고 서버 오류 그대로 넘긴다', async () => {
+    on('exchangeAuthCode', fail('ACCOUNT_SUSPENDED'));
     const r = await runBridged('SessionExchangeLoginCode', { code: 'c0de' }, null);
     expect(callsOf('exchangeAuthCode')[0]!.vars).toEqual({ code: 'c0de' });
-    expect(r).toEqual({
-      data: { exchangeLoginCode: { __typename: 'AuthPayload', status: 'REJECTED', accessToken: null, expiresAt: null, me: null } },
-    });
+    expect(r).toEqual({ data: null, errors: [{ message: 'ACCOUNT_SUSPENDED', extensions: { code: 'ACCOUNT_SUSPENDED', classification: 'BAD_REQUEST' } }] });
   });
 
   it('성공하면 expiresIn(초)을 지금 기준 expiresAt으로 바꾼다', async () => {
@@ -866,16 +863,15 @@ describe('프로필 (ProfileQuery)', () => {
 });
 
 describe('관리자 건수 (QA 2026-12-05 1-8)', () => {
-  const summary = { judgedWeekStart: '2026-09-21', pendingMembers: 1, failedMembers: 2, penaltyTargets: 3, pendingExemptions: 25 };
+  const summary = { judgedWeekStart: '2026-09-21', failedMembers: 2, penaltyTargets: 3, pendingExemptions: 25 };
 
-  it('레이아웃 배지 · 회원 탭 요약 · 대시보드가 같은 서버 adminDashboardSummary에서 온다 — 목록 건수 · 고정 0을 쓰지 않는다', async () => {
+  it('레이아웃 배지 · 면제 탭 요약 · 대시보드가 같은 서버 adminDashboardSummary에서 온다 — 목록 건수 · 고정 0을 쓰지 않는다', async () => {
     expect(BRIDGED.AdminLayoutCountsQuery).toBe(BRIDGED.AdminDashboardSummaryQuery);
-    expect(BRIDGED.AdminMembersSummaryQuery).toBe(BRIDGED.AdminDashboardSummaryQuery);
+    expect(BRIDGED.AdminExemptionsSummaryQuery).toBe(BRIDGED.AdminDashboardSummaryQuery);
     on('adminDashboardSummary', ok({ adminDashboardSummary: summary, adminJudgmentHolds: { items: [], totalCount: 4 } }));
     const r = await runBridged('AdminLayoutCountsQuery', {}, AUTH);
     expect((r.data as { adminDashboardSummary: unknown }).adminDashboardSummary).toEqual({
       __typename: 'AdminDashboardSummary',
-      pendingMemberCount: 1,
       latestWeekFailCount: 2,
       latestJudgedWeekStart: '2026-09-21',
       penaltyTargetCount: 3,

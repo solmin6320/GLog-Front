@@ -2,7 +2,7 @@
  * 세션 (설계서 4장 · 요구사항 4장). ToastProvider · ApolloProvider 안쪽, 라우터 바깥에 둔다.
  * - 시작: 토큰이 없으면 바로 ANONYMOUS(시계만 받는다), 있으면 LOADING → SessionQuery → me.status
  * - 'expired' 사건: 토큰 폐기 → ANONYMOUS → 토스트 E-03(한 번만) → 캐시 비우기. 이동은 가드가 한다
- * - 'status-changed' 사건: SessionQuery 재조회 → 가드가 /pending으로
+ * - 'status-changed' 사건(ACCOUNT_SUSPENDED): SessionQuery 재조회 → 가드가 /pending(이용 정지 안내)으로
  * 이동 · 라우터를 직접 부르지 않는다.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -44,16 +44,23 @@ function toViewer(me: MeData): Viewer {
   };
 }
 
-/** me 오류 → 세션 상태. null이면 실패로 다룬다 */
+/**
+ * me 오류 → 세션 상태. null이면 실패로 다룬다.
+ * 모르는 계정 코드는 errors.ts가 분류(classification)로 바꾼 일반 오류(FORBIDDEN 등)라 실패로 떨어진다.
+ */
 function statusFromError(e: AppError): SessionStatus | null {
   if (e.code === 'UNAUTHENTICATED') return 'ANONYMOUS';
-  if (e.code === 'ACCOUNT_PENDING') return 'PENDING';
-  if (e.code === 'ACCOUNT_REJECTED') return 'REJECTED';
   if (e.code === 'ACCOUNT_SUSPENDED') return 'SUSPENDED';
   return null;
 }
 
-const isMemberStatus = (s: SessionStatus) => s === 'ACTIVE' || s === 'PENDING' || s === 'REJECTED' || s === 'SUSPENDED';
+const isMemberStatus = (s: SessionStatus) => s === 'ACTIVE' || s === 'SUSPENDED';
+
+/**
+ * 서버가 준 회원 상태가 아는 값인가. 그 밖의 값(없앤 가입 승인제의 옛 값 등)은 서버 오류로 다룬다 —
+ * 세션 상태로 받으면 어느 가드도 받지 않아 `/login` ↔ `/pending`을 오갈 수 있다.
+ */
+const isKnownMemberStatus = (s: string): s is 'ACTIVE' | 'SUSPENDED' => s === 'ACTIVE' || s === 'SUSPENDED';
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const client = useApolloClient();
@@ -78,9 +85,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const { data, error } = result;
     const me = data?.me ?? null;
     const clock = data?.clock ? toClock(data.clock) : null;
-    let next: SessionStatus = me ? me.status : 'ANONYMOUS';
+    let next: SessionStatus = 'ANONYMOUS';
     let failure: AppError | null = null;
-    if (!me && error) {
+    if (me) {
+      if (isKnownMemberStatus(me.status)) next = me.status;
+      else failure = appError('INTERNAL');
+    } else if (error) {
       const e = normalizeError(error);
       const fromError = statusFromError(e);
       if (fromError) next = fromError;
@@ -124,8 +134,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         else tokenStore.clear();
         await client.clearStore();
         if (payload.accessToken) return refresh();
-        // 토큰 없이 끝나는 경우: 거절(E-02 '토큰 미발급') · 대기 제한 토큰을 안 주는 백엔드(B-01 안 B)
-        if (payload.status === 'ACTIVE') throw appError('INTERNAL');
+        // 토큰 없이 끝나는 경우: 정지 계정에 토큰을 안 주는 백엔드(B-01 안 B). 활성인데 토큰이 없으면 서버 오류
+        if (!isKnownMemberStatus(payload.status) || payload.status === 'ACTIVE') throw appError('INTERNAL');
         const status: SessionStatus = payload.status;
         setState((s) => ({ status, me: null, clock: s.clock }));
         return status;

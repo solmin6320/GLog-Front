@@ -3,7 +3,7 @@ import { BootShell } from '@/layouts/BootShell';
 import { useSession } from '@/session';
 import { paths } from '@/shared/lib/paths';
 
-/** `/login` — 비로그인 전용. ACTIVE → `/` · 대기/거절 → `/pending` (EX-AU01-01). */
+/** `/login` — 비로그인 전용. ACTIVE → `/` · 이용 정지 → `/pending` (EX-AU01-01). */
 export function PublicOnly() {
   const { status } = useSession();
   switch (status) {
@@ -14,7 +14,7 @@ export function PublicOnly() {
       return <Outlet />;
     case 'ACTIVE':
       return <Navigate to={paths.home()} replace />;
-    default:
+    case 'SUSPENDED':
       return <Navigate to={paths.pending()} replace />;
   }
 }

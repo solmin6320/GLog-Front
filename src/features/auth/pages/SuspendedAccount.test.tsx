@@ -18,7 +18,7 @@ describe('정지된 계정', () => {
     expect(router.state.location.pathname).toBe('/pending');
     expect(screen.getByText('동아리 관리자에게 문의해 주세요.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '로그아웃' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '승인됐는지 확인' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 
   it('정지된 회원에게는 회원 전용 질의(팀 · 초대)를 보내지 않는다 — 세션은 me만 본다', async () => {

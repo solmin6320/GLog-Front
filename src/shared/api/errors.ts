@@ -8,8 +8,6 @@ import { CombinedGraphQLErrors, CombinedProtocolErrors, ServerError, ServerParse
 
 export type ErrorCode =
   | 'UNAUTHENTICATED'
-  | 'ACCOUNT_PENDING'
-  | 'ACCOUNT_REJECTED'
   | 'ACCOUNT_SUSPENDED'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
@@ -38,11 +36,12 @@ export type ErrorCategory = 'auth' | 'status' | 'forbidden' | 'notFound' | 'vali
 
 export type AppError = { code: ErrorCode; category: ErrorCategory; field?: string };
 
-/** 코드 → 범주 (요구사항 6-4 표) */
+/**
+ * 코드 → 범주 (요구사항 6-4 표). 여기 없는 서버 코드는 extensions.classification으로 일반 오류가 된다
+ * (예: 없앤 가입 승인제의 계정 코드 → FORBIDDEN, 사용자 결정 2026-12-12).
+ */
 const CATEGORY: Record<ErrorCode, ErrorCategory> = {
   UNAUTHENTICATED: 'auth',
-  ACCOUNT_PENDING: 'status',
-  ACCOUNT_REJECTED: 'status',
   ACCOUNT_SUSPENDED: 'status',
   FORBIDDEN: 'forbidden',
   TEAM_JOIN_BLOCKED: 'forbidden',

@@ -25,7 +25,8 @@ const me = (status: string, hasTeam = true) => ({
 });
 
 type Srv = {
-  meStatus: 'ACTIVE' | 'PENDING' | 'REJECTED';
+  /** 'UNKNOWN_STATUS' = 회원 상태가 아닌 값 (모르는 값 방어 확인용) */
+  meStatus: 'ACTIVE' | 'SUSPENDED' | 'UNKNOWN_STATUS';
   sessionError: string | null;
   sessionNetworkFail: boolean;
   exchange: (code: string) => Response;
@@ -129,15 +130,30 @@ describe('SessionProvider', () => {
     expect(ref.isAdmin).toBe(true);
   });
 
-  it('PENDING · REJECTED 상태를 그대로 쓴다', async () => {
+  it('SUSPENDED 상태를 그대로 쓴다', async () => {
     const { srv, session } = setup({ token: 'tok' });
     await waitFor(() => expect(status()).toBe('ACTIVE'));
-    srv.meStatus = 'PENDING';
+    srv.meStatus = 'SUSPENDED';
     await act(async () => {
-      expect(await session().refresh()).toBe('PENDING');
+      expect(await session().refresh()).toBe('SUSPENDED');
     });
-    expect(status()).toBe('PENDING');
+    expect(status()).toBe('SUSPENDED');
     expect(session().viewer?.githubLogin).toBe('handong-gwan');
+  });
+
+  it('me.status가 모르는 값이면 상태를 바꾸지 않고 INTERNAL로 reject한다 (가드 사이 왕복 방지)', async () => {
+    const { srv, session } = setup({ token: 'tok' });
+    await waitFor(() => expect(status()).toBe('ACTIVE'));
+    srv.meStatus = 'UNKNOWN_STATUS';
+    await act(async () => {
+      await expect(session().refresh()).rejects.toEqual({ code: 'INTERNAL', category: 'server' });
+    });
+    expect(status()).toBe('ACTIVE');
+  });
+
+  it('시작할 때 me.status가 모르는 값이면 로그인 화면으로 (ANONYMOUS)', async () => {
+    setup({ token: 'tok', configure: (srv) => (srv.meStatus = 'UNKNOWN_STATUS') });
+    await waitFor(() => expect(status()).toBe('ANONYMOUS'));
   });
 
   it('completeLogin: 같은 code는 한 번만 교환한다 (StrictMode)', async () => {
@@ -165,16 +181,27 @@ describe('SessionProvider', () => {
     expect(count('SessionExchangeLoginCode')).toBe(2);
   });
 
-  it('completeLogin: 거절(토큰 없음) → REJECTED, viewer 없음', async () => {
+  it('completeLogin: 정지(토큰 없음) → SUSPENDED, viewer 없음', async () => {
     const { srv, session } = setup();
     srv.exchange = () =>
-      jsonResponse({ data: { exchangeLoginCode: { __typename: 'AuthPayload', status: 'REJECTED', accessToken: null, expiresAt: null } } });
+      jsonResponse({ data: { exchangeLoginCode: { __typename: 'AuthPayload', status: 'SUSPENDED', accessToken: null, expiresAt: null } } });
     await act(async () => {
-      expect(await session().completeLogin('mock-rejected')).toBe('REJECTED');
+      expect(await session().completeLogin('mock-suspended')).toBe('SUSPENDED');
     });
-    expect(status()).toBe('REJECTED');
+    expect(status()).toBe('SUSPENDED');
     expect(session().viewer).toBeNull();
     expect(tokenStore.get()).toBeNull();
+  });
+
+  it('completeLogin: 토큰 없이 모르는 상태 → INTERNAL로 reject, 상태는 그대로', async () => {
+    const { srv, session } = setup();
+    await waitFor(() => expect(status()).toBe('ANONYMOUS'));
+    srv.exchange = () =>
+      jsonResponse({ data: { exchangeLoginCode: { __typename: 'AuthPayload', status: 'UNKNOWN_STATUS', accessToken: null, expiresAt: null } } });
+    await act(async () => {
+      await expect(session().completeLogin('mock-unknown')).rejects.toEqual({ code: 'INTERNAL', category: 'server' });
+    });
+    expect(status()).toBe('ANONYMOUS');
   });
 
   it('completeLogin: 잘못된 code → LOGIN_CODE_INVALID로 reject, 만료 토스트 없음', async () => {
@@ -226,15 +253,15 @@ describe('SessionProvider', () => {
     expect(tokenStore.get()).toBeNull();
   });
 
-  it("다른 요청이 ACCOUNT_PENDING이면 'status-changed' → 재조회 → PENDING", async () => {
+  it("다른 요청이 ACCOUNT_SUSPENDED면 'status-changed' → 재조회 → SUSPENDED", async () => {
     const { srv, client } = setup({ token: 'tok' });
     await waitFor(() => expect(status()).toBe('ACTIVE'));
-    srv.meStatus = 'PENDING';
-    srv.other = () => gqlErrorResponse('ACCOUNT_PENDING', { classification: 'FORBIDDEN' });
+    srv.meStatus = 'SUSPENDED';
+    srv.other = () => gqlErrorResponse('ACCOUNT_SUSPENDED', { classification: 'FORBIDDEN' });
     await act(async () => {
       await client.query({ query: parse('query Other3 { clock { now } }'), fetchPolicy: 'network-only' }).catch(() => undefined);
     });
-    await waitFor(() => expect(status()).toBe('PENDING'));
+    await waitFor(() => expect(status()).toBe('SUSPENDED'));
   });
 
   it('viewer는 캐시를 따라간다 — 다른 쿼리가 me.hasTeam을 다시 받으면 바뀐다', async () => {

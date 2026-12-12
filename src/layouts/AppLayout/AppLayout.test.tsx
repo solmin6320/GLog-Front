@@ -26,15 +26,14 @@ describe('AppLayout 접근성', () => {
 
 /** 흐름문구 18절 M9-2 — 보이는 글자가 있는 링크 · 버튼은 aria-label로 덮지 않는다(WCAG 2.5.3). 숫자 배지는 이름이 아니라 설명 */
 describe('M9-2 헤더 · 드로어 읽기 이름', () => {
-  // 받은 초대 2건 · (관리자) 벌칙 대상 2명 · 승인 대기 3명 · 면제 요청 대기 2건
+  // 받은 초대 2건 · (관리자) 벌칙 대상 2명 · 면제 요청 대기 2건
   beforeEach(() => {
     // 드로어 관리자 배지(bridge AdminLayoutCountsQuery)는 서버 adminDashboardSummary(+ adminJudgmentHolds) 한 곳에서 온다 (QA 1-8).
-    // 목록 건수(adminMembers · adminPenaltyTargets · personalExemptionRequests)로 모으던 옛 bridge도 같은 숫자를 보도록 함께 둔다
+    // 목록 건수(adminPenaltyTargets · personalExemptionRequests)로 모으던 옛 bridge도 같은 숫자를 보도록 함께 둔다
     backend
       .on('receivedTeamInvitations', invitations(2))
-      .on('adminDashboardSummary', { judgedWeekStart: '2026-09-21', pendingMembers: 3, failedMembers: 0, penaltyTargets: 2, pendingExemptions: 2 })
+      .on('adminDashboardSummary', { judgedWeekStart: '2026-09-21', failedMembers: 0, penaltyTargets: 2, pendingExemptions: 2 })
       .on('adminJudgmentHolds', { items: [], nextCursor: null, totalCount: 0, identityMismatchCount: 0 })
-      .on('adminMembers', { items: [], nextCursor: null, totalCount: 3 })
       .on('adminPenaltyTargets', { items: [], nextCursor: null, totalCount: 2 })
       .on('personalExemptionRequests', { items: [{ id: '1' }, { id: '2' }], nextCursor: null })
       .on('notices', { items: [], nextCursor: null, totalCount: 0 });
@@ -75,16 +74,17 @@ describe('M9-2 헤더 · 드로어 읽기 이름', () => {
   });
 
   it('T3 드로어(관리자): 배지 링크 이름은 메뉴 이름, 숫자는 설명. aria-label 없음. 배지 없는 메뉴는 설명 없음', async () => {
-    const { user } = renderRoute('/'); // member(관리자): 받은 초대 2 · 벌칙 대상 2 · 승인 대기 3 · 면제 요청 대기 2
+    const { user } = renderRoute('/'); // member(관리자): 받은 초대 2 · 벌칙 대상 2 · 면제 요청 대기 2
     await user.click(await screen.findByRole('button', { name: '전체 메뉴 열기' }));
     const drawer = await screen.findByRole('dialog', { name: '전체 메뉴' });
     const link = (name: string) => within(drawer).getByRole('link', { name });
 
     await waitFor(() => expect(link('경고 복구 · 벌칙')).toHaveAccessibleDescription('벌칙 대상 2명'));
     expect(link('받은 초대')).toHaveAccessibleDescription('받은 초대 2건');
-    expect(link('회원 · 관리자 권한')).toHaveAccessibleDescription('정리할 승인 대기 3명');
     expect(link('면제 관리')).toHaveAccessibleDescription('대기 면제 요청 2건');
-    for (const name of ['받은 초대', '경고 복구 · 벌칙', '회원 · 관리자 권한', '면제 관리']) expect(link(name)).not.toHaveAttribute('aria-label');
+    for (const name of ['받은 초대', '경고 복구 · 벌칙', '면제 관리']) expect(link(name)).not.toHaveAttribute('aria-label');
+    // 회원 · 관리자 권한 탭은 숨겼다 (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제)
+    expect(within(drawer).queryByRole('link', { name: '회원 · 관리자 권한' })).toBeNull();
     expect(link('공지 관리')).not.toHaveAttribute('aria-describedby');
   });
 

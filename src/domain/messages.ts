@@ -69,8 +69,6 @@ export const MSG = {
 /** 코드별 기본 문구 (A3 7-2). 화면마다 다른 문구는 overrides로 덮는다 (예: ALREADY_TEAM_MEMBER의 E-16 · E-17) */
 const BY_CODE: Record<string, string> = {
   UNAUTHENTICATED: MSG.expired, // E-03
-  ACCOUNT_PENDING: '가입 승인을 기다리는 중이에요.', // E-01 (AU-03으로 이동)
-  ACCOUNT_REJECTED: '가입이 승인되지 않았어요. 동아리 관리자에게 문의해 주세요.', // E-02
   ACCOUNT_SUSPENDED: '이용이 정지된 계정이에요. 동아리 관리자에게 문의해 주세요.',
   FORBIDDEN: MSG.forbidden, // E-09
   NOT_FOUND: MSG.notFound, // E-53
