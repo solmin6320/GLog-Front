@@ -19,6 +19,11 @@ export type HomeBannerInput = {
   skipReason?: string | null;
   liveStatus?: string | null;
   privateContributionSuspected: boolean;
+  /**
+   * 같은 화면에 잔디 [새로고침]이 있는가. 기본 true(홈 ②). false면 E-32를 '매일 아침 다시 불러와요.'로 쓴다 —
+   * 주간 활동처럼 버튼이 없는 화면에서 '새로고침을 누르면'이라고 하지 않는다
+   */
+  refreshButton?: boolean;
 };
 
 export type HomeBanner = {
@@ -28,27 +33,27 @@ export type HomeBanner = {
   text: string;
 };
 
-/**
- * 잔디 캐시 '바로 채움'(본인 화면에서 캐시가 비면 GitHub에서 바로 채움)이 운영에 배포됐는지.
- * 배포 전에는 다시 시도해도 결과가 같으므로 [다시 시도]를 두지 않고 '매일 아침 다시 불러와요.'라고 쓴다.
- * 백엔드 feature/grass-status(be-dev1) 운영 배포를 확인하면 true로 바꾼다(QA 2026-12-05 1-4, flow-copy 1-4).
- */
-export const GRASS_REFILL_LIVE = false;
-
-/** 잔디를 못 불러왔을 때 다음 갱신 안내. 남의 잔디 · 팀원 잔디는 캐시만 읽어서 배포 뒤에도 이 문장이다 */
+/** 잔디를 못 불러왔을 때 다음 갱신 안내. 남의 잔디 · 팀원 잔디 · 버튼이 없는 화면(주간 활동)은 이 문장이다 */
 export const GRASS_RELOAD_DAILY = '매일 아침 다시 불러와요.';
-export const GRASS_RETRY_LATER = '잠시 뒤 다시 시도해 주세요.';
 
 /**
- * 오늘 기여의 반영 시점 안내 (H-01). 잔디 캐시는 매일 아침 한 번 갱신되고 기록글은 바로 센다.
- * 홈 CM-01 ③ 아래 · 주간 활동 AC-01 표 아래 · 팀 현황판 TM-05 표 아래가 이 상수 하나를 쓴다(동일성 ①).
- * 시각은 기준 시각("오늘 오전 6시 기준")이 이미 말하므로 '아침'으로만 쓴다(M-15).
+ * 본인 잔디를 못 불러왔을 때 — 기준 시각 자리의 [새로고침]을 가리킨다(D1 = A, 흐름문구 27-8).
+ * 홈 E-32 배너 · 프로필 본인 빈 상태가 쓴다. 빈 상태 안 [다시 시도]는 없앴다
  */
-export const GRASS_TODAY_NOTE = '오늘 GitHub 기여는 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
+export const GRASS_REFRESH_HINT = '새로고침을 누르면 다시 불러와요.';
+
+/**
+ * 오늘 기여의 반영 시점 안내 (H-01). 자동 갱신(1시간) · [새로고침]으로 보통 더 일찍 보이므로 '늦어도'를 붙였다(D2 = A, 흐름문구 27-8).
+ * 홈 CM-01 ③ 아래 · 주간 활동 AC-01 표 아래 · 팀 현황판 TM-05 표 아래가 이 상수 하나를 쓴다(동일성 ①).
+ * 시각은 기준 시각("오늘 오전 6시 기준")이 이미 말하므로 '아침'으로만 쓴다. 자동 갱신 주기도 글자로 두지 않는다(M-15).
+ */
+export const GRASS_TODAY_NOTE = '오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
 
 export const BANNER_TEXT = {
   privateContribution: 'GitHub에서 비공개 기여 표시를 켜야 잔디가 반영돼요.', // E-39
-  grassFailed: `잔디를 불러오지 못했어요. ${GRASS_REFILL_LIVE ? GRASS_RETRY_LATER : GRASS_RELOAD_DAILY}`, // E-32
+  grassFailed: `잔디를 불러오지 못했어요. ${GRASS_REFRESH_HINT}`, // E-32 홈 (D1 = A)
+  /** E-32 — [새로고침]이 없는 화면(주간 활동 AC-01) */
+  grassFailedDaily: `잔디를 불러오지 못했어요. ${GRASS_RELOAD_DAILY}`,
   grassIdentity: 'GitHub 아이디가 바뀌었어요. 다시 로그인하면 잔디가 연결돼요.', // E-08
   firstWeek: '이번 주는 첫 주라 인증하지 않아도 괜찮아요.', // E-36
   exempt: '이번 주는 면제 주간이에요.', // E-46
@@ -60,7 +65,9 @@ export function pickHomeBanner(i: HomeBannerInput): HomeBanner | null {
   if (i.privateContributionSuspected) {
     return { key: 'privateContribution', tone: 'warn', text: BANNER_TEXT.privateContribution };
   }
-  if (i.grassStatus === 'FAILED') return { key: 'grassFailed', tone: 'warn', text: BANNER_TEXT.grassFailed };
+  if (i.grassStatus === 'FAILED') {
+    return { key: 'grassFailed', tone: 'warn', text: i.refreshButton === false ? BANNER_TEXT.grassFailedDaily : BANNER_TEXT.grassFailed };
+  }
   if (i.grassStatus === 'IDENTITY_MISMATCH') return { key: 'grassIdentity', tone: 'warn', text: BANNER_TEXT.grassIdentity };
   if (i.skipReason === 'FIRST_WEEK') return { key: 'firstWeek', tone: 'blue', text: BANNER_TEXT.firstWeek };
   if (i.liveStatus === 'EXEMPT' || (i.skipReason != null && EXEMPT_REASONS.has(i.skipReason))) {

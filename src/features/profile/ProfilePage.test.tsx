@@ -199,15 +199,15 @@ describe('PR-01 프로필', () => {
     expect(await screen.findByRole('heading', { name: '찾는 내용이 없어요.' })).toBeInTheDocument();
   });
 
-  it('E-32: 잔디 캐시가 없으면(grass: null) ⑦ 빈 상태 — 바로 채움 배포 전에는 본인도 [다시 시도] 없이 "매일 아침"', async () => {
-    // 서버는 잔디 상태를 null 하나로만 알린다 — 아이디 변경(E-08) · 마지막 갱신 시각은 bridge가 구분하지 못한다
-    // 배포 전(GRASS_REFILL_LIVE=false)에는 다시 눌러도 같은 캐시를 읽으므로 버튼을 두지 않는다 (flow-copy 1-4)
+  it('E-32 본인: 잔디 캐시가 없으면(grass: null) ⑦ 빈 상태 "새로고침을 누르면 다시 불러와요." — 빈 상태 안 버튼 없이 머리의 [새로고침] 하나 (D1 = A)', async () => {
     all['1']!.grass = null;
     renderRoute('/profile/me');
     const grass = await screen.findByRole('region', { name: 'GitHub 잔디' });
     expect(within(grass).getByText('GitHub 잔디를 불러오지 못했어요.')).toBeInTheDocument();
-    expect(within(grass).getByText('잔디는 매일 아침 다시 불러와요.')).toBeInTheDocument();
+    expect(within(grass).getByText('새로고침을 누르면 다시 불러와요.')).toBeInTheDocument();
     expect(within(grass).queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+    expect(within(grass).getAllByRole('button')).toHaveLength(1);
+    expect(within(grass).getByRole('button', { name: /^새로고침 ?, 잔디를 다시 불러와요$/ })).toBeInTheDocument();
   });
 
   it('⑧ 판정 보류 중(서버 onHold): 경고 0 · 팀별 경고 대신 "확인 중" + 안내', async () => {

@@ -21,8 +21,8 @@ describe('renderRoute', () => {
     expect(screen.getByRole('search')).toBeInTheDocument();
   });
 
-  it('pending 페르소나로 / → /pending', async () => {
-    const { router } = renderRoute('/', { as: 'pending' });
+  it('suspended 페르소나로 / → /pending (이용 정지 안내)', async () => {
+    const { router } = renderRoute('/', { as: 'suspended' });
     await waitFor(() => expect(router.state.location.pathname).toBe('/pending'));
   });
 });

@@ -62,7 +62,7 @@ export default function ProfilePage() {
           <>
             <ProfileHeader member={m} isOwn={isOwn} isAdmin={isAdmin} />
             <ActivityCounts member={m} />
-            <GrassSection member={m} isOwn={isOwn} ruleNoticeId={q.data?.grassRuleNotice?.id ?? null} onRetry={retry} />
+            <GrassSection member={m} isOwn={isOwn} ruleNoticeId={q.data?.grassRuleNotice?.id ?? null} />
             <div className={s.grid}>
               <WarningSection member={m} />
               <HistorySection list={history} />

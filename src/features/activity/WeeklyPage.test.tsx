@@ -10,7 +10,7 @@ import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/r
 beforeEach(() => installHome());
 const renderRoute = (path: string, o: RenderRouteOptions = {}) => renderRouteRaw(path, { ...o, bridge: true });
 
-const NOTE = '오늘 GitHub 기여는 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
+const NOTE = '오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
 
 // AC-01 주간 활동 (화면설계서 5-1-21 · 목업 W-06). 기준 시각: 2026-10-01(목) 10:00 KST · 이번 주 9/28 ~ 10/4
 
@@ -261,14 +261,14 @@ describe('AC-01 주간 활동', () => {
     renderRoute('/weekly', { as: 'noteam' });
     const card = await screen.findByRole('region', { name: '이번 주 판정' });
     expect(within(card).getByText('팀에 참가해야 판정이 시작돼요')).toBeInTheDocument();
-    // 2-1: 홈 ⑨와 같은 두 줄 + [기록글 쓰기] · [팀 참가] [팀 만들기]
+    // 2-1: 홈 ⑨와 같은 두 줄 + [기록글 쓰기] · [팀 만들기] [팀 참가]
     expect(within(card).getByText(/기록글은 지금도 쓸 수 있어요\./)).toBeInTheDocument();
     expect(within(card).getByText('처음 팀에 들어간 주는 판정하지 않아요.')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: '기록글 쓰기' })).toHaveAttribute('href', '/posts/new');
     expect(within(card).getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
     expect(within(card).getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
-    // 시각규격 10-8: [팀 참가] 테두리 → [팀 만들기] 채운 초록 (글자 링크 [기록글 쓰기] 뒤)
-    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['기록글 쓰기', '팀 참가', '팀 만들기']);
+    // [팀 만들기] 채운 초록 → [팀 참가] 테두리 (글자 링크 [기록글 쓰기] 뒤). 채움 시각규격 10-8 §1-1, 순서 흐름문구 26-8
+    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['기록글 쓰기', '팀 만들기', '팀 참가']);
     expect(within(card).getByRole('link', { name: '팀 만들기' })).toHaveClass('primary');
     expect(within(card).getByRole('link', { name: '팀 참가' })).toHaveClass('outline');
     expect(within(card).queryByText(/인증하면 통과/)).not.toBeInTheDocument();

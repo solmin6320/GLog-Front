@@ -18,7 +18,7 @@ function clock() {
   return { __typename: 'ServerClock', now, currentWeekStart: start, currentWeekEnd: addDays(start, 6) };
 }
 
-type BackendMe = { id: string; githubLogin: string; nickname: string; profileImageUrl: string | null; status: 'PENDING' | 'ACTIVE' | 'REJECTED'; role: 'MEMBER' | 'ADMIN' };
+type BackendMe = { id: string; githubLogin: string; nickname: string; profileImageUrl: string | null; status: 'ACTIVE' | 'SUSPENDED'; role: 'MEMBER' | 'ADMIN' };
 
 function toMe(me: BackendMe, hasTeam: boolean, pendingInvitationCount: number) {
   return {
@@ -52,9 +52,6 @@ const exchangeLoginCode: Op = async ({ code }, auth) => {
     { code },
     auth,
   );
-  if (r.errors?.some((e) => e.extensions?.code === 'ACCOUNT_REJECTED')) {
-    return { exchangeLoginCode: { __typename: 'AuthPayload', status: 'REJECTED', accessToken: null, expiresAt: null, me: null } };
-  }
   // 만료 · 재사용 코드: 서버 AUTH_CODE_INVALID = 화면 계약 LOGIN_CODE_INVALID(E-05 · E-06). 이름만 다르다 (src/test/backend.ts:47 ErrorCode)
   if (r.errors?.length) {
     throw new BridgeError(r.errors.map((x) => (x.extensions?.code === 'AUTH_CODE_INVALID' ? { ...x, extensions: { ...x.extensions, code: 'LOGIN_CODE_INVALID' } } : x)));
@@ -545,45 +542,6 @@ const commentDelete: Op = async ({ id }, auth) => {
   return { deleteComment: r.data.deleteComment };
 };
 
-/* ---------------- 관리자: 회원 · 관리자 승격 ---------------- */
-
-type BackendAdminMember = { id: string; githubLogin: string; nickname: string; status: string; role: string; createdAt: string };
-
-const toMemberRow = (m: BackendAdminMember) => ({
-  __typename: 'AdminMemberRow',
-  member: { __typename: 'Member', id: m.id, nickname: m.nickname, githubLogin: m.githubLogin, profileImageUrl: null },
-  status: m.status,
-  role: m.role,
-  appliedAt: m.createdAt,
-});
-
-const ADMIN_MEMBER_FIELDS = 'id githubLogin nickname status role createdAt';
-
-/**
- * 배포 서버(GLog-Backend main)에는 활성 회원 명단(adminMemberRoster)과 정지(SUSPENDED)가 없다.
- * 그 필터는 서버에 보내지 않고 NOT_AVAILABLE로 막는다. 승인 대기 · 거절 · 전체(대기+거절)만 서버로 간다.
- */
-const SERVER_MEMBER_FILTERS = new Set(['PENDING', 'REJECTED', 'ALL']);
-
-const adminMembersQuery: Op = async ({ filter, search, after }, auth) => {
-  type Page = { items: BackendAdminMember[]; nextCursor: string | null; totalCount: number };
-  const status = (filter as string | null | undefined) ?? 'ACTIVE';
-  if (!SERVER_MEMBER_FILTERS.has(status)) {
-    throw new BridgeError([{ message: 'not on the deployed server', extensions: { code: 'NOT_AVAILABLE', classification: 'INTERNAL_ERROR' } }]);
-  }
-  const d = (
-    await ask<{ adminMembers: Page }>(
-      `query($status: MemberApprovalFilter, $keyword: String, $after: String) {
-        adminMembers(status: $status, keyword: $keyword, after: $after) { items { ${ADMIN_MEMBER_FIELDS} } nextCursor totalCount } }`,
-      { status, keyword: search ?? null, after: after ?? null },
-      auth,
-    )
-  ).adminMembers;
-  return {
-    adminMembers: { __typename: 'AdminMemberConnection', nodes: d.items.map(toMemberRow), pageInfo: pageInfo(d.nextCursor), totalCount: d.totalCount },
-  };
-};
-
 /**
  * 서버가 총건수를 주지 않는 목록의 totalCount. 다음 쪽이 없으면 받은 건수가 곧 총건수이고, 있으면 모른다(null).
  * 첫 페이지 건수(최대 20)를 총건수처럼 보이지 않게 한다 (QA 2026-12-05 1-8, flow-copy 1-8).
@@ -592,18 +550,6 @@ function knownTotal(items: readonly unknown[], nextCursor: string | null, after:
   // 두 번째 쪽부터는 받은 건수가 그 쪽 건수일 뿐이다. 더 보기는 totalCount를 새 값으로 덮어쓰므로 모름으로 둔다
   return after == null && nextCursor === null ? items.length : null;
 }
-
-/** 화면 계약의 뮤테이션 이름 → 배포 서버 이름 (승격만 이름이 다르다) */
-const memberAction =
-  (field: 'approveMember' | 'rejectMember' | 'revertMemberToPending' | 'promoteToAdmin', serverField: string = field): Op =>
-  async ({ memberId }, auth) => {
-    const d = await ask<Record<string, BackendAdminMember>>(
-      `mutation($memberId: ID!) { ${serverField}(memberId: $memberId) { ${ADMIN_MEMBER_FIELDS} } }`,
-      { memberId },
-      auth,
-    );
-    return { [field]: toMemberRow(d[serverField]!) };
-  };
 
 /* ---------------- 프로필 ---------------- */
 
@@ -615,6 +561,8 @@ type BackendProfile = {
   postCount: number;
   commentCount: number;
   grass: { from: string; to: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
+  /** 백엔드 ProfileGrassStatus. 화면은 IDENTITY_MISMATCH(E-08)만 따로 본다 — 나머지는 grass 유무로 OK · FAILED */
+  grassStatus?: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
   teams: { id: string; name: string }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
@@ -649,6 +597,7 @@ const profileQuery: Op = async ({ id }, auth) => {
       `query($id: ID!) { profile(memberId: $id) {
         id nickname githubLogin profileImageUrl postCount commentCount
         grass { from to fetchedAt days { date count } }
+        grassStatus
         warning { onHold warningCount penaltyTarget }
         teams { id name }
         teamWarnings { onHold teams { name count } } } }`,
@@ -672,7 +621,9 @@ const profileQuery: Op = async ({ id }, auth) => {
       commentCount: p.commentCount,
       grassCalendar: {
         __typename: 'GrassCalendar',
-        status: p.grass ? 'OK' : 'FAILED',
+        // IDENTITY_MISMATCH(E-08)는 서버 상태 그대로 — 잔디 [새로고침]이 이 상태에서 사라지고 [다시 로그인]이 보인다(흐름문구 27-2).
+        // CONTRIBUTIONS_HIDDEN(E-39)은 아직 잇지 않았다(privateContributionSuspected false 그대로)
+        status: p.grassStatus === 'IDENTITY_MISMATCH' ? 'IDENTITY_MISMATCH' : p.grass ? 'OK' : 'FAILED',
         updatedAt: p.grass?.fetchedAt ?? null,
         from: year?.from ?? null,
         // 배포 서버에는 총합 필드가 없어 날짜별 기여 수를 더한다 — 달력과 같은 최근 365일만
@@ -703,6 +654,21 @@ const profileQuery: Op = async ({ id }, auth) => {
     },
     grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null,
   };
+};
+
+/* ---------------- 잔디 [새로고침] (흐름문구 27절 · 백엔드 #115 · #117) ---------------- */
+
+/**
+ * refreshMyGrass — 두 시각은 다른 연산(grassFetchedAt 등)처럼 받은 그대로 넘긴다(오프셋 없는 KST, parseServerDateTime이 읽는다).
+ * 오류(GRASS_REFRESH_TOO_SOON의 extensions.retryAfterSeconds · reason 포함)는 ask가 그대로 BridgeError로 넘긴다
+ */
+const refreshMyGrass: Op = async (_v, auth) => {
+  const { refreshMyGrass: r } = await ask<{ refreshMyGrass: { fetchedAt: string; nextAvailableAt: string } }>(
+    `mutation { refreshMyGrass { fetchedAt nextAvailableAt } }`,
+    {},
+    auth,
+  );
+  return { refreshMyGrass: { __typename: 'GrassRefreshResult', fetchedAt: r.fetchedAt, nextAvailableAt: r.nextAvailableAt } };
 };
 
 type BackendProfileWeek = { weekStart: string; weekEnd: string; result: string; verifiedDays: number | null; recordCount: number | null; onHold: boolean };
@@ -1203,9 +1169,9 @@ const weekEndOf = (weekStart: string) => addDays(weekStart, 6);
 type BackendHold = { member: Brief; weekStart: string; reason: string; retriesExhausted: boolean };
 
 const adminDashboardSummaryQuery: Op = async (_v, auth) => {
-  type Summary = { judgedWeekStart: string; pendingMembers: number; failedMembers: number; penaltyTargets: number; pendingExemptions: number };
+  type Summary = { judgedWeekStart: string; failedMembers: number; penaltyTargets: number; pendingExemptions: number };
   const d = await ask<{ adminDashboardSummary: Summary; adminJudgmentHolds: { items: BackendHold[]; totalCount: number } }>(
-    `{ adminDashboardSummary { judgedWeekStart pendingMembers failedMembers penaltyTargets pendingExemptions }
+    `{ adminDashboardSummary { judgedWeekStart failedMembers penaltyTargets pendingExemptions }
        adminJudgmentHolds { items { member { ${BRIEF} } weekStart reason retriesExhausted } totalCount } }`,
     {},
     auth,
@@ -1214,7 +1180,6 @@ const adminDashboardSummaryQuery: Op = async (_v, auth) => {
   return {
     adminDashboardSummary: {
       __typename: 'AdminDashboardSummary',
-      pendingMemberCount: s.pendingMembers,
       latestWeekFailCount: s.failedMembers,
       latestJudgedWeekStart: s.judgedWeekStart,
       penaltyTargetCount: s.penaltyTargets,
@@ -1778,10 +1743,9 @@ export const BRIDGED: Record<string, Op> = {
   PostDeleteComment: commentDelete,
   ProfileQuery: profileQuery,
   ProfileHistoryQuery: profileHistoryQuery,
-  AdminMembersQuery: adminMembersQuery,
+  GrassRefresh: refreshMyGrass,
   // 배지 · 탭 · 대시보드 요약이 모두 서버 adminDashboardSummary 한 곳에서 온다. 셋은 Apollo 캐시의 같은 객체
   // (ROOT_QUERY.adminDashboardSummary, id 없음)에 쓰므로, 출처가 다르면 마지막에 돈 쿼리 값으로 화면마다 숫자가 바뀐다 (1-8, 동일성 ③)
-  AdminMembersSummaryQuery: adminDashboardSummaryQuery,
   AdminLayoutCountsQuery: adminDashboardSummaryQuery,
   AdminDashboardSummaryQuery: adminDashboardSummaryQuery,
   AdminDashboardWeekQuery: adminDashboardWeekQuery,
@@ -1807,10 +1771,6 @@ export const BRIDGED: Record<string, Op> = {
   AdminPostsQuery: adminPostsQuery,
   AdminPostsDeletePost: postDelete,
   AdminPostsDeleteComment: commentDelete,
-  AdminMembersApprove: memberAction('approveMember'),
-  AdminMembersReject: memberAction('rejectMember'),
-  AdminMembersRevert: memberAction('revertMemberToPending'),
-  AdminMembersPromote: memberAction('promoteToAdmin', 'promoteMemberToAdmin'),
 };
 
 export const isBridged = (operationName: string | null | undefined): operationName is string =>

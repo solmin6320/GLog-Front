@@ -24,6 +24,8 @@ export type ProfileFx = {
   postCount: number;
   commentCount: number;
   grass: { from: string; to: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
+  /** 백엔드 ProfileGrassStatus. 없으면 grass 유무로 OK · NOT_LOADED */
+  grassStatus?: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
   teams: { id: string; name: string }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
@@ -130,6 +132,7 @@ export function installProfiles(all: Record<string, ProfileFx> = profiles()) {
     const { history: _h, ...rest } = p;
     return {
       ...rest,
+      grassStatus: p.grassStatus ?? (p.grass ? 'OK' : 'NOT_LOADED'),
       isMine: ctx.viewer?.id === p.id,
       judgmentHistory: { items: after ? page : [...progress, ...page], nextCursor: after + 20 < done.length ? String(after + 20) : null },
     };

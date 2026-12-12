@@ -154,7 +154,7 @@ const authLink = new SetContextLink((prev) => {
 const errorLink = new ErrorLink(({ error }) => {
   const e = normalizeError(error);
   if (e.code === 'UNAUTHENTICATED') sessionEvents.emit('expired');      // 토큰 폐기 + /login + 토스트 E-03
-  if (e.code === 'ACCOUNT_PENDING' || e.code === 'ACCOUNT_REJECTED') sessionEvents.emit('status-changed');
+  if (e.code === 'ACCOUNT_SUSPENDED') sessionEvents.emit('status-changed');      // 이용 정지 → me 재조회 → /pending
 });
 new ApolloClient({ link: ApolloLink.from([errorLink, authLink, httpLink]), cache });
 ```
@@ -171,7 +171,7 @@ new ApolloClient({ link: ApolloLink.from([errorLink, authLink, httpLink]), cache
 | `TeamLabel` · `AdminTeamLabel` · `WarningState` · `LiveWeekState` · `DayActivity` · `RecalcPreview` | `keyFields: false` (값 객체, 부모에 묻힘) |
 | `Me` | `keyFields: []` (싱글턴) |
 | `WeekActivity` | `keyFields: ['weekStart']`이면 서로 다른 회원의 주가 섞인다 → `keyFields: false` |
-| 목록 필드 (`posts` · `notices` · `adminMembers` · `adminContents` · `deletedWarnings` · `exemptionPeriods` · `personalExemptionRequests` · `AdminJudgmentWeek.rows` · `Member.judgmentHistory` · `Team.managedContents` · `Post.comments`) | `nodesConnection(keyArgs)` — `after`가 있으면 `nodes`를 이어 붙이고 없으면 교체 |
+| 목록 필드 (`posts` · `notices` · `adminContents` · `deletedWarnings` · `exemptionPeriods` · `personalExemptionRequests` · `AdminJudgmentWeek.rows` · `Member.judgmentHistory` · `Team.managedContents` · `Post.comments`) | `nodesConnection(keyArgs)` — `after`가 있으면 `nodes`를 이어 붙이고 없으면 교체 |
 
 ### 3-3. 목록 — `usePagedList`
 
@@ -223,7 +223,7 @@ normalizeError(err: unknown): AppError
 ## 4. 세션 · 인증
 
 ```ts
-type SessionStatus = 'LOADING' | 'ANONYMOUS' | 'PENDING' | 'REJECTED' | 'ACTIVE';
+type SessionStatus = 'LOADING' | 'ANONYMOUS' | 'SUSPENDED' | 'ACTIVE'; // 가입은 바로 ACTIVE (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제)
 type Session = { status; viewer?: { id; nickname; githubLogin; profileImageUrl; role; hasTeam; pendingInvitationCount }; refresh(): Promise<void>; signOut(): Promise<void>; completeLogin(code): Promise<SessionStatus> };
 ```
 
@@ -344,7 +344,7 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 
 ### 7-4. AdminLayout
 
-`관리자` 제목 + 오른쪽 오늘 날짜(`clock.now` → "2026년 10월 1일 목요일") + 가로 탭 6개: 관리자 대시보드 · 경고 복구 · 벌칙(벌칙 대상 수) · 가입 승인(대기 수) · 면제 관리(요청 대기 수) · 공지 관리 · 게시물 관리. 배지 수는 `adminDashboardSummary` 한 번. 본문 폭 1120.
+`관리자` 제목 + 오른쪽 오늘 날짜(`clock.now` → "2026년 10월 1일 목요일") + 가로 탭 5개: 관리자 대시보드 · 경고 복구 · 벌칙(벌칙 대상 수) · 면제 관리(요청 대기 수) · 공지 관리 · 게시물 관리. '회원 · 관리자 권한' 탭은 숨겼다 — `/admin/members`는 관리자 레이아웃 안 404 (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제). 배지 수는 `adminDashboardSummary` 한 번. 본문 폭 1120.
 
 ---
 
@@ -365,7 +365,7 @@ REST /api/members/me/profile-image ──MSW──▶ multipart 검사(5MB · �
 
 - 스키마: `import sdl from '../../docs/api/schema.graphql?raw'` + `resolvers` → `makeExecutableSchema`.
 - 리졸버가 던지는 오류: `gqlError('TEAM_JOIN_BLOCKED')` → `extensions: { code: 'TEAM_JOIN_BLOCKED', classification: 'FORBIDDEN' }` (Spring 응답 모양 흉내).
-- 인증 없음/잘못된 토큰 → HTTP 200 + `UNAUTHENTICATED` 오류. 대기 회원이 `me` · `logout` 외 필드를 부르면 `ACCOUNT_PENDING`.
+- 인증 없음/잘못된 토큰 → HTTP 200 + `UNAUTHENTICATED` 오류. 정지 회원이 `me` · `logout` 외 필드를 부르면 `ACCOUNT_SUSPENDED`.
 - 목 토큰 형식: `mock.<memberId>`. 서버가 발급하는 척만 한다.
 - 목 DB는 메모리. **새로고침하면 시드로 돌아간다.** DevToolbar에 [데이터 초기화].
 
@@ -377,8 +377,7 @@ REST /api/members/me/profile-image ──MSW──▶ multipart 검사(5MB · �
 | `plain` | 김철수 `@chulsoo-kim` | ACTIVE · A팀 팀원 · 관리자 아님 | 권한 없는 화면 · 남의 글 |
 | `noteam` | 서연 `@seoyeon-lee` | ACTIVE · 팀 없음 · 받은 초대 1 | 팀 미소속 홈(5-2-7) |
 | `penalty` | 박지훈 `@jihoon-park` | ACTIVE · 경고 3 · 벌칙 대상 | 벌칙 배너 · 경고 화면 |
-| `pending` | 정다은 `@daeun-jung` | PENDING | AU-03 |
-| `rejected` | 최민재 `@minjae-choi` | REJECTED | AU-03 거절 |
+| `suspended` | 오정지 `@suspended-user` | SUSPENDED | AU-03 이용 정지 안내 (승인 대기 · 거절 페르소나는 지웠다 (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제)) |
 
 목업 W-14(한동관 프로필)에 [관리자 메뉴]가 있으므로 `member`가 관리자다. AU-01 목 모드 버튼 아래에 페르소나 선택(목 모드에서만 보이는 작은 셀렉트)을 둔다.
 
@@ -398,7 +397,7 @@ REST /api/members/me/profile-image ──MSW──▶ multipart 검사(5MB · �
 ### 8-4. 시드 (목업 v2와 맞춤)
 
 - 기준 주: 2026-09-28(월) ~ 10-04(일), 오늘 10-01(목) 10:00.
-- 회원 12명: 한동관 · 김철수 · 이영희(`@younghee-dev`) · 박민수(`@minsu-park`) · 서연 · 박지훈 · 정하늘 · 최유진 · 정다은(대기) · 최민재(거절) · 대기 2명 더(승인 대기 3 = W-15).
+- 회원 12명: 한동관 · 김철수 · 이영희(`@younghee-dev`) · 박민수(`@minsu-park`) · 서연 · 박지훈 · 정하늘 · 최유진 · 그 밖 회원(가입은 바로 활성이라 승인 대기 · 거절 회원은 없다 (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제)).
 - 팀: 사이드 프로젝트 A팀(공개 · 한동관 팀장 · 4명 · 초대코드 `JD7K-Q2MA`) · 알고리즘 스터디(비공개 · 6명) · 웹 프로젝트 B팀(공개).
 - 한동관 이번 주: 월 잔디 3 · 화 잔디 1 + 기록글 1 · 수 0 · 목(오늘) 0 → 인증일 2/3 · 기록글 1/1 → "아직".
 - 한동관 지난 판정: 9/21 통과 · 9/14 미달(경고, A팀 + 알고리즘 스터디) · 9/7 면제(전체 면제 기간) · 8/31 통과 · 8/24 첫 참가. 누적 경고 1 · 연속 통과 1.
@@ -449,7 +448,7 @@ REST /api/members/me/profile-image ──MSW──▶ multipart 검사(5MB · �
 | ~~PR-02~~ | (없앰 — QA 2026-12-05 1-3. `/profile/edit` → `/profile/me`) | — | — |
 | AD 대시보드 | `features/admin/pages/AdminDashboardPage.tsx` | `adminDashboardSummary` · `adminJudgmentWeek` · `heldJudgments` · `judgmentCorrectionPreview` | `correctJudgment` · `rerunHeldJudgments` |
 | AD 경고 · 벌칙 | `features/admin/pages/AdminWarningsPage.tsx` | `penaltyTargets` · `deletedWarnings` · `restoreWarningPreview` | `fulfillPenalty` · `restoreWarning` |
-| AD 가입 승인 | `features/admin/pages/AdminMembersPage.tsx` | `adminMembers` | `approveMember` · `rejectMember` · `revertMemberToPending` |
+| ~~AD 회원 · 관리자 권한~~ | (숨김 — `/admin/members`는 404 (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제)) | — | — |
 | AD 면제 | `features/admin/pages/AdminExemptionsPage.tsx` | `exemptionPeriods` · `exemptionPeriodPreview` · `personalExemptionRequests` · `personalExemptionApprovalPreview` | 면제 5종 |
 | AD 공지 | `features/admin/pages/AdminNoticesPage.tsx` | `notices` | 공지 4종 |
 | AD 게시물 | `features/admin/pages/AdminPostsPage.tsx` | `adminContents` | `deletePost` · `deleteComment` |
@@ -503,7 +502,7 @@ REST /api/members/me/profile-image ──MSW──▶ multipart 검사(5MB · �
 | 에이전트 A | `home` · `activity` · `profile` | CM-01 · AC-01 · PR-01 → AC-02 · PR-02 |
 | 에이전트 B | `teams` | TM-01 · TM-02 · TM-03 · TM-05 → TM-04 · TM-06 → TM-08 |
 | 에이전트 C | `posts` · `notices` | BD-01 · BD-03 · BD-04 → NT-01 · NT-02 |
-| 에이전트 D | `admin` | 대시보드 조회 · 가입 승인 · 공지 관리 → 정정 패널 · 보류 · 면제 · 게시물 → 경고 복구 · 벌칙 |
+| 에이전트 D | `admin` | 대시보드 조회 · 공지 관리 → 정정 패널 · 보류 · 면제 · 게시물 → 경고 복구 · 벌칙 |
 
 3. **통합 (팀장)** — 승격 후보 정리 · 전체 `npm run check` · 브라우저 대조 · 수정.
 

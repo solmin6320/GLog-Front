@@ -44,7 +44,6 @@ export function createTypePolicies(): TypePolicies {
       fields: {
         posts: nodesConnection(['filter', 'first']),
         notices: nodesConnection(['first']),
-        adminMembers: nodesConnection(['filter', 'search', 'first']),
         adminContents: nodesConnection(['filter', 'search', 'first']),
         deletedWarnings: nodesConnection(['first']),
         exemptionPeriods: nodesConnection(['first']),

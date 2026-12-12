@@ -86,6 +86,43 @@ describe('FullState', () => {
   });
 });
 
+describe('FullState 그림 (design-a visual 13절 10 · 11항, B 선 그림)', () => {
+  it.each([
+    ['notFound', 'emptyPot'],
+    ['deleted', 'missing'],
+    ['forbidden', 'fence'],
+    ['server', 'wilted'],
+    ['network', 'cut'],
+  ] as const)('%s 기본 그림은 %s — 장식이라 aria-hidden · focusable=false', (kind, art) => {
+    const { container } = renderAt(<FullState kind={kind} onRetry={() => {}} />);
+    const svgs = container.querySelectorAll('section svg[data-art]');
+    expect(svgs).toHaveLength(1);
+    const svg = svgs[0];
+    expect(svg).toHaveAttribute('data-art', art);
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(svg).toHaveAttribute('focusable', 'false');
+    expect(svg).toHaveAttribute('viewBox', '0 0 160 120');
+    // 제목 앞, 섹션 맨 처음에 둔다(지금까지의 아이콘 원 자리)
+    expect(container.querySelector('section')?.firstElementChild).toBe(svg);
+    // 그림 안 글자 · 이름 없음 (13절 9항)
+    expect(svg?.querySelector('text, title, desc')).toBeNull();
+    expect(svg).not.toHaveAttribute('role');
+  });
+
+  it('art를 주면 종류별 기본 그림보다 이긴다 — 로그인 취소(server 빌림) = 씨앗 (13절 3항 (나))', () => {
+    const { container } = renderAt(<FullState kind="server" art="seed" title="로그인이 취소됐어요." onRetry={() => {}} />);
+    expect(container.querySelector('section svg')).toHaveAttribute('data-art', 'seed');
+    expect(screen.getByRole('heading', { level: 1, name: '로그인이 취소됐어요.' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+  });
+
+  it('아이콘 원은 더 없다 — 그림 말고 다른 svg · 원 자리가 없다', () => {
+    const { container } = renderAt(<FullState kind="forbidden" />);
+    expect(container.querySelectorAll('section svg')).toHaveLength(1);
+    expect(container.querySelectorAll('section [aria-hidden="true"]')).toHaveLength(1);
+  });
+});
+
 /** 화면 쪽: 화면 제목(useDocumentTitle) + (있으면) PageTitle h1 + 본문 자리의 상태 */
 function Screen({ kind, pageTitle = false }: { kind: FullStateKind | null; pageTitle?: boolean }) {
   useDocumentTitle('글 수정');

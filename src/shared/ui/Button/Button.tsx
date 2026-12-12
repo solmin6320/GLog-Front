@@ -1,19 +1,32 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { Icon, type IconName } from '../Icon';
 import { LoadingDots } from '../LoadingDots';
-import { type BtnSize, type BtnVariant, ICON_SIZE, buttonClass, busyDotsClass, contentClass } from './buttonClass';
+import {
+  type BtnSize,
+  type BtnVariant,
+  type LoadingStyle,
+  ICON_SIZE,
+  buttonClass,
+  busyDotsClass,
+  contentClass,
+  spinIconClass,
+} from './buttonClass';
 
 /**
  * 기본 type="button" (폼 제출 버튼은 type="submit"을 넘긴다).
- * loading이면 disabled + aria-busy를 바로 걸고, 300ms 뒤 라벨 자리를 점 3개로 바꾼다 (design-a visual 10-1절).
- * 라벨 · 아이콘은 DOM에 둔 채 화면에서만 숨겨(opacity 0) 화면 읽기 이름과 버튼 폭 · 높이가 그대로다.
- * 로딩 중에는 disabled 모양(흐림)을 쓰지 않는다 — 평소 색 그대로 점 대비 3:1 이상.
+ * loading이면 disabled + aria-busy를 바로 건다. 처리 중 모양은 loadingStyle로 고른다.
+ * - 'dots'(기본): 300ms 뒤 라벨 자리를 점 3개로 바꾼다 (design-a visual 10-1절).
+ *   라벨 · 아이콘은 DOM에 둔 채 화면에서만 숨겨(opacity 0) 화면 읽기 이름과 버튼 폭 · 높이가 그대로다.
+ * - 'spin': 라벨 · 아이콘을 그대로 두고 `icon`만 300ms 뒤부터 시계 방향으로 돈다 (14절 V4, 잔디 [새로고침]).
+ *   `icon`이 없으면 돌릴 것이 없으니 'dots'로 그린다(14절 4항).
+ * 로딩 중에는 disabled 모양(흐림)을 쓰지 않는다 — 평소 색 그대로 대비 3:1 이상.
  */
 export function Button({
   variant = 'primary',
   size = 'md',
   icon,
   loading = false,
+  loadingStyle = 'dots',
   fullWidth = false,
   className,
   disabled,
@@ -25,21 +38,24 @@ export function Button({
   size?: BtnSize;
   icon?: IconName;
   loading?: boolean;
+  /** 처리 중 모양. 'spin'은 `icon`이 있을 때만 돌고, 없으면 'dots'로 그린다 */
+  loadingStyle?: LoadingStyle;
   fullWidth?: boolean;
 }) {
+  const spin = loading && loadingStyle === 'spin' && icon !== undefined;
   return (
     <button
       type={type}
-      className={buttonClass({ variant, size, fullWidth, busy: loading, className })}
+      className={buttonClass({ variant, size, fullWidth, busy: loading, spin, className })}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       {...rest}
     >
       <span className={contentClass}>
-        {icon ? <Icon name={icon} size={ICON_SIZE[size]} /> : null}
+        {icon ? <Icon name={icon} size={ICON_SIZE[size]} className={spin ? spinIconClass : undefined} /> : null}
         {children}
       </span>
-      {loading ? (
+      {loading && !spin ? (
         <span className={busyDotsClass}>
           <LoadingDots size={size === 'xs' || size === 'sm' ? 'sm' : 'md'} />
         </span>

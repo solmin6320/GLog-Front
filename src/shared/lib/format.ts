@@ -65,7 +65,8 @@ export function formatDateTimeMD(iso: DateTimeString): string {
   return `${p.month}/${p.day}`;
 }
 
-function hourLabel(hour: number, minute: number): string {
+/** KST 시 · 분 → '오전 7시 40분' · '오후 3시' (화면정의서 3-4). 자정 대는 0시, 정오 대는 오후 12시, 0분이면 'N시' */
+export function hourLabel(hour: number, minute: number): string {
   const ampm = hour < 12 ? '오전' : '오후';
   // 자정 대는 '오전 0시', 정오 대는 '오후 12시'
   const h12 = hour === 0 ? 0 : hour % 12 === 0 ? 12 : hour % 12;

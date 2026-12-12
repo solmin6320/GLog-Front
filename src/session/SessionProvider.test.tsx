@@ -25,9 +25,12 @@ const me = (status: string, hasTeam = true) => ({
 });
 
 type Srv = {
-  meStatus: 'ACTIVE' | 'PENDING' | 'REJECTED';
+  /** 'UNKNOWN_STATUS' = 회원 상태가 아닌 값 (모르는 값 방어 확인용) */
+  meStatus: 'ACTIVE' | 'SUSPENDED' | 'UNKNOWN_STATUS';
   sessionError: string | null;
   sessionNetworkFail: boolean;
+  /** SessionQuery를 HTTP 500으로 */
+  session500: boolean;
   exchange: (code: string) => Response;
   other: () => Response;
   calls: string[];
@@ -39,6 +42,7 @@ function setup(opts: { token?: string; configure?: (srv: Srv) => void } = {}) {
     meStatus: 'ACTIVE',
     sessionError: null,
     sessionNetworkFail: false,
+    session500: false,
     exchange: () => jsonResponse({ data: { exchangeLoginCode: { __typename: 'AuthPayload', status: 'ACTIVE', accessToken: 'tok', expiresAt: null } } }),
     other: () => jsonResponse({ data: { clock: CLOCK } }),
     calls: [],
@@ -49,6 +53,7 @@ function setup(opts: { token?: string; configure?: (srv: Srv) => void } = {}) {
     switch (operationName) {
       case 'SessionQuery':
         if (srv.sessionNetworkFail) return networkFailure();
+        if (srv.session500) return new Response('Internal Server Error', { status: 500 });
         if (srv.sessionError) return gqlErrorResponse(srv.sessionError, {}, { clock: CLOCK, me: null });
         return jsonResponse({ data: { clock: CLOCK, me: headers.get('authorization') ? me(srv.meStatus) : null } });
       case 'SessionExchangeLoginCode':
@@ -129,15 +134,32 @@ describe('SessionProvider', () => {
     expect(ref.isAdmin).toBe(true);
   });
 
-  it('PENDING · REJECTED 상태를 그대로 쓴다', async () => {
+  it('SUSPENDED 상태를 그대로 쓴다', async () => {
     const { srv, session } = setup({ token: 'tok' });
     await waitFor(() => expect(status()).toBe('ACTIVE'));
-    srv.meStatus = 'PENDING';
+    srv.meStatus = 'SUSPENDED';
     await act(async () => {
-      expect(await session().refresh()).toBe('PENDING');
+      expect(await session().refresh()).toBe('SUSPENDED');
     });
-    expect(status()).toBe('PENDING');
+    expect(status()).toBe('SUSPENDED');
     expect(session().viewer?.githubLogin).toBe('handong-gwan');
+  });
+
+  it('me.status가 모르는 값이면 상태를 바꾸지 않고 INTERNAL로 reject한다 (가드 사이 왕복 방지)', async () => {
+    const { srv, session } = setup({ token: 'tok' });
+    await waitFor(() => expect(status()).toBe('ACTIVE'));
+    srv.meStatus = 'UNKNOWN_STATUS';
+    await act(async () => {
+      await expect(session().refresh()).rejects.toEqual({ code: 'INTERNAL', category: 'server' });
+    });
+    expect(status()).toBe('ACTIVE');
+  });
+
+  it('시작할 때 me.status가 모르는 값이면 서버 오류 화면 (ERROR · server), 토큰은 남긴다', async () => {
+    const { session } = setup({ token: 'tok', configure: (srv) => (srv.meStatus = 'UNKNOWN_STATUS') });
+    await waitFor(() => expect(status()).toBe('ERROR'));
+    expect(session().failure).toBe('server');
+    expect(tokenStore.get()).toBe('tok');
   });
 
   it('completeLogin: 같은 code는 한 번만 교환한다 (StrictMode)', async () => {
@@ -165,16 +187,27 @@ describe('SessionProvider', () => {
     expect(count('SessionExchangeLoginCode')).toBe(2);
   });
 
-  it('completeLogin: 거절(토큰 없음) → REJECTED, viewer 없음', async () => {
+  it('completeLogin: 정지(토큰 없음) → SUSPENDED, viewer 없음', async () => {
     const { srv, session } = setup();
     srv.exchange = () =>
-      jsonResponse({ data: { exchangeLoginCode: { __typename: 'AuthPayload', status: 'REJECTED', accessToken: null, expiresAt: null } } });
+      jsonResponse({ data: { exchangeLoginCode: { __typename: 'AuthPayload', status: 'SUSPENDED', accessToken: null, expiresAt: null } } });
     await act(async () => {
-      expect(await session().completeLogin('mock-rejected')).toBe('REJECTED');
+      expect(await session().completeLogin('mock-suspended')).toBe('SUSPENDED');
     });
-    expect(status()).toBe('REJECTED');
+    expect(status()).toBe('SUSPENDED');
     expect(session().viewer).toBeNull();
     expect(tokenStore.get()).toBeNull();
+  });
+
+  it('completeLogin: 토큰 없이 모르는 상태 → INTERNAL로 reject, 상태는 그대로', async () => {
+    const { srv, session } = setup();
+    await waitFor(() => expect(status()).toBe('ANONYMOUS'));
+    srv.exchange = () =>
+      jsonResponse({ data: { exchangeLoginCode: { __typename: 'AuthPayload', status: 'UNKNOWN_STATUS', accessToken: null, expiresAt: null } } });
+    await act(async () => {
+      await expect(session().completeLogin('mock-unknown')).rejects.toEqual({ code: 'INTERNAL', category: 'server' });
+    });
+    expect(status()).toBe('ANONYMOUS');
   });
 
   it('completeLogin: 잘못된 code → LOGIN_CODE_INVALID로 reject, 만료 토스트 없음', async () => {
@@ -226,15 +259,15 @@ describe('SessionProvider', () => {
     expect(tokenStore.get()).toBeNull();
   });
 
-  it("다른 요청이 ACCOUNT_PENDING이면 'status-changed' → 재조회 → PENDING", async () => {
+  it("다른 요청이 ACCOUNT_SUSPENDED면 'status-changed' → 재조회 → SUSPENDED", async () => {
     const { srv, client } = setup({ token: 'tok' });
     await waitFor(() => expect(status()).toBe('ACTIVE'));
-    srv.meStatus = 'PENDING';
-    srv.other = () => gqlErrorResponse('ACCOUNT_PENDING', { classification: 'FORBIDDEN' });
+    srv.meStatus = 'SUSPENDED';
+    srv.other = () => gqlErrorResponse('ACCOUNT_SUSPENDED', { classification: 'FORBIDDEN' });
     await act(async () => {
       await client.query({ query: parse('query Other3 { clock { now } }'), fetchPolicy: 'network-only' }).catch(() => undefined);
     });
-    await waitFor(() => expect(status()).toBe('PENDING'));
+    await waitFor(() => expect(status()).toBe('SUSPENDED'));
   });
 
   it('viewer는 캐시를 따라간다 — 다른 쿼리가 me.hasTeam을 다시 받으면 바뀐다', async () => {
@@ -257,12 +290,63 @@ describe('SessionProvider', () => {
     expect(status()).toBe('ACTIVE');
   });
 
-  it('시작 조회가 연결 실패면 ANONYMOUS로 (빈 화면에 갇히지 않는다), 토큰은 남긴다', async () => {
-    const { history } = setup({ token: 'tok', configure: (srv) => (srv.sessionNetworkFail = true) });
+  // QA 결함 1: 시작 조회가 실패해도 로그인 화면으로 보내지 않는다 (화면정의서 5절 E-51 · E-52)
+  it('시작 조회가 연결 실패면 ERROR · network (빈 화면 · 로그인 화면이 아니다), 토큰은 남긴다', async () => {
+    const { history, session } = setup({ token: 'tok', configure: (srv) => (srv.sessionNetworkFail = true) });
     expect(history[0]?.[0]).toBe('LOADING');
-    await waitFor(() => expect(status()).toBe('ANONYMOUS'));
+    await waitFor(() => expect(status()).toBe('ERROR'));
+    expect(session().failure).toBe('network');
+    expect(session().viewer).toBeNull();
     expect(tokenStore.get()).toBe('tok');
     expect(toast.error).not.toHaveBeenCalled();
+    expect(history.some(([s]) => s === 'ANONYMOUS')).toBe(false);
+  });
+
+  it('시작 조회가 HTTP 500이면 ERROR · server, 토큰은 남긴다', async () => {
+    const { session } = setup({ token: 'tok', configure: (srv) => (srv.session500 = true) });
+    await waitFor(() => expect(status()).toBe('ERROR'));
+    expect(session().failure).toBe('server');
+    expect(tokenStore.get()).toBe('tok');
+  });
+
+  it('ERROR에서 다시 시도(refresh) 성공 → ACTIVE, failure는 비운다', async () => {
+    const { srv, session } = setup({ token: 'tok', configure: (srv) => (srv.sessionNetworkFail = true) });
+    await waitFor(() => expect(status()).toBe('ERROR'));
+    srv.sessionNetworkFail = false;
+    await act(async () => {
+      await expect(session().refresh()).resolves.toBe('ACTIVE');
+    });
+    expect(status()).toBe('ACTIVE');
+    expect(session().failure).toBeNull();
+    expect(session().viewer?.githubLogin).toBe('handong-gwan');
+  });
+
+  it('ERROR에서 다시 시도가 또 실패하면 ERROR 그대로, 분류만 이번 실패로 바뀐다', async () => {
+    const { srv, session } = setup({ token: 'tok', configure: (srv) => (srv.sessionNetworkFail = true) });
+    await waitFor(() => expect(status()).toBe('ERROR'));
+    srv.sessionNetworkFail = false;
+    srv.session500 = true;
+    await act(async () => {
+      await expect(session().refresh()).rejects.toEqual({ code: 'INTERNAL', category: 'server' });
+    });
+    expect(status()).toBe('ERROR');
+    expect(session().failure).toBe('server');
+    expect(tokenStore.get()).toBe('tok');
+  });
+
+  it('ERROR에서 다시 시도했는데 토큰이 만료됐으면 ANONYMOUS (로그인 화면)', async () => {
+    const { srv, session } = setup({ token: 'tok', configure: (srv) => (srv.sessionNetworkFail = true) });
+    await waitFor(() => expect(status()).toBe('ERROR'));
+    srv.sessionNetworkFail = false;
+    srv.sessionError = 'UNAUTHENTICATED';
+    await act(async () => {
+      await session()
+        .refresh()
+        .catch(() => undefined);
+    });
+    await waitFor(() => expect(status()).toBe('ANONYMOUS'));
+    expect(session().failure).toBeNull();
+    expect(tokenStore.get()).toBeNull();
   });
 
   it('loginUrl: bridge 모드는 백엔드 GitHub OAuth 시작 주소로 (페르소나는 무시)', () => {

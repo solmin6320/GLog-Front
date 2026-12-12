@@ -207,6 +207,8 @@ export function WeekDetail({ week, ruleNoticeId }: { week: Week; ruleNoticeId: s
         skipReason: week.live?.skipReason ?? null,
         liveStatus: week.live?.status ?? null,
         privateContributionSuspected: week.privateContributionSuspected,
+        // 주간 활동에는 잔디 [새로고침]이 없다(흐름문구 27-2: 홈 · 내 프로필 두 곳) — E-32는 '매일 아침' 문장 그대로
+        refreshButton: false,
       })
     : null;
   const asOf = current ? asOfLabel(week.grassUpdatedAt, clock.now) : null;

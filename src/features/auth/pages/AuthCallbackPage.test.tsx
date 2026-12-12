@@ -14,6 +14,10 @@ describe('AU-02 로그인 콜백 실패 화면', () => {
     expect(toLogin.className).not.toMatch(/primary/);
     expect(screen.queryByText('조금 뒤에 다시 시도해 주세요.')).toBeNull();
     await waitFor(() => expect(document.title).toMatch(/^로그인 취소/));
+    // 취소만 씨앗 — 스스로 멈춘 것이라 '문제가 생김'(시든 잔디)이 아니다 (design-a visual 13절 3항 (나))
+    const arts = document.querySelectorAll('svg[data-art]');
+    expect(arts).toHaveLength(1);
+    expect(arts[0]).toHaveAttribute('data-art', 'seed');
   });
 
   it('code 없이 들어오면 일반 실패 — h1 · 본문 · 탭 제목 "로그인 실패"', async () => {
@@ -21,6 +25,8 @@ describe('AU-02 로그인 콜백 실패 화면', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '로그인에 실패했어요.' })).toBeInTheDocument();
     expect(screen.getByText('다시 시도해 주세요.')).toBeInTheDocument();
     await waitFor(() => expect(document.title).toMatch(/^로그인 실패/));
+    // 취소가 아닌 실패는 빌린 kind(server)의 기본 그림 — 시든 잔디
+    expect(document.querySelector('svg[data-art]')).toHaveAttribute('data-art', 'wilted');
   });
 
   it('코드 교환이 서버 오류로 실패하면 일반 실패, 탭 제목이 "로그인 처리 중"으로 남지 않는다', async () => {

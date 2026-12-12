@@ -126,7 +126,6 @@ export type BadgeArgs =
   | { kind: 'progress' }                                        // '진행 중' (PR-01 이번 주)
   | { kind: 'warning'; standing: string }                        // ACTIVE 유효 · DEDUCTED 차감됨 · FULFILLED 이행 완료
   | { kind: 'penalty' }                                          // 벌칙 대상 (solid red)
-  | { kind: 'memberStatus'; status: string }                     // PENDING 승인 대기 · ACTIVE 승인됨 · REJECTED 거절됨
   | { kind: 'exemptionRequest'; status: string }                 // PENDING 대기 · APPROVED 승인 · REJECTED 반려
   | { kind: 'teamRole'; role: string }                           // LEADER 팀장(dark) · MEMBER → null
   | { kind: 'visibility'; isPublic: boolean }                    // 공개(line) · 비공개(line + lock)
@@ -179,7 +178,7 @@ export const sessionEvents: { on(e: SessionEvent, fn: () => void): () => void; e
 
 // shared/api/errors.ts
 export type ErrorCode =
-  | 'UNAUTHENTICATED' | 'ACCOUNT_PENDING' | 'ACCOUNT_REJECTED' | 'FORBIDDEN' | 'NOT_FOUND' | 'POST_DELETED'
+  | 'UNAUTHENTICATED' | 'ACCOUNT_SUSPENDED' | 'FORBIDDEN' | 'NOT_FOUND' | 'POST_DELETED'
   | 'LOGIN_CODE_INVALID' | 'VALIDATION_FAILED' | 'INVITE_CODE_NOT_FOUND' | 'ALREADY_TEAM_MEMBER' | 'TEAM_JOIN_BLOCKED'
   | 'INVITEE_NOT_FOUND' | 'TEAM_GONE' | 'LEADER_MUST_TRANSFER' | 'LAST_MEMBER' | 'EXEMPTION_DUPLICATE'
   | 'JUDGMENT_NOT_CORRECTABLE' | 'SYSTEM_NOTICE_UNDELETABLE' | 'PREVIEW_STALE' | 'RECALC_BUSY' | 'INTERNAL' | 'NETWORK';
@@ -208,12 +207,12 @@ export function useAction<A extends unknown[], R>(fn: (...a: A) => Promise<R>, o
 export async function uploadProfileImage(file: File): Promise<{ profileImageUrl: string }>; // 실패 시 AppError throw
 
 // session/
-export type SessionStatus = 'LOADING' | 'ANONYMOUS' | 'PENDING' | 'REJECTED' | 'ACTIVE';
+export type SessionStatus = 'LOADING' | 'ANONYMOUS' | 'SUSPENDED' | 'ACTIVE'; // 가입은 바로 ACTIVE (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제)
 export type Viewer = { id: string; memberId: string; nickname: string; githubLogin: string; profileImageUrl: string | null; role: 'MEMBER' | 'ADMIN'; hasTeam: boolean; pendingInvitationCount: number };
 export type Clock = { now: string; today: string; currentWeekStart: string; currentWeekEnd: string };
 export type Session = {
   status: SessionStatus; viewer: Viewer | null; clock: Clock | null;
-  refresh(): Promise<SessionStatus>;                 // me 재조회 (AU-03 [승인됐는지 확인])
+  refresh(): Promise<SessionStatus>;                 // me 재조회 ('status-changed' 사건 뒤)
   completeLogin(code: string): Promise<SessionStatus>; // 같은 code는 1회만 교환 (StrictMode)
   signOut(): Promise<void>;
   loginUrl(persona?: string): string;                // real: `${apiOrigin}/oauth2/authorization/github`, mock: `/auth/callback?code=mock-${persona ?? 'member'}`
@@ -266,7 +265,7 @@ export default function TeamBoardPage() { return <Placeholder id="TM-05" title="
 
 ```ts
 // mocks/control.ts
-export type PersonaKey = 'member' | 'plain' | 'noteam' | 'penalty' | 'pending' | 'rejected';
+export type PersonaKey = 'member' | 'plain' | 'noteam' | 'penalty' | 'suspended'; // 지금은 src/test/personas.ts
 export const MOCK_PERSONAS: { key: PersonaKey; label: string; memberId: string }[];
 export function mockTokenFor(p: PersonaKey): string;          // 'mock.<memberId>'
 export type MockControl = { failure: 'none' | 'network' | 'server' | 'slow'; failOnce: string | null; now: string; grass: 'auto' | 'ok' | 'failed' | 'identity'; latency: number };

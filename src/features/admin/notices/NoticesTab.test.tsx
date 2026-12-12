@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { backend } from '@/test/backend';
-import { adminBaseline, installAdminMembers, installNotices } from '@/test/fixtures/admin';
+import { adminBaseline, installAdminPosts, installNotices } from '@/test/fixtures/admin';
 import { renderRoute } from '@/test/render';
 
 const RULES = '잔디 인정 규칙 안내';
@@ -94,8 +94,8 @@ describe('AD-01 ②-4 공지 관리 탭', () => {
   });
 
   it('쓰던 내용이 있으면 [취소] 전에 묻는다 — [계속 쓰기]는 남고 [나가기]는 목록으로 · 고치지 않았으면 바로 나간다', async () => {
-    // [나가기]로 회원 탭(활성 회원 명단)까지 간다
-    installAdminMembers();
+    // [나가기]로 게시물 관리 탭까지 간다
+    installAdminPosts([]);
     const { user, router } = renderRoute('/admin/notices?editor=new', { bridge: true });
     await user.click(await screen.findByRole('button', { name: '취소' }));
     await waitFor(() => expect(router.state.location.search).toBe(''));
@@ -108,9 +108,9 @@ describe('AD-01 ②-4 공지 관리 탭', () => {
     expect(router.state.location.search).toBe('?editor=new');
     expect(screen.getByRole('textbox', { name: /제목/ })).toHaveValue('임시');
 
-    await user.click(screen.getByRole('link', { name: /회원 · 관리자 권한/ }));
+    await user.click(screen.getByRole('link', { name: '게시물 관리' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '나가기' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/members'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/posts'));
   });
 
   it('ACC-ADM-03 [고정] 토글: 즉시 맨 위로 · 해제는 확인을 거친다', async () => {

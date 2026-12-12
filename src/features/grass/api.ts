@@ -1,0 +1,22 @@
+import { graphql } from '@/gql';
+
+/**
+ * 잔디 [새로고침] (CM-01 ② · PR-01 ④, 흐름문구 27절). 결과 두 시각은 화면에 쓰지 않는다 —
+ * 기준 시각은 다시 조회한 값을 보이고(B2), nextAvailableAt으로 버튼을 끄지 않는다(27-5)
+ */
+export const GrassRefreshMutation = graphql(`
+  mutation GrassRefresh {
+    refreshMyGrass {
+      fetchedAt
+      nextAvailableAt
+    }
+  }
+`);
+
+/**
+ * 내 잔디 · grassStatus를 담은 화면 조회 (27-7 목록).
+ * - HomeQuery · WeeklyQuery: myWeek(myWeeklyActivity) — 홈 ② · 주간 활동 이번 주
+ * - ProfileQuery: member.grassCalendar(grass · grassStatus)
+ * - TeamBoardQuery: 팀 현황판(내 행 포함)
+ */
+export const GRASS_QUERY_NAMES: ReadonlySet<string> = new Set(['HomeQuery', 'WeeklyQuery', 'ProfileQuery', 'TeamBoardQuery']);
