@@ -56,3 +56,71 @@ describe('Button loading', () => {
     expect(btn).not.toHaveAttribute('aria-busy');
   });
 });
+
+// 아이콘 회전 처리 중 (design-a visual 14절 V4, 사용자 결정 2026-12-12 — 잔디 [새로고침])
+describe('Button loadingStyle', () => {
+  it('기본(속성 없음)은 지금 그대로 점 3개이고 아이콘은 돌지 않는다 — 다른 버튼은 바뀌지 않는다', () => {
+    const { container } = render(
+      <Button icon="refresh" loading>
+        저장
+      </Button>,
+    );
+    expect(container.querySelectorAll('[data-loading-dots] i')).toHaveLength(3);
+    expect(container.querySelector('svg')).not.toHaveClass('spinIcon');
+    expect(container.querySelector('button')).not.toHaveClass('spinMode');
+  });
+
+  it("'spin' + icon: 점 묶음 없이 아이콘에 회전 클래스, disabled · aria-busy는 바로, 이름과 보이는 라벨은 그대로", () => {
+    const { container } = render(
+      <Button variant="outline" size="xs" icon="refresh" loading loadingStyle="spin">
+        새로고침
+      </Button>,
+    );
+    const btn = screen.getByRole('button', { name: '새로고침' });
+    expect(btn).toBeDisabled();
+    expect(btn).toHaveAttribute('aria-busy', 'true');
+    expect(btn).toHaveClass('busy', 'spinMode'); // .busy = 흐리지 않음 · 커서 progress, .spinMode = 라벨 숨김 끔
+    expect(container.querySelector('[data-loading-dots]')).toBeNull();
+    expect(container.querySelector('.busyDots')).toBeNull();
+    const svg = container.querySelector('.content svg');
+    expect(svg).toHaveClass('spinIcon');
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelector('.content')).toHaveTextContent('새로고침');
+  });
+
+  it("'spin'이어도 로딩이 아니면 아이콘은 돌지 않고 누를 수 있다", () => {
+    const { container } = render(
+      <Button icon="refresh" loadingStyle="spin">
+        새로고침
+      </Button>,
+    );
+    expect(screen.getByRole('button', { name: '새로고침' })).toBeEnabled();
+    expect(container.querySelector('svg')).not.toHaveClass('spinIcon');
+    expect(container.querySelector('button')).not.toHaveClass('spinMode');
+  });
+
+  it("'spin'인데 icon이 없으면 돌릴 것이 없어 점 3개로 그린다(14절 4항)", () => {
+    const { container } = render(
+      <Button loading loadingStyle="spin">
+        새로고침
+      </Button>,
+    );
+    expect(container.querySelectorAll('[data-loading-dots] i')).toHaveLength(3);
+    expect(container.querySelector('button')).not.toHaveClass('spinMode');
+  });
+
+  // jsdom은 CSS를 계산하지 않고 vitest는 CSS 모듈을 처리하지 않아 파일을 직접 읽는다(Toast.test.tsx와 같은 방법).
+  it('회전 규칙: 300ms 뒤 0.8s linear 시계 방향 무한, reduce면 2.4s, spin일 때 라벨 숨김 없음', async () => {
+    const fsModule = 'node:fs';
+    const { readFileSync } = (await import(/* @vite-ignore */ fsModule)) as {
+      readFileSync: (path: string, encoding: 'utf8') => string;
+    };
+    const css = readFileSync('src/shared/ui/Button/Button.module.css', 'utf8'); // 저장소 뿌리 기준
+    expect(/\.busy\.spinMode \.content\s*\{([^}]*)\}/.exec(css)?.[1]).toMatch(/animation:\s*none\s*;/);
+    expect(/\.spinIcon\s*\{([^}]*)\}/.exec(css)?.[1]).toMatch(/animation:\s*iconSpin 0\.8s linear 300ms infinite\s*;/);
+    expect(css).toMatch(/@keyframes iconSpin\s*\{\s*to\s*\{\s*transform:\s*rotate\(360deg\)\s*;/);
+    const reduce = /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.spinIcon\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(reduce).toMatch(/animation-duration:\s*2\.4s\s*;/);
+    expect(reduce).not.toMatch(/animation:\s*none/);
+  });
+});
