@@ -27,7 +27,9 @@
   box-shadow: var(--shadow-pop);
   animation: rise 0.18s ease-out;
 }
+/* 글이 두 줄 이상으로 감기면 inline-flex가 아이콘 폭을 줄인다(16 → 7~14). 16 × 16 그대로 둔다(시각규격 14절 5항) */
 .toast svg {
+  flex-shrink: 0;
   margin-top: 2px;
 }
 .success svg {
