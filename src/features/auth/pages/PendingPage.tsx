@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useSession } from '@/session';
 import { paths } from '@/shared/lib/paths';
-import { Button, Icon } from '@/shared/ui';
+import { Button, StateArt } from '@/shared/ui';
 import s from './AuthPages.module.css';
 
 /**
@@ -26,9 +26,8 @@ export default function PendingPage() {
 
   return (
     <div className={s.center}>
-      <span className={`${s.illust} ${s.illustBad}`} aria-hidden="true">
-        <Icon name="lock" size={30} />
-      </span>
+      {/* 잠긴 울타리 — 권한 없음(울타리)과 같은 그림 체계에 자물쇠. 빨강 원은 쓰지 않는다 (design-a visual 13절 4항 (가)) */}
+      <StateArt name="fenceLock" className={s.art} />
       <h1 className={s.title}>이용이 정지된 계정이에요.</h1>
       <p className={s.sub}>동아리 관리자에게 문의해 주세요.</p>
       {githubLogin ? <p className={s.account}>@{githubLogin}</p> : null}

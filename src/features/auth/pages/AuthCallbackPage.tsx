@@ -73,9 +73,11 @@ export default function AuthCallbackPage() {
   if (copy) {
     return (
       <div role="alert">
-        {/* 연결 끊김(E-51)은 오프라인과 같은 info, 그 밖은 alert (design-a visual 3-3절). 문구는 모두 덮어쓰고 버튼은 테두리 */}
+        {/* 연결 끊김(E-51)은 network(끊긴 줄기), 그 밖은 server(시든 잔디)를 빌린다. 취소만 씨앗 — 스스로 멈춘 것이라
+            '문제가 생김' 그림이 아니다 (design-a visual 13절 3항 (나), 사용자 결정 2026-12-12). 문구는 모두 덮어쓰고 버튼은 테두리 */}
         <FullState
           kind={failure === 'network' ? 'network' : 'server'}
+          art={failure === 'cancelled' ? 'seed' : undefined}
           title={copy.title}
           body={copy.body ?? null}
           docTitle={copy.docTitle}

@@ -2,8 +2,13 @@
  * 세션 모델 (요구사항 4-1 · 계약서 3장). 화면은 status · viewer · clock만 본다.
  * 토큰이 어디 있는지, 정지 회원에게 토큰이 있는지는 세션 계층만 안다(B-01).
  * 가입은 바로 ACTIVE다. 회원 상태는 ACTIVE · SUSPENDED(이용 정지)뿐이다(사용자 결정 2026-12-12: 가입 승인제 흔적 삭제).
+ * ERROR는 토큰이 있는데 시작 조회가 연결 · 서버 오류로 실패한 상태다. 로그인 화면으로 보내지 않고 오류 화면 + [다시 시도]를 보인다
+ * (화면정의서 5절 E-51 · E-52 '사이트를 열 때 로그인 확인이 실패', QA 결함 1 · 사용자 지시 2026-12-12). 토큰은 지우지 않는다.
  */
-export type SessionStatus = 'LOADING' | 'ANONYMOUS' | 'SUSPENDED' | 'ACTIVE';
+export type SessionStatus = 'LOADING' | 'ERROR' | 'ANONYMOUS' | 'SUSPENDED' | 'ACTIVE';
+
+/** 시작 조회 실패의 분류 — 오류 화면 종류(FullState network · server)와 같다 */
+export type SessionFailure = 'network' | 'server';
 
 export type Viewer = {
   /** Me.id (= Member.id) */
@@ -32,7 +37,12 @@ export type Session = {
   status: SessionStatus;
   viewer: Viewer | null;
   clock: Clock | null;
-  /** me 재조회 (계정 상태가 바뀌었다는 사건 뒤). 연결 · 서버 실패면 AppError로 reject하고 status는 그대로 둔다 */
+  /** status가 'ERROR'일 때만 값이 있다. 그 밖에는 null */
+  failure: SessionFailure | null;
+  /**
+   * me 재조회 (계정 상태가 바뀌었다는 사건 뒤 · ERROR 화면의 [다시 시도]). 연결 · 서버 실패면 AppError로 reject하고 status는 그대로 둔다
+   * (ERROR면 failure만 이번 실패의 분류로 바꾼다)
+   */
   refresh(): Promise<SessionStatus>;
   /** 일회용 code 교환 → 토큰 저장 → 캐시 비우기 → me 재조회. 같은 code는 진행 중인 교환을 같이 쓴다(StrictMode) */
   completeLogin(code: string): Promise<SessionStatus>;

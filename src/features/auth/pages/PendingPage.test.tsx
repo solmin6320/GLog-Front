@@ -9,6 +9,12 @@ describe('이용 정지 안내 화면', () => {
     await waitFor(() => expect(document.title).toMatch(/^이용 정지/));
     expect(screen.getByText('@suspended-user')).toBeInTheDocument();
     expect(screen.getAllByRole('button')).toHaveLength(1);
+    // 그림은 잠긴 울타리 하나, 빨강 원(옛 .illustBad)은 없다 (design-a visual 13절 4항 (가) · 11항)
+    const arts = document.querySelectorAll('svg[data-art]');
+    expect(arts).toHaveLength(1);
+    expect(arts[0]).toHaveAttribute('data-art', 'fenceLock');
+    expect(arts[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(document.querySelector('[class*="illust"]')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: '로그아웃' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));

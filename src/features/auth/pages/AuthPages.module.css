@@ -8,20 +8,10 @@
   padding-top: 40px;
 }
 
-.illust {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  margin-bottom: 22px;
-  background: var(--green-bg);
-  color: var(--green);
-}
-
-.illustBad {
-  background: var(--red-bg);
-  color: var(--red);
+/* 이용 정지 그림(StateArt fenceLock). 크기는 StateArt가 정한다(160 × 120 · 767 이하 128 × 96).
+   그림은 바닥선에서 끝나 원(22)보다 좁게 16 (design-a visual 13절 4항 · 6항: 제목 +50 · +26) */
+.art {
+  margin-bottom: 16px;
 }
 
 .title {
