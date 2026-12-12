@@ -4,7 +4,7 @@ import { useStateDocumentTitle } from '@/shared/lib/documentTitle';
 import { usePageHeadingPresent } from '@/shared/lib/pageHeading';
 import { paths } from '@/shared/lib/paths';
 import { Button, LinkButton } from '../Button';
-import { Icon, type IconName } from '../Icon';
+import { StateArt, type StateArtName } from '../StateArt';
 import styles from './FullState.module.css';
 
 export type FullStateKind = 'forbidden' | 'notFound' | 'server' | 'network' | 'deleted';
@@ -13,12 +13,24 @@ export type FullStateKind = 'forbidden' | 'notFound' | 'server' | 'network' | 'd
  * h1은 짧은 첫 문장 하나, 둘째 문장은 보조 문장으로 내린다 (QA 2-6 · design-b flow-copy 1-6절).
  * 표준 문구(messages.ts MSG.notFound · MSG.server)를 둘로 나눈 것이라 뜻은 같다.
  */
-const COPY: Record<FullStateKind, { title: string; body?: string; icon: IconName }> = {
-  forbidden: { title: '이 페이지에 들어올 권한이 없어요.', icon: 'lock' },
-  notFound: { title: '찾는 내용이 없어요.', body: '삭제됐을 수 있어요.', icon: 'search' },
-  server: { title: '잠시 문제가 생겼어요.', body: '조금 뒤에 다시 시도해 주세요.', icon: 'alert' },
-  network: { title: '인터넷 연결을 확인해 주세요.', body: '연결된 뒤 다시 시도해 주세요.', icon: 'info' },
-  deleted: { title: '삭제된 글이에요.', icon: 'trash' },
+const COPY: Record<FullStateKind, { title: string; body?: string }> = {
+  forbidden: { title: '이 페이지에 들어올 권한이 없어요.' },
+  notFound: { title: '찾는 내용이 없어요.', body: '삭제됐을 수 있어요.' },
+  server: { title: '잠시 문제가 생겼어요.', body: '조금 뒤에 다시 시도해 주세요.' },
+  network: { title: '인터넷 연결을 확인해 주세요.', body: '연결된 뒤 다시 시도해 주세요.' },
+  deleted: { title: '삭제된 글이에요.' },
+};
+
+/**
+ * 종류별 기본 그림 (design-a visual 13절 2 · 10항). '처음부터 없음'(빈 화분)과 '있었다가 지워짐'(뽑힌 새싹)을 나눈다.
+ * art를 주면 그것이 이긴다 — 로그인 취소는 server를 빌리지만 씨앗을 쓴다(13절 3항 (나)).
+ */
+const DEFAULT_ART: Record<FullStateKind, StateArtName> = {
+  notFound: 'emptyPot',
+  deleted: 'missing',
+  forbidden: 'fence',
+  server: 'wilted',
+  network: 'cut',
 };
 
 /**
@@ -36,10 +48,12 @@ const STATE_DOC_TITLE: Partial<Record<FullStateKind, string>> = {
  * 권한 없음 · 없음 · 서버 오류 · 연결 끊김 · 삭제된 글 — 본문 전체를 바꾸는 상태 화면.
  * 기본 버튼: forbidden [홈으로] · notFound [뒤로](히스토리 없으면 홈) · server/network [홈으로][다시 시도](홈에서는 [다시 시도]만) · deleted [목록으로].
  * action을 주면 기본 버튼 대신 그린다. onRetry가 없으면 [다시 시도]는 페이지를 새로 고친다.
- * 버튼은 모두 테두리(outline) md다 — 채운 초록은 [글쓰기] · 폼 제출에만 쓴다 (design-a visual 3-2절, Q-1).
+ * 버튼은 모두 테두리(outline) md다 — 채운 초록은 [글쓰기] · 폼 제출 · [팀 만들기]에만 쓰고, 예외 화면 버튼은 테두리 그대로다
+ * (design-a visual 3-2절 · 10-8절, Q-1, 사용자 결정 2026-12-12).
  * body를 생략하면 종류별 기본 보조 문장을 쓰고, null이면 보조 문장을 그리지 않는다.
  * 탭 제목은 종류별 상태 이름(STATE_DOC_TITLE)으로 바꾸고, docTitle을 주면 그 이름을 쓴다(null이면 바꾸지 않는다).
  * 같은 화면에 화면 제목 h1(PageTitle)이 있으면 상태 제목은 h2다 — h1은 한 화면에 하나 (QA 12-09 M8-2). 모양은 같다.
+ * 제목 위 그림은 종류별 기본(DEFAULT_ART)이고, art로 바꾼다. 장식이라 읽지 않는다(13절 9항).
  */
 export function FullState({
   kind,
@@ -48,6 +62,7 @@ export function FullState({
   body,
   action,
   docTitle,
+  art,
 }: {
   kind: FullStateKind;
   onRetry?: () => void;
@@ -55,6 +70,7 @@ export function FullState({
   body?: ReactNode | null;
   action?: ReactNode;
   docTitle?: string | null;
+  art?: StateArtName;
 }) {
   useStateDocumentTitle(docTitle === undefined ? STATE_DOC_TITLE[kind] : docTitle);
   const Heading = usePageHeadingPresent() ? 'h2' : 'h1';
@@ -108,9 +124,7 @@ export function FullState({
 
   return (
     <section className={styles.full} data-kind={kind}>
-      <span className={styles.icon} aria-hidden="true">
-        <Icon name={copy.icon} size={24} />
-      </span>
+      <StateArt name={art ?? DEFAULT_ART[kind]} className={styles.art} />
       <Heading className={styles.title}>{title ?? copy.title}</Heading>
       {shownBody ? <div className={styles.body}>{shownBody}</div> : null}
       <div className={styles.action}>{action ?? defaultAction[kind]}</div>

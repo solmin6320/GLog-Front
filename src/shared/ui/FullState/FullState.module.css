@@ -7,14 +7,9 @@
   gap: 10px;
   padding: 72px 16px;
 }
-.icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--mute-bg);
-  color: var(--ink-2);
+/* 그림(StateArt)은 지금까지의 아이콘 원(56) 자리를 그대로 쓴다 — 원 배경 · 테두리 없음.
+   크기는 StateArt가 정한다(768 이상 160 × 120, 767 이하 128 × 96). 아래 간격 8 + gap 10은 그대로 (design-a visual 13절 6항) */
+.art {
   margin-bottom: 8px;
 }
 .title {

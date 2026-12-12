@@ -1,0 +1,79 @@
+/* 오류 · 상태 화면 그림 — B 선 그림 (design-a visual 13절 5 · 6 · 7항, 사용자 결정 2026-12-12)
+   크기는 CSS로만 정한다: 768 이상 160 × 120, 767 이하 128 × 96. viewBox는 늘 0 0 160 120.
+   색은 토큰만 쓴다(13절 7항). SVG 표시 속성에는 CSS 변수가 들어가지 않아 클래스로 칠한다.
+   다크 토큰이 생기면 그대로 따라간다. 빨강 · 주황 · 파랑은 쓰지 않는다. */
+.art {
+  display: block;
+  flex-shrink: 0;
+  width: 160px;
+  height: 120px;
+  line-height: 0;
+}
+@media (max-width: 767px) {
+  .art {
+    width: 128px;
+    height: 96px;
+  }
+}
+
+/* 선: 2.5 · 둥근 끝 · 둥근 이음. 채움 클래스가 뒤에 와서 fill: none을 덮는다 */
+.ln {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.w2 {
+  stroke-width: 2;
+}
+.w18 {
+  stroke-width: 1.8;
+}
+/* 점선 — 아직 없는 것(빈 화분의 싹 자리 · 씨앗이 자랄 자리) */
+.dash34 {
+  stroke-dasharray: 3 4;
+}
+.dash25 {
+  stroke-dasharray: 2 5;
+}
+
+.sLine {
+  stroke: var(--line);
+}
+.sInk2 {
+  stroke: var(--ink-2);
+}
+.sInk3 {
+  stroke: var(--ink-3);
+}
+.sInk4 {
+  stroke: var(--ink-4);
+}
+.sH2 {
+  stroke: var(--h2);
+}
+.sH3 {
+  stroke: var(--h3);
+}
+.sSurface {
+  stroke: var(--surface);
+}
+
+.fSurface {
+  fill: var(--surface);
+}
+.fMute {
+  fill: var(--mute-bg);
+}
+.fH0 {
+  fill: var(--h0);
+}
+.fH1 {
+  fill: var(--h1);
+}
+.fInk2 {
+  fill: var(--ink-2);
+}
+.fInk4 {
+  fill: var(--ink-4);
+}
