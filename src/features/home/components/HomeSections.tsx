@@ -4,6 +4,7 @@ import { deductionText, liveProgressText } from '@/domain/weekly';
 import type { HomeNoticesQueryQuery, HomeQueryQuery } from '@/gql/graphql';
 import { TEAMLESS_COPY, TeamLostBody, TeamlessActions, TeamlessBody } from '@/features/teams/components/Teamless';
 import { TEAM_LOST_COPY } from '@/features/teams/lib';
+import { GrassRefreshButton } from '@/features/grass/GrassRefreshButton';
 import { useClock } from '@/session';
 import { asOfLabel, formatDotDate, formatWeekRange } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
@@ -34,7 +35,10 @@ import s from '../home.module.css';
 type Week = HomeQueryQuery['myWeek'];
 type WarningState = HomeQueryQuery['myWarnings']['state'];
 
-/** ② 이번 주 진행 + ③ 진행 안내(+ E-41 다음 차감). 인증일 옆 갱신 기준은 서버 시각으로 만든다(M-15) */
+/**
+ * ② 이번 주 진행 + ③ 진행 안내(+ E-41 다음 차감). 인증일 옆 갱신 기준은 서버 시각으로 만든다(M-15).
+ * 인증일 칸 기준 시각 아랫줄에 잔디 [새로고침] (시각규격 14절 V3). E-08(아이디 변경)에는 없다(흐름문구 27-2)
+ */
 export function WeekProgress({ week, weeksUntilDeduction }: { week: Week; weeksUntilDeduction: number | null }) {
   const clock = useClock();
   const asOf = asOfLabel(week.grassUpdatedAt, clock.now);
@@ -51,6 +55,11 @@ export function WeekProgress({ week, weeksUntilDeduction }: { week: Week; weeksU
           <div>
             <BigStat label="인증일" value={week.verifiedDays ?? '—'} unit="/ 3일" />
             {asOf ? <p className={s.asOf}>{asOf}</p> : null}
+            {week.grassStatus !== 'IDENTITY_MISMATCH' ? (
+              <div className={s.refresh}>
+                <GrassRefreshButton />
+              </div>
+            ) : null}
           </div>
           <BigStat label="기록글" value={week.recordCount ?? '—'} unit="/ 1개" check={week.live?.recordsNeeded === 0} />
         </div>

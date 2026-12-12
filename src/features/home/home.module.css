@@ -41,6 +41,13 @@
   font-size: var(--fs-xs);
   color: var(--ink-3);
 }
+/* 잔디 [새로고침] — 기준 시각 아래 8, 기준 시각이 없으면 BigStat 아래 10 (시각규격 14절 V3 · V7) */
+.refresh {
+  margin-top: 10px;
+}
+.asOf + .refresh {
+  margin-top: 8px;
+}
 
 /* ③ 진행 안내 + E-41 */
 .progressText {

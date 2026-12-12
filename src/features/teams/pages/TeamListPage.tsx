@@ -10,15 +10,18 @@ import s from './TeamPages.module.css';
 
 type TeamItem = TeamListQueryQuery['myTeams'][number];
 
-/** ② [팀 참가] [+ 팀 만들기] — [팀 만들기]만 채운 초록, 오른쪽 끝 (시각규격 10-8, A4 C-20) */
+/**
+ * ② [+ 팀 만들기] [팀 참가] — [팀 만들기]만 채운 초록(시각규격 10-8 §1-1, A4 C-20). 순서는 사용자 결정 2026-12-12 오후
+ * (화면정의서 TM-01 ① "[팀 만들기]를 왼쪽에", 흐름문구 26-8). TeamlessActions와 같은 순서.
+ */
 function TopActions() {
   return (
     <>
-      <LinkButton to={paths.teamJoin()} variant="outline">
-        팀 참가
-      </LinkButton>
       <LinkButton to={paths.teamNew()} icon="plus">
         팀 만들기
+      </LinkButton>
+      <LinkButton to={paths.teamJoin()} variant="outline">
+        팀 참가
       </LinkButton>
     </>
   );

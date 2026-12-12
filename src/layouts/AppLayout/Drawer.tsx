@@ -33,7 +33,6 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
   const counts: Record<DrawerBadgeKey, number> = {
     invitations: viewer.pendingInvitationCount,
     penaltyTargets: summary?.penaltyTargetCount ?? 0,
-    pendingMembers: summary?.pendingMemberCount ?? 0,
     pendingExemptions: summary?.pendingExemptionRequestCount ?? 0,
   };
 

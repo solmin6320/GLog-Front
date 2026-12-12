@@ -8,8 +8,6 @@ import { CombinedGraphQLErrors, CombinedProtocolErrors, ServerError, ServerParse
 
 export type ErrorCode =
   | 'UNAUTHENTICATED'
-  | 'ACCOUNT_PENDING'
-  | 'ACCOUNT_REJECTED'
   | 'ACCOUNT_SUSPENDED'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
@@ -30,19 +28,27 @@ export type ErrorCode =
   | 'SYSTEM_NOTICE_UNDELETABLE'
   | 'PREVIEW_STALE'
   | 'RECALC_BUSY'
+  | 'GRASS_REFRESH_TOO_SOON'
+  | 'GRASS_FETCH_FAILED'
+  | 'GRASS_IDENTITY_MISMATCH'
   | 'INTERNAL'
   | 'NOT_AVAILABLE'
   | 'NETWORK';
 
 export type ErrorCategory = 'auth' | 'status' | 'forbidden' | 'notFound' | 'validation' | 'conflict' | 'server' | 'network';
 
-export type AppError = { code: ErrorCode; category: ErrorCategory; field?: string };
+/**
+ * - field: 입력 오류가 걸린 칸 (VALIDATION_FAILED)
+ * - retryAfterSeconds · reason: GRASS_REFRESH_TOO_SOON의 extensions 그대로 (흐름문구 27-4). 값이 틀린 꼴이면 싣지 않는다
+ */
+export type AppError = { code: ErrorCode; category: ErrorCategory; field?: string; retryAfterSeconds?: number; reason?: string };
 
-/** 코드 → 범주 (요구사항 6-4 표) */
+/**
+ * 코드 → 범주 (요구사항 6-4 표). 여기 없는 서버 코드는 extensions.classification으로 일반 오류가 된다
+ * (예: 없앤 가입 승인제의 계정 코드 → FORBIDDEN, 사용자 결정 2026-12-12).
+ */
 const CATEGORY: Record<ErrorCode, ErrorCategory> = {
   UNAUTHENTICATED: 'auth',
-  ACCOUNT_PENDING: 'status',
-  ACCOUNT_REJECTED: 'status',
   ACCOUNT_SUSPENDED: 'status',
   FORBIDDEN: 'forbidden',
   TEAM_JOIN_BLOCKED: 'forbidden',
@@ -64,6 +70,12 @@ const CATEGORY: Record<ErrorCode, ErrorCategory> = {
   SYSTEM_NOTICE_UNDELETABLE: 'validation',
   PREVIEW_STALE: 'conflict',
   RECALC_BUSY: 'server',
+  /** 429 — 잔디 [새로고침] 간격 · 판정 보호 · 서버 전체 상한. 회원 탓이 아닌 규칙 안내(흐름문구 27-3) */
+  GRASS_REFRESH_TOO_SOON: 'conflict',
+  /** 502 — GitHub 조회 실패 */
+  GRASS_FETCH_FAILED: 'server',
+  /** 409 — GitHub 아이디 변경(E-08) */
+  GRASS_IDENTITY_MISMATCH: 'conflict',
   INTERNAL: 'server',
   NOT_AVAILABLE: 'server',
   NETWORK: 'network',
@@ -100,10 +112,20 @@ export function isAppError(v: unknown): v is AppError {
 
 type Extensions = Record<string, unknown> | undefined;
 
-/** extensions { code, classification, field } → AppError. 모르면 null */
+/** 잔디 [새로고침] 거부의 남은 초 · 사유 — 꼴이 맞을 때만 싣는다(흐름문구 27-4: 없거나 숫자가 아니면 '잠시 뒤에') */
+function withRetryInfo(e: AppError, ext: Record<string, unknown>): AppError {
+  const r = ext.retryAfterSeconds;
+  const out: AppError = { ...e };
+  if (typeof r === 'number' && Number.isFinite(r)) out.retryAfterSeconds = r;
+  if (typeof ext.reason === 'string') out.reason = ext.reason;
+  return out;
+}
+
+/** extensions { code, classification, field, retryAfterSeconds, reason } → AppError. 모르면 null */
 function fromExtensions(ext: Extensions): AppError | null {
   if (!ext) return null;
   const field = typeof ext.field === 'string' ? ext.field : undefined;
+  if (ext.code === 'GRASS_REFRESH_TOO_SOON') return withRetryInfo(appError(ext.code), ext);
   if (isErrorCode(ext.code)) return appError(ext.code, field);
   const byClass = typeof ext.classification === 'string' ? CLASSIFICATION[ext.classification] : undefined;
   if (byClass) return appError(byClass, field);

@@ -23,7 +23,7 @@ describe('normalizeError', () => {
       category: 'forbidden',
     });
     expect(normalizeError(gqlErrors({ code: 'PREVIEW_STALE' })).category).toBe('conflict');
-    expect(normalizeError(gqlErrors({ code: 'ACCOUNT_PENDING' })).category).toBe('status');
+    expect(normalizeError(gqlErrors({ code: 'ACCOUNT_SUSPENDED' })).category).toBe('status');
     expect(normalizeError(gqlErrors({ code: 'POST_DELETED' })).category).toBe('notFound');
     expect(normalizeError(gqlErrors({ code: 'RECALC_BUSY' })).category).toBe('server');
     // 팀 삭제 409 — classification BAD_REQUEST보다 code가 먼저 (VALIDATION_FAILED로 뭉개지 않는다)
@@ -31,6 +31,12 @@ describe('normalizeError', () => {
       code: 'TEAM_HAS_ACTIVE_WARNINGS',
       category: 'validation',
     });
+  });
+
+  // 가입 승인제를 없앴다(사용자 결정 2026-12-12). 백엔드가 스키마에서 지우기 전에 옛 계정 코드를 보내도
+  // 세션 상태로 바꾸지 않고 분류(FORBIDDEN)대로 일반 '권한 없음' 오류가 된다 → 'status-changed' 사건도 없다
+  it.each(['ACCOUNT_PENDING', 'ACCOUNT_REJECTED'])('없앤 계정 코드 %s → 분류대로 FORBIDDEN', (code) => {
+    expect(normalizeError(gqlErrors({ code, classification: 'FORBIDDEN' }))).toEqual({ code: 'FORBIDDEN', category: 'forbidden' });
   });
 
   it.each([
@@ -108,6 +114,32 @@ describe('normalizeError', () => {
     expect(normalizeError(undefined).code).toBe('INTERNAL');
     const e = appError('TEAM_GONE');
     expect(normalizeError(e)).toBe(e);
+  });
+
+  it('잔디 [새로고침] 거부(GRASS_REFRESH_TOO_SOON)는 retryAfterSeconds · reason을 싣는다 — 꼴이 틀리면 빼고 (흐름문구 27-4)', () => {
+    const gql = (extensions: Record<string, unknown>) => new CombinedGraphQLErrors({ errors: [{ message: 'x', extensions }] });
+    expect(normalizeError(gql({ code: 'GRASS_REFRESH_TOO_SOON', classification: 'BAD_REQUEST', retryAfterSeconds: 530, reason: 'INTERVAL' }))).toEqual({
+      code: 'GRASS_REFRESH_TOO_SOON',
+      category: 'conflict',
+      retryAfterSeconds: 530,
+      reason: 'INTERVAL',
+    });
+    // 보완 전 서버: reason 없음
+    expect(normalizeError(gql({ code: 'GRASS_REFRESH_TOO_SOON', retryAfterSeconds: 24000 }))).toEqual({
+      code: 'GRASS_REFRESH_TOO_SOON',
+      category: 'conflict',
+      retryAfterSeconds: 24000,
+    });
+    // 숫자가 아닌 남은 초 · 문자열이 아닌 사유는 싣지 않는다 → 화면은 '잠시 뒤에' · 사유 없음
+    expect(normalizeError(gql({ code: 'GRASS_REFRESH_TOO_SOON', retryAfterSeconds: 'abc', reason: 3 }))).toEqual({
+      code: 'GRASS_REFRESH_TOO_SOON',
+      category: 'conflict',
+    });
+    expect(normalizeError(gql({ code: 'GRASS_FETCH_FAILED', classification: 'INTERNAL_ERROR' }))).toEqual({ code: 'GRASS_FETCH_FAILED', category: 'server' });
+    expect(normalizeError(gql({ code: 'GRASS_IDENTITY_MISMATCH', classification: 'BAD_REQUEST' }))).toEqual({
+      code: 'GRASS_IDENTITY_MISMATCH',
+      category: 'conflict',
+    });
   });
 
   it('isAppError', () => {

@@ -8,7 +8,7 @@ import { renderRoute } from '@/test/render';
 
 // CM-01 홈 (화면설계서 5-1-3 · 목업 W-02). 기준 시각: TEST_NOW 2026-10-01(목) 10:00 KST · 이번 주 9/28 ~ 10/4
 
-const NOTE = '오늘 GitHub 기여는 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
+const NOTE = '오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
 const E40 = '벌칙을 이행해야 경고가 사라져요. 지금은 차감되지 않아요.';
 
 async function progressRegion() {
@@ -64,7 +64,7 @@ describe('CM-01 홈', () => {
     expect(within(warning).getByText('받은 경고가 없어요. 잘하고 있어요.')).toBeInTheDocument(); // C12 세 화면 같은 문장
   });
 
-  it('ACC-HOME-02 · Q-04 T5: 이번 주 내내 팀 없음(C) — ②③④ 없이 "팀에 참가해야 판정이 시작돼요" + [팀 참가] [팀 만들기]', async () => {
+  it('ACC-HOME-02 · Q-04 T5: 이번 주 내내 팀 없음(C) — ②③④ 없이 "팀에 참가해야 판정이 시작돼요" + [팀 만들기] [팀 참가]', async () => {
     installTeamless();
     backend.on('receivedTeamInvitations', invitations(1));
     renderRoute('/', { as: 'noteam', bridge: true });
@@ -74,7 +74,7 @@ describe('CM-01 홈', () => {
     expect(screen.getByText('처음 팀에 들어간 주는 판정하지 않아요.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
     expect(screen.getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
-    // 시각규격 10-8: [팀 참가] 테두리 → [팀 만들기] 채운 초록
+    // [팀 만들기] 채운 초록 → [팀 참가] 테두리 (채움 시각규격 10-8 §1-1, 순서 흐름문구 26-8)
     expect(screen.getByRole('link', { name: '팀 만들기' })).toHaveClass('primary');
     expect(screen.getByRole('link', { name: '팀 참가' })).toHaveClass('outline');
     // 헤더 '팀' 배지 설명(숨김, 흐름문구 18절 M9-2 ①)도 같은 글자라 본문 안에서 찾는다
@@ -109,7 +109,8 @@ describe('CM-01 홈', () => {
       weeklyActivity(currentWeek({ banner: 'GRASS_NOT_LOADED', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null })),
     );
     renderRoute('/', { bridge: true });
-    expect(await screen.findByText('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.')).toBeInTheDocument();
+    // D1 = A (흐름문구 27-8): 본인 홈은 기준 시각 자리의 [새로고침]을 가리킨다
+    expect(await screen.findByText('잔디를 불러오지 못했어요. 새로고침을 누르면 다시 불러와요.')).toBeInTheDocument();
     expect(screen.queryByText('이번 주는 면제 주간이에요.')).not.toBeInTheDocument();
     // 잔디를 못 불러오면 인증일은 서버가 비워 준다 → '—'
     expect(screen.getByRole('region', { name: '이번 주 진행' })).toHaveTextContent(/인증일\s*—/);
@@ -190,7 +191,7 @@ describe('CM-01 홈 — Q-04 팀 잃음(B)', () => {
     return card;
   }
 
-  it('T1: live NOT_YET — 팀 있음 인사 · ②③④ 그대로 + ⑥ 아래 · ⑦ 위 팀 잃음 카드(본문 1 · 2 · 3 + [팀 참가] [팀 만들기])', async () => {
+  it('T1: live NOT_YET — 팀 있음 인사 · ②③④ 그대로 + ⑥ 아래 · ⑦ 위 팀 잃음 카드(본문 1 · 2 · 3 + [팀 만들기] [팀 참가])', async () => {
     installTeamLost();
     renderRoute('/', { as: 'noteam', bridge: true });
     const card = await teamLostCard();
@@ -203,8 +204,8 @@ describe('CM-01 홈 — Q-04 팀 잃음(B)', () => {
     expect(within(card).getByText(BODY3)).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
     expect(within(card).getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
-    // 시각규격 10-8: [팀 참가] 테두리 → [팀 만들기] 채운 초록
-    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['팀 참가', '팀 만들기']);
+    // [팀 만들기] 채운 초록 → [팀 참가] 테두리 (채움 시각규격 10-8 §1-1, 순서 흐름문구 26-8)
+    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['팀 만들기', '팀 참가']);
     expect(within(card).getByRole('link', { name: '팀 만들기' })).toHaveClass('primary');
     expect(within(card).getByRole('link', { name: '팀 참가' })).toHaveClass('outline');
     // 기록글 쓰기 글자 링크는 카드에 넣지 않는다 (③ 아래 버튼이 맡는다)

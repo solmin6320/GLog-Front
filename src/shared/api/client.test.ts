@@ -83,11 +83,9 @@ describe('Apollo 링크', () => {
     expect(expired).not.toHaveBeenCalled();
   });
 
-  it("ACCOUNT_PENDING · ACCOUNT_REJECTED → 'status-changed' (세션 조회 자신은 제외)", async () => {
+  it("ACCOUNT_SUSPENDED → 'status-changed' (세션 조회 자신은 제외)", async () => {
     tokenStore.set('t1');
-    const { client } = setup(({ operationName }) =>
-      gqlErrorResponse(operationName === 'Ping' ? 'ACCOUNT_PENDING' : 'ACCOUNT_REJECTED', { classification: 'FORBIDDEN' }),
-    );
+    const { client } = setup(() => gqlErrorResponse('ACCOUNT_SUSPENDED', { classification: 'FORBIDDEN' }));
     await client.query({ query: Ping }).catch(() => undefined);
     expect(statusChanged).toHaveBeenCalledTimes(1);
     await client.query({ query: SessionQ }).catch(() => undefined);
@@ -141,15 +139,15 @@ describe('캐시 정책', () => {
   it('AdminDashboardSummary는 서로 다른 필드를 골라 온 쿼리끼리 합친다', () => {
     const { client } = setup(() => jsonResponse({}));
     client.writeQuery({
-      query: parse('query C1 { adminDashboardSummary { pendingMemberCount } }'),
-      data: { adminDashboardSummary: { __typename: 'AdminDashboardSummary', pendingMemberCount: 3 } },
+      query: parse('query C1 { adminDashboardSummary { pendingExemptionRequestCount } }'),
+      data: { adminDashboardSummary: { __typename: 'AdminDashboardSummary', pendingExemptionRequestCount: 3 } },
     });
     client.writeQuery({
       query: parse('query C2 { adminDashboardSummary { penaltyTargetCount } }'),
       data: { adminDashboardSummary: { __typename: 'AdminDashboardSummary', penaltyTargetCount: 2 } },
     });
-    const both = client.readQuery({ query: parse('query C3 { adminDashboardSummary { pendingMemberCount penaltyTargetCount } }') });
-    expect(both).toEqual({ adminDashboardSummary: { __typename: 'AdminDashboardSummary', pendingMemberCount: 3, penaltyTargetCount: 2 } });
+    const both = client.readQuery({ query: parse('query C3 { adminDashboardSummary { pendingExemptionRequestCount penaltyTargetCount } }') });
+    expect(both).toEqual({ adminDashboardSummary: { __typename: 'AdminDashboardSummary', pendingExemptionRequestCount: 3, penaltyTargetCount: 2 } });
   });
 
   it("기본 watchQuery 정책은 cache-and-network → cache-first", () => {

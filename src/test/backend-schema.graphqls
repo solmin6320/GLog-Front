@@ -1,4 +1,4 @@
-# 배포 백엔드 GraphQL 스키마 사본 (GLog-Backend main d3fcdc1의 src/main/resources/graphql/*.graphqls를 이어 붙임).
+# 배포 백엔드 GraphQL 스키마 사본 (GLog-Backend main 37aac03의 src/main/resources/graphql/*.graphqls를 이어 붙임).
 # 테스트용 가짜 백엔드(src/test/backend.ts)가 bridge 요청을 이 스키마로 검사한다 — 서버에 없는 필드를 쓰면 테스트가 실패한다.
 # 백엔드 스키마가 바뀌면 다시 만든다: GLog-Backend에서 git show origin/main:<각 .graphqls> 를 이어 붙인다.
 
@@ -630,7 +630,7 @@ type RetroExemptionImpact {
 extend type Query {
     """
     내 주간 활동. weekStart는 월요일 날짜(yyyy-MM-dd), 생략하면 이번 주, 미래 주는 INVALID_INPUT.
-    잔디는 하루 한 번 새벽에 갱신한 캐시를 그대로 보여준다(grassFetchedAt이 갱신 기준 시각).
+    잔디는 캐시를 그대로 보여준다(grassFetchedAt이 갱신 기준 시각). 캐시가 1시간보다 오래됐으면 뒤에서 다시 불러오고 이번 응답은 기다리지 않는다.
     이번 주를 볼 때 캐시가 없으면 본인 잔디(지난 주 월요일~오늘)를 GitHub에서 한 번 불러 채운다. 실패하면 10분 동안 다시 부르지 않고 grassAvailable이 false다.
     기록글 수는 실시간이다. 판정이 끝난 주는 판정 시점에 저장한 값을 보여준다
     """
@@ -640,6 +640,25 @@ extend type Query {
         "이전 페이지의 nextCursor"
         after: String
     ): JudgmentHistoryPage!
+}
+
+extend type Mutation {
+    """
+    내 잔디 [새로고침]. 지난 주 월요일~오늘 잔디를 GitHub에서 바로 다시 불러온다(프로필 전체 이력은 그 날짜만 바꾸고, 없으면 한 번 채운다).
+    10분에 한 번만 누를 수 있고 실패해도 간격은 남는다. 간격 안이면 GRASS_REFRESH_TOO_SOON(extensions.retryAfterSeconds에 남은 초,
+    extensions.reason은 INTERVAL). 월요일 00:00~07:40(정기 판정 시각 + 40분)에도 GitHub를 부르지 않고 같은 코드로 거부한다
+    (retryAfterSeconds는 07:40까지 남은 초, reason은 JUDGMENT_PROTECTION). 서버 전체 시간당 GitHub 호출 예산(자동 갱신과 함께 씀)이
+    바닥이어도 같은 코드로 거부한다(retryAfterSeconds는 다음 정시까지 남은 초, reason은 GLOBAL_QUOTA, 10분 간격은 시작하지 않음).
+    GitHub 조회 실패는 GRASS_FETCH_FAILED, GitHub 아이디 변경은 GRASS_IDENTITY_MISMATCH
+    """
+    refreshMyGrass: GrassRefreshResult!
+}
+
+type GrassRefreshResult {
+    "새 잔디 갱신 기준 시각 (KST, ISO-8601)"
+    fetchedAt: String!
+    "다음에 누를 수 있는 시각 (KST, ISO-8601)"
+    nextAvailableAt: String!
 }
 
 "판정 결과. HOLD는 GitHub 조회 실패로 아직 확정하지 못한 상태이고 진행 중인 주와 다르다"
@@ -1058,7 +1077,7 @@ type Profile {
     postCount: Int!
     "삭제되지 않은 댓글 수 (MongoDB 집계)"
     commentCount: Int!
-    "GitHub 잔디. GitHub 가입일부터 오늘까지 전체 이력이고, 그 캐시가 없으면 지난 주 월요일부터 오늘까지. 둘 다 없으면 null (E-32). 하루 한 번 갱신한 캐시다. 본인 프로필에서 둘 다 없을 때만 지난 주 월요일~오늘을 GitHub에서 한 번 불러 채우고(실패하면 10분 동안 다시 부르지 않음), 남의 프로필은 캐시만 읽는다"
+    "GitHub 잔디. GitHub 가입일부터 오늘까지 전체 이력이고, 그 캐시가 없으면 지난 주 월요일부터 오늘까지. 둘 다 없으면 null (E-32). 캐시다(새벽 6시 갱신, 캐시가 1시간보다 오래됐으면 볼 때 뒤에서 최근 구간을 다시 불러오고 응답은 기다리지 않음). 본인 프로필에서 둘 다 없을 때만 지난 주 월요일~오늘을 GitHub에서 한 번 불러 채우고(실패하면 10분 동안 다시 부르지 않음), 남의 프로필은 캐시만 읽는다"
     grass: ProfileGrass
     "잔디 상태 (PR-01 ⑦ 자리 표시). 본인 · 타인이 같은 값이다"
     grassStatus: ProfileGrassStatus!

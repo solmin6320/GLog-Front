@@ -32,7 +32,7 @@ function failureOf(err: unknown): Failure {
 /**
  * AU-02 로그인 처리중 (화면설계서 5-1-11). 이 화면만 스피너를 쓴다(E-54 예외).
  * 일회용 code → completeLogin(같은 code는 세션이 1회만 교환 — StrictMode 이중 실행 대비)
- * → ACTIVE `/` · PENDING/REJECTED `/pending` (replace — 주소에서 code를 지운다). 목적지는 항상 `/` (요구사항 4-3).
+ * → ACTIVE `/` · SUSPENDED `/pending` (replace — 주소에서 code를 지운다). 목적지는 항상 `/` (요구사항 4-3).
  * 실패는 공용 예외 화면(FullState)으로 그리고, 탭 제목도 상태에 맞게 바꾼다(QA 1-6).
  */
 export default function AuthCallbackPage() {
@@ -50,7 +50,7 @@ export default function AuthCallbackPage() {
       (next) => {
         if (cancelled) return;
         if (next === 'ACTIVE') navigate(paths.home(), { replace: true });
-        else if (next === 'PENDING' || next === 'REJECTED' || next === 'SUSPENDED') navigate(paths.pending(), { replace: true });
+        else if (next === 'SUSPENDED') navigate(paths.pending(), { replace: true });
         else setExchangeError('failed');
       },
       (err: unknown) => {
@@ -73,9 +73,11 @@ export default function AuthCallbackPage() {
   if (copy) {
     return (
       <div role="alert">
-        {/* 연결 끊김(E-51)은 오프라인과 같은 info, 그 밖은 alert (design-a visual 3-3절). 문구는 모두 덮어쓰고 버튼은 테두리 */}
+        {/* 연결 끊김(E-51)은 network(끊긴 줄기), 그 밖은 server(시든 잔디)를 빌린다. 취소만 씨앗 — 스스로 멈춘 것이라
+            '문제가 생김' 그림이 아니다 (design-a visual 13절 3항 (나), 사용자 결정 2026-12-12). 문구는 모두 덮어쓰고 버튼은 테두리 */}
         <FullState
           kind={failure === 'network' ? 'network' : 'server'}
+          art={failure === 'cancelled' ? 'seed' : undefined}
           title={copy.title}
           body={copy.body ?? null}
           docTitle={copy.docTitle}

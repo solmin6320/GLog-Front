@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { josa, messageFor, MSG } from './messages';
 
 const ALL_CODES = [
-  'UNAUTHENTICATED', 'ACCOUNT_PENDING', 'ACCOUNT_REJECTED', 'FORBIDDEN', 'NOT_FOUND', 'POST_DELETED',
+  'UNAUTHENTICATED', 'ACCOUNT_SUSPENDED', 'FORBIDDEN', 'NOT_FOUND', 'POST_DELETED',
   'LOGIN_CODE_INVALID', 'VALIDATION_FAILED', 'INVITE_CODE_NOT_FOUND', 'ALREADY_TEAM_MEMBER', 'TEAM_JOIN_BLOCKED',
   'INVITEE_NOT_FOUND', 'TEAM_GONE', 'LEADER_MUST_TRANSFER', 'LAST_MEMBER', 'TEAM_HAS_ACTIVE_WARNINGS', 'EXEMPTION_DUPLICATE',
   'JUDGMENT_NOT_CORRECTABLE', 'SYSTEM_NOTICE_UNDELETABLE', 'PREVIEW_STALE', 'RECALC_BUSY', 'INTERNAL', 'NETWORK',
@@ -73,8 +73,8 @@ describe('MSG', () => {
 });
 
 describe('messageFor', () => {
-  it('23개 코드 모두 문구가 있고 규칙을 지킨다', () => {
-    expect(ALL_CODES).toHaveLength(23);
+  it('22개 코드 모두 문구가 있고 규칙을 지킨다', () => {
+    expect(ALL_CODES).toHaveLength(22);
     for (const code of ALL_CODES) {
       const text = messageFor({ code });
       expect(text, code).toBeTruthy();

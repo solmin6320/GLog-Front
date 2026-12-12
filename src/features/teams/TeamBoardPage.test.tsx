@@ -4,7 +4,7 @@ import { backend, backendError } from '@/test/backend';
 import { findTeam, serveTeams, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
 import { renderRoute } from '@/test/render';
 
-const NOTE = '오늘 GitHub 기여는 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
+const NOTE = '오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
 
 let world: TeamWorld;
 

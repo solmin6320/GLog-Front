@@ -23,7 +23,7 @@
 #   - 인증: Authorization: Bearer <JWT>. 비로그인 허용 필드는 clock, me, exchangeLoginCode 뿐 (제안)
 #   - 권한: 서버 메서드 단위 @PreAuthorize (기능명세서 10장). 화면 가드는 1차 방어일 뿐.
 #   - 오류: errors[].extensions.code 에 도메인 코드 (제안). 화면 처리는 src/shared/api/errors.ts.
-#   - 예상 가능한 상태(잔디 조회 실패, 삭제된 글, 거절 계정 등)는 오류가 아니라 데이터로 내려준다.
+#   - 예상 가능한 상태(잔디 조회 실패, 삭제된 글 등)는 오류가 아니라 데이터로 내려준다.
 #   - 비공개 팀 이름 마스킹은 서버가 한다. 마스킹된 표기는 id 없는 값 객체(TeamLabel)로만 내려
 #     Apollo 정규화 캐시에서 실명 Team 객체와 섞이지 않게 한다.
 #   - 목록은 커서 Connection(nodes + pageInfo + totalCount)으로 통일한다 [Q-06].
@@ -51,11 +51,12 @@ scalar DateTime
 # 1. DB와 1:1로 대응하는 enum (값을 바꾸지 않는다)
 # ---------------------------------------------------------------------
 
-"DB member.status (1-1)"
+"""
+DB member.status (1-1). 가입은 GitHub 로그인 즉시 ACTIVE다.
+가입 승인제(승인 대기 · 거절)는 없앴다(사용자 결정 2026-12-12: 가입 승인제 흔적 삭제)
+"""
 enum MemberStatus {
-  PENDING
   ACTIVE
-  REJECTED
   "관리자가 이용을 막은 회원. 로그인과 기존 토큰이 모두 막힌다"
   SUSPENDED
 }
@@ -211,15 +212,14 @@ enum AdminJudgmentFilter {
   HOLD
 }
 
-"AD-01 ②-2 ⑤ 상태 필터: 승인 대기 / 거절 / 전체 (추측: '전체' = 대기 + 거절)"
+"""
+AD-01 ②-2 회원 목록 필터. 화면은 숨겼다(사용자 결정 2026-12-12) — 전체 회원 명단 · 정지를 다시 설계할 때 고친다
+"""
 enum AdminMemberFilter {
   "정지된 회원"
   SUSPENDED
-  "가입은 승인 없이 바로 활성이라 활성 회원 전체. 관리자 승격 대상 목록"
+  "활성 회원 전체. 관리자 승격 대상 목록"
   ACTIVE
-  PENDING
-  REJECTED
-  ALL
 }
 
 "글 + 댓글 혼합 목록의 행 종류 (AD-01 ②-5, TM-06 ⑧)"
@@ -311,7 +311,7 @@ type Member {
 
 """
 로그인한 본인. 라우터 가드(5-2-3)와 공통 헤더 ④가 쓴다.
-status · role은 토큰 클레임이 아니라 요청 시점 DB 값이어야 한다 (제안) — 승인 직후 재발급 없이 반영(AU-03 ⑤)
+status · role은 토큰 클레임이 아니라 요청 시점 DB 값이어야 한다 (제안) — 정지 · 해제를 재발급 없이 반영(AU-03)
 """
 type Me {
   "Member.id와 같은 값"
@@ -327,15 +327,13 @@ type Me {
 
 """
 일회용 코드 교환 결과 (기능명세서 1장 토큰 교환, AU-02, FC-03)
-- ACTIVE  : accessToken 발급 → CM-01
-- PENDING : 본인 상태 조회 전용 제한 토큰 발급 (제안 — FC-03은 승인 후에만 토큰 저장. 계약서 4장·9장 C-01)
-- REJECTED: accessToken = null, 거절 안내 화면(E-02 '토큰 미발급')
+- ACTIVE    : accessToken 발급 → CM-01
+- SUSPENDED : AU-03 이용 정지 안내. 토큰을 줄지는 백엔드가 정지를 만들 때 정한다(프론트는 둘 다 처리)
 """
 type AuthPayload {
   status: MemberStatus!
   accessToken: String
   expiresAt: DateTime
-  "REJECTED면 null"
   me: Me
 }
 
@@ -442,6 +440,18 @@ type WeeklyJudgment {
 type WeeklyJudgmentConnection {
   nodes: [WeeklyJudgment!]!
   pageInfo: PageInfo!
+}
+
+"""
+잔디 [새로고침] 결과 (백엔드 GrassRefreshResult 그대로, 흐름문구 27-1).
+화면은 두 값을 쓰지 않는다 — 기준 시각은 다시 조회한 값(grassUpdatedAt · grassCalendar.updatedAt)을 보이고(B2),
+nextAvailableAt으로 버튼을 끄지 않는다(27-5)
+"""
+type GrassRefreshResult {
+  "새 잔디 갱신 기준 시각"
+  fetchedAt: DateTime!
+  "다음에 누를 수 있는 시각 (10분 간격만 담는다)"
+  nextAvailableAt: DateTime!
 }
 
 
@@ -799,7 +809,6 @@ type PersonalExemptionRequestConnection {
 AD-01 ⑤ 처리 대기 요약 + 관리자 메뉴 배지를 한 번에 (인수인계 5-1 'adminDashboardSummary', AD-01 비고 '배지 숫자는 한 번에 받아 공유')
 """
 type AdminDashboardSummary {
-  pendingMemberCount: Int!
   """
   ⑤ '이번 주 미달' — 가장 최근에 실행된 판정 주의 미달 수 (추측)
   목요일 화면(목업 W-15)에서 보이는 판정은 지난 주(9/21~9/27)이므로 용어가 모호하다(계약서 9장 C-13)
@@ -944,7 +953,7 @@ type DeletedWarningConnection {
   totalCount: Int
 }
 
-"AD-01 ②-2 가입 승인 행. status는 이 타입에서만 노출"
+"AD-01 ②-2 회원 행(화면 숨김, 2026-12-12). status는 이 타입에서만 노출"
 type AdminMemberRow {
   member: Member!
   status: MemberStatus!
@@ -1088,7 +1097,7 @@ type Query {
   # --- 공통 ----------------------------------------------------------
   "서버 시각 · 이번 주 경계 (제안). 비로그인 허용"
   clock: ServerClock!
-  "본인. 토큰이 없으면 null. 승인 대기 제한 토큰으로도 조회 가능(AU-03 ④⑤)"
+  "본인. 토큰이 없으면 null. 정지 회원도 조회 가능(AU-03)"
   me: Me
 
   # --- 내 활동 (AC-01 · AC-02 · CM-01) --------------------------------
@@ -1145,9 +1154,9 @@ type Query {
   deletedWarnings(first: Int = 20, after: String): DeletedWarningConnection!
   "AD-01 ②-1 ⑧ (인수인계 5-1 명칭). E-42 · E-43 · E-59"
   restoreWarningPreview(warningId: ID!): RecalcPreview!
-  "AD-01 ②-2"
+  "AD-01 ②-2 (화면 숨김, 2026-12-12 — 화면이 부르지 않는다)"
   adminMembers(
-    filter: AdminMemberFilter = PENDING
+    filter: AdminMemberFilter = ACTIVE
     search: String
     first: Int = 20
     after: String
@@ -1231,6 +1240,20 @@ type Mutation {
   "PR-02 ③ 기본 이미지로. 파일 업로드는 REST(계약서 5장)"
   resetProfileImage: Member!
 
+  # --- 잔디 [새로고침] (CM-01 ② · PR-01 ④, 흐름문구 27절 · 백엔드 #115 · #117) ---
+  """
+  내 잔디의 최근 구간(지난주 월요일~오늘)을 GitHub에서 바로 다시 불러온다. 로그인한 ACTIVE 본인만.
+  오류 (extensions.code)
+  - GRASS_REFRESH_TOO_SOON: 지금은 누를 수 없음. extensions.retryAfterSeconds = 남은 정수 초,
+    extensions.reason = INTERVAL(10분 간격) | JUDGMENT_PROTECTION(월요일 00:00~07:40 판정 보호) | GLOBAL_QUOTA(서버 전체 시간당 상한).
+    reason은 없을 수 있다(보완 전 서버) — 화면은 남은 때만 말한다(27-4)
+  - GRASS_FETCH_FAILED: GitHub 조회 실패. 그래도 10분 간격이 잡힌다. 저장된 값은 바뀌지 않는다(B3)
+  - GRASS_IDENTITY_MISMATCH: GitHub 아이디가 바뀜(E-08). grassStatus가 IDENTITY_MISMATCH로 바뀔 수 있다(B3)
+  - INTERNAL: 서버 오류(Redis 장애 포함)
+  성공하면 화면이 myWeek · member.grassCalendar · 열린 팀 현황판을 다시 조회한다(27-7)
+  """
+  refreshMyGrass: GrassRefreshResult!
+
   # --- 관리자: 판정 (AD-01 대시보드) ----------------------------------
   "AD-01 ⑦ [재시도] · ⑨ [전체 재시도]. judgmentIds 생략 = 재시도 가능한 보류 전부. 확정 건은 건드리지 않는다(E-35)"
   rerunHeldJudgments(judgmentIds: [ID!]): RerunResult!
@@ -1243,18 +1266,13 @@ type Mutation {
   "AD-01 ②-1 ⑧"
   restoreWarning(warningId: ID!, expectedBasis: String): RecalcPayload!
 
-  # --- 관리자: 회원 · 관리자 승격 · 정지 -------------------------------
+  # --- 관리자: 회원 · 관리자 승격 · 정지 (화면 숨김, 2026-12-12 — 화면이 부르지 않는다) ---
   "활성 일반 회원의 이용을 정지한다. 로그인과 기존 토큰이 막힌다. 관리자·본인은 불가"
   suspendMember(memberId: ID!): AdminMemberRow!
   "정지를 풀어 활성으로"
   unsuspendMember(memberId: ID!): AdminMemberRow!
   "활성 일반 회원을 관리자로 올린다. 현재 관리자만 할 수 있다"
   promoteToAdmin(memberId: ID!): AdminMemberRow!
-  approveMember(memberId: ID!): AdminMemberRow!
-  "확인 다이얼로그 후. 감사 기록 대상(기능명세서 9장)"
-  rejectMember(memberId: ID!): AdminMemberRow!
-  "거절 → 승인 대기로 되돌리기(AD-01 ②-2 ⑧)"
-  revertMemberToPending(memberId: ID!): AdminMemberRow!
 
   # --- 관리자: 면제 ---------------------------------------------------
   "과거 주간이면 exemptionPeriodPreview를 먼저 거친다(AD-01 ②-3 ⑥, E-45)"
