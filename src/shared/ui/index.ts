@@ -60,6 +60,8 @@ export { LoadingDots, type LoadingDotsSize } from './LoadingDots';
 export { Spinner } from './Spinner';
 export { FullState } from './FullState';
 export type { FullStateKind } from './FullState';
+export { StateArt } from './StateArt';
+export type { StateArtName } from './StateArt';
 export { QueryBoundary } from './QueryBoundary';
 export { LoadMore } from './LoadMore';
 
