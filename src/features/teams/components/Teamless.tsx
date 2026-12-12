@@ -47,17 +47,18 @@ export function TeamlessBody({ className }: { className?: string }) {
 }
 
 /**
- * [팀 참가] [팀 만들기] — [팀 만들기]만 채운 초록, [팀 참가]는 테두리. 채움이 오른쪽 끝이라 내 팀 머리(TopActions)와 순서가 같다
- * (시각규격 10-8, 사용자 결정 2026-12-12 — Q-1 A "안내 버튼은 테두리"를 [팀 만들기]에 한해 바꿈).
+ * [팀 만들기] [팀 참가] — [팀 만들기]만 채운 초록(왼쪽), [팀 참가]는 테두리. 내 팀 머리(TopActions)와 순서가 같다.
+ * 채움은 시각규격 10-8 §1-1(사용자 결정 2026-12-12 — Q-1 A "안내 버튼은 테두리"를 [팀 만들기]에 한해 바꿈).
+ * 순서는 사용자 결정 2026-12-12 오후(흐름문구 26-8, 화면정의서 249 · 268 · 292) — 같은 날 오전의 [팀 참가][팀 만들기]를 뒤집음.
  */
 export function TeamlessActions() {
   return (
     <>
-      <LinkButton to={paths.teamJoin()} variant="outline">
-        팀 참가
-      </LinkButton>
       <LinkButton to={paths.teamNew()} icon="plus">
         팀 만들기
+      </LinkButton>
+      <LinkButton to={paths.teamJoin()} variant="outline">
+        팀 참가
       </LinkButton>
     </>
   );
