@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { AdminDashboardWeekQueryQuery } from '@/gql/graphql';
+import { isUnloadedFail } from '@/domain/weekly';
 import type { PagedList } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib/format';
 import { paths, type AdminResultParam } from '@/shared/lib/paths';
@@ -201,6 +202,8 @@ export function JudgmentResults({
                 />
                 {/* 칸 풀이 각주 — 누적 경고 '보류' 행이 하나라도 있을 때만, LoadMore 뒤 (프로필 · 주간 활동 holdNote와 같은 자리, 시각규격 10-5 4항) */}
                 {list.nodes.some((r) => r.activeWarningCount == null) ? <Foot>{COPY.warningOnHoldNote}</Foot> : null}
+                {/* 인증일이 '—'인 정정 없는 미달 — 보류 각주 다음 (흐름문구 25-5 W9) */}
+                {list.nodes.some((r) => isUnloadedFail(r.judgment)) ? <Foot>{COPY.failUnloadedNote}</Foot> : null}
               </>
             ) : (
               <EmptyState icon="clock" title={notExecutedText(week.weekStart, currentWeekStart, today)} />

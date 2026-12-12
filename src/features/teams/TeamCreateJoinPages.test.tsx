@@ -160,6 +160,17 @@ describe('TM-04 받은 초대', () => {
     expect(cards[1]).toHaveTextContent('웹 프로젝트 B팀');
   });
 
+  // Q-20 · 흐름문구 25-3 ①: 글자는 그대로, 값은 실제로 보낸 사람(서버 invitedBy). '(관리자)' 꼬리표 없음
+  it('T9 관리자가 보낸 초대는 그 관리자 닉네임으로 "… 님이 초대했어요" (지금 팀장 이름이 아니다)', async () => {
+    world.received['2'] = [{ id: '61', teamId: '6', teamName: '클라우드 인프라 스터디', inviterId: '7', invitedById: '1', createdAt: '2026-09-30T18:00:00+09:00' }];
+    renderRoute('/teams/invitations', { as: 'plain', bridge: true });
+    const list = await screen.findByRole('list', { name: '받은 초대' });
+    const [card] = within(list).getAllByRole('listitem');
+    expect(card).toHaveTextContent('한동관 님이 초대했어요');
+    expect(card).not.toHaveTextContent('문지아');
+    expect(card).not.toHaveTextContent('관리자');
+  });
+
   it('ACC-TM04-02 [수락] → 확인 없이 참가 · TM-05로 · 토스트 · 드로어 받은 초대 배지 2 → 1', async () => {
     const { user, router } = renderRoute('/teams/invitations', { bridge: true });
     await screen.findByRole('list', { name: '받은 초대' });

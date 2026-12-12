@@ -111,6 +111,23 @@ describe('PR-01 프로필', () => {
     expect(screen.getByText('확인 중인 주는 잔디를 불러오지 못해 판정을 미뤘어요. 다시 판정하면 결과가 나와요.')).toBeInTheDocument();
   });
 
+  it("T12 인증일 '—' 미달 주가 있으면 확인 중 각주 다음에 주간 활동과 같은 각주 (흐름문구 25-5 W8)", async () => {
+    const W8 = "인증일이 '—'인 미달 주는 잔디를 끝내 불러오지 못한 주예요. 잘못된 결과라면 관리자에게 문의해 주세요.";
+    const me = all['1']!;
+    me.history = [profileWeek('2026-09-21', 'PASS', 4, 1), profileHeldWeek('2026-09-14'), profileWeek('2026-09-07', 'FAIL', null, null)];
+    renderRoute('/profile/me');
+    const table = await screen.findByRole('table', { name: '주간 판정 이력' });
+    await waitFor(() => expect(rowsOf(table)).toContain('9/7 ~ 9/13——미달'));
+    const w8 = screen.getByText(W8);
+    expect(w8.previousElementSibling).toHaveTextContent('확인 중인 주는 잔디를 불러오지 못해 판정을 미뤘어요. 다시 판정하면 결과가 나와요.');
+  });
+
+  it("T12 인증일이 있는 미달만 있으면 '—' 각주가 없다", async () => {
+    renderRoute('/profile/me');
+    await screen.findByRole('table', { name: '주간 판정 이력' });
+    expect(screen.queryByText(/인증일이 '—'인 미달/)).not.toBeInTheDocument();
+  });
+
   it('R4: 보류 주가 없으면 holdNote가 없다', async () => {
     renderRoute('/profile/me');
     await screen.findByRole('table', { name: '주간 판정 이력' });

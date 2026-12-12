@@ -7,6 +7,14 @@ import { renderRoute } from '@/test/render';
 const NOTE = '오늘 GitHub 기여는 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
 
 let world: TeamWorld;
+
+/** h1 아래 보조 줄(PageTitle sub). 없으면 null */
+const titleSub = (h1: HTMLElement) => h1.parentElement?.parentElement?.querySelector(':scope > p') ?? null;
+const crumbText = () =>
+  within(screen.getByRole('navigation', { name: '현재 위치' }))
+    .getAllByRole('listitem')
+    .map((li) => li.textContent)
+    .filter(Boolean);
 const teamA = () => findTeam(world, '1')!;
 
 /** 표 본문 행: [이름, 인증일 수, 기록글, 경고, 상태] (아바타 글자 · 잔디 칸 설명은 뺀다) */
@@ -148,9 +156,62 @@ describe('TM-05 팀 현황판', () => {
     expect(router.state.location.pathname).toBe('/teams/1');
   });
 
-  it('ACC-TM05-01 관리자(member)도 소속 아닌 팀(B팀)은 403', async () => {
+  // Q-18: 관리자는 소속과 상관없이 모든 팀 현황판을 본다 (흐름문구 25-2 ④, 화면정의서 131). 일반 비소속은 위 403 그대로
+  it('T4 팀원이 아닌 관리자의 TM-05: 경로 "홈 › 팀 › {팀 이름}" · 이름 · 공개 배지 · 소개, 글쓰기 · 팀장 메뉴 · 나가기 없음, "나" 없음', async () => {
+    findTeam(world, '3')!.description = '프론트 · 백엔드가 함께 만드는 웹 프로젝트';
     renderRoute('/teams/3', { bridge: true });
-    expect(await screen.findByText('이 페이지에 들어올 권한이 없어요.')).toBeInTheDocument();
+    const h1 = await screen.findByRole('heading', { level: 1, name: '웹 프로젝트 B팀' });
+    expect(screen.queryByText('이 페이지에 들어올 권한이 없어요.')).not.toBeInTheDocument();
+    expect(screen.getByText('공개')).toBeInTheDocument();
+    expect(await screen.findByText('프론트 · 백엔드가 함께 만드는 웹 프로젝트')).toBeInTheDocument();
+    expect(titleSub(h1)).toHaveTextContent('프론트 · 백엔드가 함께 만드는 웹 프로젝트');
+    await waitFor(() => expect(crumbText()).toEqual(['홈', '팀', '웹 프로젝트 B팀']));
+
+    expect(await boardRows()).toEqual([
+      ['강민호', '3일', '1개', '0', '통과'],
+      ['박지훈', '1일', '0개', '1', '아직'],
+    ]);
+    for (const name of ['이 팀으로 글쓰기', '팀 관리', '개인 면제 요청', '팀 나가기', '기록 쓰러 가기']) {
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole('group', { name: '팀장 전용' })).not.toBeInTheDocument();
+  });
+
+  it('T4 팀원이 아닌 관리자: 빈 상태에도 [기록 쓰러 가기]가 없다 (비공개 팀도 실제 이름)', async () => {
+    renderRoute('/teams/6', { bridge: true });
+    expect(await screen.findByRole('heading', { level: 1, name: '클라우드 인프라 스터디' })).toBeInTheDocument();
+    expect(screen.getByText('비공개')).toBeInTheDocument();
+    expect(await screen.findByText('이번 주 활동이 아직 없어요.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '기록 쓰러 가기' })).not.toBeInTheDocument();
+  });
+
+  it('T4 팀원인 관리자(알고리즘 스터디)는 일반 팀원 화면 — 경로에 "내 팀", [이 팀으로 글쓰기] · [팀 나가기]', async () => {
+    renderRoute('/teams/2', { bridge: true });
+    expect(await screen.findByRole('heading', { level: 1, name: '알고리즘 스터디' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '이 팀으로 글쓰기' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '팀 나가기' })).toBeInTheDocument();
+    await waitFor(() => expect(crumbText()).toEqual(['홈', '팀', '내 팀', '알고리즘 스터디']));
+  });
+
+  it.each([
+    ['null', null],
+    ['빈 칸', ''],
+    ['보이지 않는 글자뿐', ' \u200B\u3000 '],
+  ])('T8 소개가 %s이면 h1 아래 줄이 없다 (대체 문구도 없다)', async (_label, description) => {
+    findTeam(world, '1')!.description = description;
+    renderRoute('/teams/1', { bridge: true });
+    const h1 = await screen.findByRole('heading', { level: 1, name: '사이드 프로젝트 A팀' });
+    await boardRows();
+    expect(titleSub(h1)).toBeNull();
+    expect(screen.queryByText(/소개가 없어요/)).not.toBeInTheDocument();
+  });
+
+  it('T8 소개가 있으면 팀원에게도 h1 아래 줄', async () => {
+    findTeam(world, '1')!.description = '사이드 프로젝트를 함께 끝까지';
+    renderRoute('/teams/1', { bridge: true });
+    const h1 = await screen.findByRole('heading', { level: 1, name: '사이드 프로젝트 A팀' });
+    await waitFor(() => expect(titleSub(h1)).toHaveTextContent('사이드 프로젝트를 함께 끝까지'));
   });
 
   it('ACC-TM05-02 없는 teamId → 404', async () => {

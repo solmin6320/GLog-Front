@@ -95,14 +95,17 @@ enum JudgmentStatus {
 
 """
 DB weekly_judgment.skip_reason (1-6).
-EXCLUDED ↔ NO_TEAM · FIRST_WEEK / EXEMPT ↔ EXEMPTION_PERIOD · PERSONAL_EXEMPTION (DB 1-6 대응표, 고정)
-화면: FIRST_WEEK = "첫 참가"(AC-01 ⑤ · 목업 W-06 배지), NO_TEAM = "제외"
+EXCLUDED ↔ NO_TEAM · FIRST_WEEK / EXEMPT ↔ EXEMPTION_PERIOD · PERSONAL_EXEMPTION · LOOKUP_EXPIRED (DB 1-6 대응표, 고정)
+화면: FIRST_WEEK = "첫 참가"(AC-01 ⑤ · 목업 W-06 배지), NO_TEAM = "제외".
+EXEMPT는 사유와 상관없이 '면제' 하나로 보인다(회원 · 프로필 · 관리자 모두, 흐름문구 25-4)
 """
 enum SkipReason {
   NO_TEAM
   FIRST_WEEK
   EXEMPTION_PERIOD
   PERSONAL_EXEMPTION
+  "잔디 조회 한도(62일)를 넘어 판정할 수 없게 된 보류 주를 면제로 확정 (서버가 오래 멈췄던 경우, 백엔드 #110 · Q-15)"
+  LOOKUP_EXPIRED
 }
 
 "DB weekly_judgment.hold_reason (1-6). IDENTITY_MISMATCH는 재시도로 풀리지 않는다(E-08)"
@@ -504,7 +507,7 @@ type Team {
   description: String
   isPublic: Boolean!
   memberCount: Int!
-  "조회자의 이 팀 역할. 비소속이면 null. TM-01 ⑤ · TM-05 ③④ 노출 조건"
+  "조회자의 이 팀 역할. 비소속이면 null(팀원이 아닌 관리자 포함, Q-18). TM-01 ⑤ · TM-05 ③④ 노출 조건"
   viewerRole: TeamRole
   leader: Member!
   "[Q-01] A안(재열람 가능)이면 팀장에게만 값, B안(해시 저장)이면 항상 null. 생성 직후 값은 CreateTeamPayload.inviteCode"
@@ -519,7 +522,7 @@ type Team {
 
   "TM-06 ④ · TM-08 ① 팀원 목록. 소속자만"
   members: [TeamMembership!]!
-  "TM-06 ③ 보낸 초대(대기 중). 팀장만"
+  "TM-06 ③ 보낸 초대(대기 중). 팀장 · 관리자"
   pendingInvitations: [SentInvitation!]!
   "TM-06 ⑧ 팀 글 · 댓글 관리. 팀장만. 삭제 버튼 없음(수정만)"
   managedContents(first: Int = 20, after: String): ContentRowConnection!
@@ -580,7 +583,7 @@ TM-04 받은 초대 한 건. 비공개 팀이어도 초대받은 당사자에게
 type ReceivedInvitation {
   id: ID!
   team: Team!
-  "[DB 공백] team_invitation에 초대한 사람 컬럼이 없다 → 조회 시점 팀장 (추측)"
+  "초대를 보낸 사람(팀장 또는 관리자, Q-20). 보낸 사람이 저장되지 않은 예전 초대는 서버가 그 팀의 현재 팀장으로 채운다"
   invitedBy: Member!
   createdAt: DateTime!
 }
@@ -589,6 +592,8 @@ type ReceivedInvitation {
 type SentInvitation {
   id: ID!
   invitee: Member!
+  "초대를 보낸 사람(팀장 또는 관리자, Q-20). 내가 보내지 않은 초대에만 '{닉네임} 님이 보냄'(흐름문구 25-3 ②)"
+  invitedBy: Member!
   createdAt: DateTime!
 }
 
@@ -831,6 +836,27 @@ type AdminJudgmentRow {
   canRetry: Boolean!
   "확정 상태면 true → [정정]. HOLD면 false → [재시도](AD-01 ⑦)"
   canCorrect: Boolean!
+}
+
+"""
+AD-01 ⑧ 전체 팀 한 줄 (Q-18, 백엔드 adminTeams). 비공개 팀도 실제 이름.
+Team과 캐시 키를 나누려고 따로 둔다 — 관리자 목록 값이 팀 화면의 viewerRole 등과 섞이지 않게
+"""
+type AdminTeamRow {
+  id: ID!
+  name: String!
+  isPublic: Boolean!
+  leader: Member!
+  "지금 팀원 수 (팀장 포함)"
+  memberCount: Int!
+  createdAt: DateTime!
+}
+
+type AdminTeamConnection {
+  nodes: [AdminTeamRow!]!
+  pageInfo: PageInfo!
+  "서버가 총건수를 주지 않는다. 다음 쪽이 없으면 받은 건수, 있으면 null(모름)"
+  totalCount: Int
 }
 
 type AdminJudgmentConnection {
@@ -1076,7 +1102,7 @@ type Query {
   myTeams: [Team!]!
   "TM-04"
   myInvitations: [ReceivedInvitation!]!
-  "TM-05 · TM-06 · TM-08. 없는 팀 → null(E-53), 비소속 → FORBIDDEN(E-09), 관리자도 예외 없음"
+  "TM-05 · TM-06 · TM-08. 없는 팀 → null(E-53, 관리자도), 비소속 → FORBIDDEN(E-09). 관리자는 모든 팀을 본다(Q-18)"
   team(id: ID!): Team
 
   # --- 프로필 (PR-01) ------------------------------------------------
@@ -1102,6 +1128,8 @@ type Query {
 
   # --- 관리자 (AD-01, ADMIN만) ----------------------------------------
   adminDashboardSummary: AdminDashboardSummary!
+  "AD-01 ⑧ 전체 팀 (Q-18). 삭제되지 않은 팀, 최근 만든 순 20개씩"
+  adminTeams(first: Int = 20, after: String): AdminTeamConnection!
   "AD-01 ⑥⑦. weekStart 생략 = 가장 최근 판정 주"
   adminJudgmentWeek(weekStart: Date): AdminJudgmentWeek!
   "AD-01 ⑨ 주차와 무관한 미해결 보류 전체 (인수인계 5-1 명칭 유지, 제안: 지난 주차 보류가 묻히지 않게)"
@@ -1176,7 +1204,7 @@ type Mutation {
   leaveTeam(teamId: ID!): ID!
   "TM-06 ⑤. 그 팀 경고 카테고리 제거 · 0이면 경고 소프트 삭제(E-22)"
   kickMember(teamId: ID!, memberId: ID!): Team!
-  "TM-06 ⑥ 되돌릴 수 없음. 성공 후 조회자는 TM-06 권한을 잃는다"
+  "TM-06 ⑥. 성공 후 팀장은 TM-06 권한을 잃는다(관리자는 그대로, 흐름문구 25-2 ⑤)"
   transferLeadership(teamId: ID!, memberId: ID!): Team!
   "TM-06 ⑦ 즉시 반영"
   setTeamVisibility(teamId: ID!, isPublic: Boolean!): Team!

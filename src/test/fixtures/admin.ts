@@ -379,6 +379,8 @@ export function installJudgments(jw: JudgmentWorld = judgmentWorld()) {
     Object.assign(r, { status: 'PASS', holdReason: null, verifiedDays: 3, recordCount: 1, warningCount: 0 });
   };
   backend
+    // 대시보드 맨 아래 ⑧ 전체 팀 (Q-18). 팀을 다루는 시험은 serveTeams나 직접 on('adminTeams')로 덮는다
+    .on('adminTeams', adminOnly(() => ({ items: [], nextCursor: null })))
     .on('adminMembers', adminOnly(() => ({ items: [], nextCursor: null, totalCount: jw.pendingMembers })))
     .on('adminPenaltyTargets', adminOnly(() => ({ items: jw.penaltyTargets, nextCursor: null, totalCount: jw.penaltyTargets.length })))
     .on('personalExemptionRequests', adminOnly(() => ({ items: Array.from({ length: jw.pendingExemptions }, (_, i) => ({ id: String(i + 1) })), nextCursor: null })))

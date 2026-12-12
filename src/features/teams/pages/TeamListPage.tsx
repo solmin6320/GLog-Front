@@ -10,13 +10,14 @@ import s from './TeamPages.module.css';
 
 type TeamItem = TeamListQueryQuery['myTeams'][number];
 
+/** ② [팀 참가] [+ 팀 만들기] — [팀 만들기]만 채운 초록, 오른쪽 끝 (시각규격 10-8, A4 C-20) */
 function TopActions() {
   return (
     <>
       <LinkButton to={paths.teamJoin()} variant="outline">
         팀 참가
       </LinkButton>
-      <LinkButton to={paths.teamNew()} variant="outline" icon="plus">
+      <LinkButton to={paths.teamNew()} icon="plus">
         팀 만들기
       </LinkButton>
     </>

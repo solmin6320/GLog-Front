@@ -7,6 +7,10 @@ const cases: [string, BadgeArgs, BadgeSpec | null][] = [
   ['FAIL admin', { kind: 'judgment', status: 'FAIL', context: 'admin' }, { tone: 'bad', icon: 'x', label: '미달' }],
   ['FAIL profile', { kind: 'judgment', status: 'FAIL', context: 'profile' }, { tone: 'bad', icon: 'x', label: '미달' }], // QA 2026-12-08 C2
   ['EXEMPT', { kind: 'judgment', status: 'EXEMPT', context: 'member' }, { tone: 'info', icon: 'half', label: '면제' }],
+  // T11 기한 지난 면제(LOOKUP_EXPIRED, 백엔드 #110)도 회원 · 프로필 · 관리자 모두 '면제' (흐름문구 25-4)
+  ['EXEMPT LOOKUP_EXPIRED member', { kind: 'judgment', status: 'EXEMPT', skipReason: 'LOOKUP_EXPIRED', context: 'member' }, { tone: 'info', icon: 'half', label: '면제' }],
+  ['EXEMPT LOOKUP_EXPIRED profile', { kind: 'judgment', status: 'EXEMPT', skipReason: 'LOOKUP_EXPIRED', context: 'profile' }, { tone: 'info', icon: 'half', label: '면제' }],
+  ['EXEMPT LOOKUP_EXPIRED admin', { kind: 'judgment', status: 'EXEMPT', skipReason: 'LOOKUP_EXPIRED', context: 'admin' }, { tone: 'info', icon: 'half', label: '면제' }],
   ['EXCLUDED FIRST_WEEK', { kind: 'judgment', status: 'EXCLUDED', skipReason: 'FIRST_WEEK', context: 'member' }, { tone: 'mute', icon: 'minus', label: '첫 참가' }],
   ['EXCLUDED NO_TEAM', { kind: 'judgment', status: 'EXCLUDED', skipReason: 'NO_TEAM', context: 'profile' }, { tone: 'mute', icon: 'minus', label: '팀 없음' }],
   ['EXCLUDED other', { kind: 'judgment', status: 'EXCLUDED', skipReason: null, context: 'admin' }, { tone: 'mute', icon: 'minus', label: '제외' }],

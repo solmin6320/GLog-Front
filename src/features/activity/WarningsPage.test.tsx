@@ -51,6 +51,23 @@ describe('AC-02 내 경고 · 벌칙', () => {
     expect(screen.queryByText(/알고리즘 스터디/)).not.toBeInTheDocument();
   });
 
+  // 사용자 결정 2026-12-12 (흐름문구 25-5 W8 · 시각규격 10-7 4항 · 7항 Q2 = A): 이 표의 '—'는 사유 칸이라 칸 이름에 맞춘 문장, 표 → 각주 → 늘 있는 안내
+  it("T12 사유가 '—'인 경고가 있으면 표 아래 각주, 늘 있는 안내 앞", async () => {
+    const NOTE = "사유가 '—'인 경고는 잔디를 끝내 불러오지 못한 주에 받은 경고예요. 잘못된 결과라면 관리자에게 문의해 주세요.";
+    backend.on('myWarningHistory', warningHistory([warningItem('2026-09-14', ['사이드 프로젝트 A팀'], 'ACTIVE', null, null)]));
+    renderRoute('/warnings');
+    const table = await screen.findByRole('table', { name: '경고 이력' });
+    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('—');
+    const note = screen.getByText(NOTE);
+    expect(note.nextElementSibling).toHaveTextContent('비공개 팀은 팀 이름 대신 “비공개 팀”으로 보여요.');
+  });
+
+  it("T12 사유가 모두 있으면 '—' 각주가 없다", async () => {
+    renderRoute('/warnings');
+    await screen.findByRole('table', { name: '경고 이력' });
+    expect(screen.queryByText(/사유가 '—'인 경고는/)).not.toBeInTheDocument();
+  });
+
   it('ACC-AC02-04: 카테고리가 하나도 남지 않은 경고는 "삭제된 팀"', async () => {
     // 서버가 카테고리를 표시 이름으로 준다 — 남은 팀이 없으면 '삭제된 팀'
     backend.on('myWarningHistory', warningHistory([warningItem('2026-09-14', ['삭제된 팀'], 'ACTIVE')]));

@@ -2,7 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { backend, backendError, type BackendCtx } from '@/test/backend';
 import { comment, post } from '@/test/fixtures/posts';
-import { findTeam, PEOPLE, postId, serveTeams, teamAs, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
+import { findTeam, PEOPLE, postId, sentInvitation, serveTeams, teamAs, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
+import { installJudgments, judgmentWorld } from '@/test/fixtures/admin';
 import { renderRoute } from '@/test/render';
 
 let world: TeamWorld;
@@ -12,15 +13,15 @@ const teamOf = (id: unknown) => findTeam(world, id)!;
 /** 팀 관리 화면이 부르는 백엔드 뮤테이션 (team.graphqls 규칙) */
 function serveManageMutations() {
   backend
-    .on('inviteToTeam', ({ teamId, githubLogin }) => {
+    .on('inviteToTeam', ({ teamId, githubLogin }, ctx) => {
       const invitee = Object.values(PEOPLE).find((p) => p.githubLogin === githubLogin);
       if (!invitee) throw backendError('INVITEE_NOT_FOUND');
       const t = teamOf(teamId);
       if (t.memberIds.includes(invitee.id)) throw backendError('INVITEE_ALREADY_MEMBER');
       if ((t.sent ?? []).some((x) => x.inviteeId === invitee.id)) throw backendError('INVITATION_DUPLICATE');
-      const sent = { id: '99', inviteeId: invitee.id, createdAt: '2026-10-01T10:00:00+09:00' };
+      const sent = { id: '99', inviteeId: invitee.id, createdAt: '2026-10-01T10:00:00+09:00', invitedById: me(ctx) };
       t.sent = [sent, ...(t.sent ?? [])];
-      return { id: sent.id, createdAt: sent.createdAt, invitee };
+      return sentInvitation(t, sent);
     })
     .on('cancelTeamInvitation', ({ invitationId }) => {
       for (const t of world.teams) t.sent = (t.sent ?? []).filter((x) => x.id !== String(invitationId));
@@ -86,8 +87,8 @@ describe('TM-06 팀 관리', () => {
     expect(await screen.findByText('이 페이지에 들어올 권한이 없어요.')).toBeInTheDocument();
   });
 
-  it('ACC-TM06-01 관리자도 소속 아닌 팀 관리는 403', async () => {
-    renderRoute('/teams/3/manage', { bridge: true });
+  it('ACC-TM06-01 관리자가 아닌 비소속 회원은 403', async () => {
+    renderRoute('/teams/1/manage', { as: 'noteam', bridge: true });
     expect(await screen.findByText('이 페이지에 들어올 권한이 없어요.')).toBeInTheDocument();
   });
 
@@ -180,11 +181,14 @@ describe('TM-06 팀 관리', () => {
     expect(backend.calls('kickTeamMember')[0]?.args).toEqual({ teamId: '1', memberId: '3' });
   });
 
-  it('ACC-TM06-07 [팀장 넘기기] → 확인 → TM-05로(replace) · manage는 403 · TM-05에 [팀 나가기]', async () => {
-    const { user, router } = renderRoute('/teams/1/manage', { bridge: true });
-    await user.click(await screen.findByRole('button', { name: '팀장 넘기기: 김철수' }));
-    const dialog = await screen.findByRole('dialog', { name: '김철수님에게 팀장을 넘길까요?' });
+  // 관리자가 아닌 팀장(김철수)으로 본다 — 관리자는 넘긴 뒤에도 팀 관리 권한이 남는다 (T6)
+  it('ACC-TM06-07 · T6 팀장: [팀장 넘기기] → "넘기면 되돌릴 수 없어요." → TM-05로(replace) · manage는 403 · TM-05에 [팀 나가기]', async () => {
+    teamOf('1').leaderId = '2';
+    const { user, router } = renderRoute('/teams/1/manage', { as: 'plain', bridge: true });
+    await user.click(await screen.findByRole('button', { name: '팀장 넘기기: 이영희' }));
+    const dialog = await screen.findByRole('dialog', { name: '이영희님에게 팀장을 넘길까요?' });
     expect(within(dialog).getByText('넘기면 되돌릴 수 없어요.')).toBeInTheDocument();
+    expect(within(dialog).queryByText('지금 팀장은 팀원이 돼요.')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '팀장 넘기기' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/teams/1'));
@@ -195,6 +199,20 @@ describe('TM-06 팀 관리', () => {
 
     await router.navigate('/teams/1/manage');
     expect(await screen.findByText('이 페이지에 들어올 권한이 없어요.')).toBeInTheDocument();
+  });
+
+  // 관리자 겸 팀장(한동관)도 본문은 관리자 것 — 넘긴 뒤 이동은 팀장과 같이 TM-05 (흐름문구 26-5 G1 (A))
+  it('G1 관리자 겸 팀장: [팀장 넘기기] → 본문 "지금 팀장은 팀원이 돼요." → TM-05로(replace)', async () => {
+    const { user, router } = renderRoute('/teams/1/manage', { bridge: true });
+    await user.click(await screen.findByRole('button', { name: '팀장 넘기기: 김철수' }));
+    const dialog = await screen.findByRole('dialog', { name: '김철수님에게 팀장을 넘길까요?' });
+    expect(within(dialog).getByText('지금 팀장은 팀원이 돼요.')).toBeInTheDocument();
+    expect(within(dialog).queryByText('넘기면 되돌릴 수 없어요.')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: '팀장 넘기기' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/teams/1'));
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(await screen.findByText('팀장을 넘겼어요.')).toBeInTheDocument();
   });
 
   it('ACC-TM06-08 공개 설정 끄기 → 확인 없이 반영 + 토스트, 현황판 배지도 비공개', async () => {
@@ -286,5 +304,124 @@ describe('TM-06 팀 관리', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/teams'));
     expect(await screen.findByText('팀을 삭제했어요.')).toBeInTheDocument();
     expect(backend.calls('deleteTeam').some((c) => c.args.teamId === '50')).toBe(true);
+  });
+});
+
+/* ---------- 백엔드 #110: 팀장이 아닌 관리자의 팀 관리 (Q-18 · Q-20, 흐름문구 25-2 ⑤ · 25-3 ②) ---------- */
+
+describe('TM-06 팀장이 아닌 관리자 (한동관 · B팀 비소속)', () => {
+  it('T5 들어갈 수 있고 "권한 없음"이 아니다 · 경로 "홈 › 팀 › {팀 이름} › 팀 관리" · 팀 글 관리 · 나가기 안내 없음 · [팀 삭제] 있음', async () => {
+    renderRoute('/teams/3/manage', { bridge: true });
+    expect(await screen.findByRole('heading', { level: 1, name: '팀 관리' })).toBeInTheDocument();
+    await screen.findByRole('heading', { name: '초대코드' });
+    expect(screen.queryByText('이 페이지에 들어올 권한이 없어요.')).not.toBeInTheDocument();
+    expect(screen.getByTestId('invite-code')).toHaveTextContent('WB3N-7KQX');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['초대코드', '아이디로 초대', '팀원', '공개 설정', '팀 나가기 · 삭제']);
+    const crumbs = within(screen.getByRole('navigation', { name: '현재 위치' }))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent)
+      .filter(Boolean);
+    expect(crumbs).toEqual(['홈', '팀', '웹 프로젝트 B팀', '팀 관리']);
+
+    const danger = sectionOf('팀 나가기 · 삭제');
+    expect(within(danger).getByRole('button', { name: '팀 삭제' })).toBeInTheDocument();
+    expect(within(danger).queryByText('팀장은 다른 팀원에게 팀장을 넘긴 뒤에 나갈 수 있어요.')).not.toBeInTheDocument();
+    expect(within(danger).queryByRole('button', { name: '팀 나가기' })).not.toBeInTheDocument();
+    // 팀 글 관리는 관리자 예외가 없어 부르지도 않는다
+    expect(backend.calls('teamPosts')).toHaveLength(0);
+
+    // 팀장 행에는 [팀장 넘기기] [추방]이 없다
+    const members = within(screen.getByRole('list', { name: '팀원' })).getAllByRole('listitem');
+    expect(members[0]).toHaveTextContent('강민호@minho-kang팀장');
+    expect(within(members[0] as HTMLElement).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(members[1] as HTMLElement).getByRole('button', { name: '추방: 박지훈' })).toBeInTheDocument();
+  });
+
+  it('T5 혼자인 팀도 [나가기] 없이 [팀 삭제]만', async () => {
+    renderRoute('/teams/6/manage', { bridge: true });
+    const danger = await waitFor(() => sectionOf('팀 나가기 · 삭제'));
+    expect(within(danger).queryByText('혼자 있는 팀이라 나가면 팀이 삭제돼요.')).not.toBeInTheDocument();
+    expect(within(danger).queryByRole('button', { name: '팀 나가기' })).not.toBeInTheDocument();
+    expect(within(danger).getByRole('button', { name: '팀 삭제' })).toBeInTheDocument();
+  });
+
+  it('T5 같은 관리자의 TM-08(개인 면제 요청)은 "권한 없음"', async () => {
+    renderRoute('/teams/3/exemption', { bridge: true });
+    expect(await screen.findByText('이 페이지에 들어올 권한이 없어요.')).toBeInTheDocument();
+  });
+
+  it('T5 팀원이지만 팀장이 아닌 관리자(알고리즘 스터디)도 같은 화면 (팀 글 관리 없음)', async () => {
+    renderRoute('/teams/2/manage', { bridge: true });
+    await screen.findByRole('heading', { name: '초대코드' });
+    expect(screen.queryByRole('heading', { name: '팀 글 관리' })).not.toBeInTheDocument();
+    expect(within(sectionOf('팀 나가기 · 삭제')).getByRole('button', { name: '팀 삭제' })).toBeInTheDocument();
+  });
+
+  it('T6 [팀장 넘기기] → 본문 "지금 팀장은 팀원이 돼요." → 확인 뒤 TM-06에 남고 팀장 표시가 옮겨 간다', async () => {
+    const { user, router } = renderRoute('/teams/3/manage', { bridge: true });
+    await user.click(await screen.findByRole('button', { name: '팀장 넘기기: 박지훈' }));
+    const dialog = await screen.findByRole('dialog', { name: '박지훈님에게 팀장을 넘길까요?' });
+    expect(within(dialog).getByText('지금 팀장은 팀원이 돼요.')).toBeInTheDocument();
+    expect(within(dialog).queryByText('넘기면 되돌릴 수 없어요.')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: '팀장 넘기기' }));
+
+    expect(await screen.findByText('팀장을 넘겼어요.')).toBeInTheDocument();
+    await waitFor(() => expect(within(screen.getByRole('list', { name: '팀원' })).getAllByRole('listitem')[0]).toHaveTextContent('박지훈@jihoon-park팀장'));
+    expect(router.state.location.pathname).toBe('/teams/3/manage');
+    expect(screen.queryByText('이 페이지에 들어올 권한이 없어요.')).not.toBeInTheDocument();
+    // 초대코드도 그대로 보인다 (관리자 권한)
+    expect(screen.getByTestId('invite-code')).toHaveTextContent('WB3N-7KQX');
+    const members = within(screen.getByRole('list', { name: '팀원' })).getAllByRole('listitem');
+    expect(within(members[1] as HTMLElement).getByRole('button', { name: '팀장 넘기기: 강민호' })).toBeInTheDocument();
+  });
+
+  it('T7 [팀 삭제] → /admin (전체 팀에 그 팀이 없다). 팀장이 하면 /teams (ACC-TM06-10)', async () => {
+    installJudgments(judgmentWorld());
+    serveTeams(world);
+    const { user, router } = renderRoute('/teams/3/manage', { bridge: true });
+    const danger = await waitFor(() => sectionOf('팀 나가기 · 삭제'));
+    await user.click(within(danger).getByRole('button', { name: '팀 삭제' }));
+    const dialog = await screen.findByRole('dialog', { name: '팀을 삭제할까요?' });
+    expect(within(dialog).getByText('팀을 삭제하면 되돌릴 수 없어요. 글은 남지만 팀 이름은 사라져요.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: '팀 삭제' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
+    expect(await screen.findByText('팀을 삭제했어요.')).toBeInTheDocument();
+    const table = await screen.findByRole('table', { name: '전체 팀' });
+    expect(within(table).getByRole('link', { name: '사이드 프로젝트 A팀' })).toBeInTheDocument();
+    expect(within(table).queryByRole('link', { name: '웹 프로젝트 B팀' })).not.toBeInTheDocument();
+  });
+});
+
+describe('TM-06 ③ 보낸 초대의 보낸 사람 (Q-20, 흐름문구 25-3 ②)', () => {
+  it('T10 invitedBy가 나면 "@아이디 · 대기 중"만, 다른 사람이면 "{닉네임} 님이 보냄"이 붙는다', async () => {
+    teamOf('1').sent = [
+      { id: '21', inviteeId: '5', createdAt: '2026-09-30T12:00:00+09:00', invitedById: '1' },
+      { id: '22', inviteeId: '6', createdAt: '2026-09-29T12:00:00+09:00', invitedById: '7' },
+    ];
+    renderRoute('/teams/1/manage', { bridge: true });
+    const rows = within(await screen.findByRole('list', { name: '보낸 초대' })).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('@seoyeon-lee');
+    expect(rows[0]).toHaveTextContent('대기 중');
+    expect(rows[0]).not.toHaveTextContent('님이 보냄');
+    expect(rows[1]).toHaveTextContent('@jihoon-park');
+    expect(within(rows[1] as HTMLElement).getByText('문지아 님이 보냄')).toBeInTheDocument();
+  });
+
+  it('T10 관리자가 보면 팀장이 보낸 초대에 팀장 이름이 붙는다', async () => {
+    teamOf('3').sent = [{ id: '23', inviteeId: '5', createdAt: '2026-09-30T12:00:00+09:00' }];
+    renderRoute('/teams/3/manage', { bridge: true });
+    const rows = within(await screen.findByRole('list', { name: '보낸 초대' })).getAllByRole('listitem');
+    expect(within(rows[0] as HTMLElement).getByText('강민호 님이 보냄')).toBeInTheDocument();
+  });
+
+  it('T10 내가 방금 보낸 초대는 보낸 사람이 붙지 않는다', async () => {
+    teamOf('1').sent = [];
+    const { user } = renderRoute('/teams/1/manage', { bridge: true });
+    await user.type(await screen.findByRole('textbox', { name: 'GitHub 아이디' }), 'jihoon-park');
+    await user.click(screen.getByRole('button', { name: '초대' }));
+    const rows = within(await screen.findByRole('list', { name: '보낸 초대' })).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('@jihoon-park');
+    expect(rows[0]).not.toHaveTextContent('님이 보냄');
   });
 });

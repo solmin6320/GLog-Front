@@ -8,7 +8,7 @@
 import type { ReactElement } from 'react';
 import { render, type RenderResult } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider, type DataRouter } from 'react-router';
+import { createMemoryRouter, RouterProvider, type DataRouter, type RouteObject } from 'react-router';
 import { AppProviders } from '@/app/AppProviders';
 import { routes } from '@/app/router';
 import { vi } from 'vitest';
@@ -16,6 +16,17 @@ import { bridgeFetch } from '@/mocks/bridge/transport';
 import { createApolloClient } from '@/shared/api/client';
 import { tokenStore } from '@/shared/api/tokenStore';
 import { testTokenFor, type PersonaKey } from './personas';
+
+/**
+ * 화면(lazy 라우트) 모듈을 파일을 불러올 때 미리 받아 둔다.
+ * 그러지 않으면 파일의 첫 테스트가 화면 모듈 변환 · 평가까지 떠안는다. 전체 병렬 실행 초반에는 모든 워커가 한꺼번에
+ * 변환을 기다려 첫 findBy(3초) · 테스트(5초)를 넘겼다 — 실패가 파일 앞쪽 테스트에 몰렸다(측정은 커밋 메시지).
+ * 모듈 불러오기 단계에는 시간 제한이 없고, 한 번 받은 모듈은 라우터의 lazy가 그대로 다시 쓴다.
+ */
+function lazyLoaders(list: RouteObject[]): (() => unknown)[] {
+  return list.flatMap((r) => [...(typeof r.lazy === 'function' ? [r.lazy as () => unknown] : []), ...lazyLoaders(r.children ?? [])]);
+}
+await Promise.all(lazyLoaders(routes).map((load) => load()));
 
 /** bridge 테스트의 기준 시각 (목업과 같은 2026-10-01 목 10:00 KST) */
 export const TEST_NOW = '2026-10-01T10:00:00+09:00';

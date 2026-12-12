@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { WeeklyHistoryQueryQuery } from '@/gql/graphql';
 import type { PagedList } from '@/shared/api';
-import { groupJudgmentWeeks, type JudgmentGroup } from '@/domain/weekly';
+import { FAIL_UNLOADED_NOTE, groupJudgmentWeeks, isUnloadedFail, type JudgmentGroup } from '@/domain/weekly';
 import { formatMD, formatMonthDay, formatWeekRange } from '@/shared/lib/format';
 import { addDays } from '@/shared/lib/kst';
 import { DataTable, EmptyState, Foot, LoadMore, SectionHeader, StatusBadge, TableSkeleton, VisuallyHidden, type Column } from '@/shared/ui';
@@ -53,6 +53,8 @@ export function JudgmentHistory({ list }: { list: PagedList<WeeklyHistoryQueryQu
         <DataTable caption="지난 판정" columns={COLUMNS} rows={groupJudgmentWeeks(list.nodes)} rowKey={(g) => g.key} />
         <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.loadMoreError} onLoadMore={list.loadMore} endText={null} />
         {list.nodes.some((r) => r.status === 'HOLD') ? <Foot>{WEEKLY_COPY.holdNote}</Foot> : null}
+        {/* 인증일이 '—'인 미달 주 — 확인 중 각주 다음 (흐름문구 25-5 W8) */}
+        {list.nodes.some(isUnloadedFail) ? <Foot>{FAIL_UNLOADED_NOTE}</Foot> : null}
       </>
     );
   }
