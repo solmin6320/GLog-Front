@@ -1,6 +1,6 @@
-import { type KeyboardEvent, useRef } from 'react';
-import { cx } from '../cx';
-import styles from './Segmented.module.css';
+import { type KeyboardEvent, useRef } from "react";
+import { cx } from "../cx";
+import styles from "./Segmented.module.css";
 
 /**
  * 세그먼트 전환 (role=tablist). 화살표 ← → · Home · End로 옮기면 바로 선택된다.
@@ -34,39 +34,43 @@ export function Segmented<T extends string>({
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
-    if (e.key === 'ArrowRight') move(i + 1);
-    else if (e.key === 'ArrowLeft') move(i - 1);
-    else if (e.key === 'Home') move(0);
-    else if (e.key === 'End') move(items.length - 1);
+    if (e.key === "ArrowRight") move(i + 1);
+    else if (e.key === "ArrowLeft") move(i - 1);
+    else if (e.key === "Home") move(0);
+    else if (e.key === "End") move(items.length - 1);
     else return;
     e.preventDefault();
   };
 
   return (
-    <div role="tablist" aria-label={ariaLabel} className={styles.seg}>
-      {items.map((it, i) => {
-        const on = i === selectedIndex;
-        return (
-          <button
-            key={it.value}
-            ref={(el) => {
-              refs.current[i] = el;
-            }}
-            type="button"
-            role="tab"
-            aria-selected={on}
-            tabIndex={on ? 0 : -1}
-            className={cx(styles.item, on && styles.on)}
-            onClick={() => {
-              if (!on) onChange(it.value);
-            }}
-            onKeyDown={(e) => onKeyDown(e, i)}
-          >
-            {it.label}
-            {it.count != null ? <span className={styles.count}>{it.count}</span> : null}
-          </button>
-        );
-      })}
+    <div className={styles.seg}>
+      <div role="tablist" aria-label={ariaLabel} className={styles.track}>
+        {items.map((it, i) => {
+          const on = i === selectedIndex;
+          return (
+            <button
+              key={it.value}
+              ref={(el) => {
+                refs.current[i] = el;
+              }}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              tabIndex={on ? 0 : -1}
+              className={cx(styles.item, on && styles.on)}
+              onClick={() => {
+                if (!on) onChange(it.value);
+              }}
+              onKeyDown={(e) => onKeyDown(e, i)}
+            >
+              {it.label}
+              {it.count != null ? (
+                <span className={styles.count}>{it.count}</span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
