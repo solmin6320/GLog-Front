@@ -38,11 +38,13 @@ type WarningState = HomeQueryQuery['myWarnings']['state'];
 /**
  * ② 이번 주 진행 + ③ 진행 안내(+ E-41 다음 차감). 인증일 옆 갱신 기준은 서버 시각으로 만든다(M-15).
  * 인증일 칸 기준 시각 아랫줄에 잔디 [새로고침] (시각규격 14절 V3). E-08(아이디 변경)에는 없다(흐름문구 27-2)
+ * 면제 주에는 결론 '이번 주는 면제예요.'를 쓰지 않는다 — ⑥ E-46 배너가 대신 말한다. 첫 주(EXCLUDED → null, 배너만)와 같은 규칙
+ * (흐름문구 33 W9 = A, PM 판단 P-H1 2026-12-14). 주간 활동 '이번 주 판정' 카드의 결론은 판정 결과 자리라 그대로 둔다
  */
 export function WeekProgress({ week, weeksUntilDeduction }: { week: Week; weeksUntilDeduction: number | null }) {
   const clock = useClock();
   const asOf = asOfLabel(week.grassUpdatedAt, clock.now);
-  const progress = liveProgressText(week.live);
+  const progress = week.live?.status === 'EXEMPT' ? null : liveProgressText(week.live);
   const deduction = deductionText(weeksUntilDeduction);
   return (
     <section className={s.progress} aria-labelledby="home-progress-title">

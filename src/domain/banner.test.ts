@@ -43,9 +43,10 @@ describe('pickHomeBanner (CM-01 ⑥, ACC-HOME-05)', () => {
     expect(pickHomeBanner({ ...base, skipReason: 'FIRST_WEEK' })?.text).toBe('이번 주는 첫 주라 인증하지 않아도 괜찮아요.');
   });
 
+  // 흐름문구 33 W9 = A(PM 판단 P-H1, 2026-12-14): 첫 주 배너와 같은 꼴. 홈 · 주간 활동이 이 상수 하나를 쓴다(동일성 ①)
   it('E-46 면제 주간: 전체 · 개인 면제 모두', () => {
     for (const skipReason of ['EXEMPTION_PERIOD', 'PERSONAL_EXEMPTION']) {
-      expect(pickHomeBanner({ ...base, skipReason, liveStatus: 'EXEMPT' })).toEqual({ key: 'exempt', tone: 'blue', text: '이번 주는 면제 주간이에요.' });
+      expect(pickHomeBanner({ ...base, skipReason, liveStatus: 'EXEMPT' })).toEqual({ key: 'exempt', tone: 'blue', text: '이번 주는 면제 주간이라 인증하지 않아도 괜찮아요.' });
     }
     expect(pickHomeBanner({ ...base, liveStatus: 'EXEMPT' })?.key).toBe('exempt');
   });

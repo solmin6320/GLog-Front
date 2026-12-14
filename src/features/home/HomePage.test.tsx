@@ -10,6 +10,13 @@ import { renderRoute } from '@/test/render';
 
 const NOTE = '오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
 const E40 = '벌칙을 이행해야 경고가 사라져요. 지금은 차감되지 않아요.';
+/** 팀 없음 안내 제목 · 본문 (흐름문구 32 U-C1 = A) — WeeklyPage.test T9와 같은 글자(32-3 T1) */
+const TEAMLESS_LINES = [
+  '팀과 함께 잔디를 심어 보세요',
+  '팀에 들어가면 팀원과 서로의 이번 주 활동을 볼 수 있어요.',
+  '처음 팀에 들어간 주는 판정하지 않아요.',
+  '기록글은 지금도 쓸 수 있어요. 기록글 쓰기',
+];
 
 async function progressRegion() {
   return screen.findByRole('region', { name: '이번 주 진행' });
@@ -64,14 +71,19 @@ describe('CM-01 홈', () => {
     expect(within(warning).getByText('받은 경고가 없어요. 잘하고 있어요.')).toBeInTheDocument(); // C12 세 화면 같은 문장
   });
 
-  it('ACC-HOME-02 · Q-04 T5: 이번 주 내내 팀 없음(C) — ②③④ 없이 "팀에 참가해야 판정이 시작돼요" + [팀 만들기] [팀 참가]', async () => {
+  it('ACC-HOME-02 · Q-04 T5: 이번 주 내내 팀 없음(C) — ②③④ 없이 "팀과 함께 잔디를 심어 보세요" + [팀 만들기] [팀 참가]', async () => {
     installTeamless();
     backend.on('receivedTeamInvitations', invitations(1));
     renderRoute('/', { as: 'noteam', bridge: true });
     // 뼈대 제목도 '환영해요'라서 카드가 나온 뒤에 본다
     expect(await screen.findByText(TEAMLESS_COPY.title)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: '서연님, 환영해요' })).toBeInTheDocument();
-    expect(screen.getByText('처음 팀에 들어간 주는 판정하지 않아요.')).toBeInTheDocument();
+    // 흐름문구 32-3 T1 · T2 (U-C1 = A): 주간 활동 ④와 글자까지 같은 제목 · 본문, 팀 문장 → 첫 주 문장 → 기록글 문장 + [기록글 쓰기]
+    const card = screen.getByRole('region', { name: '팀 참가 안내' });
+    expect(within(card).getByText('팀과 함께 잔디를 심어 보세요')).toBeInTheDocument();
+    expect(Array.from(card.querySelectorAll('p')).map((p) => p.textContent)).toEqual(TEAMLESS_LINES);
+    expect(within(card).getByRole('link', { name: '기록글 쓰기' })).toHaveAttribute('href', '/posts/new');
+    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['기록글 쓰기', '팀 만들기', '팀 참가']);
     expect(screen.getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
     expect(screen.getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
     // [팀 만들기] 채운 초록 → [팀 참가] 테두리 (채움 시각규격 10-8 §1-1, 순서 흐름문구 26-8)
@@ -111,17 +123,22 @@ describe('CM-01 홈', () => {
     renderRoute('/', { bridge: true });
     // D1 = A (흐름문구 27-8): 본인 홈은 기준 시각 자리의 [새로고침]을 가리킨다
     expect(await screen.findByText('잔디를 불러오지 못했어요. 새로고침을 누르면 다시 불러와요.')).toBeInTheDocument();
-    expect(screen.queryByText('이번 주는 면제 주간이에요.')).not.toBeInTheDocument();
+    expect(screen.queryByText('이번 주는 면제 주간이라 인증하지 않아도 괜찮아요.')).not.toBeInTheDocument();
     // 잔디를 못 불러오면 인증일은 서버가 비워 준다 → '—'
     expect(screen.getByRole('region', { name: '이번 주 진행' })).toHaveTextContent(/인증일\s*—/);
     expect(screen.queryByText(NOTE)).not.toBeInTheDocument(); // H-01 T6: E-32 배너가 이미 있다
   });
 
-  it('ACC-HOME-05: 면제 주간만이면 E-46 배너', async () => {
+  // 흐름문구 33 W9 = A(PM 판단 P-H1, 2026-12-14): 홈은 면제 주 결론 문장을 빼고 배너만 — 첫 주(결론 없이 배너만)와 같은 규칙.
+  // 주간 활동 '이번 주 판정' 카드의 결론은 그대로다(WeeklyPage.test)
+  it('ACC-HOME-05 · W9: 면제 주간만이면 E-46 배너만 — ② 결론 "이번 주는 면제예요." 없음', async () => {
     backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'EXEMPTION_WEEK' })));
     renderRoute('/', { bridge: true });
-    expect(await screen.findByText('이번 주는 면제 주간이에요.')).toBeInTheDocument();
-    expect(screen.getByText('이번 주는 면제예요.')).toBeInTheDocument();
+    expect(await screen.findByText('이번 주는 면제 주간이라 인증하지 않아도 괜찮아요.')).toBeInTheDocument();
+    expect(screen.queryByText('이번 주는 면제 주간이에요.')).not.toBeInTheDocument();
+    const progress = screen.getByRole('region', { name: '이번 주 진행' });
+    expect(within(progress).queryByText(/면제예요/)).not.toBeInTheDocument();
+    expect(screen.queryByText('이번 주는 면제예요.')).not.toBeInTheDocument();
   });
 
   it('ACC-HOME-06: 경고 3 — ④에 빨간 "벌칙 대상" 배지 + E-40 (배너가 아니다)', async () => {
@@ -146,7 +163,7 @@ describe('CM-01 홈', () => {
     const { user } = renderRoute('/', { as: 'noteam', bridge: true });
     const notices = await screen.findByRole('region', { name: '공지' });
     expect(await within(notices).findByText('공지를 불러오지 못했어요.')).toBeInTheDocument();
-    expect(screen.getByText('팀에 참가해야 판정이 시작돼요')).toBeInTheDocument();
+    expect(screen.getByText('팀과 함께 잔디를 심어 보세요')).toBeInTheDocument();
     fail = false;
     await user.click(within(notices).getByRole('button', { name: '다시 시도' }));
     expect(await within(notices).findByRole('list', { name: '최근 공지' })).toBeInTheDocument();
@@ -240,7 +257,7 @@ describe('CM-01 홈 — Q-04 팀 잃음(B)', () => {
     installTeamLost(currentWeek({ banner: 'EXEMPTION_WEEK' }));
     renderRoute('/', { as: 'noteam', bridge: true });
     const card = await teamLostCard();
-    expect(screen.getByText('이번 주는 면제 주간이에요.')).toBeInTheDocument();
+    expect(screen.getByText('이번 주는 면제 주간이라 인증하지 않아도 괜찮아요.')).toBeInTheDocument();
     expect(within(card).queryByText(BODY1)).not.toBeInTheDocument();
     expect(within(card).getByText(BODY2)).toBeInTheDocument();
     expect(within(card).queryByText(BODY3)).not.toBeInTheDocument();
