@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { backend } from '@/test/backend';
+import { backend, rateLimited } from '@/test/backend';
 import { adminBaseline, commentItem, installAdminPosts, PEOPLE, postItem, type AdminPostItem } from '@/test/fixtures/admin';
 import { renderRoute } from '@/test/render';
 
@@ -110,5 +110,39 @@ describe('AD-01 ②-5 게시물 관리 탭', () => {
     renderRoute('/admin/posts', { bridge: true });
     expect(await screen.findByText('관리할 게시물이 없어요.')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+});
+
+describe('AD-01 게시물 관리 — 쓰기 빈도 제한 RATE_LIMITED (흐름문구 35-2 · 35-8 R10 · R11)', () => {
+  beforeEach(() => {
+    adminBaseline();
+    installAdminPosts(SEED);
+  });
+  const toastTone = async (text: string) => (await screen.findByText(text, { selector: '[data-tone] > span' })).parentElement?.getAttribute('data-tone');
+
+  it('글 [삭제] → 안내 "글을 너무 자주 삭제했어요. …", 행이 그대로 · [삭제]가 다시 눌린다', async () => {
+    backend.on('deletePost', () => {
+      throw rateLimited(30);
+    });
+    const { user } = renderRoute('/admin/posts?kind=post&q=Redis', { bridge: true });
+    await user.click(await screen.findByRole('button', { name: `글 삭제: ${REDIS_TTL}` }));
+    await user.click(within(await screen.findByRole('dialog', { name: '이 글을 삭제할까요?' })).getByRole('button', { name: '삭제' }));
+    expect(await toastTone('글을 너무 자주 삭제했어요. 잠시 뒤에 다시 삭제해 주세요.')).toBe('info');
+    expect(screen.getByRole('link', { name: REDIS_TTL })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: `글 삭제: ${REDIS_TTL}` })).toBeEnabled());
+    expect(backend.calls('adminDeletePost')).toHaveLength(0);
+  });
+
+  it('댓글 [삭제] → 안내 "댓글을 너무 자주 삭제했어요. …", 행이 그대로', async () => {
+    backend.on('deleteComment', () => {
+      throw rateLimited();
+    });
+    const { user } = renderRoute('/admin/posts?kind=comment', { bridge: true });
+    await screen.findByRole('table');
+    const panel = screen.getByRole('region', { name: '게시물 관리' });
+    await user.click(within(bodyRows()[0] as HTMLElement).getByRole('button', { name: /^댓글 삭제: / }));
+    await user.click(within(await screen.findByRole('dialog', { name: '이 댓글을 삭제할까요?' })).getByRole('button', { name: '삭제' }));
+    expect(await toastTone('댓글을 너무 자주 삭제했어요. 잠시 뒤에 다시 삭제해 주세요.')).toBe('info');
+    expect(within(panel).getByText('2건')).toBeInTheDocument();
   });
 });

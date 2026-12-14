@@ -66,6 +66,77 @@ export const MSG = {
   copied: '복사했어요.',
 };
 
+/* ---------- 쓰기 빈도 제한 RATE_LIMITED (흐름문구 35-2 · 35-3 · 29-12 ③) ---------- */
+
+/**
+ * 빈도 제한이 걸리는 쓰기 — 백엔드 Mutation 이름 그대로(WriteKind.java · 29-12 B3 초대).
+ * 채팅 네 줄은 채팅 화면을 만들 때 쓴다(지금 화면 없음, 35-1).
+ */
+export type WriteKind =
+  | 'createPost'
+  | 'updatePost'
+  | 'deletePost'
+  | 'createComment'
+  | 'updateComment'
+  | 'deleteComment'
+  | 'createTeam'
+  | 'sendChatMessage'
+  | 'editChatMessage'
+  | 'deleteChatMessage'
+  | 'createChatAttachmentUpload'
+  | 'inviteToTeam';
+
+/** 35-2 표: minute = 1분 문구(잠시 뒤에), day = 하루 문구(내일 다시). 하루 상한이 없는 쓰기는 day가 없다 */
+export const RATE_LIMIT_COPY: Record<WriteKind, { minute: string; day?: string }> = {
+  createPost: { minute: '글을 너무 자주 등록했어요. 잠시 뒤에 다시 등록해 주세요.', day: '오늘은 글을 더 등록할 수 없어요. 내일 다시 등록해 주세요.' },
+  updatePost: { minute: '글을 너무 자주 수정했어요. 잠시 뒤에 다시 수정해 주세요.' },
+  deletePost: { minute: '글을 너무 자주 삭제했어요. 잠시 뒤에 다시 삭제해 주세요.' },
+  createComment: { minute: '댓글을 너무 자주 등록했어요. 잠시 뒤에 다시 등록해 주세요.', day: '오늘은 댓글을 더 등록할 수 없어요. 내일 다시 등록해 주세요.' },
+  updateComment: { minute: '댓글을 너무 자주 수정했어요. 잠시 뒤에 다시 수정해 주세요.' },
+  deleteComment: { minute: '댓글을 너무 자주 삭제했어요. 잠시 뒤에 다시 삭제해 주세요.' },
+  createTeam: { minute: '팀을 너무 자주 만들었어요. 잠시 뒤에 다시 만들어 주세요.' },
+  sendChatMessage: { minute: '메시지를 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.', day: '오늘은 메시지를 더 보낼 수 없어요. 내일 다시 보내 주세요.' },
+  editChatMessage: { minute: '메시지를 너무 자주 수정했어요. 잠시 뒤에 다시 수정해 주세요.' },
+  deleteChatMessage: { minute: '메시지를 너무 자주 삭제했어요. 잠시 뒤에 다시 삭제해 주세요.' },
+  createChatAttachmentUpload: { minute: '이미지를 너무 자주 올렸어요. 잠시 뒤에 다시 올려 주세요.' },
+  inviteToTeam: { minute: '초대를 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.', day: '오늘은 초대를 더 보낼 수 없어요. 내일 다시 보내 주세요.' },
+};
+
+/** 표에 없는 쓰기에서 RATE_LIMITED가 올 때 (35-3 마지막 줄). 서버 문구의 '요청'은 쓰지 않는다 */
+const RATE_LIMIT_GENERIC = '너무 자주 시도했어요. 잠시 뒤에 다시 시도해 주세요.';
+
+/** 1분 제한의 남은 초는 서버가 1~60으로 자른다 → 60을 넘으면 하루 제한뿐이다(35-1 · 35-3) */
+const MINUTE_WINDOW_SECONDS = 60;
+
+/**
+ * RATE_LIMITED 문구 = 쓰기 종류 × retryAfterSeconds (35-3 표).
+ * - 숫자이고 60 이하 · 없음 · 숫자 아님 → 1분 문구
+ * - 숫자이고 60 초과 → 하루 문구. 하루 상한이 없는 쓰기는 1분 문구('내일'이라는 틀린 약속을 하지 않는다)
+ * - 종류를 모르면 '너무 자주 시도했어요. …'
+ * 남은 때를 숫자로 보이지 않는다(3-4 '다시 누를 수 있는 때'는 잔디만).
+ */
+export function rateLimitMessage(kind: WriteKind | undefined, retryAfterSeconds: unknown): string {
+  if (!kind) return RATE_LIMIT_GENERIC;
+  const copy = RATE_LIMIT_COPY[kind];
+  const daily = typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds > MINUTE_WINDOW_SECONDS;
+  return daily && copy.day ? copy.day : copy.minute;
+}
+
+/* ---------- 팀 레포 연결 상한 TEAM_REPO_LIMIT_EXCEEDED (흐름문구 35-4, U-R2 = A) ---------- */
+
+/** 팀당 레포 연결 상한. 서버도 설정값이 아닌 상수(LINK_LIMIT)다. 서버가 값을 주게 되면(백엔드 #123 Team.repoLinkLimit) 그 값으로 바꾼다 */
+export const TEAM_REPO_LINK_LIMIT = 20;
+
+/** 레포 연결 구역(TM-06, 화면은 채팅 단계) 글자. reached는 서버 문구와 같은 글자다 */
+export const TEAM_REPO_LIMIT_COPY = {
+  reached: `레포는 팀당 ${TEAM_REPO_LINK_LIMIT}개까지 연결할 수 있어요.`,
+  unlinkHint: '연결을 해제하면 새 레포를 연결할 수 있어요.',
+  /** 목록 머리 오른쪽 '{n}/20' */
+  count: (n: number): string => `${n}/${TEAM_REPO_LINK_LIMIT}`,
+  /** 그 숫자의 읽기 이름 */
+  countLabel: (n: number): string => `연결한 레포 ${n}개, 최대 ${TEAM_REPO_LINK_LIMIT}개`,
+};
+
 /** 코드별 기본 문구 (A3 7-2). 화면마다 다른 문구는 overrides로 덮는다 (예: ALREADY_TEAM_MEMBER의 E-16 · E-17) */
 const BY_CODE: Record<string, string> = {
   UNAUTHENTICATED: MSG.expired, // E-03
@@ -88,6 +159,8 @@ const BY_CODE: Record<string, string> = {
   JUDGMENT_NOT_CORRECTABLE: MSG.server, // 서버 오류 표준형 (A3 7-2)
   SYSTEM_NOTICE_UNDELETABLE: '이 공지는 판정 기준 안내라 삭제할 수 없어요.', // EX-AD01-02
   PREVIEW_STALE: MSG.previewStale,
+  RATE_LIMITED: RATE_LIMIT_GENERIC, // 쓰기 종류는 rateLimitMessage로 고른다(35-3)
+  TEAM_REPO_LIMIT_EXCEEDED: TEAM_REPO_LIMIT_COPY.reached, // 35-4
   RECALC_BUSY: MSG.server, // E-52
   INTERNAL: MSG.server, // E-52
   NOT_AVAILABLE: '아직 서버에 연결되지 않은 기능이에요. 저장되지 않았어요.', // bridge 모드 미연결 기능

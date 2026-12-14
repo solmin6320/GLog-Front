@@ -142,6 +142,52 @@ describe('normalizeError', () => {
     });
   });
 
+  describe('쓰기 빈도 제한 · 팀 레포 상한 (흐름문구 35-8 R1~R4) — classification BAD_REQUEST보다 code가 먼저', () => {
+    it('R1 RATE_LIMITED(r = 37) → 코드 RATE_LIMITED · r 37, VALIDATION_FAILED가 아니다', () => {
+      const err = normalizeError(gqlErrors({ code: 'RATE_LIMITED', classification: 'BAD_REQUEST', retryAfterSeconds: 37 }));
+      expect(err).toEqual({ code: 'RATE_LIMITED', category: 'conflict', retryAfterSeconds: 37 });
+      expect(messageFor(err)).not.toBe('입력한 내용을 다시 확인해 주세요.');
+    });
+
+    it('R2 r가 문자열 "37" · 없음 → 코드는 RATE_LIMITED, r은 싣지 않는다', () => {
+      expect(normalizeError(gqlErrors({ code: 'RATE_LIMITED', classification: 'BAD_REQUEST', retryAfterSeconds: '37' }))).toEqual({
+        code: 'RATE_LIMITED',
+        category: 'conflict',
+      });
+      expect(normalizeError(gqlErrors({ code: 'RATE_LIMITED', classification: 'BAD_REQUEST' }))).toEqual({ code: 'RATE_LIMITED', category: 'conflict' });
+    });
+
+    it('R3 Apollo 길: HTTP 429 · 빈 본문 · HTML 본문 → RATE_LIMITED(r 없음)', () => {
+      for (const body of ['', '<html>429 Too Many Requests</html>', 'not json']) {
+        expect(normalizeError(serverError(429, body))).toEqual({ code: 'RATE_LIMITED', category: 'conflict' });
+      }
+      const parseErr = new ServerParseError(new SyntaxError('Unexpected end of JSON input'), { response: new Response('', { status: 429 }), bodyText: '' });
+      expect(normalizeError(parseErr)).toEqual({ code: 'RATE_LIMITED', category: 'conflict' });
+    });
+
+    it('R3 Apollo 길: HTTP 429 + GraphQL 오류 본문(백엔드 #124 Caddy 모양) → RATE_LIMITED · r', () => {
+      const body = JSON.stringify({
+        errors: [{ message: '요청이 너무 잦아요.', extensions: { code: 'RATE_LIMITED', classification: 'BAD_REQUEST', retryAfterSeconds: 12 } }],
+      });
+      expect(normalizeError(serverError(429, body))).toEqual({ code: 'RATE_LIMITED', category: 'conflict', retryAfterSeconds: 12 });
+    });
+
+    it('R4 TEAM_REPO_LIMIT_EXCEEDED(BAD_REQUEST) → 그 코드 그대로, VALIDATION_FAILED가 아니다', () => {
+      const err = normalizeError(gqlErrors({ code: 'TEAM_REPO_LIMIT_EXCEEDED', classification: 'BAD_REQUEST' }));
+      expect(err).toEqual({ code: 'TEAM_REPO_LIMIT_EXCEEDED', category: 'conflict' });
+      expect(messageFor(err)).toBe('레포는 팀당 20개까지 연결할 수 있어요.');
+    });
+
+    it('남은 초는 RATE_LIMITED · 잔디만 싣고 reason은 잔디만', () => {
+      expect(normalizeError(gqlErrors({ code: 'RATE_LIMITED', retryAfterSeconds: 5, reason: 'INTERVAL' }))).toEqual({
+        code: 'RATE_LIMITED',
+        category: 'conflict',
+        retryAfterSeconds: 5,
+      });
+      expect(normalizeError(gqlErrors({ code: 'FORBIDDEN', retryAfterSeconds: 5 }))).toEqual({ code: 'FORBIDDEN', category: 'forbidden' });
+    });
+  });
+
   it('isAppError', () => {
     expect(isAppError({ code: 'NETWORK', category: 'network' })).toBe(true);
     expect(isAppError({ code: 'NOPE', category: 'network' })).toBe(false);

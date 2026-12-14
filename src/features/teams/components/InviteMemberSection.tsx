@@ -31,6 +31,8 @@ export function InviteMemberSection({ teamId, pending, viewerMemberId }: { teamI
       inviteMember({ variables: { teamId, githubLogin }, refetchQueries: ['TeamManageQuery'], awaitRefetchQueries: true }),
     {
       success: TEAM_COPY.invited,
+      // 빈도 제한은 칸 아래가 아니라 안내 토스트, 입력은 그대로(흐름문구 29-12 ③ · 35-3)
+      rateLimit: 'inviteToTeam',
       onError: (e) => {
         if (!INLINE_CODES.has(e.code)) return false;
         setError(
