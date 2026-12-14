@@ -433,8 +433,13 @@ const postTypeCountsQuery: Op = async ({ filter }, auth) => {
   return { postTypeCounts: { __typename: 'PostTypeCounts', troubleshooting, devlog } };
 };
 
-const postTagsQuery: Op = async (_v, auth) => {
-  const { popularTags } = await ask<{ popularTags: { tag: string; count: number }[] }>(`{ popularTags { tag count } }`, {}, auth);
+/** 종류(type)를 그대로 넘긴다. 생략하면 서버가 두 종류 전체로 센다 */
+const postTagsQuery: Op = async ({ type }, auth) => {
+  const { popularTags } = await ask<{ popularTags: { tag: string; count: number }[] }>(
+    `query($type: PostType) { popularTags(type: $type) { tag count } }`,
+    { type: type ?? null },
+    auth,
+  );
   return { popularTags: popularTags.slice(0, 10).map((t) => ({ __typename: 'TagCount', ...t })) };
 };
 

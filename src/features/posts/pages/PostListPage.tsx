@@ -38,7 +38,7 @@ export default function PostListPage() {
   });
   // 탭별 건수(①)와 "다른 탭에 n건"(⑫)은 거를 때만
   const counts = useQuery(PostTypeCountsQuery, filtered ? { variables: { filter: where } } : skipToken);
-  const tags = useQuery(PostTagsQuery);
+  const tags = useQuery(PostTagsQuery, { variables: { type: postTypeToEnum(type) } });
 
   const countOf = (t: PostTypeParam) =>
     t === 'devlog' ? counts.data?.postTypeCounts.devlog : counts.data?.postTypeCounts.troubleshooting;

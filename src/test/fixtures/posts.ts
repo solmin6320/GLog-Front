@@ -186,18 +186,24 @@ export type BoardFixture = {
   comments: Record<string, BackendComment[]>;
   /** 소프트 삭제된 글 id (post(id) → POST_DELETED, 목록에서 빠진다) */
   deleted: Set<string>;
+  /** popularTags(type 생략) — 두 종류 전체 */
   popularTags: { tag: string; count: number }[];
+  /** popularTags(type) — 종류별 순위 */
+  popularTagsByType: Record<BackendPostType, { tag: string; count: number }[]>;
 };
+
+const counted = (tags: string[]) => tags.map((tag, i) => ({ tag, count: 20 - i }));
 
 export function boardFixture(): BoardFixture {
   return {
     posts: seedPosts(),
     comments: seedComments(),
     deleted: new Set([POST_ID.deletedMemo]),
-    popularTags: ['spring', 'redis', 'graphql', 'react', 'expo', 'mariadb', 'docker', '배포', 'flyway', 'mongodb', 'actuator'].map((tag, i) => ({
-      tag,
-      count: 20 - i,
-    })),
+    popularTags: counted(['redis', 'spring', 'graphql', 'react', 'docker', 'expo', 'mariadb', '배포', 'flyway', '알고리즘', 'mongodb']),
+    popularTagsByType: {
+      TROUBLESHOOTING: counted(['spring', 'redis', 'graphql', 'react', 'expo', 'mariadb', 'docker', '배포', 'flyway', 'mongodb', 'actuator']),
+      DEVLOG: counted(['graphql', 'react', 'docker', 'redis', '알고리즘', '배포']),
+    },
   };
 }
 
@@ -246,7 +252,9 @@ export function installBoard(board: BoardFixture) {
   backend
     .on('posts', (args: Record<string, unknown>) => listPosts(board, args))
     .on('post', ({ id }: Record<string, unknown>) => findPost(board, id))
-    .on('popularTags', () => board.popularTags)
+    .on('popularTags', ({ type }: Record<string, unknown>) =>
+      type === 'TROUBLESHOOTING' || type === 'DEVLOG' ? board.popularTagsByType[type] : board.popularTags,
+    )
     .on('myTeams', (_a: Record<string, unknown>, ctx: BackendCtx) => myTeamsOf(ctx));
   return board;
 }

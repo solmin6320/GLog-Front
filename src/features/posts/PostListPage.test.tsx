@@ -47,8 +47,26 @@ describe('BD-01 게시판 목록', () => {
       ['spring', 'redis', 'graphql', 'react', 'expo', 'mariadb', 'docker', '배포', 'flyway', 'mongodb'].map((t) => `#${t}`),
     );
     expect(screen.queryByText('필터 해제')).not.toBeInTheDocument();
-    // 서버 요청: 첫 페이지는 종류만 (tag · q 없음)
+    // 서버 요청: 첫 페이지는 종류만 (tag · q 없음) · 태그는 지금 탭 종류로
     expect(backend.calls('posts')[0]?.args).toMatchObject({ type: 'TROUBLESHOOTING', tag: null, q: null, after: null });
+    expect(backend.calls('popularTags')[0]?.args).toEqual({ type: 'TROUBLESHOOTING' });
+  });
+
+  it('BD-01 ④ 태그는 탭 종류별 순위 — 탭을 바꾸면 그 종류의 태그로 바뀐다(사용자 결정 2026-12-14)', async () => {
+    const { user } = open('/posts');
+    await list();
+    const links = () => within(tagGroup()).getAllByRole('link').map((a) => a.textContent);
+    await waitFor(() => expect(links()).toHaveLength(10));
+    expect(links()[0]).toBe('#spring');
+    await user.click(tab(/개발일지/));
+    await list('개발일지 글 목록');
+    await waitFor(() => expect(links()).toEqual(['graphql', 'react', 'docker', 'redis', '알고리즘', '배포'].map((t) => `#${t}`)));
+    expect(within(tagGroup()).getByRole('link', { name: '#알고리즘' })).toHaveAttribute('href', `/posts?type=devlog&tag=${encodeURIComponent('알고리즘')}`);
+    expect(backend.calls('popularTags').map((c) => c.args)).toContainEqual({ type: 'DEVLOG' });
+    // 돌아오면 트러블슈팅 순위로
+    await user.click(tab(/트러블슈팅/));
+    await waitFor(() => expect(links()[0]).toBe('#spring'));
+    expect(links()).toHaveLength(10);
   });
 
   it('ACC-BD01-05 isRecord=false 글만 "인증 미포함" 배지 + 툴팁', async () => {
@@ -132,6 +150,13 @@ describe('BD-01 게시판 목록', () => {
     expect(tab(/개발일지/)).toHaveAttribute('aria-selected', 'true');
     expect(searchbox()).toHaveValue('Redis');
     expect(within(tagGroup()).getByRole('button', { name: '#spring 태그 지우기' })).toBeInTheDocument();
+    // spring은 개발일지 순위에 없다 → 걸린 태그를 맨 앞에 두고 뒤에 개발일지 태그(지금 동작). 끝의 '필터 해제' 링크는 뺀다
+    await waitFor(() =>
+      expect(within(tagGroup()).getAllByRole('link', { name: /^#/ }).map((a) => a.textContent)).toEqual(
+        ['graphql', 'react', 'docker', 'redis', '알고리즘', '배포'].map((t) => `#${t}`),
+      ),
+    );
+    expect(within(tagGroup()).getAllByRole('button')[0]).toHaveAccessibleName('#spring 태그 지우기');
   });
 
   it('태그 필터: 태그를 누르면 ?tag= · 검색어는 유지', async () => {
