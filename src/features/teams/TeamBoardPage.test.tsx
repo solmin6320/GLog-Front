@@ -43,6 +43,8 @@ describe('TM-05 팀 현황판', () => {
     // H-01 T7: 다른 화면과 같은 모양 ('인증일은'이 없다)
     expect(screen.getByText('오늘 오전 6시 기준')).toBeInTheDocument();
     expect(screen.queryByText(/인증일은/)).not.toBeInTheDocument();
+    // 범례 없는 미니 7칸 그대로 — 홈 B안 범례 변경(16-11 ⑥)과 상관없다
+    expect(screen.queryByText('남은 날')).not.toBeInTheDocument();
 
     const table = screen.getByRole('table', { name: '이번 주 팀원 현황' });
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['이름', '인증일', '기록글', '경고', '상태']);

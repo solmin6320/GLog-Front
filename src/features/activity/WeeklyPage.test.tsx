@@ -88,6 +88,14 @@ describe('AC-01 주간 활동', () => {
     expect(within(card).getByText('월요일 오전 판정에서 확정돼요.')).toBeInTheDocument();
   });
 
+  // 홈 B안만 범례에서 '남은 날'을 뺀다(시각규격 16-11 ⑥, WeekStrip legendFuture) — 주간 활동 7칸 범례는 다섯 개 그대로
+  it("이번 주 7칸 범례는 '남은 날'까지 그대로 (홈 B안 변경이 옮겨 오지 않는다)", async () => {
+    renderRoute('/weekly');
+    await screen.findByRole('region', { name: '이번 주 판정' });
+    expect(screen.getByText('남은 날')).toBeInTheDocument();
+    expect(screen.getByText('남은 날').parentElement).toHaveTextContent(/잔디\(진할수록 기여 많음\).*남은 날/);
+  });
+
   // 흐름문구 33 W9 = A: 배너 글자는 홈과 같은 상수(BANNER_TEXT.exempt). 카드 결론은 판정 결과 자리라 그대로 둔다(홈만 뺀다)
   it('W9: 이번 주 면제 — E-46 배너 "면제 주간이라 인증하지 않아도 괜찮아요." + ④ 결론 "이번 주는 면제예요." 그대로', async () => {
     backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'EXEMPTION_WEEK' })));

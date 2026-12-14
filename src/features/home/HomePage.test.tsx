@@ -345,6 +345,10 @@ describe('CM-01 홈 — B안 배치 (시각규격 16-11)', () => {
     const stats = progress.querySelector('.stats')!;
     expect(stats).toHaveTextContent(/^인증일/);
     expect(concl.compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 범례 네 개 — '남은 날'은 뺀다(16-11 ⑥). 오늘 뒤 점선 칸은 그대로
+    expect(within(progress).queryByText('남은 날')).not.toBeInTheDocument();
+    for (const t of ['잔디(진할수록 기여 많음)', '기록글', '인증일', '오늘']) expect(progress.querySelector('.weekStrip')).toHaveTextContent(t);
+    expect(progress.querySelectorAll('.sq.future')).toHaveLength(3);
     // 반영 안내도 문장 단위
     expect(Array.from(within(progress).getByText(sentences(NOTE)).children).map((x) => x.textContent)).toEqual([
       '오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요.',

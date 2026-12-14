@@ -111,7 +111,8 @@ export function WeekProgress({ week }: { week: Week }) {
           <BigStat label="기록글" value={week.recordCount ?? '—'} unit="/ 1개" check={week.live?.recordsNeeded === 0} />
         </div>
         <div className={s.strip}>
-          <WeekStrip days={week.days} size={46} legend className={s.weekStrip} />
+          {/* 범례 네 개 — '남은 날'은 오늘 뒤 점선 칸이 모양만으로 읽혀 홈에서는 뺀다 (16-2 · 16-11 ⑥) */}
+          <WeekStrip days={week.days} size={46} legend legendFuture={false} className={s.weekStrip} />
         </div>
       </div>
       {/* 반영 안내 — 잔디 정상일 때만 (FAILED · IDENTITY_MISMATCH는 E-32 · E-08 배너가 이미 있다, H-01) */}
