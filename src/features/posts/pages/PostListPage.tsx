@@ -38,7 +38,16 @@ export default function PostListPage() {
   });
   // 탭별 건수(①)와 "다른 탭에 n건"(⑫)은 거를 때만
   const counts = useQuery(PostTypeCountsQuery, filtered ? { variables: { filter: where } } : skipToken);
-  const tags = useQuery(PostTagsQuery, { variables: { type: postTypeToEnum(type) } });
+  // BD-01 ④ 자주 쓰는 태그 — 지금 탭을 먼저 받고, 오면 다른 탭도 이어서 받아 캐시해 둔다(PM 판단 P-T1 = A, 흐름문구 31-8).
+  // 탭을 바꾸면 캐시에서 바로 그려져 줄이 사라졌다 나타나며 목록을 밀지 않는다. 글을 쓰거나 지우면 dropPostLists가 두 종류 모두 비운다
+  const tagType = postTypeToEnum(type);
+  const otherTagType = tagType === 'DEVLOG' ? 'TROUBLESHOOTING' : 'DEVLOG';
+  const tags = useQuery(PostTagsQuery, { variables: { type: tagType } });
+  // 미리 받기는 캐시에 있으면 다시 부르지 않는다(cache-first). 보이는 탭은 앱 기본(cache-and-network)대로 캐시로 바로 그리고 뒤에서 새로 받는다
+  useQuery(PostTagsQuery, tags.data ? { variables: { type: otherTagType }, fetchPolicy: 'cache-first' } : skipToken);
+  // 지금 탭 태그를 처음 받는 중(데이터 · 오류 없음): 태그 자리에 스켈레톤 칩 줄, 목록도 스켈레톤으로 두었다가 함께 나타낸다(시각규격 20절).
+  // 태그가 실패하면 목록은 기다리지 않는다. 다른 탭 태그는 기다리지 않는다
+  const tagsLoading = !tags.data && !tags.error;
 
   const countOf = (t: PostTypeParam) =>
     t === 'devlog' ? counts.data?.postTypeCounts.devlog : counts.data?.postTypeCounts.troubleshooting;
@@ -70,7 +79,7 @@ export default function PostListPage() {
       <div className={s.search}>
         <BoardSearch current={q ?? ''} onSearch={(next) => go({ type, q: next, tag })} />
       </div>
-      <TagFilter tags={(tags.data?.popularTags ?? []).map((t) => t.tag)} type={type} q={q} tag={tag} />
+      <TagFilter tags={(tags.data?.popularTags ?? []).map((t) => t.tag)} loading={tagsLoading} type={type} q={q} tag={tag} />
       {body}
     </>
   );
@@ -107,9 +116,9 @@ export default function PostListPage() {
   return (
     <PageContainer>
       <QueryBoundary
-        loading={list.loading}
+        loading={list.loading || tagsLoading}
         error={list.error}
-        data={list.data}
+        data={tagsLoading ? undefined : list.data}
         onRetry={list.refetch}
         skeleton={board(<PostListSkeleton />)}
       >

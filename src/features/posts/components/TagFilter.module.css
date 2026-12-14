@@ -5,6 +5,18 @@
   flex-wrap: wrap;
   margin-top: 14px;
 }
+/* 처음 받는 동안의 자리 (시각규격 20-2): .row와 같은 위 간격 · 칩 높이 26(767 이하 32), 한 줄 — 넘친 칩은 둘째 줄로 내려가 가려진다 */
+.skRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  height: 26px;
+  overflow: hidden;
+}
+.skRow > span {
+  flex: none;
+}
 .reset {
   margin-left: 6px;
   font-size: var(--fs-sm);
@@ -14,5 +26,8 @@
 @media (max-width: 767px) {
   .row {
     row-gap: 12px;
+  }
+  .skRow {
+    height: 32px;
   }
 }
