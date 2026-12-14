@@ -189,7 +189,16 @@ export function HeaderSearch() {
       {open ? <div className={s.scrim} aria-hidden="true" onMouseDown={() => closeSearch(false)} /> : null}
       {open ? (
         <>
-          <div className={s.field}>
+          {/* 칸 전체(767 이하 44)가 입력칸의 누름 영역 — 테두리 · 돋보기 · 빈 곳을 눌러도 입력칸 포커스를 잃지 않는다(팝업과 같은 방법).
+              입력칸 자체(글자 위치 지정)와 닫기 버튼은 그대로 둔다 */}
+          <div
+            className={s.field}
+            onMouseDown={(e) => {
+              if (e.target === inputRef.current || (e.target as Element).closest('button')) return;
+              e.preventDefault();
+              inputRef.current?.focus();
+            }}
+          >
             <Icon name="search" size={16} className={s.fieldIcon} />
             <input
               ref={inputRef}

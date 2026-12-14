@@ -149,6 +149,34 @@ describe('HeaderSearch — 열기 · 닫기', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
+  it('칸의 테두리 · 돋보기 자리를 눌러도 입력칸 포커스와 글자가 그대로다 (767 이하 칸 44가 누름 영역)', async () => {
+    const { user } = setup();
+    await openAndType(user, 'Redis');
+    const field = combobox().parentElement!;
+    const down = fireEvent.mouseDown(field);
+    expect(down).toBe(false); // preventDefault — 포커스가 body로 빠지지 않는다
+    expect(combobox()).toHaveFocus();
+    expect(combobox()).toHaveValue('Redis');
+    // 입력칸 자체는 막지 않는다(글자 위치 지정)
+    expect(fireEvent.mouseDown(combobox())).toBe(true);
+  });
+
+  // jsdom은 미디어 조건을 계산하지 않고 vitest는 CSS 모듈을 처리하지 않아 파일을 직접 읽는다(Drawer.test와 같은 방법).
+  it('767 이하: 열린 칸 높이 44 · 입력 글자 16 · 제안 줄 최소 44 (시각규격 5절 입력칸, 사용자 결정 12-14)', async () => {
+    const fsModule = 'node:fs';
+    const { readFileSync } = (await import(/* @vite-ignore */ fsModule)) as {
+      readFileSync: (path: string, encoding: 'utf8') => string;
+    };
+    const css = readFileSync('src/layouts/AppLayout/HeaderSearch.module.css', 'utf8'); // 저장소 뿌리 기준
+    const start = css.indexOf('@media screen and (max-width: 767px)');
+    expect(start).toBeGreaterThan(-1);
+    const media = css.slice(start, css.indexOf('@media screen and (min-width: 768px)'));
+    const rule = (sel: string) => new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(media)?.[1] ?? '';
+    expect(rule('.open .field')).toMatch(/height:\s*var\(--tap\);/);
+    expect(rule('.open .input')).toMatch(/font-size:\s*var\(--fs-lg\);/);
+    expect(rule('.option')).toMatch(/min-height:\s*var\(--tap\);/);
+  });
+
   it('닫기 버튼(좁은 화면) → 닫힌다', async () => {
     const { user } = setup();
     await openAndType(user, 'Redis');

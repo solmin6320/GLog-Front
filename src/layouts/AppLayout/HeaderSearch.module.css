@@ -207,9 +207,21 @@
     border-bottom: 1px solid var(--line);
   }
 
+  /* 입력칸은 누름 44 — 보이는 크기를 키운다(시각규격 5절 표 '입력칸'). 헤더 58 안에 위아래 7.
+     글자 16: iOS는 16px 미만 입력에 포커스하면 화면을 확대한다(_field/field.module.css 767 이하와 같다) */
   .open .field {
     flex: 1;
     width: auto;
+    height: var(--tap);
+  }
+
+  .open .input {
+    font-size: var(--fs-lg);
+  }
+
+  /* 제안 줄도 누름 44 — 위아래가 붙어 있어 ::after는 겹침 규칙에 걸리므로 보이는 크기를 키운다 (사용자 결정 2026-12-14) */
+  .option {
+    min-height: var(--tap);
   }
 
   .esc,
