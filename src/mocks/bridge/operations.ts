@@ -676,6 +676,60 @@ const refreshMyGrass: Op = async (_v, auth) => {
   return { refreshMyGrass: { __typename: 'GrassRefreshResult', fetchedAt: r.fetchedAt, nextAvailableAt: r.nextAvailableAt } };
 };
 
+/* ---------------- 활동 내역 (흐름문구 28절 · 백엔드 #125) ---------------- */
+
+type BackendActivityLog = {
+  period: 'THIS_WEEK' | 'THIS_MONTH';
+  from: string;
+  to: string;
+  today: string;
+  days: { date: string; contributionCount: number | null; recordCount: number; commentCount: number }[];
+  grassStatus: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
+  contributionsHidden: boolean;
+  grassFetchedAt: string | null;
+};
+const ACTIVITY_LOG_FIELDS = 'period from to today days { date contributionCount recordCount commentCount } grassStatus contributionsHidden grassFetchedAt';
+
+/**
+ * 백엔드 ActivityLog → 화면 계약 ActivityLog.
+ * grassStatus는 백엔드 ProfileGrassStatus다: NOT_LOADED(캐시 없음) = 화면 FAILED(E-32), CONTRIBUTIONS_HIDDEN은 따로 오는
+ * contributionsHidden이 같은 뜻이라 잔디 상태로는 OK다(기여 수는 받은 그대로 그린다, 28-4).
+ * 남의 것은 아이디 변경을 '못 불러옴'과 같게 보인다(28-7 · 1-4 남의 프로필 규칙) — 서버가 그대로 주어도 화면 계약에서 가린다
+ */
+function toActivityLog(a: BackendActivityLog, own: boolean) {
+  const grassStatus =
+    a.grassStatus === 'NOT_LOADED' ? 'FAILED' : a.grassStatus === 'IDENTITY_MISMATCH' ? (own ? 'IDENTITY_MISMATCH' : 'FAILED') : 'OK';
+  return {
+    __typename: 'ActivityLog',
+    period: a.period,
+    from: a.from,
+    to: a.to,
+    today: a.today,
+    days: a.days.map((d) => ({ __typename: 'ActivityLogDay', ...d })),
+    grassStatus,
+    contributionsHidden: a.contributionsHidden,
+    grassUpdatedAt: a.grassFetchedAt,
+  };
+}
+
+const myActivityLogQuery: Op = async ({ period }, auth) => {
+  const { myActivityLog } = await ask<{ myActivityLog: BackendActivityLog }>(
+    `query($period: ActivityPeriod!) { myActivityLog(period: $period) { ${ACTIVITY_LOG_FIELDS} } }`,
+    { period },
+    auth,
+  );
+  return { myActivityLog: toActivityLog(myActivityLog, true) };
+};
+
+const memberActivityLogQuery: Op = async ({ memberId, period }, auth) => {
+  const { memberActivityLog } = await ask<{ memberActivityLog: BackendActivityLog }>(
+    `query($memberId: ID!, $period: ActivityPeriod!) { memberActivityLog(memberId: $memberId, period: $period) { ${ACTIVITY_LOG_FIELDS} } }`,
+    { memberId, period },
+    auth,
+  );
+  return { memberActivityLog: toActivityLog(memberActivityLog, false) };
+};
+
 type BackendProfileWeek = { weekStart: string; weekEnd: string; result: string; verifiedDays: number | null; recordCount: number | null; onHold: boolean };
 const PROFILE_WEEK = 'weekStart weekEnd result verifiedDays recordCount onHold';
 
@@ -1749,6 +1803,8 @@ export const BRIDGED: Record<string, Op> = {
   ProfileQuery: profileQuery,
   ProfileHistoryQuery: profileHistoryQuery,
   GrassRefresh: refreshMyGrass,
+  ActivityLogQuery: myActivityLogQuery,
+  MemberActivityLogQuery: memberActivityLogQuery,
   // 배지 · 탭 · 대시보드 요약이 모두 서버 adminDashboardSummary 한 곳에서 온다. 셋은 Apollo 캐시의 같은 객체
   // (ROOT_QUERY.adminDashboardSummary, id 없음)에 쓰므로, 출처가 다르면 마지막에 돈 쿼리 값으로 화면마다 숫자가 바뀐다 (1-8, 동일성 ③)
   AdminLayoutCountsQuery: adminDashboardSummaryQuery,

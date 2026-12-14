@@ -6,6 +6,7 @@ import { isNoTeamWeek } from '@/features/teams/lib';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useViewer } from '@/session';
 import { PageContainer, PageTitle, QueryBoundary } from '@/shared/ui';
+import { ActivityCard } from '@/features/activityLog/ActivityCard';
 import { HomeNoticesQuery, HomeQuery } from '../api';
 import {
   HomeSkeleton,
@@ -25,7 +26,8 @@ import s from '../home.module.css';
  * 배치는 시각규격 16-11 B안(사용자 결정 2026-12-14): 카드 2개 2 : 1.
  * 팀 있음: ① 인사 · ⑥ 상태 배너 1개 · [② 이번 주 진행(③ 결론 맨 위) | ④ 내 경고 + ⑤ 받은 초대] · ⑦⑧ 공지
  * 팀 미소속(5-2-7): ① · ⑨ 팀 참가 유도(가로 카드) · ⑤ · ⑦⑧ — 판정 · 경고 카드는 그리지 않는다.
- * 활동 내역 카드(16-5)는 백엔드 계약(28-7) 뒤에 위 묶음 아래 24 · 공지 위 40 자리에 들어온다 — 그 전에는 자리를 두지 않는다.
+ * ⑥ 활동 내역 카드(16-5 · 흐름문구 28절)는 위 묶음(· 팀 잃음 카드) 아래 24 · 공지 위 40. 팀 없음(C)은 안내 카드 · 초대 아래 24에
+ * 기준 시각 · 반영 안내를 품고(standalone) 둔다. 따로 불러 실패해도 카드만 바뀐다(28-4).
  * 숫자는 모두 서버 값이다. 프론트는 배너 1개 고르기 · 문구 고르기만 한다.
  *
  * Q-04 (디자인_흐름문구 19-2): 이번 주 판정 대상(myWeek.live가 NO_TEAM이 아님) × 지금 소속(세션 hasTeam)
@@ -81,6 +83,7 @@ export default function HomePage() {
               <PageTitle title={greetingTeamless} />
               <TeamlessCard />
               <InvitationNotice count={viewer.pendingInvitationCount} />
+              <ActivityCard standalone ruleNoticeId={data.grassRuleNotice?.id ?? null} className={s.activity} />
               <NoticePreview {...noticeProps} />
             </>
           ) : (
@@ -88,6 +91,7 @@ export default function HomePage() {
               <PageTitle title={greeting} />
               <Dashboard data={data} invitationCount={viewer.pendingInvitationCount} />
               {viewer.hasTeam ? null : <TeamLostCard live={data.myWeek.live} />}
+              <ActivityCard className={s.activity} />
               <NoticePreview {...noticeProps} />
             </>
           )
