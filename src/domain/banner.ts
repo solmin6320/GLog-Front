@@ -47,13 +47,17 @@ export const GRASS_REFRESH_HINT = '새로고침을 누르면 다시 불러와요
  * 홈 CM-01 ③ 아래 · 주간 활동 AC-01 표 아래 · 팀 현황판 TM-05 표 아래가 이 상수 하나를 쓴다(동일성 ①).
  * 시각은 기준 시각("오늘 오전 6시 기준")이 이미 말하므로 '아침'으로만 쓴다. 자동 갱신 주기도 글자로 두지 않는다(M-15).
  */
-export const GRASS_TODAY_NOTE = '오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
+export const GRASS_TODAY_NOTE_SENTENCES = ['오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요.', '기록글은 바로 반영돼요.'] as const;
+export const GRASS_TODAY_NOTE = GRASS_TODAY_NOTE_SENTENCES.join(' ');
+
+/** E-32 첫 문장 — 다음 갱신 안내(GRASS_REFRESH_HINT · GRASS_RELOAD_DAILY)가 뒤에 붙는다 */
+const GRASS_FAILED_LEAD = '잔디를 불러오지 못했어요.';
 
 export const BANNER_TEXT = {
   privateContribution: 'GitHub에서 비공개 기여 표시를 켜야 잔디가 반영돼요.', // E-39
-  grassFailed: `잔디를 불러오지 못했어요. ${GRASS_REFRESH_HINT}`, // E-32 홈 (D1 = A)
+  grassFailed: `${GRASS_FAILED_LEAD} ${GRASS_REFRESH_HINT}`, // E-32 홈 (D1 = A)
   /** E-32 — [새로고침]이 없는 화면(주간 활동 AC-01) */
-  grassFailedDaily: `잔디를 불러오지 못했어요. ${GRASS_RELOAD_DAILY}`,
+  grassFailedDaily: `${GRASS_FAILED_LEAD} ${GRASS_RELOAD_DAILY}`,
   grassIdentity: 'GitHub 아이디가 바뀌었어요. 다시 로그인하면 잔디가 연결돼요.', // E-08
   firstWeek: '이번 주는 첫 주라 인증하지 않아도 괜찮아요.', // E-36
   /** E-46 — 첫 주 배너와 같은 꼴(흐름문구 33 W9 = A, PM 판단 P-H1 2026-12-14). 홈 · 주간 활동이 함께 쓴다(동일성 ①) */
@@ -75,4 +79,13 @@ export function pickHomeBanner(i: HomeBannerInput): HomeBanner | null {
     return { key: 'exempt', tone: 'blue', text: BANNER_TEXT.exempt };
   }
   return null;
+}
+
+/**
+ * 배너 글자를 문장 단위로 (시각규격 16-6). 두 문장인 것은 E-32뿐이다 — 첫 문장과 다음 갱신 안내로 나눈다.
+ * 글자는 BANNER_TEXT 그대로이고, 홈이 문장마다 `.sent`로 감싼다
+ */
+export function bannerSentences(banner: Pick<HomeBanner, 'text'>): readonly string[] {
+  const lead = `${GRASS_FAILED_LEAD} `;
+  return banner.text.startsWith(lead) ? [GRASS_FAILED_LEAD, banner.text.slice(lead.length)] : [banner.text];
 }

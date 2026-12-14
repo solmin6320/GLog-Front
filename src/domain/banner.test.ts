@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRASS_TODAY_NOTE, pickHomeBanner, type HomeBannerInput } from './banner';
+import { BANNER_TEXT, bannerSentences, GRASS_TODAY_NOTE, GRASS_TODAY_NOTE_SENTENCES, pickHomeBanner, type HomeBannerInput } from './banner';
 
 const base: HomeBannerInput = { isPenaltyTarget: false, grassStatus: 'OK', skipReason: null, liveStatus: 'NOT_YET', privateContributionSuspected: false };
 
@@ -61,5 +61,16 @@ describe('GRASS_TODAY_NOTE (H-01 T8)', () => {
   it('세 화면(홈 · 주간 활동 · 팀 현황판)이 쓰는 반영 안내 한 문장 — 해요체 · 문장마다 40자 이내', () => {
     expect(GRASS_TODAY_NOTE).toBe('오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요. 기록글은 바로 반영돼요.');
     for (const sentence of GRASS_TODAY_NOTE.split('. ')) expect(sentence.length).toBeLessThanOrEqual(40);
+  });
+});
+
+describe('문장 단위 (시각규격 16-6)', () => {
+  it('반영 안내 · E-32는 두 문장, 이으면 원래 글자 · 나머지 배너는 한 문장', () => {
+    expect(GRASS_TODAY_NOTE_SENTENCES.join(' ')).toBe(GRASS_TODAY_NOTE);
+    expect(bannerSentences({ text: BANNER_TEXT.grassFailed })).toEqual(['잔디를 불러오지 못했어요.', '새로고침을 누르면 다시 불러와요.']);
+    expect(bannerSentences({ text: BANNER_TEXT.grassFailedDaily })).toEqual(['잔디를 불러오지 못했어요.', '매일 아침 다시 불러와요.']);
+    for (const text of [BANNER_TEXT.exempt, BANNER_TEXT.firstWeek, BANNER_TEXT.grassIdentity, BANNER_TEXT.privateContribution]) {
+      expect(bannerSentences({ text })).toEqual([text]);
+    }
   });
 });

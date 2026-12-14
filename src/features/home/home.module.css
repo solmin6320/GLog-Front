@@ -1,76 +1,126 @@
-/* CM-01 홈 — 목업 W-02 (homeBody) */
+/* CM-01 홈 — 시각규격 16-11 B안(사용자 결정 2026-12-14): 카드 2개 2 : 1. 새 토큰 · 새 색 · 새 공용 부품 없음 */
 
-/* ②③ | 세로선 | ④⑤ */
+/* 문장 단위 줄바꿈 (16-6): 넘치면 문장째 다음 줄로, 문장 하나가 한 줄보다 길 때만 그 안에서 어절로 꺾인다 */
+.sent {
+  display: inline-block;
+  max-width: 100%;
+}
+
+/* ⑥ 상태 배너 — 인사 아래, 위 묶음 위 24 (16-2 P7) */
+.banner {
+  margin-bottom: 24px;
+}
+
+/* 위 묶음: 이번 주 카드 | 오른쪽 단(경고 카드 → 16 → 초대). 두 카드 같은 높이(stretch) */
 .top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 1px 274px;
-  gap: 32px;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 24px;
   align-items: stretch;
-}
-.vline {
-  background: var(--line);
 }
 .side {
   display: flex;
   flex-direction: column;
+  gap: 16px;
   min-width: 0;
+}
+/* 초대가 없으면 경고 카드가 왼쪽 카드 높이까지 늘고 바닥 줄이 카드 밑에 붙는다 (16-11 ④ Q1) */
+.side > .warnCard {
+  flex: 1 1 auto;
 }
 
-/* ② 이번 주 진행 */
-.progress {
+/* 카드 머리 — 제목 + 기간 · 오른쪽 묶음. 높이 32, 좁으면 묶음째 다음 줄 오른쪽 (16-11 ②) */
+.head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-height: 32px;
+  margin-bottom: 16px;
+}
+.cardTitle {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.range {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+.meta {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+.more {
+  flex: none;
+}
+
+/* 바닥 줄 — 위 20 · 1px --line-2 · 아래 14 (16-11 ②) */
+.cardFoot {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-2);
+}
+.cardFoot > p {
+  margin-top: 0;
+}
+
+/* ② 이번 주 진행 카드 */
+.weekCard {
   min-width: 0;
 }
-.progressBody {
+/* ③ 결론 — 카드 맨 위 (16-2 순위 1) */
+.concl {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+}
+/* 다음 할 일 버튼 — 결론 바로 아래 12 (근접성, 16-2) */
+.next {
+  margin-top: 12px;
+}
+.nextBtn {
+  min-width: 180px;
+}
+/* 숫자 둘(gap 32) + 7칸, 줄 gap 20 32. 결론 · 버튼 아래 20 (머리 바로 아래면 머리의 16만) */
+.weekBody {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 24px 40px;
+  gap: 20px 32px;
+}
+.concl ~ .weekBody {
+  margin-top: 20px;
+}
+.stats {
+  display: flex;
+  gap: 32px;
 }
 .strip {
   flex: 0 1 auto;
   min-width: 0;
 }
-.stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px 40px;
-  padding-top: 20px;
+/* 7칸 범례 gap 6 12 (16-11 ②). WeekStrip 바깥 → 범례가 유일한 div 자식이다 */
+.weekStrip > div {
+  gap: 6px 12px;
 }
 .asOf {
-  margin-top: 10px;
-  font-size: var(--fs-xs);
-  color: var(--ink-3);
-}
-/* 잔디 [새로고침] — 기준 시각 아래 8, 기준 시각이 없으면 BigStat 아래 10 (시각규격 14절 V3 · V7) */
-.refresh {
-  margin-top: 10px;
-}
-.asOf + .refresh {
-  margin-top: 8px;
+  white-space: nowrap;
 }
 
-/* ③ 진행 안내 + E-41 */
-.progressText {
-  margin-top: 22px;
-  font-size: var(--fs-lg);
-  line-height: 1.6;
-}
-.progressText strong {
-  font-weight: 700;
-}
-.muted {
-  color: var(--ink-3);
-}
-
-/* ④ 내 경고 */
-.warnRow {
+/* ④ 내 경고 카드 — column flex, 남는 높이는 숫자 아래에서 늘어난다 */
+.warnCard {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
 }
-.warnMain {
-  min-width: 0;
+.warnBody {
+  flex: 1 1 auto;
 }
 .noWarning {
   padding-top: 6px;
@@ -99,20 +149,48 @@
   color: var(--red);
 }
 
-/* ⑤ 받은 초대 */
-.invite {
-  margin-top: 34px;
-}
+/* ⑤ 받은 초대 — 팀 있음은 오른쪽 단 gap 16, 팀 없음은 안내 카드 아래 16 */
 .teamless + .invite {
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
-/* ⑥ 상태 배너 */
-.banner {
-  margin-top: 32px;
+/* ⑨ 팀 참가 유도 — 가로로 줄인 안내 카드 (16-4 '팀 없음 안내 카드', 16-11 ④ (나)) */
+.tlCard {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+.tlIcon {
+  display: inline-flex;
+  color: var(--ink-4);
+}
+.tlText {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.tlTitle {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.tlBody {
+  margin-top: 4px;
+  font-size: var(--fs-md);
+  color: var(--ink-3);
+}
+.tlActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-/* ⑦⑧ 공지 */
+/* ⑨' 팀 잃음 (Q-04) — 위 묶음 아래 16 (16-2 경우 표) */
+.teamLost {
+  margin-top: 16px;
+}
+
+/* ⑦⑧ 공지 — 카드 덩어리와 목록 덩어리를 가르는 40 (16-4 · 16-11 ②, 모든 폭) */
 .notices {
   margin-top: 40px;
 }
@@ -140,66 +218,48 @@
   color: var(--ink-3);
 }
 
-/* ⑨ 팀 참가 유도 */
-.teamless {
-  margin-top: 4px;
-}
-/* ⑨' 팀 잃음 (Q-04) — ⑥ 배너 아래 · ⑦ 공지 위, 한 줄 전폭. 간격은 ⑥과 같게 (design-a 확인 대상) */
-.teamLost {
-  margin-top: 32px;
-}
-
-@media (max-width: 767px) {
+/* 1023 이하: 이번 주 카드 전체 폭 → 16 → 오른쪽 단 (16-11 ③) */
+@media (max-width: 1023px) {
   .top {
     grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
-  }
-  .vline {
-    display: none;
-  }
-  .stats {
-    padding-top: 0;
-  }
-  .invite {
-    margin-top: 20px;
-  }
-  .notices {
-    margin-top: 32px;
+    gap: 16px;
   }
 }
 
-/* 다음 할 일 버튼 — 진행 안내와 한 덩어리로 (근접성) */
-.next {
-  margin-top: 14px;
-}
-.nextBtn {
-  min-width: 180px;
-}
-/* 자세히 — 눈에 띄지 않게 하되 손가락이 닿는 높이는 지킨다 (피츠) */
-.more {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  min-height: 44px;
-  padding: 0 4px;
+/* 768~1023: 경고 카드 | 초대 나란히(1fr 1fr, 같은 높이). 초대 띠는 늘어난 높이에서 글이 위, [보러 가기]가 아래 오른쪽.
+   초대가 없으면 경고 카드만 전체 폭. InfoBox 바깥 div → 글 div가 첫 div다 */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+  }
+  .sideSolo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side .invite > div {
+    height: 100%;
+    align-items: flex-start;
+    align-content: space-between;
+  }
+  .side .invite > div > div:first-of-type {
+    flex-basis: calc(100% - 26px);
+  }
 }
 
 @media (max-width: 767px) {
   .nextBtn {
     width: 100%;
   }
-  /* 덩어리 안은 가깝게, 덩어리 사이는 멀게 */
-  .top {
-    gap: 40px;
+  /* 범례 네 개(다섯 개)가 두 줄이 되면 꺾인 줄이 아니라 2열로 줄을 맞춘다 (16-4 범례) */
+  .weekStrip > div {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    gap: 8px 20px;
   }
-  .banner {
-    margin-top: 40px;
+  /* 아이콘을 숨기고 글 → 버튼 세로 */
+  .tlIcon {
+    display: none;
   }
-}
-
-/* ⑧ 전체보기: 글자 높이(17px)보다 넓게 눌리도록 — 최소 24px (WCAG 2.5.8) */
-.moreLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
 }

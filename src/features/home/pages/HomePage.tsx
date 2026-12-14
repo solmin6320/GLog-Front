@@ -22,8 +22,10 @@ import s from '../home.module.css';
 
 /**
  * CM-01 홈 (화면설계서 5-1-3, 목업 W-02).
- * 팀 있음: ① 인사 · ② 이번 주 진행 · ③ 안내 · ④ 내 경고 · ⑤ 받은 초대 · ⑥ 상태 배너 1개 · ⑦⑧ 공지
- * 팀 미소속(5-2-7): ① · ⑨ 팀 참가 유도 · ⑤ · ⑦⑧ — 판정 · 경고 카드는 그리지 않는다.
+ * 배치는 시각규격 16-11 B안(사용자 결정 2026-12-14): 카드 2개 2 : 1.
+ * 팀 있음: ① 인사 · ⑥ 상태 배너 1개 · [② 이번 주 진행(③ 결론 맨 위) | ④ 내 경고 + ⑤ 받은 초대] · ⑦⑧ 공지
+ * 팀 미소속(5-2-7): ① · ⑨ 팀 참가 유도(가로 카드) · ⑤ · ⑦⑧ — 판정 · 경고 카드는 그리지 않는다.
+ * 활동 내역 카드(16-5)는 백엔드 계약(28-7) 뒤에 위 묶음 아래 24 · 공지 위 40 자리에 들어온다 — 그 전에는 자리를 두지 않는다.
  * 숫자는 모두 서버 값이다. 프론트는 배너 1개 고르기 · 문구 고르기만 한다.
  *
  * Q-04 (디자인_흐름문구 19-2): 이번 주 판정 대상(myWeek.live가 NO_TEAM이 아님) × 지금 소속(세션 hasTeam)
@@ -98,24 +100,26 @@ export default function HomePage() {
 function Dashboard({ data, invitationCount }: { data: HomeQueryQuery; invitationCount: number }) {
   const week = data.myWeek;
   const state = data.myWarnings.state;
-  // ⑥ E-39 → E-32 → E-36 → E-46 중 1개 (E-40은 ④ 하단)
+  // ⑥ E-39 → E-32 → E-36 → E-46 중 1개 (E-40은 ④ 안) — 인사 바로 아래, 위 묶음 위 24 (16-2 P7)
   const banner = pickHomeBanner({
     grassStatus: week.grassStatus,
     skipReason: week.live?.skipReason ?? null,
     liveStatus: week.live?.status ?? null,
     privateContributionSuspected: week.privateContributionSuspected,
   });
+  // 위 묶음(시각규격 16-11 B안): 1024 이상 이번 주 카드 | 오른쪽 단(경고 카드 → 16 → 초대) 2 : 1,
+  // 768~1023 이번 주 카드 아래 경고 | 초대 나란히(초대가 없으면 경고 카드만 전체 폭), 767 이하 한 단
+  const solo = invitationCount <= 0;
   return (
     <>
+      {banner ? <StatusBanner banner={banner} ruleNoticeId={data.grassRuleNotice?.id ?? null} /> : null}
       <div className={s.top}>
-        <WeekProgress week={week} weeksUntilDeduction={state.weeksUntilDeduction} />
-        <span className={s.vline} aria-hidden="true" />
-        <div className={s.side}>
-          <WarningSummary state={state} />
+        <WeekProgress week={week} />
+        <div className={solo ? `${s.side} ${s.sideSolo}` : s.side}>
+          <WarningSummary state={state} weeksUntilDeduction={state.weeksUntilDeduction} />
           <InvitationNotice count={invitationCount} />
         </div>
       </div>
-      {banner ? <StatusBanner banner={banner} ruleNoticeId={data.grassRuleNotice?.id ?? null} /> : null}
     </>
   );
 }
