@@ -36,6 +36,7 @@ function buildOptions(q: string): Option[] {
  * - 입력 중 서버 호출 0건. 제안은 BD-01로 가는 링크 3개뿐이다
  * - ↑↓ 이동 · Enter 이동 · Esc · 바깥 클릭 · Tab으로 나가면 닫고 입력을 비운다
  * - 768px 미만: 돋보기 버튼으로 접히고, 열면 헤더 한 줄을 덮는다(CSS)
+ * - 1024px 이상: 열면 칸이 넓어지며 메뉴를 왼쪽으로 민다. 768~1023: 메뉴를 감추고 칸이 400까지 겹쳐 펴진다(CSS, 시각규격 18절)
  */
 export function HeaderSearch() {
   const navigate = useNavigate();
@@ -184,7 +185,14 @@ export function HeaderSearch() {
   };
 
   return (
-    <div ref={rootRef} role="search" className={cx(s.root, open && s.open)} onBlur={onBlur}>
+    // data-open: 768~1023에서 헤더 메뉴가 검색 열림을 알고 감춘다(HeaderNav.module.css — 모듈 클래스 .open은 다른 모듈에서 못 부른다)
+    <div
+      ref={rootRef}
+      role="search"
+      className={cx(s.root, open && s.open)}
+      data-open={open || undefined}
+      onBlur={onBlur}
+    >
       {/* 입력 중에는 본문을 옅게 가린다 (A1 3-1 · 목업 W-04). 누르면 닫힌다 */}
       {open ? <div className={s.scrim} aria-hidden="true" onMouseDown={() => closeSearch(false)} /> : null}
       {open ? (

@@ -362,3 +362,112 @@ describe('HeaderSearch — 검증 · 네트워크', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
+
+// PC 헤더 검색 펼침 — 덮지 않고 메뉴를 왼쪽으로 민다 (시각규격 18절, 사용자 결정 2026-12-14).
+// jsdom은 미디어 조건 · :has() · 전환을 계산하지 않아 CSS 파일을 직접 읽는다(위 767 이하 테스트와 같은 방법). 실측은 브라우저에서 했다.
+describe('HeaderSearch — PC 펼침 (시각규격 18절)', () => {
+  async function readCss(path: string) {
+    const fsModule = 'node:fs';
+    const { readFileSync } = (await import(/* @vite-ignore */ fsModule)) as {
+      readFileSync: (path: string, encoding: 'utf8') => string;
+    };
+    return readFileSync(path, 'utf8'); // 저장소 뿌리 기준
+  }
+
+  /** `head` 바로 뒤 `{ … }` 한 묶음(중괄호 짝 맞춤)의 안쪽. 같은 머리가 여럿이면 모두 이어 붙인다 */
+  function blocks(css: string, head: string) {
+    let out = '';
+    for (let at = css.indexOf(head); at > -1; at = css.indexOf(head, at + 1)) {
+      const open = css.indexOf('{', at);
+      let depth = 0;
+      for (let i = open; i < css.length; i++) {
+        if (css[i] === '{') depth++;
+        else if (css[i] === '}' && --depth === 0) {
+          out += css.slice(open + 1, i);
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  const esc = (sel: string) => sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  /** 묶음 안에서 선택자가 정확히 `sel`인 규칙들의 선언 (여럿이면 이어 붙임) */
+  const rule = (media: string, sel: string) =>
+    [...media.matchAll(new RegExp(`(?:^|[}\\s])${esc(sel)}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join(';');
+
+  const PC = '@media screen and (min-width: 768px) {';
+  const MID = '@media screen and (min-width: 768px) and (max-width: 1279px)';
+  const COVER = '@media screen and (min-width: 768px) and (max-width: 1023px)';
+  const REDUCE = '@media (prefers-reduced-motion: reduce)';
+
+  it('열면 검색 뿌리에 data-open이 붙고, 닫으면 떨어진다 — 뿌리 요소는 그대로(그래야 flex-basis 전환이 걸린다)', async () => {
+    const { user } = setup();
+    const root = screen.getByRole('search');
+    expect(root).not.toHaveAttribute('data-open');
+    await user.keyboard('/');
+    expect(screen.getByRole('search')).toBe(root);
+    expect(root).toHaveAttribute('data-open');
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('search')).toBe(root);
+    expect(root).not.toHaveAttribute('data-open');
+    expect(trigger()).toHaveFocus();
+  });
+
+  it('1024 이상: 뿌리 flex-basis 288 → 420(1280 이상) · 180 → 400(768~1279), 200ms 곡선. 칸 · 목록은 뿌리 폭을 따른다(덮지 않음)', async () => {
+    const css = await readCss('src/layouts/AppLayout/HeaderSearch.module.css');
+    const pc = blocks(css, PC);
+    const root = rule(pc, '.root');
+    expect(root).toMatch(/--hs-closed:\s*288px/);
+    expect(root).toMatch(/--hs-open:\s*420px/);
+    expect(root).toMatch(/flex:\s*0 1 var\(--hs-closed\)/);
+    expect(root).toMatch(/min-width:\s*var\(--hs-closed\)/);
+    expect(root).toMatch(/transition:\s*flex-basis 200ms cubic-bezier\(0\.2, 0\.8, 0\.2, 1\)/);
+    expect(rule(pc, '.open')).toMatch(/flex-basis:\s*var\(--hs-open\)/);
+    expect(rule(pc, '.open .field')).toMatch(/position:\s*static/);
+    expect(rule(pc, '.open .field')).toMatch(/width:\s*100%/);
+    expect(rule(pc, '.open .pop')).toMatch(/width:\s*100%/);
+    // 지금까지의 '덮기' 폭(470 · 52vw)은 768 이상에 남지 않는다
+    expect(pc).not.toMatch(/470px/);
+
+    const mid = rule(blocks(css, MID), '.root');
+    expect(mid).toMatch(/--hs-closed:\s*180px/);
+    expect(mid).toMatch(/--hs-open:\s*400px/);
+    // .root · .open은 같은 요소 · 같은 강도(클래스 하나) — 열림 규칙이 뒤에 있어야 이긴다
+    expect(pc.search(/(?:^|[}\s])\.open\s*\{/)).toBeGreaterThan(pc.search(/(?:^|[}\s])\.root\s*\{/));
+  });
+
+  it('768~1023: 칸 자리는 180 그대로, 입력칸 · 목록이 오른쪽을 고정하고 400까지 겹쳐 펴진다', async () => {
+    const css = await readCss('src/layouts/AppLayout/HeaderSearch.module.css');
+    const cover = blocks(css, COVER);
+    expect(rule(cover, '.open')).toMatch(/flex-basis:\s*var\(--hs-closed\)/);
+    const field = rule(cover, '.open .field');
+    expect(field).toMatch(/position:\s*absolute/);
+    expect(field).toMatch(/right:\s*0/);
+    expect(field).toMatch(/width:\s*var\(--hs-open\)/);
+    expect(field).toMatch(/animation:\s*\S+ 200ms cubic-bezier\(0\.2, 0\.8, 0\.2, 1\) both/);
+    expect(rule(cover, '.open .pop')).toMatch(/width:\s*var\(--hs-open\)/);
+    expect(rule(cover, '.open .pop')).toMatch(/animation:\s*\S+ 200ms cubic-bezier\(0\.2, 0\.8, 0\.2, 1\) both/);
+  });
+
+  it('움직임 줄이기: 칸 전환 · 펼침 움직임 · 메뉴 흐려짐 모두 없다', async () => {
+    const search = blocks(await readCss('src/layouts/AppLayout/HeaderSearch.module.css'), REDUCE);
+    expect(rule(search, '.root')).toMatch(/transition:\s*none/);
+    expect(search).toMatch(/\.open \.field,\s*\.open \.pop\s*\{[^}]*animation:\s*none/);
+    // 감추는 규칙(header:has(...) .nav)보다 약하면 열 때 흐려짐이 남는다 — 같은 선택자로 끈다
+    const nav = blocks(await readCss('src/layouts/AppLayout/HeaderNav.module.css'), REDUCE);
+    expect(nav).toMatch(/header:has\(\[role='search'\]\[data-open\]\) \.nav\s*\{[^}]*transition:\s*none/);
+  });
+
+  it('768~1023: 검색이 열리면 메뉴가 opacity 120ms로 사라지고 visibility hidden(Tab이 가지 않음). 1024 이상은 로고와 메뉴 사이 16을 남긴다', async () => {
+    const nav = blocks(await readCss('src/layouts/AppLayout/HeaderNav.module.css'), COVER);
+    expect(rule(nav, '.nav')).toMatch(/transition:\s*opacity 120ms linear, visibility 0s linear 0s/);
+    const hidden = rule(nav, "header:has([role='search'][data-open]) .nav");
+    expect(hidden).toMatch(/opacity:\s*0/);
+    expect(hidden).toMatch(/visibility:\s*hidden/);
+    expect(hidden).toMatch(/transition:\s*opacity 120ms linear, visibility 0s linear 120ms/);
+
+    const layout = blocks(await readCss('src/layouts/AppLayout/AppLayout.module.css'), '@media screen and (min-width: 1024px)');
+    expect(rule(layout, '.grow')).toMatch(/min-width:\s*16px/);
+  });
+});
