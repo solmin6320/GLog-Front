@@ -1,4 +1,4 @@
-# 배포 백엔드 GraphQL 스키마 사본 (GLog-Backend main 37aac03의 src/main/resources/graphql/*.graphqls를 이어 붙임).
+# 배포 백엔드 GraphQL 스키마 사본 (GLog-Backend main 4448843의 src/main/resources/graphql/*.graphqls를 이어 붙임).
 # 테스트용 가짜 백엔드(src/test/backend.ts)가 bridge 요청을 이 스키마로 검사한다 — 서버에 없는 필드를 쓰면 테스트가 실패한다.
 # 백엔드 스키마가 바뀌면 다시 만든다: GLog-Backend에서 git show origin/main:<각 .graphqls> 를 이어 붙인다.
 
@@ -147,7 +147,6 @@ enum AdminHoldReason {
 type AdminDashboardSummary {
     "이번 주 미달이 세는 판정 주 월요일 (직전 주)"
     judgedWeekStart: String!
-    pendingMembers: Int!
     "judgedWeekStart의 미달 판정 수"
     failedMembers: Int!
     penaltyTargets: Int!
@@ -385,7 +384,7 @@ type AdminPostPage {
 # 로그인·회원 (기능명세서 1장). 다른 도메인 스키마는 `extend type Query`·`extend type Mutation`으로 잇는다
 
 type Query {
-    "내 계정 정보. 승인 대기·거절 계정도 호출할 수 있다"
+    "내 계정 정보"
     me: Me!
 }
 
@@ -395,9 +394,7 @@ type Mutation {
 }
 
 enum MemberStatus {
-    PENDING
     ACTIVE
-    REJECTED
 }
 
 enum MemberRole {
@@ -439,9 +436,11 @@ extend type Mutation {
     renameChatChannel(channelId: ID!, name: String!): ChatChannel!
     "채널 지우기(팀장만). 그 채널의 메시지와 레포 연결도 함께 지운다"
     deleteChatChannel(channelId: ID!): Boolean!
-    "메시지 보내기. 4000자. parentId를 주면 스레드 답글(답글의 답글은 INVALID_INPUT)"
-    sendChatMessage(channelId: ID!, content: String!, parentId: ID): ChatMessage!
-    "내 메시지 수정. 새로 넣은 멘션은 알림을 보내지 않는다"
+    "메시지 보내기. 4000자. parentId를 주면 스레드 답글(답글의 답글은 INVALID_INPUT). attachmentIds는 createChatAttachmentUpload로 받아 S3에 올린 첨부, 4개까지(넘거나 중복이면 INVALID_INPUT). 첨부가 있으면 content는 빈 문자열이어도 된다. 첨부 확인에 하나라도 실패하면 메시지 전체를 거부한다(CHAT_ATTACHMENT_INVALID, 저장소 장애는 CHAT_ATTACHMENT_UNAVAILABLE)"
+    sendChatMessage(channelId: ID!, content: String!, parentId: ID, attachmentIds: [ID!]): ChatMessage!
+    "이미지 첨부 업로드 주소 발급. 그 채널에 메시지를 쓸 수 있는 팀원만. contentType은 image/png·image/jpeg·image/gif·image/webp, size는 1~10485760바이트(아니면 INVALID_INPUT). 보내지 않은 업로드는 회원당 20개까지(CHAT_ATTACHMENT_PENDING_LIMIT_EXCEEDED), 24시간 지나면 지운다. 첨부가 꺼져 있으면 CHAT_ATTACHMENT_UNAVAILABLE"
+    createChatAttachmentUpload(channelId: ID!, contentType: String!, size: Int!): ChatAttachmentUpload!
+    "내 메시지 수정. 새로 넣은 멘션은 알림을 보내지 않는다. 첨부는 바꿀 수 없고, 첨부가 있는 메시지는 본문을 비워도 된다"
     editChatMessage(messageId: ID!, content: String!): ChatMessage!
     "내 메시지 삭제. 답글이 있으면 삭제 표시 자리로 남는다"
     deleteChatMessage(messageId: ID!): Boolean!
@@ -485,6 +484,33 @@ type ChatMessage {
     editedAt: String
     "답글이 남은 삭제 메시지('삭제된 메시지예요')"
     deleted: Boolean!
+    "이미지 첨부(붙인 순서). 삭제 표시 자리와 첨부가 꺼진 서버는 빈 목록"
+    attachments: [ChatAttachment!]!
+}
+
+type ChatAttachment {
+    id: ID!
+    "image/png · image/jpeg · image/gif · image/webp"
+    contentType: String!
+    "바이트"
+    size: Int!
+    "1시간 동안 유효한 보기 주소. 조회·실시간 소식마다 새로 서명한다"
+    url: String!
+}
+
+type ChatAttachmentUpload {
+    attachmentId: ID!
+    "S3 presigned PUT 주소(5분). 이 주소로 파일 본문을 PUT한다"
+    uploadUrl: String!
+    "PUT에 그대로 실어야 하는 헤더(Content-Type·If-None-Match 등). Content-Length는 브라우저가 파일 크기로 채운다. 412는 이미 올라간 것"
+    requiredHeaders: [ChatAttachmentHeader!]!
+    "업로드 주소 만료 시각 (KST, ISO-8601)"
+    expiresAt: String!
+}
+
+type ChatAttachmentHeader {
+    name: String!
+    value: String!
 }
 
 type ChatBot {
@@ -765,35 +791,11 @@ type JudgmentHistoryPage {
     "다음 페이지 커서. null이면 마지막"
     nextCursor: String
 }
-# 가입 승인 (기능명세서 1·9장)과 관리자 지정 (2026-10-29 사용자 지시), 관리자 전용
-
-extend type Query {
-    "가입 승인 탭 목록. 오래된 신청부터 커서 기반 20개"
-    adminMembers(
-        "기본은 승인 대기. ALL은 승인 대기와 거절"
-        status: MemberApprovalFilter = PENDING
-        "이름·GitHub 아이디 부분 일치 (50자 이하)"
-        keyword: String
-        "이전 페이지의 nextCursor"
-        after: String
-    ): AdminMemberPage!
-}
+# 관리자 지정 (2026-10-29 사용자 지시), 관리자 전용
 
 extend type Mutation {
-    "승인 대기 회원을 승인한다"
-    approveMember(memberId: ID!): AdminMember!
-    "승인 대기 회원을 거절한다. 관리자 행동 로그가 남는다"
-    rejectMember(memberId: ID!): AdminMember!
-    "거절된 회원을 승인 대기로 되돌린다"
-    revertMemberToPending(memberId: ID!): AdminMember!
-    "활성 일반 회원을 관리자로 지정한다. 승인 대기·거절 회원과 이미 관리자인 회원은 CONFLICT. 관리자 행동 로그가 남는다"
+    "활성 일반 회원을 관리자로 지정한다. 이미 관리자인 회원은 CONFLICT. 관리자 행동 로그가 남는다"
     promoteMemberToAdmin(memberId: ID!): AdminMember!
-}
-
-enum MemberApprovalFilter {
-    PENDING
-    REJECTED
-    ALL
 }
 
 type AdminMember {
@@ -802,16 +804,20 @@ type AdminMember {
     nickname: String!
     status: MemberStatus!
     role: MemberRole!
-    "신청 시각 (KST, ISO-8601)"
+    "가입 시각 (KST, ISO-8601)"
     createdAt: String!
 }
+# 회원 검색 (기능명세서 8장, 헤더 검색, 2026-12-14 사용자 결정)
 
-type AdminMemberPage {
-    items: [AdminMember!]!
-    "다음 페이지 커서. null이면 마지막"
-    nextCursor: String
-    "현재 조건의 전체 건수"
-    totalCount: Int!
+extend type Query {
+    """
+    회원 검색. 로그인한 ACTIVE 회원이 부른다. ACTIVE 회원만 나오고 팀은 찾지 않는다.
+    query: 앞뒤 빈 칸과 맨 앞 '@' 하나를 지운 뒤 2~50자, 아니면 INVALID_INPUT.
+    닉네임 · GitHub 아이디에서 대소문자를 무시한 부분 일치. % · _ · 역슬래시는 글자 그대로 찾는다.
+    순서: 닉네임이나 아이디가 정확히 같음 → 앞부분이 같음 → 그 밖, 같은 순위는 GitHub 아이디 오름차순(대소문자 무시).
+    first: 1~10으로 자른다, 기본 5. 페이지는 없다. 부른 본인도 맞으면 나온다
+    """
+    searchMembers(query: String!, first: Int = 5): [TeamPerson!]!
 }
 # 공지 (기능명세서 4장). 조회는 전체 회원, 작성·수정·삭제·고정은 관리자. 댓글 없음
 
@@ -1060,7 +1066,7 @@ input UpdatePostInput {
 # 사진은 GitHub 프로필 사진만 쓰고(로그인 때 갱신, 업로드 없음), 팀별 경고(PR-01 ⑨)는 profile-warning.graphqls, 주간 판정 이력(⑩)은 profile-history.graphqls에서 확장한다
 
 extend type Query {
-    "프로필 (승인된 회원 누구나, 본인 · 타인 같은 모양). 없는 회원이나 승인되지 않은 회원은 NOT_FOUND"
+    "프로필 (회원 누구나, 본인 · 타인 같은 모양). 없는 회원은 NOT_FOUND"
     profile(memberId: ID!): Profile!
 }
 
@@ -1085,6 +1091,22 @@ type Profile {
     warning: ProfileWarning!
     "소속 팀. 공개 팀만 나오고 비공개 팀은 빠진다"
     teams: [ProfileTeam!]!
+    """
+    보는 사람(나)의 팀마다 이 회원을 초대할 수 있는지 (PR-01 [팀에 초대] · [초대 취소], 2026-12-14 사용자 결정). 내 프로필이면 null.
+    내 팀 순서(참가한 순, myTeams와 같음). 이 회원이 이미 팀원인 팀은 빠진다.
+    이 회원이 그 팀에서 추방된 지 1년이 안 됐으면 내가 그 팀 팀장일 때만 나온다(시스템 관리자도 같다)
+    """
+    inviteOptions: [ProfileInviteOption!]
+}
+
+type ProfileInviteOption {
+    teamId: ID!
+    "비공개 팀도 실제 이름"
+    teamName: String!
+    "그 팀이 이 회원에게 보낸 대기 중인 초대가 있다(누가 보냈든)"
+    invited: Boolean!
+    "그 대기 중인 초대를 내가 보냈으면 그 초대 id(cancelTeamInvitation에 쓴다), 아니면 null. 보낸 사람이 저장되지 않은 예전 초대는 현재 팀장이 보낸 것으로 본다"
+    myInvitationId: ID
 }
 
 """
@@ -1206,7 +1228,8 @@ type ProfileTeamWarning {
 # 팀장 전용·팀원 전용은 팀을 읽어서 검사한다(비소속·비팀장 FORBIDDEN, 없는/삭제된 팀 NOT_FOUND).
 # 시스템 관리자(ADMIN)는 team·teamMembers·teamInviteCode·sentTeamInvitations·updateTeam·inviteToTeam·cancelTeamInvitation·
 # kickTeamMember·transferTeamLeadership·deleteTeam을 소속과 상관없이 모든 팀에 쓸 수 있다. 관리자도 없는/삭제된 팀은 NOT_FOUND.
-# 참가·초대 수락·거절·자진 탈퇴·내 팀 목록에는 관리자 예외가 없다
+# 참가·초대 수락·거절·자진 탈퇴·내 팀 목록에는 관리자 예외가 없다.
+# 아이디 초대는 그 팀의 팀원도 쓸 수 있고, 초대 철회는 그 초대를 보낸 본인도 쓸 수 있다 (2026-12-14 사용자 결정)
 
 extend type Query {
     "내 팀 목록 (TM-01). 참가한 순서(오래된 순). TM-01이 페이지 대신 계속 쌓는 목록이라 커서 없이 전부 준다. 비공개 팀도 본인에게는 실제 이름"
@@ -1219,7 +1242,7 @@ extend type Query {
     teamInviteCode(teamId: ID!): String!
     "받은 초대 목록 (TM-04). 최신순, 커서 기반 20개. 비공개 팀이어도 초대받은 당사자에게는 실제 팀 이름"
     receivedTeamInvitations("이전 페이지의 nextCursor" after: String): ReceivedTeamInvitationPage!
-    "보낸 초대 중 대기 중인 목록 (TM-06). 그 팀의 팀장과 시스템 관리자만. 최신순, 커서 기반 20개"
+    "보낸 초대 중 대기 중인 목록 (TM-06). 그 팀의 팀장과 시스템 관리자만(팀원이 보낸 초대도 들어 있다). 최신순, 커서 기반 20개"
     sentTeamInvitations(teamId: ID!, "이전 페이지의 nextCursor" after: String): SentTeamInvitationPage!
 }
 
@@ -1242,12 +1265,19 @@ extend type Mutation {
     """
     joinTeamByCode(code: String!): Team!
     """
-    GitHub 아이디로 초대한다 (팀장과 시스템 관리자만, TM-06). 가입한(승인된) 회원만 찾는다.
-    없는 아이디 INVITEE_NOT_FOUND, 이미 팀원 INVITEE_ALREADY_MEMBER, 대기 중인 초대가 이미 있으면 INVITATION_DUPLICATE.
-    추방한 사람도 초대할 수 있다 (초대코드 차단과 무관)
+    GitHub 아이디나 회원 id로 초대한다 (TM-06, 프로필 [팀에 초대]). 그 팀의 팀원(팀장 포함)과 시스템 관리자만, 그 밖은 FORBIDDEN.
+    githubLogin과 memberId 중 정확히 하나만 준다(둘 다 · 둘 다 없음은 INVALID_INPUT). githubLogin은 맨 앞 '@' 하나를 뗀다.
+    ACTIVE 회원만 찾는다: 없거나 ACTIVE가 아니면 INVITEE_NOT_FOUND, 이미 팀원 INVITEE_ALREADY_MEMBER,
+    대기 중인 초대가 이미 있으면 INVITATION_DUPLICATE.
+    추방한 지 1년이 안 된 회원은 그 팀 팀장과 시스템 관리자만 초대할 수 있고, 팀원이 보내면 FORBIDDEN(추방 사실은 알리지 않는다).
+    회원당 1분 10번 · 하루(KST) 50번, 넘으면 RATE_LIMITED(extensions.retryAfterSeconds)
     """
-    inviteToTeam(teamId: ID!, githubLogin: String!): SentTeamInvitation!
-    "보낸 초대를 철회한다 (팀장과 시스템 관리자만). 대기 중인 초대만"
+    inviteToTeam(teamId: ID!, githubLogin: String, memberId: ID): SentTeamInvitation!
+    """
+    보낸 초대를 철회한다. 그 팀 팀장 · 시스템 관리자, 그리고 그 초대를 보낸 본인(지금 그 팀 팀원)만, 그 밖은 FORBIDDEN.
+    대기 중인 초대만(아니면 NOT_FOUND). 철회한 초대는 지워진다.
+    초대를 보낸 팀원이 탈퇴하거나 추방되면 그 사람이 그 팀으로 보낸 대기 중 초대도 같은 방식으로 지워진다
+    """
     cancelTeamInvitation(invitationId: ID!): Boolean!
     """
     받은 초대를 수락해 바로 참가한다 (TM-04).
@@ -1313,7 +1343,7 @@ type ReceivedTeamInvitation {
     teamName: String!
     "그 팀의 현재 팀장. 프론트가 invitedBy로 옮기면 뺀다"
     inviter: TeamPerson!
-    "초대를 보낸 사람(팀장 또는 시스템 관리자). 보낸 사람이 저장되지 않은 예전 초대는 그 팀의 현재 팀장"
+    "초대를 보낸 사람(그 팀의 팀원 · 팀장 또는 시스템 관리자). 보낸 사람이 저장되지 않은 예전 초대는 그 팀의 현재 팀장"
     invitedBy: TeamPerson!
     createdAt: String!
 }
@@ -1321,7 +1351,7 @@ type ReceivedTeamInvitation {
 type SentTeamInvitation {
     id: ID!
     invitee: TeamPerson!
-    "초대를 보낸 사람(팀장 또는 시스템 관리자). 보낸 사람이 저장되지 않은 예전 초대는 그 팀의 현재 팀장"
+    "초대를 보낸 사람(그 팀의 팀원 · 팀장 또는 시스템 관리자). 보낸 사람이 저장되지 않은 예전 초대는 그 팀의 현재 팀장"
     invitedBy: TeamPerson!
     createdAt: String!
 }
@@ -1513,7 +1543,8 @@ extend type Query {
 extend type Mutation {
     """
     레포를 연결하고 웹훅 비밀값을 새로 만든다. repoFullName은 owner/name(140자, GitHub 이름 규칙), 틀리면 INVALID_INPUT.
-    같은 팀에 같은 레포(대소문자 무시)가 이미 있으면 CONFLICT. channelId는 같은 팀의 채널
+    같은 팀에 같은 레포(대소문자 무시)가 이미 있으면 CONFLICT, 팀당 20개를 넘으면 TEAM_REPO_LIMIT_EXCEEDED.
+    channelId는 같은 팀의 채널. 웹훅은 연결 하나당 1분 60건까지 받고 넘으면 429
     """
     linkTeamRepo(teamId: ID!, repoFullName: String!, channelId: ID!): TeamRepoLink!
     "봇 메시지를 올릴 채널을 바꾼다. 같은 팀의 채널만"
