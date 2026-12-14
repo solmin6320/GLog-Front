@@ -227,7 +227,7 @@ describe('활동 내역 카드 — 홈', () => {
     renderRoute('/', { as: 'noteam' });
     const region = await card();
     expect(await within(region).findByText(text)).toBeInTheDocument();
-    if (o.contributionsHidden) expect(within(region).getByRole('link', { name: '설정 방법' })).toHaveAttribute('href', '/notices/2');
+    if ('contributionsHidden' in o) expect(within(region).getByRole('link', { name: '설정 방법' })).toHaveAttribute('href', '/notices/2');
   });
 
   it('16-5 V2 · V4 한 달: 31열, 눈금 1 · 8 · 14(오늘) · 22 · 29 — 오늘과 2일 안인 15는 숨김. 오늘 뒤는 아직 오지 않은 날', async () => {
