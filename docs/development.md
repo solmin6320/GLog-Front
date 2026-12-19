@@ -22,7 +22,7 @@ Node 24 · npm 11이 필요합니다(`.nvmrc`).
 ```bash
 # 1) 백엔드 (JDK 21, 백엔드 저장소의 .env 필요)
 cd ../GLog-Backend && docker compose up -d && ./gradlew bootRun
-docker exec -i jandilog-postgres psql -U jandilog -d jandilog < ../GLog-Front/scripts/dev-seed.sql
+docker exec -i jandilog-postgres psql -U jandilog -d jandilog -v ON_ERROR_STOP=1 < ../GLog-Front/scripts/dev-seed.sql
 
 # 2) 프론트
 cp .env.example .env.local    # VITE_DEV_LOGIN=1 을 켜면 GitHub 없이 로그인
@@ -30,7 +30,7 @@ npm ci
 npm run dev -- --port 5180    # 백엔드 CORS 허용 출처에 맞춘 포트(vite.config.ts 프록시 참고)
 ```
 
-> **시드 스크립트 주의**: 백엔드 DB가 PostgreSQL(`jandilog-postgres`)로 바뀌었지만 `scripts/dev-seed.sql`은 아직 MariaDB 문법(`ON DUPLICATE KEY UPDATE`)입니다. PostgreSQL 문법(`ON CONFLICT … DO UPDATE`)으로 바꾸기 전에는 위 시드 명령이 실패합니다.
+> **시드**: `scripts/dev-seed.sql`은 PostgreSQL용입니다. 백엔드를 한 번 띄워 Flyway가 테이블을 만든 뒤 실행합니다. 관리자 회원(id 1)과 팀 1개(초대코드 `GLOGDEV1`)를 넣고, 다음 가입 · 팀 생성의 id가 겹치지 않도록 IDENTITY 시퀀스를 옮깁니다. 여러 번 실행해도 결과는 같습니다.
 
 - 개발 서버(와 테스트)에서는 브리지가 같은 출처 `/__backend/graphql`로 묻고, 개발 서버가 이를 `VITE_BRIDGE_ORIGIN`(기본 `http://localhost:8080`)으로 프록시합니다(`vite.config.ts`). 로컬 백엔드 CORS가 `WEB_BASE_URL` 하나만 허용해서 직접 호출 대신 프록시를 씁니다(운영 빌드만 직접 호출, `src/mocks/bridge/backend.ts`). 프록시 설정은 **셸 환경 변수**(`process.env`)로만 읽으므로, 바꿀 때는 `VITE_BRIDGE_ORIGIN=… npm run dev`처럼 줍니다. `.env.local` 값은 브라우저 코드(로그인 시작 주소)에만 쓰입니다.
 - `VITE_DEV_LOGIN=1`이면 로그인 버튼이 `/__dev-login`으로 가서 GitHub OAuth 없이 시드 회원(기본 id 1, `?member=2`처럼 바꿈)으로 들어갑니다. 개발 서버 전용이고 빌드 결과에는 없습니다. Redis 컨테이너 `jandilog-redis`가 떠 있어야 합니다.
