@@ -132,11 +132,13 @@ function NextAction({ week }: { week: Week }) {
 }
 
 /** 판정 보류 중: 숫자 대신 '확인 중' 배지 + 안내 (M-05와 같은 표기) */
-function HoldNotice({ text }: { text: string }) {
+function HoldNotice({ items }: { items: readonly string[] }) {
   return (
     <div>
       <StatusBadge kind="judgment" status="HOLD" context="member" />
-      <p className={s.noWarning}>{text}</p>
+      <p className={s.noWarning}>
+        <Sentences items={items} />
+      </p>
     </div>
   );
 }
@@ -167,7 +169,7 @@ export function WarningSummary({ state, weeksUntilDeduction }: { state: WarningS
       <CardHead id="home-warning-title" title="내 경고" right={<MoreLink to={paths.warnings()} label="자세히" srSuffix=", 내 경고" />} />
       <div className={s.warnBody}>
         {state.isOnHold ? (
-          <HoldNotice text={HOME_COPY.onHold} />
+          <HoldNotice items={HOME_COPY.onHold} />
         ) : (
           // 0회도 숫자 · 게이지 — 내 경고 · 프로필과 같은 모양 · 같은 단위 '/ 3회' (QA 2-4)
           <>
@@ -181,7 +183,9 @@ export function WarningSummary({ state, weeksUntilDeduction }: { state: WarningS
         {state.isPenaltyTarget ? (
           <div className={s.penalty}>
             <StatusBadge kind="penalty" />
-            <p className={s.penaltyText}>{HOME_COPY.penalty}</p>
+            <p className={s.penaltyText}>
+              <Sentences items={HOME_COPY.penalty} />
+            </p>
           </div>
         ) : null}
       </div>

@@ -233,12 +233,49 @@
   }
 }
 
-/* 날짜 눈금 — 주 = 요일 7개, 달 = 1 · 8 · 15 · 22 · 29 + 오늘 */
+/* 날짜 눈금 — 주 = 요일 7개, 달 = 1일부터 말일까지 모두.
+   열이 좁으면(.staggered, 실제 폭을 재서 정함) 홀수 날 윗줄 · 짝수 날 아랫줄. 주도 같은 높이를 둬 전환 때 카드가 그대로다 */
 .axisRow {
   margin-top: 0 !important;
 }
 .axis {
   padding-top: 6px;
+}
+.staggered {
+  --tick2: 18px; /* 눈금 한 줄(글자 12 + 위아래 3) */
+}
+.staggered .axis {
+  padding-bottom: var(--tick2);
+}
+.staggered.month .tick:nth-child(even) {
+  transform: translateY(var(--tick2));
+}
+/* 두 줄에서는 한 줄 안의 옆 숫자가 이틀 뒤라 열 두 칸(320의 31일 달 16.5px)이 자리다 — 글자 크기는 12 그대로 두고 자간을 조금 좁힌다.
+   오늘 테두리의 좌우 여백은 열 폭(%)을 따라 2 ~ 4px — 넓으면 한 줄일 때와 같은 4. 한 자리 날도 테두리가 숫자를 물지 않게 최소 16 */
+.staggered.month .tick {
+  letter-spacing: -0.04em;
+}
+.staggered.month .tickToday > span {
+  box-sizing: border-box;
+  flex: none;
+  min-width: 16px;
+  padding-inline: clamp(2px, 85% - 3.3px, 4px);
+  text-align: center;
+}
+/* 그래프 자리 폭 · 두 자리 숫자 폭을 재는 견본 (보이지 않음) */
+.probe {
+  height: 0;
+  padding-left: var(--labw);
+  overflow: hidden;
+  visibility: hidden;
+}
+.probe span {
+  display: inline-block;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.probe span::before {
+  content: '28';
 }
 .tick {
   display: flex;
@@ -357,6 +394,7 @@
 }
 .footLeft p {
   margin-top: 0;
+  text-wrap: balance; /* 시각규격 21절 */
 }
 .hiddenNote {
   display: flex;
@@ -371,7 +409,9 @@
 /* 뼈대 — 정상과 같은 높이: 그래프 198(줄 3 × 54 + 사이 6 × 2 + 눈금 24) + 바닥 12 + 28 (V8, [자세히]는 16-11 ① 버튼 28) */
 .skeleton {
   display: block;
+  box-sizing: content-box;
   height: 238px;
+  padding-bottom: var(--tick2, 0px);
 }
 /* 받는 동안 머리의 기간 · 기준 시각 자리 */
 .holdWeek {
@@ -483,6 +523,13 @@
     white-space: normal;
     word-break: keep-all;
     overflow-wrap: normal;
+  }
+}
+
+/* 전환 버튼은 주 · 달 모두 늘 다음 줄 — 기간 글자 길이에 따라 버튼 자리 · 카드 높이가 바뀌지 않게 (V7) */
+@media (max-width: 429px) {
+  .titleGroup {
+    flex-basis: 100%;
   }
 }
 
