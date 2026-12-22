@@ -323,6 +323,10 @@ type Me {
   hasTeam: Boolean!
   "CM-01 ⑤ · TM-01 ③ · 드로어 '받은 초대' 배지(목업 W-03)"
   pendingInvitationCount: Int!
+  "AU-03 정지된 시각. 정지 중일 때만 있다(흐름문구 40-5)"
+  suspendedAt: DateTime
+  "AU-03 관리자가 적은 정지 사유. 정지 중일 때만 있다. 사용자가 쓴 글이라 글자로만 그린다"
+  suspendReason: String
 }
 
 """

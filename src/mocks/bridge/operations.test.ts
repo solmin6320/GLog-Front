@@ -545,7 +545,7 @@ describe('세션', () => {
     onMe();
     on('myTeams', ok({ myTeams: [{ id: '3' }], receivedTeamInvitations: { items: [{ id: 'i1' }, { id: 'i2' }] } }));
     const r = await runBridged('SessionQuery', {}, AUTH);
-    expect(callsOf('me')[0]!.query).toEqual(expect.stringContaining('me { id githubLogin nickname profileImageUrl status role }'));
+    expect(callsOf('me')[0]!.query).toEqual(expect.stringContaining('me { id githubLogin nickname profileImageUrl status role suspendedAt suspendReason }'));
     expect((r.data as { me: unknown }).me).toEqual({
       __typename: 'Me',
       id: '1',
@@ -553,6 +553,8 @@ describe('세션', () => {
       role: 'ADMIN',
       hasTeam: true,
       pendingInvitationCount: 2,
+      suspendedAt: null,
+      suspendReason: null,
       member: { __typename: 'Member', id: '1', nickname: '한동관', githubLogin: 'hdg', profileImageUrl: null },
     });
   });
@@ -565,10 +567,10 @@ describe('세션', () => {
   });
 
   it('SUSPENDED면 팀 · 초대를 묻지 않고 false · 0', async () => {
-    onMe({ ...ME, id: '11', status: 'SUSPENDED', role: 'MEMBER' });
+    onMe({ ...ME, id: '11', status: 'SUSPENDED', role: 'MEMBER', suspendedAt: '2026-12-22T18:49:00', suspendReason: '사유' });
     const r = await runBridged('SessionQuery', {}, AUTH);
     expect(callsOf('myTeams')).toHaveLength(0);
-    expect((r.data as { me: Record<string, unknown> }).me).toMatchObject({ id: '11', status: 'SUSPENDED', role: 'MEMBER', hasTeam: false, pendingInvitationCount: 0 });
+    expect((r.data as { me: Record<string, unknown> }).me).toMatchObject({ id: '11', status: 'SUSPENDED', role: 'MEMBER', hasTeam: false, pendingInvitationCount: 0, suspendedAt: '2026-12-22T18:49:00', suspendReason: '사유' });
   });
 });
 
@@ -596,6 +598,8 @@ describe('로그인 코드 교환 (SessionExchangeLoginCode)', () => {
           role: 'ADMIN',
           hasTeam: false,
           pendingInvitationCount: 0,
+          suspendedAt: null,
+          suspendReason: null,
           member: { __typename: 'Member', id: '1', nickname: '한동관', githubLogin: 'hdg', profileImageUrl: null },
         },
       },

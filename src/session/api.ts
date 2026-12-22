@@ -17,6 +17,8 @@ export const SessionQuery = graphql(`
       role
       hasTeam
       pendingInvitationCount
+      suspendedAt
+      suspendReason
       member {
         id
         nickname

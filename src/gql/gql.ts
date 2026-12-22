@@ -91,7 +91,7 @@ type Documents = {
     "\n  query HeaderMemberSearchQuery($query: String!) {\n    searchMembers(query: $query, first: 5) {\n      id\n      nickname\n      githubLogin\n      profileImageUrl\n    }\n  }\n": typeof types.HeaderMemberSearchQueryDocument,
     "\n  fragment PostScope on Post {\n    id\n    type\n    title\n  }\n": typeof types.PostScopeFragmentDoc,
     "\n  query AdminLayoutCountsQuery {\n    adminDashboardSummary {\n      penaltyTargetCount\n      pendingExemptionRequestCount\n    }\n  }\n": typeof types.AdminLayoutCountsQueryDocument,
-    "\n  query SessionQuery {\n    clock {\n      now\n      currentWeekStart\n      currentWeekEnd\n    }\n    me {\n      id\n      status\n      role\n      hasTeam\n      pendingInvitationCount\n      member {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n    }\n  }\n": typeof types.SessionQueryDocument,
+    "\n  query SessionQuery {\n    clock {\n      now\n      currentWeekStart\n      currentWeekEnd\n    }\n    me {\n      id\n      status\n      role\n      hasTeam\n      pendingInvitationCount\n      suspendedAt\n      suspendReason\n      member {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n    }\n  }\n": typeof types.SessionQueryDocument,
     "\n  mutation SessionExchangeLoginCode($code: String!) {\n    exchangeLoginCode(code: $code) {\n      status\n      accessToken\n      expiresAt\n    }\n  }\n": typeof types.SessionExchangeLoginCodeDocument,
     "\n  mutation SessionLogout {\n    logout\n  }\n": typeof types.SessionLogoutDocument,
 };
@@ -173,7 +173,7 @@ const documents: Documents = {
     "\n  query HeaderMemberSearchQuery($query: String!) {\n    searchMembers(query: $query, first: 5) {\n      id\n      nickname\n      githubLogin\n      profileImageUrl\n    }\n  }\n": types.HeaderMemberSearchQueryDocument,
     "\n  fragment PostScope on Post {\n    id\n    type\n    title\n  }\n": types.PostScopeFragmentDoc,
     "\n  query AdminLayoutCountsQuery {\n    adminDashboardSummary {\n      penaltyTargetCount\n      pendingExemptionRequestCount\n    }\n  }\n": types.AdminLayoutCountsQueryDocument,
-    "\n  query SessionQuery {\n    clock {\n      now\n      currentWeekStart\n      currentWeekEnd\n    }\n    me {\n      id\n      status\n      role\n      hasTeam\n      pendingInvitationCount\n      member {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n    }\n  }\n": types.SessionQueryDocument,
+    "\n  query SessionQuery {\n    clock {\n      now\n      currentWeekStart\n      currentWeekEnd\n    }\n    me {\n      id\n      status\n      role\n      hasTeam\n      pendingInvitationCount\n      suspendedAt\n      suspendReason\n      member {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n    }\n  }\n": types.SessionQueryDocument,
     "\n  mutation SessionExchangeLoginCode($code: String!) {\n    exchangeLoginCode(code: $code) {\n      status\n      accessToken\n      expiresAt\n    }\n  }\n": types.SessionExchangeLoginCodeDocument,
     "\n  mutation SessionLogout {\n    logout\n  }\n": types.SessionLogoutDocument,
 };
@@ -503,7 +503,7 @@ export function graphql(source: "\n  query AdminLayoutCountsQuery {\n    adminDa
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  query SessionQuery {\n    clock {\n      now\n      currentWeekStart\n      currentWeekEnd\n    }\n    me {\n      id\n      status\n      role\n      hasTeam\n      pendingInvitationCount\n      member {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n    }\n  }\n"): (typeof documents)["\n  query SessionQuery {\n    clock {\n      now\n      currentWeekStart\n      currentWeekEnd\n    }\n    me {\n      id\n      status\n      role\n      hasTeam\n      pendingInvitationCount\n      member {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n    }\n  }\n"];
+export function graphql(source: "\n  query SessionQuery {\n    clock {\n      now\n      currentWeekStart\n      currentWeekEnd\n    }\n    me {\n      id\n      status\n      role\n      hasTeam\n      pendingInvitationCount\n      suspendedAt\n      suspendReason\n      member {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n    }\n  }\n"): (typeof documents)["\n  query SessionQuery {\n    clock {\n      now\n      currentWeekStart\n      currentWeekEnd\n    }\n    me {\n      id\n      status\n      role\n      hasTeam\n      pendingInvitationCount\n      suspendedAt\n      suspendReason\n      member {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

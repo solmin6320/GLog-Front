@@ -18,7 +18,7 @@ function clock() {
   return { __typename: 'ServerClock', now, currentWeekStart: start, currentWeekEnd: addDays(start, 6) };
 }
 
-type BackendMe = { id: string; githubLogin: string; nickname: string; profileImageUrl: string | null; status: 'ACTIVE' | 'SUSPENDED'; role: 'MEMBER' | 'ADMIN' };
+type BackendMe = { id: string; githubLogin: string; nickname: string; profileImageUrl: string | null; status: 'ACTIVE' | 'SUSPENDED'; role: 'MEMBER' | 'ADMIN'; suspendedAt?: string | null; suspendReason?: string | null };
 
 function toMe(me: BackendMe, hasTeam: boolean, pendingInvitationCount: number) {
   return {
@@ -28,6 +28,9 @@ function toMe(me: BackendMe, hasTeam: boolean, pendingInvitationCount: number) {
     role: me.role,
     hasTeam,
     pendingInvitationCount,
+    // 정지 시각은 받은 그대로 넘긴다(오프셋 없는 KST, parseServerDateTime이 읽는다)
+    suspendedAt: me.suspendedAt ?? null,
+    suspendReason: me.suspendReason ?? null,
     member: { __typename: 'Member', id: me.id, nickname: me.nickname, githubLogin: me.githubLogin, profileImageUrl: me.profileImageUrl },
   };
 }
@@ -36,7 +39,7 @@ function toMe(me: BackendMe, hasTeam: boolean, pendingInvitationCount: number) {
 
 const sessionQuery: Op = async (_v, auth) => {
   if (!auth) return { clock: clock(), me: null };
-  const { me } = await ask<{ me: BackendMe }>(`{ me { id githubLogin nickname profileImageUrl status role } }`, {}, auth);
+  const { me } = await ask<{ me: BackendMe }>(`{ me { id githubLogin nickname profileImageUrl status role suspendedAt suspendReason } }`, {}, auth);
   if (me.status !== 'ACTIVE') return { clock: clock(), me: toMe(me, false, 0) };
   const extra = await ask<{ myTeams: { id: string }[]; receivedTeamInvitations: { items: { id: string }[] } }>(
     `{ myTeams { id } receivedTeamInvitations { items { id } } }`,

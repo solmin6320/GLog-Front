@@ -21,6 +21,9 @@ export type Viewer = {
   role: 'MEMBER' | 'ADMIN';
   hasTeam: boolean;
   pendingInvitationCount: number;
+  /** 정지된 시각 · 관리자가 적은 사유 — 정지 중일 때만 있다(AU-03). 정지는 알지만 me를 다시 받지 못했으면 둘 다 null */
+  suspendedAt: string | null;
+  suspendReason: string | null;
 };
 
 /** 서버 기준 시각 (설계서 5장). 화면은 new Date()로 오늘을 정하지 않는다 */
