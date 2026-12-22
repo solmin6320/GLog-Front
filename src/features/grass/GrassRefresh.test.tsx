@@ -38,15 +38,17 @@ beforeEach(() => {
 });
 
 describe('보이는 자리 · 조건 (27-2 · 14절 7항 · R11)', () => {
-  it('홈: 버튼이 인증일 칸 안, 기준 시각 문단 뒤에 있고 기록글 칸에는 없다', async () => {
+  // 홈 자리는 '인증일 아래' → '카드 머리 오른쪽'(시각규격 16-11 ⑥, 사용자 결정 2026-12-14 — 프로필과 같은 자리)
+  it('홈: 버튼이 이번 주 카드 머리 오른쪽, 기준 시각 글자 바로 뒤에 있다 · 숫자 칸에는 없다', async () => {
     renderRoute('/');
     const progress = await screen.findByRole('region', { name: '이번 주 진행' });
     const asOf = within(progress).getByText('오늘 오전 6시 기준');
     const button = within(progress).getByRole('button', { name: NAME });
-    // 같은 칸(인증일) · 기준 시각 바로 다음 줄
+    // 기준 시각 → 버튼 한 묶음, 그 묶음은 제목과 같은 머리 줄
     expect(asOf.nextElementSibling).toContainElement(button);
-    expect(asOf.parentElement).toHaveTextContent(/^인증일/);
-    expect(asOf.parentElement).not.toHaveTextContent(/기록글/);
+    const head = asOf.parentElement!.parentElement!;
+    expect(within(head).getByRole('heading', { name: '이번 주 진행' })).toBeInTheDocument();
+    expect(head).not.toHaveTextContent(/인증일|기록글/);
     expect(button).toHaveClass('outline', 'xs');
     expect(button).not.toHaveAttribute('aria-label');
     expect(within(button).getByText('새로고침')).toBeInTheDocument();
@@ -65,7 +67,8 @@ describe('보이는 자리 · 조건 (27-2 · 14절 7항 · R11)', () => {
     renderRoute('/');
     const progress = await screen.findByRole('region', { name: '이번 주 진행' });
     expect(within(progress).getByRole('button', { name: NAME })).toBeInTheDocument();
-    expect(screen.getByText('잔디를 불러오지 못했어요. 새로고침을 누르면 다시 불러와요.')).toBeInTheDocument();
+    // 홈 배너는 문장마다 span(.sent, 시각규격 16-6) — 감싼 요소의 글자 전체로 본다
+    expect(screen.getByText('잔디를 불러오지 못했어요.').parentElement).toHaveTextContent(/^잔디를 불러오지 못했어요\. 새로고침을 누르면 다시 불러와요\.$/);
     expect(screen.getAllByRole('button', { name: NAME })).toHaveLength(1);
   });
 
@@ -89,7 +92,7 @@ describe('보이는 자리 · 조건 (27-2 · 14절 7항 · R11)', () => {
     } as unknown as HomeQueryQuery['myWeek'];
     // 세션 시계(useClock)가 오기 전에는 그리지 않는다 — 실제 앱은 RequireActiveMember 아래라 늘 있다
     function WhenReady() {
-      return useSession().clock ? <WeekProgress week={week} weeksUntilDeduction={null} /> : null;
+      return useSession().clock ? <WeekProgress week={week} /> : null;
     }
     renderWithProviders(<WhenReady />);
     expect(await screen.findByText('오늘 오전 6시 기준')).toBeInTheDocument();

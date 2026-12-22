@@ -6,6 +6,7 @@
 import { addDays } from '@/shared/lib/kst';
 import { backend, backendError, type BackendCtx } from '../backend';
 import { PERSONAS, type TestPersona } from '../personas';
+import { installActivityLog } from './activityLog';
 
 /** onHold = 저장된 보류 주(서버는 IN_PROGRESS로 준다, 인증일 · 기록글 null). 이번 주 진행 중 행은 false */
 export type ProfileWeek = {
@@ -137,5 +138,7 @@ export function installProfiles(all: Record<string, ProfileFx> = profiles()) {
       judgmentHistory: { items: after ? page : [...progress, ...page], nextCursor: after + 20 < done.length ? String(after + 20) : null },
     };
   });
+  // 활동 내역 카드 (흐름문구 28-13 U1) — 본인 myActivityLog · 남 memberActivityLog
+  installActivityLog();
   return all;
 }

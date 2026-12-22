@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach } from 'vitest';
-import { backend } from '@/test/backend';
+import { backend, backendError } from '@/test/backend';
 import { boardFixture, installBoard, POST_ID, type BoardFixture } from '@/test/fixtures/posts';
 import { renderRoute, type RenderRouteOptions } from '@/test/render';
 
@@ -47,8 +47,26 @@ describe('BD-01 게시판 목록', () => {
       ['spring', 'redis', 'graphql', 'react', 'expo', 'mariadb', 'docker', '배포', 'flyway', 'mongodb'].map((t) => `#${t}`),
     );
     expect(screen.queryByText('필터 해제')).not.toBeInTheDocument();
-    // 서버 요청: 첫 페이지는 종류만 (tag · q 없음)
+    // 서버 요청: 첫 페이지는 종류만 (tag · q 없음) · 태그는 지금 탭 종류로
     expect(backend.calls('posts')[0]?.args).toMatchObject({ type: 'TROUBLESHOOTING', tag: null, q: null, after: null });
+    expect(backend.calls('popularTags')[0]?.args).toEqual({ type: 'TROUBLESHOOTING' });
+  });
+
+  it('BD-01 ④ 태그는 탭 종류별 순위 — 탭을 바꾸면 그 종류의 태그로 바뀐다(사용자 결정 2026-12-14)', async () => {
+    const { user } = open('/posts');
+    await list();
+    const links = () => within(tagGroup()).getAllByRole('link').map((a) => a.textContent);
+    await waitFor(() => expect(links()).toHaveLength(10));
+    expect(links()[0]).toBe('#spring');
+    await user.click(tab(/개발일지/));
+    await list('개발일지 글 목록');
+    await waitFor(() => expect(links()).toEqual(['graphql', 'react', 'docker', 'redis', '알고리즘', '배포'].map((t) => `#${t}`)));
+    expect(within(tagGroup()).getByRole('link', { name: '#알고리즘' })).toHaveAttribute('href', `/posts?type=devlog&tag=${encodeURIComponent('알고리즘')}`);
+    expect(backend.calls('popularTags').map((c) => c.args)).toContainEqual({ type: 'DEVLOG' });
+    // 돌아오면 트러블슈팅 순위로
+    await user.click(tab(/트러블슈팅/));
+    await waitFor(() => expect(links()[0]).toBe('#spring'));
+    expect(links()).toHaveLength(10);
   });
 
   it('ACC-BD01-05 isRecord=false 글만 "인증 미포함" 배지 + 툴팁', async () => {
@@ -132,6 +150,13 @@ describe('BD-01 게시판 목록', () => {
     expect(tab(/개발일지/)).toHaveAttribute('aria-selected', 'true');
     expect(searchbox()).toHaveValue('Redis');
     expect(within(tagGroup()).getByRole('button', { name: '#spring 태그 지우기' })).toBeInTheDocument();
+    // spring은 개발일지 순위에 없다 → 걸린 태그를 맨 앞에 두고 뒤에 개발일지 태그(지금 동작). 끝의 '필터 해제' 링크는 뺀다
+    await waitFor(() =>
+      expect(within(tagGroup()).getAllByRole('link', { name: /^#/ }).map((a) => a.textContent)).toEqual(
+        ['graphql', 'react', 'docker', 'redis', '알고리즘', '배포'].map((t) => `#${t}`),
+      ),
+    );
+    expect(within(tagGroup()).getAllByRole('button')[0]).toHaveAccessibleName('#spring 태그 지우기');
   });
 
   it('태그 필터: 태그를 누르면 ?tag= · 검색어는 유지', async () => {
@@ -206,5 +231,105 @@ describe('BD-01 게시판 목록', () => {
     expect(within(first).getByRole('link', { name: '한동관' })).toHaveAttribute('href', '/profile/1');
     await user.click(within(first).getByRole('link', { name: 'Redis TTL이 적용되지 않던 문제' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/posts/${POST_ID.redisTtl}`));
+  });
+});
+
+// P-T1(PM 판단 2026-12-14, 흐름문구 31-8) 두 탭 태그 함께 받기 · 시각규격 20절 처음 받는 동안의 태그 줄 자리
+describe('BD-01 ④ 자주 쓰는 태그 — 두 탭 미리 받기 · 처음 받는 동안의 자리', () => {
+  type Tags = { tag: string; count: number }[];
+  /** popularTags를 type별로 붙잡아 둔다 — release(type)로 풀거나 fail(type)로 실패시킨다 */
+  function holdTags(hold: ('TROUBLESHOOTING' | 'DEVLOG')[]) {
+    const waits: Record<string, { resolve: () => void; reject: (e: unknown) => void }> = {};
+    backend.on('popularTags', ({ type }: Record<string, unknown>) => {
+      const t = type as 'TROUBLESHOOTING' | 'DEVLOG';
+      const answer = (): Tags => board.popularTagsByType[t];
+      if (!hold.includes(t)) return answer();
+      return new Promise<Tags>((resolve, reject) => {
+        waits[t] = { resolve: () => resolve(answer()), reject };
+      });
+    });
+    const ready = async (t: string) => waitFor(() => expect(waits[t]).toBeDefined());
+    return {
+      release: async (t: string) => {
+        await ready(t);
+        waits[t]!.resolve();
+      },
+      fail: async (t: string) => {
+        await ready(t);
+        waits[t]!.reject(backendError('INTERNAL_ERROR'));
+      },
+    };
+  }
+  const skRow = () => document.querySelector('.skRow');
+  const tagLinks = () => within(tagGroup()).getAllByRole('link').map((a) => a.textContent);
+  const settle = () => new Promise((r) => setTimeout(r, 60));
+
+  beforeEach(() => {
+    board = installBoard(boardFixture());
+  });
+
+  it('P-T1: 들어오면 지금 탭 태그를 먼저, 이어서 다른 탭 태그도 받는다 · 탭을 바꾸면 기다림 없이 줄이 바로 바뀐다(스켈레톤 · 빈 틈 없음)', async () => {
+    const { user } = open('/posts');
+    await list();
+    await waitFor(() => expect(tagLinks()[0]).toBe('#spring'));
+    await waitFor(() => expect(backend.calls('popularTags').map((c) => c.args)).toEqual([{ type: 'TROUBLESHOOTING' }, { type: 'DEVLOG' }]));
+    await user.click(tab(/개발일지/));
+    // 클릭 직후 같은 그림에서 이미 개발일지 태그 줄이다 — 줄이 사라졌다 나타나지 않으니 목록도 밀리지 않는다 (T-V4)
+    expect(tagLinks()).toEqual(['graphql', 'react', 'docker', 'redis', '알고리즘', '배포'].map((t) => `#${t}`));
+    expect(skRow()).toBeNull();
+    await list('개발일지 글 목록');
+    await user.click(tab(/트러블슈팅/));
+    expect(tagLinks()[0]).toBe('#spring');
+    expect(tagLinks()).toHaveLength(10);
+    expect(skRow()).toBeNull();
+  });
+
+  it('T-V1: 지금 탭 태그를 처음 받는 동안 — 태그 자리에 스켈레톤 칩 한 줄(5개, 읽지 않음) · 목록도 스켈레톤, 태그가 오면 함께 나타난다', async () => {
+    const tags = holdTags(['TROUBLESHOOTING']);
+    open('/posts');
+    await waitFor(() => expect(backend.calls('posts')).toHaveLength(1));
+    await settle();
+    // 목록은 이미 왔지만 보이지 않는다
+    expect(screen.queryByRole('list', { name: '트러블슈팅 글 목록' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Redis TTL이 적용되지 않던 문제' })).not.toBeInTheDocument();
+    const sk = skRow()!;
+    expect(sk).toHaveAttribute('aria-hidden', 'true');
+    expect(sk.querySelectorAll('[data-skeleton]')).toHaveLength(5);
+    expect(Array.from(sk.querySelectorAll<HTMLElement>('[data-skeleton]')).map((x) => x.style.width)).toEqual(['60px', '52px', '68px', '56px', '48px']);
+    // '불러오는 중' 알림은 목록 스켈레톤 하나만
+    expect(screen.getAllByText('불러오는 중이에요.')).toHaveLength(1);
+    await tags.release('TROUBLESHOOTING');
+    const ul = await list();
+    expect(within(ul).getAllByRole('listitem')).toHaveLength(20);
+    expect(tagLinks()[0]).toBe('#spring');
+    expect(skRow()).toBeNull();
+  });
+
+  it('T-V2: 지금 탭 태그가 실패하면 목록은 기다리지 않고 나타나고 줄은 없다', async () => {
+    const tags = holdTags(['TROUBLESHOOTING']);
+    open('/posts');
+    await tags.fail('TROUBLESHOOTING');
+    expect(await list()).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: '태그로 거르기' })).not.toBeInTheDocument();
+    expect(skRow()).toBeNull();
+  });
+
+  it('다른 탭 태그는 기다리지 않는다 — 지금 탭 태그가 오면 목록 · 줄이 나타난다', async () => {
+    holdTags(['DEVLOG']);
+    open('/posts');
+    expect(await list()).toBeInTheDocument();
+    await waitFor(() => expect(tagLinks()[0]).toBe('#spring'));
+    await waitFor(() => expect(backend.calls('popularTags').map((c) => c.args)).toContainEqual({ type: 'DEVLOG' }));
+    expect(skRow()).toBeNull();
+  });
+
+  it('거르는 중(?tag=)에 받는 동안은 스켈레톤 없이 고른 태그 · [필터 해제]만 (31-8 ④)', async () => {
+    const tags = holdTags(['TROUBLESHOOTING']);
+    open('/posts?tag=spring');
+    await waitFor(() => expect(within(tagGroup()).getByRole('button', { name: '#spring 태그 지우기' })).toBeInTheDocument());
+    expect(within(tagGroup()).getByRole('link', { name: '필터 해제' })).toBeInTheDocument();
+    expect(skRow()).toBeNull();
+    await tags.release('TROUBLESHOOTING');
+    await waitFor(() => expect(within(tagGroup()).getAllByRole('link', { name: /^#/ }).length).toBeGreaterThan(0));
   });
 });

@@ -3,6 +3,7 @@
  */
 import { backend } from '../backend';
 import { currentWeek, judgmentHistory, MEMBER_WARNINGS, NO_WARNINGS, warningHistory, weeklyActivity } from './activity';
+import { installActivityLog } from './activityLog';
 
 const notice = (id: string, title: string, createdAt: string, o: { isPinned?: boolean; isSystem?: boolean } = {}) => ({
   id,
@@ -45,6 +46,8 @@ export function installHome() {
     .on('myWarningSummary', MEMBER_WARNINGS)
     .on('myWarningHistory', warningHistory())
     .on('notices', noticePage());
+  // ⑥ 활동 내역 (흐름문구 28절) — 이번 주 값은 위 myWeeklyActivity와 같다
+  installActivityLog();
 }
 
 /**

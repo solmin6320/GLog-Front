@@ -17,20 +17,28 @@ type LiveInput = { status: string; verifiedDaysNeeded: number; recordsNeeded: nu
  * CONDITION_MET · NOT_YET(인증일 · 기록글 부족 조합) · EXEMPT. EXCLUDED와 모르는 값은 null(③ 숨김, 배너가 대신한다).
  */
 export function liveProgressText(live: LiveInput | null): string | null {
+  return liveProgressSentences(live)?.join(' ') ?? null;
+}
+
+/**
+ * liveProgressText를 문장 단위로 (시각규격 16-6 '문장 단위 줄바꿈'). 홈 결론이 문장마다 `.sent`로 감싸 넘치면 문장째 다음 줄로 보낸다.
+ * 마침표로 자르지 않고 문장을 따로 둔다('10/8(목).' 같은 글자에서 틀리지 않게)
+ */
+export function liveProgressSentences(live: LiveInput | null): readonly string[] | null {
   if (!live) return null;
   switch (live.status) {
     case 'CONDITION_MET':
-      return '이번 주 조건을 채웠어요. 월요일 판정에서 확정돼요.';
+      return ['이번 주 조건을 채웠어요.', '월요일 판정에서 확정돼요.'];
     case 'NOT_YET': {
       const days = Math.max(0, live.verifiedDaysNeeded);
       const records = Math.max(0, live.recordsNeeded);
-      if (days > 0 && records > 0) return `아직 통과 전이에요. ${days}일 더 인증하고 기록글 ${records}개를 쓰면 통과!`;
-      if (days > 0) return `아직 통과 전이에요. ${days}일 더 인증하면 통과!`;
-      if (records > 0) return `기록글 ${records}개를 쓰면 통과!`;
-      return '아직 통과 전이에요.';
+      if (days > 0 && records > 0) return ['아직 통과 전이에요.', `${days}일 더 인증하고 기록글 ${records}개를 쓰면 통과!`];
+      if (days > 0) return ['아직 통과 전이에요.', `${days}일 더 인증하면 통과!`];
+      if (records > 0) return [`기록글 ${records}개를 쓰면 통과!`];
+      return ['아직 통과 전이에요.'];
     }
     case 'EXEMPT':
-      return '이번 주는 면제예요.';
+      return ['이번 주는 면제예요.'];
     default:
       return null;
   }

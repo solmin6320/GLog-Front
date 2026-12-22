@@ -276,7 +276,7 @@ describe('Q-04 T14 팀이 생긴 뒤 홈은 이번 주를 서버에서 다시 �
   /** 홈(C)을 한 번 그려 캐시에 옛 myWeek를 넣고, 팀을 얻은 뒤 홈으로 돌아온다 */
   async function homeAfter(gainTeam: (r: ReturnType<typeof renderRoute>) => Promise<void>) {
     const r = renderRoute('/', { as: 'noteam', bridge: true });
-    expect(await screen.findByText('팀에 참가해야 판정이 시작돼요')).toBeInTheDocument();
+    expect(await screen.findByText('팀과 함께 잔디를 심어 보세요')).toBeInTheDocument();
     expect(backend.calls('myWeeklyActivity')).toHaveLength(1);
     await gainTeam(r);
     await r.router.navigate('/');
@@ -285,7 +285,7 @@ describe('Q-04 T14 팀이 생긴 뒤 홈은 이번 주를 서버에서 다시 �
     expect(await screen.findByRole('region', { name: '이번 주 진행' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: '서연님, 이번 주도 잔디 심어볼까요' })).toBeInTheDocument();
     expect(backend.calls('myWeeklyActivity')).toHaveLength(2);
-    expect(screen.queryByText('팀에 참가해야 판정이 시작돼요')).not.toBeInTheDocument();
+    expect(screen.queryByText('팀과 함께 잔디를 심어 보세요')).not.toBeInTheDocument();
     expect(screen.queryByText('지금 소속된 팀이 없어요')).not.toBeInTheDocument();
   }
 

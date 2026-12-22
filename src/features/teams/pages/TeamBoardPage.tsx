@@ -122,7 +122,7 @@ function WeekBoard({ board, teamId, canWrite }: { board: Board; teamId: string; 
               title="이번 주 활동이 아직 없어요."
               action={
                 canWrite ? (
-                  <LinkButton to={paths.postNew({ team: teamId })} variant="outline" icon="pencil">
+                  <LinkButton to={paths.postNew({ type: 'devlog', team: teamId })} variant="outline" icon="pencil">
                     기록 쓰러 가기
                   </LinkButton>
                 ) : undefined
@@ -266,7 +266,7 @@ export default function TeamBoardPage() {
           isMember ? (
             <div className={s.titleActions}>
               {/* 글쓰기 진입이지만 헤더 [글쓰기]와 한 화면에 있어 테두리 (design-a Q-1 · A) */}
-              <LinkButton to={paths.postNew({ team: team.id })} variant="outline" icon="pencil">
+              <LinkButton to={paths.postNew({ type: 'devlog', team: team.id })} variant="outline" icon="pencil">
                 이 팀으로 글쓰기
               </LinkButton>
               {isLeader ? <LeaderMenu teamId={team.id} /> : <LeaveButton teamId={team.id} />}

@@ -43,6 +43,8 @@ describe('TM-05 팀 현황판', () => {
     // H-01 T7: 다른 화면과 같은 모양 ('인증일은'이 없다)
     expect(screen.getByText('오늘 오전 6시 기준')).toBeInTheDocument();
     expect(screen.queryByText(/인증일은/)).not.toBeInTheDocument();
+    // 범례 없는 미니 7칸 그대로 — 홈 B안 범례 변경(16-11 ⑥)과 상관없다
+    expect(screen.queryByText('남은 날')).not.toBeInTheDocument();
 
     const table = screen.getByRole('table', { name: '이번 주 팀원 현황' });
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['이름', '인증일', '기록글', '경고', '상태']);
@@ -189,7 +191,7 @@ describe('TM-05 팀 현황판', () => {
   it('T4 팀원인 관리자(알고리즘 스터디)는 일반 팀원 화면 — 경로에 "내 팀", [이 팀으로 글쓰기] · [팀 나가기]', async () => {
     renderRoute('/teams/2', { bridge: true });
     expect(await screen.findByRole('heading', { level: 1, name: '알고리즘 스터디' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '이 팀으로 글쓰기' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '이 팀으로 글쓰기' })).toHaveAttribute('href', '/posts/new?type=devlog&team=2');
     expect(screen.getByRole('button', { name: '팀 나가기' })).toBeInTheDocument();
     await waitFor(() => expect(crumbText()).toEqual(['홈', '팀', '내 팀', '알고리즘 스터디']));
   });
@@ -232,7 +234,7 @@ describe('TM-05 팀 현황판', () => {
     teamA().board!.rows = teamA().board!.rows.map((r) => ({ ...r, verifiedDays: 0, recordCount: 0, status: 'NOT_YET' as const }));
     renderRoute('/teams/1', { bridge: true, now: '2026-09-28T03:00:00+09:00' });
     expect(await screen.findByText('이번 주 활동이 아직 없어요.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '기록 쓰러 가기' }).getAttribute('href')).toMatch(/^\/posts\/new/);
+    expect(screen.getByRole('link', { name: '기록 쓰러 가기' })).toHaveAttribute('href', '/posts/new?type=devlog&team=1');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.getByText(NOTE)).toBeInTheDocument(); // H-01 T7: 빈 상태 카드 아래 같은 자리
   });
