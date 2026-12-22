@@ -71,7 +71,7 @@ const SERVER_MESSAGES: Record<string, string> = {
   TITLE_REQUIRED: "제목을 입력해 주세요.",
   SEARCH_TOO_SHORT: "2자 이상 입력해 주세요.",
   SEARCH_TOO_LONG: "검색어는 50자까지 쓸 수 있어요.",
-  SYSTEM_NOTICE_UNDELETABLE: "이 공지는 판정 기준 안내라 삭제할 수 없어요.",
+  SYSTEM_NOTICE_UNDELETABLE: "고정 공지는 삭제할 수 없어요.",
   EXEMPTION_REQUEST_DUPLICATE: "이미 요청한 주간이에요.",
   REJECT_REASON_REQUIRED: "거절 사유를 입력해 주세요.",
   REASON_REQUIRED: "사유를 입력해 주세요.",

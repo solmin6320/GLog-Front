@@ -157,7 +157,7 @@ const BY_CODE: Record<string, string> = {
   TEAM_HAS_ACTIVE_WARNINGS: '경고가 남아 있는 팀은 삭제할 수 없어요. 시스템 관리자에게 요청해 주세요.', // 기능명세서 2장 팀 삭제 (2026-12-09)
   EXEMPTION_DUPLICATE: '이미 요청한 주간이에요.', // E-47
   JUDGMENT_NOT_CORRECTABLE: MSG.server, // 서버 오류 표준형 (A3 7-2)
-  SYSTEM_NOTICE_UNDELETABLE: '이 공지는 판정 기준 안내라 삭제할 수 없어요.', // EX-AD01-02
+  SYSTEM_NOTICE_UNDELETABLE: '고정 공지는 삭제할 수 없어요.', // EX-AD01-02
   PREVIEW_STALE: MSG.previewStale,
   RATE_LIMITED: RATE_LIMIT_GENERIC, // 쓰기 종류는 rateLimitMessage로 고른다(35-3)
   TEAM_REPO_LIMIT_EXCEEDED: TEAM_REPO_LIMIT_COPY.reached, // 35-4
