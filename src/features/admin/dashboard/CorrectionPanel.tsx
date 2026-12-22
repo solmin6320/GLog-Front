@@ -11,7 +11,7 @@ import { AdminDashboardCorrectionPreviewQuery, AdminDashboardCorrectJudgment, da
 import {
   COPY,
   CORRECT_TO_LABEL,
-  CORRECTABLE,
+  correctableTo,
   CORRECTION_REASON_MAX,
   PENALTY_CHANGE_LABEL,
   penaltyChangeText,
@@ -157,7 +157,7 @@ function CorrectionForm({ row, onClose, onCorrected }: { row: JudgmentRow; onClo
       <fieldset className={s.fieldset}>
         <legend className={s.legend}>결과</legend>
         <RadioCard name={radioName} value="CURRENT" checked={choice === 'CURRENT'} onChange={pick} title={currentLabel} description="지금 결과" />
-        {CORRECTABLE.filter((st) => st !== j.status).map((st) => (
+        {correctableTo(j.status).map((st) => (
           <RadioCard key={st} name={radioName} value={st} checked={choice === st} onChange={pick} title={CORRECT_TO_LABEL[st]} />
         ))}
       </fieldset>

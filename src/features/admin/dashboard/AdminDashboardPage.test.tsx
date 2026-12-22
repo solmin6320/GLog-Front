@@ -243,13 +243,18 @@ describe('AD-01 ⑩ 판정 정정', () => {
     expect(backend.calls('correctJudgment')[0]?.args).toMatchObject({ input: { reason: '확인했어요' } });
   });
 
-  it('ACC-FIX-16: 첫 참가 행은 통과 · 미달 · 면제 3종으로만 정정한다 (다음 페이지 행도 ?fix=로 바로 연다)', async () => {
+  // 제외 판정은 면제로만 정정한다 (화면설계서 ②-0 · EX-AD01-03, 흐름문구 40-7 — 서버도 그 밖은 JUDGMENT_NOT_CORRECTABLE)
+  it.each([
+    ['FIRST_WEEK', '첫 참가'],
+    ['SUSPENDED', '이용 정지'],
+  ])('ACC-FIX-16: 제외(%s) 행은 면제로만 정정한다 (다음 페이지 행도 ?fix=로 바로 연다)', async (skipReason, label) => {
+    Object.assign(rowFx('5'), { skipReason });
     renderRoute(`/admin?fix=${judgmentIdOf('5')}`);
     const p = await screen.findByRole('complementary', { name: '판정 정정' });
     expect(await within(p).findByText('서연')).toBeInTheDocument();
-    expect(within(p).getByRole('radio', { name: '첫 참가' })).toBeChecked();
-    for (const name of ['통과로 정정', '미달로 정정', '면제로 정정']) expect(within(p).getByRole('radio', { name })).toBeInTheDocument();
-    expect(within(p).getAllByRole('radio')).toHaveLength(4);
+    expect(within(p).getByRole('radio', { name: new RegExp(`^${label}`) })).toBeChecked();
+    expect(within(p).getByRole('radio', { name: '면제로 정정' })).toBeInTheDocument();
+    expect(within(p).getAllByRole('radio')).toHaveLength(2);
     expect(within(p).queryByText(/제외/)).not.toBeInTheDocument();
   });
 
