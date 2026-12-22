@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { josa, messageFor, MSG } from './messages';
+import { josa, messageFor, MSG, RATE_LIMIT_COPY, rateLimitMessage, TEAM_REPO_LIMIT_COPY, type WriteKind } from './messages';
 
 const ALL_CODES = [
   'UNAUTHENTICATED', 'ACCOUNT_SUSPENDED', 'FORBIDDEN', 'NOT_FOUND', 'POST_DELETED',
   'LOGIN_CODE_INVALID', 'VALIDATION_FAILED', 'INVITE_CODE_NOT_FOUND', 'ALREADY_TEAM_MEMBER', 'TEAM_JOIN_BLOCKED',
   'INVITEE_NOT_FOUND', 'TEAM_GONE', 'LEADER_MUST_TRANSFER', 'LAST_MEMBER', 'TEAM_HAS_ACTIVE_WARNINGS', 'EXEMPTION_DUPLICATE',
   'JUDGMENT_NOT_CORRECTABLE', 'SYSTEM_NOTICE_UNDELETABLE', 'PREVIEW_STALE', 'RECALC_BUSY', 'INTERNAL', 'NETWORK',
+  'RATE_LIMITED', 'TEAM_REPO_LIMIT_EXCEEDED',
 ];
 
 /** 문구 규칙 (요구사항 5-4): 한 문장 40자 · 기술 용어 금지 · 해요체 */
@@ -73,8 +74,8 @@ describe('MSG', () => {
 });
 
 describe('messageFor', () => {
-  it('22개 코드 모두 문구가 있고 규칙을 지킨다', () => {
-    expect(ALL_CODES).toHaveLength(22);
+  it('24개 코드 모두 문구가 있고 규칙을 지킨다', () => {
+    expect(ALL_CODES).toHaveLength(24);
     for (const code of ALL_CODES) {
       const text = messageFor({ code });
       expect(text, code).toBeTruthy();
@@ -98,5 +99,56 @@ describe('messageFor', () => {
     expect(messageFor({ code: 'VALIDATION_FAILED', field: 'file.size' })).toBe('5MB 이하 이미지만 올릴 수 있어요.');
     expect(messageFor({ code: 'VALIDATION_FAILED', field: 'title' })).toBe('입력한 내용을 다시 확인해 주세요.');
     expect(messageFor({ code: 'WHAT_IS_THIS' })).toBe(MSG.server);
+  });
+});
+
+describe('쓰기 빈도 제한 문구 (흐름문구 35-2 · 35-3 · 29-12 ③, 35-8 R5)', () => {
+  const DAILY: [WriteKind, string, string][] = [
+    ['createPost', '글을 너무 자주 등록했어요. 잠시 뒤에 다시 등록해 주세요.', '오늘은 글을 더 등록할 수 없어요. 내일 다시 등록해 주세요.'],
+    ['createComment', '댓글을 너무 자주 등록했어요. 잠시 뒤에 다시 등록해 주세요.', '오늘은 댓글을 더 등록할 수 없어요. 내일 다시 등록해 주세요.'],
+    ['sendChatMessage', '메시지를 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.', '오늘은 메시지를 더 보낼 수 없어요. 내일 다시 보내 주세요.'],
+    ['inviteToTeam', '초대를 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.', '오늘은 초대를 더 보낼 수 없어요. 내일 다시 보내 주세요.'],
+  ];
+  const MINUTE_ONLY: [WriteKind, string][] = [
+    ['updatePost', '글을 너무 자주 수정했어요. 잠시 뒤에 다시 수정해 주세요.'],
+    ['deletePost', '글을 너무 자주 삭제했어요. 잠시 뒤에 다시 삭제해 주세요.'],
+    ['updateComment', '댓글을 너무 자주 수정했어요. 잠시 뒤에 다시 수정해 주세요.'],
+    ['deleteComment', '댓글을 너무 자주 삭제했어요. 잠시 뒤에 다시 삭제해 주세요.'],
+    ['createTeam', '팀을 너무 자주 만들었어요. 잠시 뒤에 다시 만들어 주세요.'],
+    ['editChatMessage', '메시지를 너무 자주 수정했어요. 잠시 뒤에 다시 수정해 주세요.'],
+    ['deleteChatMessage', '메시지를 너무 자주 삭제했어요. 잠시 뒤에 다시 삭제해 주세요.'],
+    ['createChatAttachmentUpload', '이미지를 너무 자주 올렸어요. 잠시 뒤에 다시 올려 주세요.'],
+  ];
+
+  it.each(DAILY)('하루 상한이 있는 %s: r 1 · 30 · 60 · 없음 · 숫자 아님 → 1분 문구, 61 · 3600 · 86399 · 86400 → 하루 문구', (kind, minute, day) => {
+    for (const r of [1, 30, 60, undefined, '37', null, Number.NaN]) expect(rateLimitMessage(kind, r), String(r)).toBe(minute);
+    for (const r of [61, 3600, 86399, 86400]) expect(rateLimitMessage(kind, r), String(r)).toBe(day);
+  });
+
+  it.each(MINUTE_ONLY)('하루 상한이 없는 %s: r 61 · 86399도 1분 문구 (내일이라는 틀린 약속을 하지 않는다)', (kind, minute) => {
+    for (const r of [1, 60, undefined, 61, 86399]) expect(rateLimitMessage(kind, r), String(r)).toBe(minute);
+  });
+
+  it('표에 없는 쓰기(종류 모름) → "너무 자주 시도했어요. 잠시 뒤에 다시 시도해 주세요." · 공용 문구도 같다', () => {
+    expect(rateLimitMessage(undefined, 3600)).toBe('너무 자주 시도했어요. 잠시 뒤에 다시 시도해 주세요.');
+    expect(messageFor({ code: 'RATE_LIMITED' })).toBe('너무 자주 시도했어요. 잠시 뒤에 다시 시도해 주세요.');
+  });
+
+  it('모든 문구가 규칙을 지키고 숫자(남은 때)를 보이지 않는다', () => {
+    expect(Object.keys(RATE_LIMIT_COPY)).toHaveLength(12);
+    for (const { minute, day } of Object.values(RATE_LIMIT_COPY)) {
+      for (const text of [minute, day].filter((x): x is string => !!x)) {
+        expectFriendly(text);
+        expect(text).not.toMatch(/\d/);
+      }
+    }
+  });
+
+  it('팀 레포 연결 20개 (35-4): 서버 문구와 같은 글자 · 해제 안내 · {n}/20', () => {
+    expect(messageFor({ code: 'TEAM_REPO_LIMIT_EXCEEDED' })).toBe('레포는 팀당 20개까지 연결할 수 있어요.');
+    expect(TEAM_REPO_LIMIT_COPY.reached).toBe('레포는 팀당 20개까지 연결할 수 있어요.');
+    expect(TEAM_REPO_LIMIT_COPY.unlinkHint).toBe('연결을 해제하면 새 레포를 연결할 수 있어요.');
+    expect(TEAM_REPO_LIMIT_COPY.count(7)).toBe('7/20');
+    expect(TEAM_REPO_LIMIT_COPY.countLabel(7)).toBe('연결한 레포 7개, 최대 20개');
   });
 });

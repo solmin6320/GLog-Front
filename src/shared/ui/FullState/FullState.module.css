@@ -23,6 +23,7 @@
   font-size: var(--fs-md);
   color: var(--ink-3);
   max-width: 48ch;
+  text-wrap: balance; /* 시각규격 21절 */
 }
 .action {
   margin-top: 14px;

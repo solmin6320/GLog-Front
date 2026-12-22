@@ -30,6 +30,8 @@ function CreateForm({ onCreated }: { onCreated: (c: Created) => void }) {
       // 팀이 생기면 세션의 hasTeam이 바뀐다 (CM-01 분기)
       createTeam({ variables: { input }, refetchQueries: [REFRESH_SESSION], awaitRefetchQueries: true, update: forgetMyWeek }),
     {
+      // 빈도 제한은 이름 칸이 아니라 안내 토스트(흐름문구 35-2)
+      rateLimit: 'createTeam',
       onError: (e) => {
         if (e.code !== 'VALIDATION_FAILED') return false;
         if (e.field === 'description') setDescriptionError(validateDescription(description) ?? '팀 설명을 다시 확인해 주세요.');

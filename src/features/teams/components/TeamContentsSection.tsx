@@ -45,7 +45,7 @@ function CommentRow({ node }: { node: ContentNode }) {
   const save = useAction(
     (content: string) =>
       updateComment({ variables: { id: node.targetId, content }, refetchQueries: ['TeamManagedContentsQuery'], awaitRefetchQueries: true }),
-    { success: MSG.saved },
+    { success: MSG.saved, rateLimit: 'updateComment' },
   );
 
   const startEdit = async () => {

@@ -31,6 +31,8 @@ export type ErrorCode =
   | 'GRASS_REFRESH_TOO_SOON'
   | 'GRASS_FETCH_FAILED'
   | 'GRASS_IDENTITY_MISMATCH'
+  | 'RATE_LIMITED'
+  | 'TEAM_REPO_LIMIT_EXCEEDED'
   | 'INTERNAL'
   | 'NOT_AVAILABLE'
   | 'NETWORK';
@@ -39,7 +41,8 @@ export type ErrorCategory = 'auth' | 'status' | 'forbidden' | 'notFound' | 'vali
 
 /**
  * - field: 입력 오류가 걸린 칸 (VALIDATION_FAILED)
- * - retryAfterSeconds · reason: GRASS_REFRESH_TOO_SOON의 extensions 그대로 (흐름문구 27-4). 값이 틀린 꼴이면 싣지 않는다
+ * - retryAfterSeconds: GRASS_REFRESH_TOO_SOON(흐름문구 27-4) · RATE_LIMITED(35-3)의 extensions 그대로. 숫자가 아니면 싣지 않는다
+ * - reason: GRASS_REFRESH_TOO_SOON만. 문자열이 아니면 싣지 않는다
  */
 export type AppError = { code: ErrorCode; category: ErrorCategory; field?: string; retryAfterSeconds?: number; reason?: string };
 
@@ -76,6 +79,13 @@ const CATEGORY: Record<ErrorCode, ErrorCategory> = {
   GRASS_FETCH_FAILED: 'server',
   /** 409 — GitHub 아이디 변경(E-08) */
   GRASS_IDENTITY_MISMATCH: 'conflict',
+  /**
+   * 429 · classification BAD_REQUEST — 쓰기 빈도 제한(1분 · 하루, 기능명세서 10장 '요청 방어') · 운영 앞단(Caddy) IP 제한.
+   * 입력 오류가 아니다: 칸 검사 다시 돌리기(21-4) · 이름 칸 안내로 가지 않는다. 규칙에 걸린 것이라 안내 토스트(흐름문구 35-3)
+   */
+  RATE_LIMITED: 'conflict',
+  /** classification BAD_REQUEST — 팀당 레포 연결 20개(흐름문구 35-4). 입력 오류가 아니다 */
+  TEAM_REPO_LIMIT_EXCEEDED: 'conflict',
   INTERNAL: 'server',
   NOT_AVAILABLE: 'server',
   NETWORK: 'network',
@@ -112,20 +122,26 @@ export function isAppError(v: unknown): v is AppError {
 
 type Extensions = Record<string, unknown> | undefined;
 
-/** 잔디 [새로고침] 거부의 남은 초 · 사유 — 꼴이 맞을 때만 싣는다(흐름문구 27-4: 없거나 숫자가 아니면 '잠시 뒤에') */
+/**
+ * 거부의 남은 초 · 사유 — 꼴이 맞을 때만 싣는다(흐름문구 27-4 · 35-3: 없거나 숫자가 아니면 '잠시 뒤에').
+ * 사유(reason)는 잔디 [새로고침]만 쓴다
+ */
 function withRetryInfo(e: AppError, ext: Record<string, unknown>): AppError {
   const r = ext.retryAfterSeconds;
   const out: AppError = { ...e };
   if (typeof r === 'number' && Number.isFinite(r)) out.retryAfterSeconds = r;
-  if (typeof ext.reason === 'string') out.reason = ext.reason;
+  if (e.code === 'GRASS_REFRESH_TOO_SOON' && typeof ext.reason === 'string') out.reason = ext.reason;
   return out;
 }
 
-/** extensions { code, classification, field, retryAfterSeconds, reason } → AppError. 모르면 null */
+/** 남은 초를 싣는 코드 */
+const WITH_RETRY_INFO: ReadonlySet<ErrorCode> = new Set(['GRASS_REFRESH_TOO_SOON', 'RATE_LIMITED']);
+
+/** extensions { code, classification, field, retryAfterSeconds, reason } → AppError. 모르면 null. code가 classification보다 먼저다 */
 function fromExtensions(ext: Extensions): AppError | null {
   if (!ext) return null;
   const field = typeof ext.field === 'string' ? ext.field : undefined;
-  if (ext.code === 'GRASS_REFRESH_TOO_SOON') return withRetryInfo(appError(ext.code), ext);
+  if (isErrorCode(ext.code) && WITH_RETRY_INFO.has(ext.code)) return withRetryInfo(appError(ext.code), ext);
   if (isErrorCode(ext.code)) return appError(ext.code, field);
   const byClass = typeof ext.classification === 'string' ? CLASSIFICATION[ext.classification] : undefined;
   if (byClass) return appError(byClass, field);
@@ -162,6 +178,8 @@ function fromHttpStatus(status: number, bodyText: string): AppError {
   // 운영 앞단(Caddy) 본문 상한 256KB. 본문이 비어 있어 상태 코드만 본다 → 입력 검증 표준형 (5-2-8 요청 크기 · 흐름문구 21-4)
   if (status === 413) return appError('VALIDATION_FAILED');
   const body = status < 500 ? fromBody(bodyText) : null;
+  // 운영 앞단(Caddy) IP 빈도 제한 — 본문에 코드가 없으면 남은 초 없는 빈도 제한으로 본다(흐름문구 35-3 · 35-7)
+  if (status === 429) return body ?? appError('RATE_LIMITED');
   return body ?? appError('INTERNAL');
 }
 

@@ -153,6 +153,8 @@ export function PostForm({
     },
     {
       success: mode === 'new' ? '등록했어요.' : '수정했어요.',
+      // 빈도 제한은 입력 오류가 아니다 — 칸 검사로 가지 않고 안내 토스트, 값 · 화면 그대로(흐름문구 35-2)
+      rateLimit: mode === 'new' ? 'createPost' : 'updatePost',
       onError: (e) => {
         if (e.code === 'POST_DELETED') {
           setPostGone(true); // EX-BD04-02

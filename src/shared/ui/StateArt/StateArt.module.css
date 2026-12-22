@@ -77,3 +77,227 @@
 .fInk4 {
   fill: var(--ink-4);
 }
+
+/* 예외 그림 움직임 (19절) — 모두 한 번만, 끝 모양 = 지금 그림 */
+.art {
+  --sa-delay: 240ms;
+  --sa-sway: cubic-bezier(0.37, 0, 0.63, 1);
+  --sa-land: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* transform-origin을 viewBox 좌표(px)로 */
+.art g {
+  transform-box: view-box;
+}
+
+.peek {
+  transform-origin: 80px 58px;
+  animation: saPeek 1400ms var(--sa-sway) var(--sa-delay) both;
+}
+@keyframes saPeek {
+  0% {
+    transform: none;
+  }
+  28% {
+    transform: rotate(-9deg);
+  }
+  58% {
+    transform: rotate(7deg);
+  }
+  82% {
+    transform: rotate(-2deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.pulled {
+  transform-origin: 98px 104px;
+  animation: saPull 1000ms var(--sa-land) var(--sa-delay) both;
+}
+@keyframes saPull {
+  0% {
+    transform: translate(-36px, -2px) rotate(-62deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  35% {
+    transform: translate(-26px, -18px) rotate(-48deg);
+  }
+  78% {
+    transform: translate(0, 0) rotate(4deg);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.splash {
+  transform-origin: 62px 94px;
+  animation: saPop 420ms var(--sa-land) calc(var(--sa-delay) + 160ms) both;
+}
+@keyframes saPop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.tuft {
+  transform-origin: var(--ox) 108px;
+  animation: saSway 1100ms var(--sa-sway) calc(var(--sa-delay) + var(--i) * 120ms) both;
+}
+@keyframes saSway {
+  0% {
+    transform: none;
+  }
+  30% {
+    transform: rotate(15deg);
+  }
+  60% {
+    transform: rotate(-7deg);
+  }
+  85% {
+    transform: rotate(2.5deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.lock {
+  transform-origin: 80px 67px;
+  animation: saLock 900ms var(--sa-sway) var(--sa-delay) both;
+}
+@keyframes saLock {
+  0% {
+    transform: none;
+  }
+  20% {
+    transform: rotate(12deg);
+  }
+  45% {
+    transform: rotate(-9deg);
+  }
+  70% {
+    transform: rotate(4deg);
+  }
+  88% {
+    transform: rotate(-1.5deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.droop {
+  transform-origin: 80px 60px;
+  animation: saDroop 700ms var(--sa-sway) var(--sa-delay) both;
+}
+@keyframes saDroop {
+  0% {
+    transform: rotate(-7deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+.fall {
+  transform-origin: 124px 104px;
+  animation: saFall 1500ms var(--sa-sway) calc(var(--sa-delay) + 450ms) both;
+}
+@keyframes saFall {
+  0% {
+    transform: translate(-24px, -50px) rotate(-60deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  35% {
+    transform: translate(-10px, -34px) rotate(10deg);
+  }
+  65% {
+    transform: translate(-17px, -16px) rotate(-25deg);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.reachL {
+  transform-origin: 30px 104px;
+}
+.reachR {
+  transform-origin: 130px 104px;
+}
+.reach {
+  animation: saReach 1100ms var(--sa-sway) var(--sa-delay) both;
+}
+@keyframes saReach {
+  0% {
+    transform: none;
+  }
+  45% {
+    transform: scaleX(1.13);
+  }
+  60% {
+    transform: scaleX(1.13);
+  }
+  78% {
+    transform: scaleX(0.97);
+  }
+  100% {
+    transform: none;
+  }
+}
+.snap {
+  transform-origin: 82px 96px;
+  animation: saPop 420ms var(--sa-land) calc(var(--sa-delay) + 700ms) both;
+}
+
+.rock {
+  transform-origin: 80px 107px;
+  animation: saRock 1000ms var(--sa-sway) var(--sa-delay) both;
+}
+@keyframes saRock {
+  0% {
+    transform: none;
+  }
+  25% {
+    transform: rotate(-10deg);
+  }
+  55% {
+    transform: rotate(7deg);
+  }
+  80% {
+    transform: rotate(-3deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+.future {
+  animation: saFade 700ms ease-out calc(var(--sa-delay) + 600ms) both;
+}
+@keyframes saFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art g {
+    animation: none;
+  }
+}

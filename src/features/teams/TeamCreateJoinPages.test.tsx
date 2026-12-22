@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { backend, backendError, type BackendCtx } from '@/test/backend';
+import { backend, backendError, rateLimited, type BackendCtx } from '@/test/backend';
 import { dropInvitation, findTeam, serveTeams, teamAs, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
 import { currentWeek, NO_WARNINGS } from '@/test/fixtures/activity';
 import { noticePage } from '@/test/fixtures/home';
@@ -89,6 +89,31 @@ describe('TM-02 팀 생성', () => {
     await user.click(screen.getByRole('link', { name: '팀 보러 가기' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/teams/9'));
     expect(await screen.findByRole('heading', { level: 1, name: '스터디 C팀' })).toBeInTheDocument();
+  });
+});
+
+describe('TM-02 쓰기 빈도 제한 RATE_LIMITED (흐름문구 35-2 · 35-8 R9 · R11)', () => {
+  it('R9 → 안내 "팀을 너무 자주 만들었어요. …", 이름 칸 아래 "팀 이름을 다시 확인해 주세요."가 없다 · 값 그대로 · 버튼이 다시 눌린다', async () => {
+    backend.on('createTeam', () => {
+      throw rateLimited(3600); // 하루 상한이 없는 쓰기 — r > 60이어도 1분 문구
+    });
+    const { user } = renderRoute('/teams/new', { as: 'noteam', bridge: true });
+    const name = await screen.findByRole('textbox', { name: /팀 이름/ });
+    await user.type(name, '스터디 D팀');
+    await user.type(screen.getByRole('textbox', { name: /팀 설명/ }), '설명');
+    await user.click(screen.getByRole('radio', { name: '비공개' }));
+    const submit = screen.getByRole('button', { name: '팀 만들기' });
+    await user.click(submit);
+    const toast = await screen.findByText('팀을 너무 자주 만들었어요. 잠시 뒤에 다시 만들어 주세요.', { selector: '[data-tone] > span' });
+    expect(toast.parentElement).toHaveAttribute('data-tone', 'info');
+    expect(screen.queryByText('팀 이름을 다시 확인해 주세요.')).not.toBeInTheDocument();
+    expect(name).not.toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveValue('스터디 D팀');
+    expect(screen.getByRole('textbox', { name: /팀 설명/ })).toHaveValue('설명');
+    expect(screen.getByRole('radio', { name: '비공개' })).toBeChecked();
+    expect(screen.queryByRole('heading', { name: '팀을 만들었어요.' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: '팀 만들기' })).toBeEnabled());
+    expect(backend.calls('createTeam')).toHaveLength(1);
   });
 });
 

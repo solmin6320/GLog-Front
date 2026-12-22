@@ -38,6 +38,15 @@ p {
   margin: 0;
 }
 
+/* 짧은 안내 문장 · 제목만 줄 길이를 고르게 — 마지막 어절이 홀로 남지 않게 (시각규격 21절).
+   글 본문 · 댓글 · 표 칸 · 입력칸에는 넣지 않는다 */
+h1,
+h2,
+h3,
+.sent {
+  text-wrap: balance;
+}
+
 button,
 input,
 textarea,
