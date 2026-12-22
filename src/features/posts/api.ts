@@ -46,10 +46,13 @@ export const PostTypeCountsQuery = graphql(`
   }
 `);
 
-/** BD-01 ④ 많이 쓰인 태그 10개 (W-11 — 종류 무관 순위) */
+/**
+ * BD-01 ④ 많이 쓰인 태그 10개 — 지금 탭 종류의 순위 (사용자 결정 2026-12-14: 개발일지 · 트러블슈팅을 따로).
+ * 캐시는 type마다 따로 남는다(popularTags에 keyArgs를 두지 않아 인수 전체가 키). 기간은 서버 규칙(지금은 전체 기간)
+ */
 export const PostTagsQuery = graphql(`
-  query PostTagsQuery {
-    popularTags(first: 10) {
+  query PostTagsQuery($type: PostType!) {
+    popularTags(type: $type, first: 10) {
       tag
       count
     }
@@ -245,7 +248,7 @@ export const PostUpdate = graphql(`
 /* ---------- 캐시 정리 ---------- */
 
 /**
- * 글이 생기거나 바뀌면 목록 · 탭 건수 · 인기 태그를 버린다. 다음에 BD-01에 들어오면 새로 받는다
+ * 글이 생기거나 바뀌면 목록 · 탭 건수 · 인기 태그(두 종류 모두 — 인수 없이 evict하면 type별 항목이 다 빠진다)를 버린다. 다음에 BD-01에 들어오면 새로 받는다
  * (지금 화면에 떠 있지 않아 refetchQueries로는 다시 부를 수 없다).
  */
 export function dropPostLists(cache: ApolloCache): void {

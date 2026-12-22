@@ -23,6 +23,7 @@
 
 .sub {
   margin-top: 10px;
+  text-wrap: balance; /* 이용 정지 보조 문장 — 시각규격 21절 */
   font-size: var(--fs-lg);
   color: var(--ink-2);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLeftToPass, deductionText, groupJudgmentWeeks, isUnloadedFail, liveProgressText } from './weekly';
+import { daysLeftToPass, deductionText, groupJudgmentWeeks, isUnloadedFail, liveProgressSentences, liveProgressText } from './weekly';
 
 describe('daysLeftToPass', () => {
   it('max(0, needed − v)', () => {
@@ -121,5 +121,16 @@ describe("isUnloadedFail (흐름문구 25-5 — 인증일 '—' 미달 각주를
     [{ status: 'EXEMPT', verifiedDays: null, corrected: false }, false],
   ])('%o → %s', (r, expected) => {
     expect(isUnloadedFail(r)).toBe(expected);
+  });
+});
+
+describe('liveProgressSentences (시각규격 16-6 문장 단위 줄바꿈)', () => {
+  const live = (status: string, verifiedDaysNeeded = 0, recordsNeeded = 0) => ({ status, verifiedDaysNeeded, recordsNeeded });
+  it('문장마다 나누고, 이으면 liveProgressText와 글자가 같다', () => {
+    const cases = [live('CONDITION_MET'), live('NOT_YET', 1, 1), live('NOT_YET', 1, 0), live('NOT_YET', 0, 1), live('NOT_YET'), live('EXEMPT'), live('EXCLUDED')];
+    for (const c of cases) expect(liveProgressSentences(c)?.join(' ') ?? null).toBe(liveProgressText(c));
+    expect(liveProgressSentences(live('NOT_YET', 1, 0))).toEqual(['아직 통과 전이에요.', '1일 더 인증하면 통과!']);
+    expect(liveProgressSentences(live('CONDITION_MET'))).toEqual(['이번 주 조건을 채웠어요.', '월요일 판정에서 확정돼요.']);
+    expect(liveProgressSentences(null)).toBeNull();
   });
 });

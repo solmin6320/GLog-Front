@@ -18,5 +18,6 @@ export const GrassRefreshMutation = graphql(`
  * - HomeQuery · WeeklyQuery: myWeek(myWeeklyActivity) — 홈 ② · 주간 활동 이번 주
  * - ProfileQuery: member.grassCalendar(grass · grassStatus)
  * - TeamBoardQuery: 팀 현황판(내 행 포함)
+ * - ActivityLogQuery: 홈 ⑥ · 내 프로필 활동 내역(흐름문구 28-4 '다시 조회')
  */
-export const GRASS_QUERY_NAMES: ReadonlySet<string> = new Set(['HomeQuery', 'WeeklyQuery', 'ProfileQuery', 'TeamBoardQuery']);
+export const GRASS_QUERY_NAMES: ReadonlySet<string> = new Set(['HomeQuery', 'WeeklyQuery', 'ProfileQuery', 'TeamBoardQuery', 'ActivityLogQuery']);
