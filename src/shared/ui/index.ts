@@ -45,7 +45,8 @@ export { TextField } from './TextField';
 export { TextArea } from './TextArea';
 export { Select } from './Select';
 export { SearchInput } from './SearchInput';
-export { RadioCard } from './RadioCard';
+export { CheckCard, RadioCard } from './RadioCard';
+export type { CheckCardResult } from './RadioCard';
 export { Switch } from './Switch';
 
 // 표 · 목록
