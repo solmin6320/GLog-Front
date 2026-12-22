@@ -4,6 +4,7 @@
 .sent {
   display: inline-block;
   max-width: 100%;
+  text-wrap: balance; /* 시각규격 21절 */
 }
 
 /* ⑥ 상태 배너 — 인사 아래, 위 묶음 위 24 (16-2 P7) */

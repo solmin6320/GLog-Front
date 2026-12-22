@@ -3,6 +3,7 @@
 .sent {
   display: inline-block;
   max-width: 100%;
+  text-wrap: balance; /* 시각규격 21절 */
 }
 
 .card {
