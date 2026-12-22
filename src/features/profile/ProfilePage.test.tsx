@@ -86,6 +86,14 @@ describe('PR-01 프로필', () => {
     expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
   });
 
+  it.each(['/profile/me', '/profile/2'])('M14: 사유 없는 제외 주(이용 정지)는 "제외" — "첫 참가"도 "정지"도 쓰지 않는다 (%s, 흐름문구 40-7)', async (path) => {
+    for (const id of ['1', '2']) all[id]!.history = [profileWeek('2026-09-21', 'PASS', 4, 1), profileWeek('2026-09-14', 'EXCLUDED', null, null)];
+    renderRoute(path);
+    const table = await screen.findByRole('table', { name: '주간 판정 이력' });
+    await waitFor(() => expect(rowsOf(table)).toEqual(['9/21 ~ 9/274일1개통과', '9/14 ~ 9/20——제외']));
+    expect(screen.queryByText(/정지/)).not.toBeInTheDocument();
+  });
+
   // 흐름문구 20-9 R4 · R13, 시각규격 10-5 V5(잴 수 있는 것): 서버 IN_PROGRESS · onHold true = 저장된 보류 주
   it('R4 F-R1: 지난 보류 주는 "확인 중" · "—" · "—" + 표 아래 holdNote, "진행 중"은 이번 주 첫 줄 하나뿐', async () => {
     const me = all['1']!;

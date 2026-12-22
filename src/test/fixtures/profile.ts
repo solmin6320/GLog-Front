@@ -15,6 +15,8 @@ export type ProfileWeek = {
   result: 'PASS' | 'FAIL' | 'EXEMPT' | 'EXCLUDED' | 'IN_PROGRESS';
   verifiedDays: number | null;
   recordCount: number | null;
+  /** 제외 주의 사유 — 첫 참가만 FIRST_WEEK, 이용 정지 주는 null */
+  skipReason: 'FIRST_WEEK' | null;
   onHold: boolean;
 };
 export type ProfileFx = {
@@ -33,12 +35,13 @@ export type ProfileFx = {
   history: ProfileWeek[];
 };
 
-const week = (weekStart: string, result: ProfileWeek['result'], verifiedDays: number | null, recordCount: number | null): ProfileWeek => ({
+const week = (weekStart: string, result: ProfileWeek['result'], verifiedDays: number | null, recordCount: number | null, skipReason: ProfileWeek['skipReason'] = null): ProfileWeek => ({
   weekStart,
   weekEnd: addDays(weekStart, 6),
   result,
   verifiedDays,
   recordCount,
+  skipReason,
   onHold: false,
 });
 
@@ -80,7 +83,7 @@ export function profiles(): Record<string, ProfileFx> {
         week('2026-09-14', 'FAIL', 1, 0),
         week('2026-09-07', 'EXEMPT', null, null),
         week('2026-08-31', 'PASS', 3, 2),
-        week('2026-08-24', 'EXCLUDED', null, null),
+        week('2026-08-24', 'EXCLUDED', null, null, 'FIRST_WEEK'),
       ],
     },
     '2': {

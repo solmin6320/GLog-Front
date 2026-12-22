@@ -100,7 +100,8 @@ type BackendWeek = {
   passExpected: boolean | null;
   grassAvailable: boolean;
   grassFetchedAt: string | null;
-  banner: 'CONTRIBUTIONS_HIDDEN' | 'GRASS_NOT_LOADED' | 'FIRST_WEEK' | 'EXEMPTION_WEEK' | null;
+  /** 서버가 위에서부터 하나만 준다. SUSPENDED_WEEK = 이번 주에 하루라도 이용 정지(판정 제외 SUSPENDED와 같은 기준, 백엔드 #129) */
+  banner: 'SUSPENDED_WEEK' | 'CONTRIBUTIONS_HIDDEN' | 'GRASS_NOT_LOADED' | 'FIRST_WEEK' | 'EXEMPTION_WEEK' | null;
   judgment: BackendJudgment | null;
 };
 
@@ -134,6 +135,8 @@ function toWeek(w: BackendWeek) {
     // 이번 주 inTeam = 그 주에 하루라도 소속 (myTeams와 다를 수 있다). false = 판정 대상 아님 → NO_TEAM.
     // true면 지금 팀이 없어도 아래 규칙대로 판정 상태를 만든다 — 화면이 세션 hasTeam과 함께 봐서 '팀 잃음'(Q-04 B)을 가른다
     if (!w.inTeam) live = { status: 'EXCLUDED', skipReason: 'NO_TEAM' };
+    // 제외 · 면제 주는 배너로만 가른다 — passExpected는 이 주에도 참 · 거짓이 그대로 온다 (흐름문구 40-7)
+    else if (w.banner === 'SUSPENDED_WEEK') live = { status: 'EXCLUDED', skipReason: 'SUSPENDED' };
     else if (w.banner === 'FIRST_WEEK') live = { status: 'EXCLUDED', skipReason: 'FIRST_WEEK' };
     else if (w.banner === 'EXEMPTION_WEEK') live = { status: 'EXEMPT', skipReason: 'EXEMPTION_PERIOD' };
     else live = { status: w.passExpected ? 'CONDITION_MET' : 'NOT_YET', skipReason: null };
@@ -730,8 +733,17 @@ const memberActivityLogQuery: Op = async ({ memberId, period }, auth) => {
   return { memberActivityLog: toActivityLog(memberActivityLog, false) };
 };
 
-type BackendProfileWeek = { weekStart: string; weekEnd: string; result: string; verifiedDays: number | null; recordCount: number | null; onHold: boolean };
-const PROFILE_WEEK = 'weekStart weekEnd result verifiedDays recordCount onHold';
+type BackendProfileWeek = {
+  weekStart: string;
+  weekEnd: string;
+  result: string;
+  verifiedDays: number | null;
+  recordCount: number | null;
+  /** 첫 참가 주만 FIRST_WEEK. 이용 정지로 제외된 주 · 면제 주는 사유 없이 null (profile-history.graphqls) */
+  skipReason: string | null;
+  onHold: boolean;
+};
+const PROFILE_WEEK = 'weekStart weekEnd result verifiedDays recordCount skipReason onHold';
 
 const profileHistoryQuery: Op = async ({ id, after }, auth) => {
   const { profile } = await ask<{ profile: { judgmentHistory: { items: BackendProfileWeek[]; nextCursor: string | null } } }>(
@@ -771,7 +783,8 @@ const profileHistoryQuery: Op = async ({ id, after }, auth) => {
           weekStart: r.weekStart,
           // 여기 남은 IN_PROGRESS는 보류 주뿐이다 → 화면 계약 HOLD. 인증일 · 기록글은 서버 값(null) 그대로
           status: r.result === 'IN_PROGRESS' ? 'HOLD' : r.result,
-          skipReason: r.result === 'EXCLUDED' ? 'FIRST_WEEK' : r.result === 'EXEMPT' ? 'EXEMPTION_PERIOD' : null,
+          // 서버 값 그대로 — 사유가 null인 제외 주는 '제외'로 보인다. 화면이 추측해 채우지 않는다 (흐름문구 40-7)
+          skipReason: r.skipReason,
           verifiedDays: r.verifiedDays,
           recordCount: r.recordCount,
           hasActiveWarning: r.result === 'FAIL',

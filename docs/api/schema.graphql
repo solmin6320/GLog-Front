@@ -96,8 +96,9 @@ enum JudgmentStatus {
 
 """
 DB weekly_judgment.skip_reason (1-6).
-EXCLUDED ↔ NO_TEAM · FIRST_WEEK / EXEMPT ↔ EXEMPTION_PERIOD · PERSONAL_EXEMPTION · LOOKUP_EXPIRED (DB 1-6 대응표, 고정)
+EXCLUDED ↔ NO_TEAM · FIRST_WEEK · SUSPENDED / EXEMPT ↔ EXEMPTION_PERIOD · PERSONAL_EXEMPTION · LOOKUP_EXPIRED (DB 1-6 대응표, 고정)
 화면: FIRST_WEEK = "첫 참가"(AC-01 ⑤ · 목업 W-06 배지), NO_TEAM = "제외".
+SUSPENDED = 본인 · 관리자 "이용 정지", 프로필 · 팀 현황판 "제외"(흐름문구 40-7).
 EXEMPT는 사유와 상관없이 '면제' 하나로 보인다(회원 · 프로필 · 관리자 모두, 흐름문구 25-4)
 """
 enum SkipReason {
@@ -107,6 +108,8 @@ enum SkipReason {
   PERSONAL_EXEMPTION
   "잔디 조회 한도(62일)를 넘어 판정할 수 없게 된 보류 주를 면제로 확정 (서버가 오래 멈췄던 경우, 백엔드 #110 · Q-15)"
   LOOKUP_EXPIRED
+  "그 주에 하루라도 이용 정지 상태였음 (제외, 백엔드 #127). 이번 주는 배너 SUSPENDED_WEEK로 안다(#129)"
+  SUSPENDED
 }
 
 "DB weekly_judgment.hold_reason (1-6). IDENTITY_MISMATCH는 재시도로 풀리지 않는다(E-08)"
@@ -388,7 +391,7 @@ type DayActivity {
 "이번 주 진행 상태 (판정 전) (제안)"
 type LiveWeekState {
   status: LiveWeekStatus!
-  "EXCLUDED → FIRST_WEEK(E-36) / EXEMPT → EXEMPTION_PERIOD · PERSONAL_EXEMPTION(E-46)"
+  "EXCLUDED → FIRST_WEEK(E-36) · SUSPENDED(이용 정지가 있던 주) / EXEMPT → EXEMPTION_PERIOD · PERSONAL_EXEMPTION(E-46)"
   skipReason: SkipReason
   "통과까지 남은 인증일 수 'n일 더 인증하면 통과!'(CM-01 ③). 프론트 계산도 가능하지만 앱과 규칙을 한 곳에 둔다"
   verifiedDaysNeeded: Int!

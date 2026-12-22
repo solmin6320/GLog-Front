@@ -197,7 +197,7 @@ function ThisWeekCard({ week }: { week: Week }) {
   );
 }
 
-/** ②③④ + 이번 주 상태 배너(E-39 → E-32 → E-36 → E-46, ② 위 — A2 7-4 제안) */
+/** ②③④ + 이번 주 상태 배너(이용 정지 주 → E-39 → E-32 → E-36 → E-46, ② 위 — A2 7-4 제안) */
 export function WeekDetail({ week, ruleNoticeId }: { week: Week; ruleNoticeId: string | null }) {
   const clock = useClock();
   const current = week.isCurrentWeek;

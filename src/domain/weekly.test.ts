@@ -90,6 +90,14 @@ describe('groupJudgmentWeeks (2-2 · Q5)', () => {
     ]);
   });
 
+  it('이어진 이용 정지 주는 한 행, 첫 참가 주와는 따로 (흐름문구 40-7)', () => {
+    const rows = [row('2026-11-30', 'EXCLUDED', 'SUSPENDED'), row('2026-11-23', 'EXCLUDED', 'SUSPENDED'), row('2026-11-16', 'EXCLUDED', 'FIRST_WEEK')];
+    expect(shape(rows)).toEqual([
+      ['2026-11-23', '2026-11-30', 2],
+      ['2026-11-16', '2026-11-16', 1],
+    ]);
+  });
+
   it('주가 끊기거나 · 사유가 다르거나 · 정정됐거나 · 값이 있으면 나눈다', () => {
     const rows = [
       row('2026-11-30', 'EXEMPT'),

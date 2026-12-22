@@ -183,8 +183,9 @@ export type RequestPersonalExemptionInput = {
 
 /**
  * DB weekly_judgment.skip_reason (1-6).
- * EXCLUDED ↔ NO_TEAM · FIRST_WEEK / EXEMPT ↔ EXEMPTION_PERIOD · PERSONAL_EXEMPTION · LOOKUP_EXPIRED (DB 1-6 대응표, 고정)
+ * EXCLUDED ↔ NO_TEAM · FIRST_WEEK · SUSPENDED / EXEMPT ↔ EXEMPTION_PERIOD · PERSONAL_EXEMPTION · LOOKUP_EXPIRED (DB 1-6 대응표, 고정)
  * 화면: FIRST_WEEK = "첫 참가"(AC-01 ⑤ · 목업 W-06 배지), NO_TEAM = "제외".
+ * SUSPENDED = 본인 · 관리자 "이용 정지", 프로필 · 팀 현황판 "제외"(흐름문구 40-7).
  * EXEMPT는 사유와 상관없이 '면제' 하나로 보인다(회원 · 프로필 · 관리자 모두, 흐름문구 25-4)
  */
 export type SkipReason =
@@ -193,7 +194,9 @@ export type SkipReason =
   /** 잔디 조회 한도(62일)를 넘어 판정할 수 없게 된 보류 주를 면제로 확정 (서버가 오래 멈췄던 경우, 백엔드 #110 · Q-15) */
   | 'LOOKUP_EXPIRED'
   | 'NO_TEAM'
-  | 'PERSONAL_EXEMPTION';
+  | 'PERSONAL_EXEMPTION'
+  /** 그 주에 하루라도 이용 정지 상태였음 (제외, 백엔드 #127). 이번 주는 배너 SUSPENDED_WEEK로 안다(#129) */
+  | 'SUSPENDED';
 
 /**
  * 경고 카테고리·게시글 팀 표기 종류 (제안)

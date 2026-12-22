@@ -961,12 +961,13 @@ describe('관리자 건수 (QA 2026-12-05 1-8)', () => {
 
 // 흐름문구 20-9 R1 ~ R3: 서버 IN_PROGRESS는 이번 주(onHold false)와 저장된 보류 주(onHold true) 둘이다 — onHold로 가른다(사용자 결정 2026-12-10)
 describe('프로필 판정 이력 (ProfileHistoryQuery · F-R1)', () => {
-  const w = (weekStart: string, result: string, verifiedDays: number | null, recordCount: number | null, onHold = false) => ({
+  const w = (weekStart: string, result: string, verifiedDays: number | null, recordCount: number | null, onHold = false, skipReason: string | null = null) => ({
     weekStart,
     weekEnd: addDays(weekStart, 6),
     result,
     verifiedDays,
     recordCount,
+    skipReason,
     onHold,
   });
   const history = (items: unknown[], nextCursor: string | null = null) => ok({ profile: { judgmentHistory: { items, nextCursor } } });
@@ -1004,6 +1005,17 @@ describe('프로필 판정 이력 (ProfileHistoryQuery · F-R1)', () => {
     expect(m.judgmentHistory.nodes.map((n) => [n.weekStart, n.status])).toEqual([
       ['2026-05-04', 'HOLD'],
       ['2026-04-27', 'PASS'],
+    ]);
+  });
+
+  it('M14: 제외 주 사유는 서버 값 그대로 — 첫 참가만 FIRST_WEEK, 이용 정지 주는 null을 첫 참가로 채우지 않는다 (흐름문구 40-7)', async () => {
+    on('profile', history([w('2026-09-21', 'EXCLUDED', null, null), w('2026-09-14', 'EXCLUDED', null, null, false, 'FIRST_WEEK'), w('2026-09-07', 'EXEMPT', null, null)]));
+    const m = ((await runBridged('ProfileHistoryQuery', { id: '2' }, AUTH)).data as Hist).member;
+    expect(callsOf('profile')[0]!.query).toEqual(expect.stringContaining('skipReason'));
+    expect(m.judgmentHistory.nodes.map((n) => [n.status, n.skipReason])).toEqual([
+      ['EXCLUDED', null],
+      ['EXCLUDED', 'FIRST_WEEK'],
+      ['EXEMPT', null],
     ]);
   });
 
@@ -1076,8 +1088,13 @@ describe('이번 주 판정 상태 (toWeek · Q-04)', () => {
     expect(await liveOf({ passExpected: true })).toMatchObject({ status: 'CONDITION_MET', skipReason: null });
   });
 
-  it('inTeam=false → EXCLUDED/NO_TEAM (판정 대상 아님)', async () => {
+  it.each([true, false, null])('M15: banner SUSPENDED_WEEK → passExpected %s여도 EXCLUDED/SUSPENDED (흐름문구 40-7)', async (passExpected) => {
+    expect(await liveOf({ banner: 'SUSPENDED_WEEK', passExpected })).toMatchObject({ status: 'EXCLUDED', skipReason: 'SUSPENDED' });
+  });
+
+  it('inTeam=false → EXCLUDED/NO_TEAM (판정 대상 아님) — 이용 정지가 겹쳐도 팀 없음이 먼저(M15-4)', async () => {
     expect(await liveOf({ inTeam: false, passExpected: null })).toMatchObject({ status: 'EXCLUDED', skipReason: 'NO_TEAM' });
+    expect(await liveOf({ inTeam: false, banner: 'SUSPENDED_WEEK' })).toMatchObject({ status: 'EXCLUDED', skipReason: 'NO_TEAM' });
   });
 });
 

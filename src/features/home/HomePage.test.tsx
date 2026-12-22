@@ -137,7 +137,7 @@ describe('CM-01 홈', () => {
     expect(all.querySelector('.visually-hidden')).toBeNull();
   });
 
-  // 배너 우선순위(E-39 → E-32 → E-36 → E-46)는 서버가 정해 하나만 내려준다(ActivityBanner) — 화면은 그 하나를 그린다
+  // 배너 우선순위(이용 정지 주 → E-39 → E-32 → E-36 → E-46)는 서버가 정해 하나만 내려준다(ActivityBanner) — 화면은 그 하나를 그린다
   it('ACC-HOME-05: 잔디 미조회(GRASS_NOT_LOADED)면 E-32 배너 하나 · 면제 배너 없음 · 인증일 "—"', async () => {
     backend.on(
       'myWeeklyActivity',
@@ -286,6 +286,17 @@ describe('CM-01 홈 — Q-04 팀 잃음(B)', () => {
     expect(within(card).queryByText(BODY3)).not.toBeInTheDocument();
   });
 
+  it('M15-3: 이용 정지가 있던 주에 마지막 팀을 잃음 — 정지 배너 · 본문 1 · 3 없음 · 본문 2 · 두 버튼 (흐름문구 40-7)', async () => {
+    installTeamLost(currentWeek({ banner: 'SUSPENDED_WEEK' }));
+    renderRoute('/', { as: 'noteam', bridge: true });
+    const card = await teamLostCard();
+    expect(screen.getByText('이번 주는 이용 정지가 있던 주라 인증하지 않아도 괜찮아요.')).toBeInTheDocument();
+    expect(within(card).queryByText(BODY1)).not.toBeInTheDocument();
+    expect(within(card).getByText(BODY2)).toBeInTheDocument();
+    expect(within(card).queryByText(BODY3)).not.toBeInTheDocument();
+    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['팀 만들기', '팀 참가']);
+  });
+
   it('T6: 팀 있음인데 이번 주 NO_TEAM(D, 참가 전 캐시) — 팀 있음 모양으로 그리고 myWeek를 한 번 다시 받는다', async () => {
     let first = true;
     backend.on('myWeeklyActivity', () => {
@@ -424,6 +435,46 @@ describe('CM-01 홈 — B안 배치 (시각규격 16-11)', () => {
     const banner = (await screen.findByText('이번 주는 첫 주라 인증하지 않아도 괜찮아요.')).closest('.banner')!;
     expect(banner.nextElementSibling).toHaveClass('top');
     expect(screen.getByRole('region', { name: '이번 주 진행' }).querySelector('.concl')).toBeNull();
+  });
+
+  // 흐름문구 40-7 · 40-13 M15: 판정하지 않는 주라 passExpected 값과 상관없이 배너만
+  it.each([true, false, null])('M15: 이용 정지가 있던 주 — 첫 주와 같은 자리 배너 하나 · 결론 없음 (passExpected %s)', async (passExpected) => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'SUSPENDED_WEEK', passExpected })));
+    renderRoute('/', { bridge: true });
+    const banner = (await screen.findByText('이번 주는 이용 정지가 있던 주라 인증하지 않아도 괜찮아요.')).closest('.banner')!;
+    expect(banner.nextElementSibling).toHaveClass('top');
+    expect(document.querySelectorAll('.banner')).toHaveLength(1);
+    const progress = screen.getByRole('region', { name: '이번 주 진행' });
+    expect(progress.querySelector('.concl')).toBeNull();
+    expect(screen.queryByText(/이번 주 조건을 채웠어요|아직 통과 전이에요|이번 주는 면제/)).not.toBeInTheDocument();
+    expect(within(progress).queryByRole('link', { name: '기록글 쓰기' })).not.toBeInTheDocument();
+    // 숫자 · 7칸은 그대로
+    expect(progress).toHaveTextContent(/인증일\s*2\s*\/\s*3일/);
+    expect(progress).toHaveTextContent(/기록글.*1\s*\/\s*1개/);
+    expect(progress.querySelector('.weekStrip')).not.toBeNull();
+  });
+
+  it('M15-2: 이용 정지 주 + 잔디 못 불러옴 → 정지 배너만, 인증일 "—"', async () => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'SUSPENDED_WEEK', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null })));
+    renderRoute('/', { bridge: true });
+    expect(await screen.findByText('이번 주는 이용 정지가 있던 주라 인증하지 않아도 괜찮아요.')).toBeInTheDocument();
+    expect(screen.queryByText(/잔디를 불러오지 못했어요/)).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '이번 주 진행' })).toHaveTextContent(/인증일\s*—/);
+  });
+
+  it('M15-2: 첫 주 + 잔디 못 불러옴은 지금처럼 잔디 배너', async () => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'FIRST_WEEK', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null })));
+    renderRoute('/', { bridge: true });
+    expect(await screen.findByText(sentences('잔디를 불러오지 못했어요. 새로고침을 누르면 다시 불러와요.'))).toBeInTheDocument();
+    expect(screen.queryByText('이번 주는 첫 주라 인증하지 않아도 괜찮아요.')).not.toBeInTheDocument();
+  });
+
+  it('M15-4: 이용 정지 주 + 이번 주 내내 팀 없음 → 팀이 없을 때 화면, 정지 배너 없음', async () => {
+    installTeamless();
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ inTeam: false, banner: 'SUSPENDED_WEEK', passExpected: null })));
+    renderRoute('/', { as: 'noteam', bridge: true });
+    expect(await screen.findByText(TEAMLESS_COPY.title)).toBeInTheDocument();
+    expect(screen.queryByText(/이용 정지/)).not.toBeInTheDocument();
   });
 
   it('16-11 ④ (나): 팀 없음 안내는 가로 카드 — 아이콘 · 글 · 버튼 한 줄, 가운데 정렬 빈 상태가 아니다 · 초대는 그 아래', async () => {

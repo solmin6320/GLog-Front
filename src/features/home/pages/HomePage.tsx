@@ -104,7 +104,7 @@ export default function HomePage() {
 function Dashboard({ data, invitationCount }: { data: HomeQueryQuery; invitationCount: number }) {
   const week = data.myWeek;
   const state = data.myWarnings.state;
-  // ⑥ E-39 → E-32 → E-36 → E-46 중 1개 (E-40은 ④ 안) — 인사 바로 아래, 위 묶음 위 24 (16-2 P7)
+  // ⑥ 이용 정지 주 → E-39 → E-32 → E-36 → E-46 중 1개 (E-40은 ④ 안) — 인사 바로 아래, 위 묶음 위 24 (16-2 P7)
   const banner = pickHomeBanner({
     grassStatus: week.grassStatus,
     skipReason: week.live?.skipReason ?? null,

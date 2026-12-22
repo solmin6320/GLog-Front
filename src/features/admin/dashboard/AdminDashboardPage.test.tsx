@@ -529,6 +529,14 @@ describe("AD-01 ④ 인증일 '—' 미달 각주 (흐름문구 25-5 W9)", () =>
     expect(screen.queryByText(W9)).not.toBeInTheDocument();
   });
 
+  it('M14 EXCLUDED + SUSPENDED → 관리자 표 "이용 정지", 첫 참가 집계에는 더하지 않는다 (흐름문구 40-7)', async () => {
+    Object.assign(rowFx('8'), { status: 'EXCLUDED', skipReason: 'SUSPENDED' });
+    renderRoute('/admin');
+    await screen.findByRole('table', { name: '판정 결과' });
+    expect(within(rowOf('최수진')).getByText('이용 정지')).toBeInTheDocument();
+    expect(screen.getByText('9/28 07:00 실행').parentElement).toHaveTextContent(/면제\s*1\s*첫 참가\s*1/);
+  });
+
   it('T11 EXEMPT + LOOKUP_EXPIRED → 관리자 표에서도 "면제"', async () => {
     Object.assign(rowFx('8'), { skipReason: 'LOOKUP_EXPIRED' });
     renderRoute('/admin');

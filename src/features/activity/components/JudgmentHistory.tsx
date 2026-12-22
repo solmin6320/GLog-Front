@@ -32,7 +32,7 @@ const COLUMNS: Column<Group>[] = [
   {
     key: 'result',
     header: '결과',
-    // 통과 · 미달 · 면제 · 첫 참가 · 제외 · 확인 중(HOLD, M-05)
+    // 통과 · 미달 · 면제 · 첫 참가 · 이용 정지 · 제외 · 확인 중(HOLD, M-05)
     render: ({ weeks: [r] }) => <StatusBadge kind="judgment" status={r!.status} skipReason={r!.skipReason} context="member" />,
   },
 ];

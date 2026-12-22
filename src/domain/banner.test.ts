@@ -51,6 +51,15 @@ describe('pickHomeBanner (CM-01 ⑥, ACC-HOME-05)', () => {
     expect(pickHomeBanner({ ...base, liveStatus: 'EXEMPT' })?.key).toBe('exempt');
   });
 
+  // 흐름문구 40-7 (2026-12-22): 이용 정지 주만 맨 앞에 더하고 나머지 차례는 그대로
+  it('이용 정지가 있던 주는 E-39 · E-32 · E-08보다 먼저 — 첫 주와 같은 색', () => {
+    const expected = { key: 'suspendedWeek', tone: 'blue', text: '이번 주는 이용 정지가 있던 주라 인증하지 않아도 괜찮아요.' };
+    const suspended: HomeBannerInput = { ...base, skipReason: 'SUSPENDED', liveStatus: 'EXCLUDED' };
+    expect(pickHomeBanner(suspended)).toEqual(expected);
+    expect(pickHomeBanner({ ...suspended, privateContributionSuspected: true })).toEqual(expected);
+    for (const grassStatus of ['FAILED', 'IDENTITY_MISMATCH']) expect(pickHomeBanner({ ...suspended, grassStatus })).toEqual(expected);
+  });
+
   it('팀 없음(NO_TEAM) · 벌칙 대상은 배너가 아니다 (E-40은 ④ 카드 몫)', () => {
     expect(pickHomeBanner({ ...base, skipReason: 'NO_TEAM', liveStatus: 'EXCLUDED' })).toBeNull();
     expect(pickHomeBanner({ ...base, isPenaltyTarget: true })).toBeNull();
@@ -69,7 +78,7 @@ describe('문장 단위 (시각규격 16-6)', () => {
     expect(GRASS_TODAY_NOTE_SENTENCES.join(' ')).toBe(GRASS_TODAY_NOTE);
     expect(bannerSentences({ text: BANNER_TEXT.grassFailed })).toEqual(['잔디를 불러오지 못했어요.', '새로고침을 누르면 다시 불러와요.']);
     expect(bannerSentences({ text: BANNER_TEXT.grassFailedDaily })).toEqual(['잔디를 불러오지 못했어요.', '매일 아침 다시 불러와요.']);
-    for (const text of [BANNER_TEXT.exempt, BANNER_TEXT.firstWeek, BANNER_TEXT.grassIdentity, BANNER_TEXT.privateContribution]) {
+    for (const text of [BANNER_TEXT.suspendedWeek, BANNER_TEXT.exempt, BANNER_TEXT.firstWeek, BANNER_TEXT.grassIdentity, BANNER_TEXT.privateContribution]) {
       expect(bannerSentences({ text })).toEqual([text]);
     }
   });
