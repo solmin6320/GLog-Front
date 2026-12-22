@@ -287,7 +287,7 @@ describe('AC-01 주간 활동', () => {
       '처음 팀에 들어간 주는 판정하지 않아요.',
       '기록글은 지금도 쓸 수 있어요. 기록글 쓰기',
     ]);
-    expect(within(card).getByRole('link', { name: '기록글 쓰기' })).toHaveAttribute('href', '/posts/new');
+    expect(within(card).getByRole('link', { name: '기록글 쓰기' })).toHaveAttribute('href', '/posts/new?type=devlog');
     expect(within(card).getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
     expect(within(card).getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
     // [팀 만들기] 채운 초록 → [팀 참가] 테두리 (글자 링크 [기록글 쓰기] 뒤). 채움 시각규격 10-8 §1-1, 순서 흐름문구 26-8

@@ -96,7 +96,7 @@ describe('CM-01 홈', () => {
     const card = screen.getByRole('region', { name: '팀 참가 안내' });
     expect(within(card).getByText('팀과 함께 잔디를 심어 보세요')).toBeInTheDocument();
     expect(Array.from(card.querySelectorAll('p')).map((p) => p.textContent)).toEqual(TEAMLESS_LINES);
-    expect(within(card).getByRole('link', { name: '기록글 쓰기' })).toHaveAttribute('href', '/posts/new');
+    expect(within(card).getByRole('link', { name: '기록글 쓰기' })).toHaveAttribute('href', '/posts/new?type=devlog');
     expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['기록글 쓰기', '팀 만들기', '팀 참가']);
     expect(screen.getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
     expect(screen.getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');

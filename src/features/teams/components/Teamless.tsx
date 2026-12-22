@@ -40,7 +40,7 @@ export function TeamlessBody({ className }: { className?: string }) {
           {i === TEAMLESS_COPY.body.length - 1 ? (
             <>
               {' '}
-              <Link to={paths.postNew()} className={s.link}>
+              <Link to={paths.postNew({ type: 'devlog' })} className={s.link}>
                 {TEAMLESS_COPY.write}
               </Link>
             </>

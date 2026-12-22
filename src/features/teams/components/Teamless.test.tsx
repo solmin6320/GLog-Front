@@ -14,7 +14,7 @@ describe('TEAMLESS_COPY · TeamlessBody (흐름문구 32-3)', () => {
     ]);
   });
 
-  it('T2: 본문 순서 — 팀 문장 → 첫 주 문장 → 기록글 문장 + [기록글 쓰기] → /posts/new (링크는 마지막 줄)', () => {
+  it('T2: 본문 순서 — 팀 문장 → 첫 주 문장 → 기록글 문장 + [기록글 쓰기] → /posts/new?type=devlog (링크는 마지막 줄)', () => {
     const { container } = render(
       <MemoryRouter>
         <TeamlessBody />
@@ -27,7 +27,7 @@ describe('TEAMLESS_COPY · TeamlessBody (흐름문구 32-3)', () => {
       '기록글은 지금도 쓸 수 있어요. 기록글 쓰기',
     ]);
     const link = screen.getByRole('link', { name: '기록글 쓰기' });
-    expect(link).toHaveAttribute('href', '/posts/new');
+    expect(link).toHaveAttribute('href', '/posts/new?type=devlog');
     expect(lines[2]).toContainElement(link);
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
