@@ -577,8 +577,8 @@ describe('세션', () => {
 describe('로그인 코드 교환 (SessionExchangeLoginCode)', () => {
   it('계정 상태 오류는 데이터로 바꾸지 않고 서버 오류 그대로 넘긴다', async () => {
     on('exchangeAuthCode', fail('ACCOUNT_SUSPENDED'));
-    const r = await runBridged('SessionExchangeLoginCode', { code: 'c0de' }, null);
-    expect(callsOf('exchangeAuthCode')[0]!.vars).toEqual({ code: 'c0de' });
+    const r = await runBridged('SessionExchangeLoginCode', { code: 'c0de', codeVerifier: 'v3rifier' }, null);
+    expect(callsOf('exchangeAuthCode')[0]!.vars).toEqual({ code: 'c0de', codeVerifier: 'v3rifier' });
     expect(r).toEqual({ data: null, errors: [{ message: 'ACCOUNT_SUSPENDED', extensions: { code: 'ACCOUNT_SUSPENDED', classification: 'BAD_REQUEST' } }] });
   });
 

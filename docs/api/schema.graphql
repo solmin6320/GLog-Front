@@ -1249,8 +1249,11 @@ type Query {
 
 type Mutation {
   # --- 인증 (AU-02 · AU-03) -------------------------------------------
-  "비로그인 허용. 코드 재사용 · 만료 → LOGIN_CODE_INVALID(E-05 · E-06)"
-  exchangeLoginCode(code: String!): AuthPayload!
+  """
+  비로그인 허용. 코드 재사용 · 만료 · codeVerifier가 맞지 않음 → LOGIN_CODE_INVALID(E-05 · E-06).
+  codeVerifier는 로그인 시작 때 보낸 code_challenge의 원래 값(PKCE S256, 기능명세서 1장 '토큰 교환')
+  """
+  exchangeLoginCode(code: String!, codeVerifier: String): AuthPayload!
   "무상태 JWT라 서버 처리는 없다 (제안). 클라이언트가 토큰 폐기 + 캐시 초기화"
   logout: Boolean!
 

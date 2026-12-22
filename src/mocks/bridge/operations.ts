@@ -49,10 +49,10 @@ const sessionQuery: Op = async (_v, auth) => {
   return { clock: clock(), me: toMe(me, extra.myTeams.length > 0, extra.receivedTeamInvitations.items.length) };
 };
 
-const exchangeLoginCode: Op = async ({ code }, auth) => {
+const exchangeLoginCode: Op = async ({ code, codeVerifier }, auth) => {
   const r = await callBackend<{ exchangeAuthCode: { accessToken: string; expiresIn: number; me: BackendMe } }>(
-    `mutation($code: String!) { exchangeAuthCode(code: $code) { accessToken expiresIn me { id githubLogin nickname profileImageUrl status role } } }`,
-    { code },
+    `mutation($code: String!, $codeVerifier: String) { exchangeAuthCode(code: $code, codeVerifier: $codeVerifier) { accessToken expiresIn me { id githubLogin nickname profileImageUrl status role } } }`,
+    { code, codeVerifier: codeVerifier ?? null },
     auth,
   );
   // 만료 · 재사용 코드: 서버 AUTH_CODE_INVALID = 화면 계약 LOGIN_CODE_INVALID(E-05 · E-06). 이름만 다르다 (src/test/backend.ts:47 ErrorCode)

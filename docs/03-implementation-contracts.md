@@ -215,7 +215,7 @@ export type Session = {
   refresh(): Promise<SessionStatus>;                 // me 재조회 ('status-changed' 사건 뒤)
   completeLogin(code: string): Promise<SessionStatus>; // 같은 code는 1회만 교환 (StrictMode)
   signOut(): Promise<void>;
-  loginUrl(persona?: string): string;                // real: `${apiOrigin}/oauth2/authorization/github`, mock: `/auth/callback?code=mock-${persona ?? 'member'}`
+  beginLogin(): Promise<string>;                     // 시작 주소(?code_challenge=). 로그인을 끝낼 수 없는 브라우저면 reject
 };
 export function SessionProvider(p: { children: ReactNode }): JSX.Element; // ToastProvider · ApolloProvider 안쪽에 둔다
 export function useSession(): Session;
@@ -231,7 +231,7 @@ query SessionQuery {
   clock { now currentWeekStart currentWeekEnd }
   me { id status role hasTeam pendingInvitationCount suspendedAt suspendReason member { id nickname githubLogin profileImageUrl } }
 }
-mutation SessionExchangeLoginCode($code: String!) { exchangeLoginCode(code: $code) { status accessToken expiresAt } }
+mutation SessionExchangeLoginCode($code: String!, $codeVerifier: String) { exchangeLoginCode(code: $code, codeVerifier: $codeVerifier) { status accessToken expiresAt } }
 mutation SessionLogout { logout }
 ```
 

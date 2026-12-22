@@ -228,11 +228,12 @@ type Session = { status; viewer?: { id; nickname; githubLogin; profileImageUrl; 
 ```
 
 - 시작: 토큰이 없으면 `ANONYMOUS`. 있으면 `me` 조회 → `me.status`.
-- `completeLogin(code)`: `exchangeLoginCode` → 토큰 저장 → 캐시 초기화 → `me` 재조회. **같은 code에 대한 Promise를 모듈 Map에 보관**(StrictMode 이중 실행 대비).
+- `completeLogin(code)`: 저장해 둔 `code_verifier`를 꺼내(바로 지운다) `exchangeLoginCode(code, codeVerifier)` → 토큰 저장 → 캐시 초기화 → `me` 재조회. **같은 code에 대한 Promise를 모듈 Map에 보관**(StrictMode 이중 실행 대비).
 - `signOut()`: `logout` 뮤테이션(실패해도 진행) → 토큰 삭제 → `client.clearStore()` → `/login`.
 - 만료(`expired` 이벤트): 토큰 삭제 → `clearStore` → `/login` + 토스트 "로그인이 만료됐어요. 다시 로그인해 주세요."
 - 쓰는 중에 정지(`status-changed` 이벤트, 흐름문구 40-6): `me` 재조회 → `SUSPENDED` → `/pending`. 재조회가 실패해도 `SUSPENDED`로 바꾼다(사유 · 시각만 없음). 토큰은 남기고 캐시는 비운다. 토스트는 없다. `/pending`은 화면이 다시 보일 때 `me`를 한 번 묻고, 풀렸으면 홈 + '이용 정지가 풀렸어요.'(40-5).
 - 로딩 중(`LOADING`)에는 index.html 정적 로고 바와 같은 바를 바로 그린다(지연 없음). 가드 LOADING · 라우터 `HydrateFallback` · `UnknownRouteLayout`이 같은 `BootShell`을 쓴다(front-a 97a39a6, design-a visual 4-3절, 동일성 ④).
+- 로그인 시작(`session.beginLogin()`, `src/session/loginStart.ts`, PKCE S256): 누를 때마다 `code_verifier`를 새로 만들어 `sessionStorage`에 두고 시작 주소에 `?code_challenge=`만 붙인다. 저장소나 `crypto.subtle`을 쓸 수 없으면 GitHub로 보내지 않고 로그인 실패 화면을 보인다. 저장한 값 없이 `/auth/callback?code=`로 들어오면 교환하지 않고 '로그인 정보가 만료됐어요.'를 보인다(개발 로그인만 예외).
 - 로그인 시작 URL: bridge = `${VITE_BRIDGE_ORIGIN}/oauth2/authorization/github`(로컬 개발에서 `VITE_DEV_LOGIN=1`이면 `/__dev-login`), real = `${API_ORIGIN}/oauth2/authorization/github`. (지움) ~~mock = `/auth/callback?code=mock-<persona>`~~
 
 ---

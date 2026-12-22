@@ -34,6 +34,7 @@ npm run dev -- --port 5180    # 백엔드 CORS 허용 출처에 맞춘 포트(vi
 
 - 개발 서버(와 테스트)에서는 브리지가 같은 출처 `/__backend/graphql`로 묻고, 개발 서버가 이를 `VITE_BRIDGE_ORIGIN`(기본 `http://localhost:8080`)으로 프록시합니다(`vite.config.ts`). 로컬 백엔드 CORS가 `WEB_BASE_URL` 하나만 허용해서 직접 호출 대신 프록시를 씁니다(운영 빌드만 직접 호출, `src/mocks/bridge/backend.ts`). 프록시 설정은 **셸 환경 변수**(`process.env`)로만 읽으므로, 바꿀 때는 `VITE_BRIDGE_ORIGIN=… npm run dev`처럼 줍니다. `.env.local` 값은 브라우저 코드(로그인 시작 주소)에만 쓰입니다.
 - `VITE_DEV_LOGIN=1`이면 로그인 버튼이 `/__dev-login`으로 가서 GitHub OAuth 없이 시드 회원(기본 id 1, `?member=2`처럼 바꿈)으로 들어갑니다. 개발 서버 전용이고 빌드 결과에는 없습니다. Redis 컨테이너 `jandilog-redis`가 떠 있어야 합니다.
+- GitHub 로그인은 `crypto.subtle`을 쓰므로 https나 `localhost`에서만 됩니다. 휴대폰에서 `http://192.168.…`로 열면 로그인 실패 화면이 나오니 `VITE_DEV_LOGIN=1`을 씁니다.
 - 브리지로 옮길 연산이 생기면 `BRIDGED`에 한 줄을 더하고, 테스트용 백엔드 스키마(`src/test/backend-schema.graphqls`)도 배포 백엔드와 맞춥니다.
 
 ## 스크립트

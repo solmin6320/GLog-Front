@@ -30,8 +30,8 @@ export const SessionQuery = graphql(`
 `);
 
 export const SessionExchangeLoginCode = graphql(`
-  mutation SessionExchangeLoginCode($code: String!) {
-    exchangeLoginCode(code: $code) {
+  mutation SessionExchangeLoginCode($code: String!, $codeVerifier: String) {
+    exchangeLoginCode(code: $code, codeVerifier: $codeVerifier) {
       status
       accessToken
       expiresAt

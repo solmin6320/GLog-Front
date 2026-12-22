@@ -33,6 +33,7 @@ describe('AU-02 로그인 콜백 실패 화면', () => {
     backend.on('exchangeAuthCode', () => {
       throw backendError('INTERNAL');
     });
+    sessionStorage.setItem('glog.login.verifier', 'v'.repeat(43)); // 이 탭에서 시작한 로그인
     renderRoute('/auth/callback?code=x', { as: null });
     expect(await screen.findByRole('heading', { level: 1, name: '로그인에 실패했어요.' })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toBeInTheDocument();

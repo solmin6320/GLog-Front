@@ -20,7 +20,7 @@ import { kstDateOf } from '@/shared/lib/kst';
 import { useToast } from '@/shared/ui';
 import { SessionExchangeLoginCode, SessionLogout, SessionQuery } from './api';
 import { SessionContext } from './context';
-import { loginUrl } from './loginUrl';
+import { beginLogin, isDevLogin, takeLoginVerifier } from './loginStart';
 import type { Clock, Session, SessionFailure, SessionStatus, Viewer } from './types';
 
 type MeData = NonNullable<SessionQueryQuery['me']>;
@@ -140,9 +140,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const running = exchanges.get(code);
       if (running) return running;
       const p = (async (): Promise<SessionStatus> => {
+        const codeVerifier = takeLoginVerifier();
+        // 이 탭이 시작하지 않은 로그인(남이 보낸 콜백 링크 등)은 서버에 묻지도 않는다
+        if (!codeVerifier && !isDevLogin()) throw appError('LOGIN_CODE_INVALID');
         let payload;
         try {
-          const res = await client.mutate({ mutation: SessionExchangeLoginCode, variables: { code } });
+          const res = await client.mutate({ mutation: SessionExchangeLoginCode, variables: { code, codeVerifier } });
           payload = res.data?.exchangeLoginCode;
         } catch (err) {
           throw normalizeError(err);
@@ -253,7 +256,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const clock = useMemo(() => (watchedClock ? toClock(watchedClock) : state.clock), [watchedClock, state.clock]);
 
   const session = useMemo<Session>(
-    () => ({ status: state.status, viewer, clock, failure: state.failure, refresh, completeLogin, signOut, loginUrl }),
+    () => ({ status: state.status, viewer, clock, failure: state.failure, refresh, completeLogin, signOut, beginLogin }),
     [state.status, viewer, clock, state.failure, refresh, completeLogin, signOut],
   );
 

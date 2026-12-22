@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
-import { useSession } from '@/session';
+import { takeLoginVerifier, useSession } from '@/session';
 import { normalizeError } from '@/shared/api/errors';
 import { paths } from '@/shared/lib/paths';
 import { FullState, LinkButton, Spinner } from '@/shared/ui';
@@ -15,7 +15,7 @@ const FAILURE: Record<Failure, { docTitle: string; title: string; body?: string 
   failed: { docTitle: '로그인 실패', title: '로그인에 실패했어요.', body: '다시 시도해 주세요.' },
   // E-04 OAuth 화면에서 취소
   cancelled: { docTitle: '로그인 취소', title: '로그인이 취소됐어요.' },
-  // E-05 · E-06 일회용 코드 재사용 · 만료 — messages.ts LOGIN_CODE_INVALID를 h1 · 본문으로 나눈 것
+  // E-05 · E-06 일회용 코드 재사용 · 만료 · 이 탭이 시작하지 않은 로그인 — messages.ts LOGIN_CODE_INVALID를 h1 · 본문으로 나눈 것
   expired: { docTitle: '로그인 실패', title: '로그인 정보가 만료됐어요.', body: '처음부터 다시 해 주세요.' },
   // E-51 — 일회용 코드는 한 번만 쓸 수 있어 [다시 시도] 대신 새로 로그인한다
   network: { docTitle: '로그인 실패', title: '인터넷 연결을 확인해 주세요.', body: '연결된 뒤 다시 로그인해 주세요.' },
@@ -44,7 +44,10 @@ export default function AuthCallbackPage() {
   const [exchangeError, setExchangeError] = useState<Failure | null>(null);
 
   useEffect(() => {
-    if (!code) return;
+    if (!code) {
+      takeLoginVerifier(); // 취소 · 실패로 끝난 로그인의 값도 남기지 않는다
+      return;
+    }
     let cancelled = false;
     completeLogin(code).then(
       (next) => {

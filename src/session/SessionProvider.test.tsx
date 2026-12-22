@@ -13,6 +13,9 @@ import type { Session, SessionStatus } from './types';
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('@/shared/ui', () => ({ useToast: () => toast }));
 
+/** 이 탭에서 로그인을 시작해 둔 상태 — 교환마다 하나씩 쓴다 */
+const startedLogin = () => sessionStorage.setItem('glog.login.verifier', 'v'.repeat(43));
+
 const CLOCK = { __typename: 'ServerClock', now: '2026-10-01T10:00:00+09:00', currentWeekStart: '2026-09-28', currentWeekEnd: '2026-10-04' };
 const me = (status: string, hasTeam = true) => ({
   __typename: 'Me',
@@ -108,6 +111,7 @@ describe('SessionProvider', () => {
   beforeEach(() => {
     toast.error.mockReset();
     toast.info.mockReset();
+    startedLogin();
   });
 
   it('토큰이 없으면 바로 ANONYMOUS, 시계는 받아 둔다', async () => {
@@ -186,7 +190,10 @@ describe('SessionProvider', () => {
     expect(status()).toBe('ACTIVE');
     expect(session().completeLogin).toBe(s.completeLogin); // 정체성 유지 (effect deps)
 
-    // 끝난 뒤 같은 code를 다시 쓰면(목 재로그인) 새로 교환한다
+    // 끝난 뒤에는 새로 시작한 로그인만 교환한다. 시작하지 않았으면 서버에 묻지 않고 거절
+    await expect(session().completeLogin('mock-member')).rejects.toEqual({ code: 'LOGIN_CODE_INVALID', category: 'validation' });
+    expect(count('SessionExchangeLoginCode')).toBe(1);
+    startedLogin();
     await act(async () => {
       await session().completeLogin('mock-member');
     });
@@ -429,9 +436,8 @@ describe('SessionProvider', () => {
     expect(tokenStore.get()).toBeNull();
   });
 
-  it('loginUrl: bridge 모드는 백엔드 GitHub OAuth 시작 주소로 (페르소나는 무시)', () => {
+  it('beginLogin: 백엔드 GitHub OAuth 시작 주소 + code_challenge', async () => {
     const { session } = setup();
-    expect(session().loginUrl()).toBe('http://localhost:8080/oauth2/authorization/github');
-    expect(session().loginUrl('plain')).toBe('http://localhost:8080/oauth2/authorization/github');
+    expect(await session().beginLogin()).toMatch(/^http:\/\/localhost:8080\/oauth2\/authorization\/github\?code_challenge=[A-Za-z0-9_-]{43}$/);
   });
 });
