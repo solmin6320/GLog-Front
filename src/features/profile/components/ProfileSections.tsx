@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { ProfileHistoryQueryQuery, ProfileQueryQuery } from '@/gql/graphql';
 import { GRASS_REFRESH_HINT, GRASS_RELOAD_DAILY } from '@/domain/banner';
@@ -37,6 +37,7 @@ import {
 } from '@/shared/ui';
 import { PROFILE_COPY } from '../copy';
 import s from '../profile.module.css';
+import { ProfileInvite } from './ProfileInvite';
 
 type Member = NonNullable<ProfileQueryQuery['member']>;
 type TeamLabel = Member['warningState']['byCategory'][number]['label'];
@@ -65,17 +66,19 @@ function SectionError({ message, onRetry }: { message: string; onRetry: () => vo
 
 /**
  * ①~⑤ 사진 · 닉네임 · GitHub · [GitHub에서 바꾸기](본인) · [관리자 메뉴](본인 + 관리자).
+ * 남의 프로필은 같은 자리에 [팀에 초대] · 대기 줄 (흐름문구 29-3, 시각규격 22-5).
  * 프로필 수정 화면은 없앴다(QA 2026-12-05 1-3). 이름 · 사진은 GitHub 계정 값이라 GitHub 설정으로 보낸다.
  */
 export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOwn: boolean; isAdmin: boolean }) {
   const { signOut } = useSession();
   // logout 뮤테이션이 끝나면 /login으로 바뀌므로 되돌리지 않는다
   const [signingOut, setSigningOut] = useState(false);
+  const nameRef = useRef<HTMLHeadingElement>(null);
   return (
     <div className={s.head}>
       <Avatar name={member.nickname} imageUrl={member.profileImageUrl} size={88} />
       <div className={s.headMain}>
-        <h1 className={s.name}>{member.nickname}</h1>
+        <h1 ref={nameRef} className={s.name} tabIndex={isOwn ? undefined : -1}>{member.nickname}</h1>
         <a
           className={s.github}
           href={`https://github.com/${encodeURIComponent(member.githubLogin)}`}
@@ -111,7 +114,9 @@ export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOw
               로그아웃
             </Button>
           </div>
-        ) : null}
+        ) : (
+          <ProfileInvite key={member.id} member={member} options={member.inviteOptions} fallbackRef={nameRef} />
+        )}
       </div>
     </div>
   );

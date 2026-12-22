@@ -33,7 +33,10 @@ export type ProfileFx = {
   teams: { id: string; name: string }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
   history: ProfileWeek[];
+  /** 보는 사람의 팀마다 초대 상태 (흐름문구 29-3 ①). 없으면 빈 목록, 내 프로필이면 서버가 null */
+  inviteOptions?: InviteOptionFx[];
 };
+export type InviteOptionFx = { teamId: string; teamName: string; invited: boolean; myInvitationId: string | null };
 
 const week = (weekStart: string, result: ProfileWeek['result'], verifiedDays: number | null, recordCount: number | null, skipReason: ProfileWeek['skipReason'] = null): ProfileWeek => ({
   weekStart,
@@ -138,6 +141,7 @@ export function installProfiles(all: Record<string, ProfileFx> = profiles()) {
       ...rest,
       grassStatus: p.grassStatus ?? (p.grass ? 'OK' : 'NOT_LOADED'),
       isMine: ctx.viewer?.id === p.id,
+      inviteOptions: ctx.viewer?.id === p.id ? null : (p.inviteOptions ?? []),
       judgmentHistory: { items: after ? page : [...progress, ...page], nextCursor: after + 20 < done.length ? String(after + 20) : null },
     };
   });

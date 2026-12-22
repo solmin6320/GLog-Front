@@ -1158,6 +1158,35 @@ describe('백엔드 #110: 관리자 경로 · 초대한 사람 · 기한 지난 
     expect(r.data).toMatchObject({ myInvitations: [{ id: '41', invitedBy: { __typename: 'Member', id: '1', nickname: '한동관' } }] });
   });
 
+  it('29-9 T15 프로필: inviteOptions를 그대로 넘기고, 내 프로필의 null은 null', async () => {
+    const base = {
+      id: '2', nickname: '김철수', githubLogin: 'kim', profileImageUrl: null, postCount: 0, commentCount: 0, grass: null,
+      warning: { onHold: false, warningCount: 0, penaltyTarget: false }, teams: [], teamWarnings: { onHold: false, teams: [] },
+    };
+    onMe();
+    on('notices', ok({ notices: { items: [], nextCursor: null } }));
+    const options = [{ teamId: '3', teamName: '알고리즘', invited: true, myInvitationId: '41' }, { teamId: '4', teamName: '웹', invited: false, myInvitationId: null }];
+    on('profile', ok({ profile: { ...base, inviteOptions: options } }));
+    const other = await runBridged('ProfileQuery', { id: '2' }, AUTH);
+    expect(callsOf('profile')[0]!.query).toEqual(expect.stringContaining('inviteOptions { teamId teamName invited myInvitationId }'));
+    expect(other.data).toMatchObject({ member: { inviteOptions: options.map((o) => ({ __typename: 'ProfileInviteOption', ...o })) } });
+    on('profile', ok({ profile: { ...base, inviteOptions: null } }));
+    expect((await runBridged('ProfileQuery', { id: '1' }, AUTH)).data).toMatchObject({ member: { inviteOptions: null } });
+  });
+
+  it('29-9 T15 프로필 초대: 아이디가 아니라 memberId로 보내고, INVITEE_ALREADY_MEMBER는 ALREADY_TEAM_MEMBER', async () => {
+    const sent = { id: '21', createdAt: '2026-09-30T12:00:00+09:00', invitee: brief('5', '서연'), invitedBy: { id: '2', nickname: '김철수' } };
+    on('inviteToTeam', ok({ inviteToTeam: sent }));
+    const r = await runBridged('ProfileInviteToTeam', { teamId: '1', memberId: '5' }, AUTH);
+    const call = callsOf('inviteToTeam')[0]!;
+    expect(call.query).toEqual(expect.stringContaining('inviteToTeam(teamId: $teamId, memberId: $memberId)'));
+    expect(call.vars).toEqual({ teamId: '1', memberId: '5' });
+    expect(r.data).toMatchObject({ inviteMember: { __typename: 'SentInvitation', id: '21', invitedBy: { id: '2', nickname: '김철수' } } });
+    on('inviteToTeam', fail('INVITEE_ALREADY_MEMBER'));
+    const refused = await runBridged('ProfileInviteToTeam', { teamId: '1', memberId: '5' }, AUTH);
+    expect((refused as { errors: { extensions: { code: string } }[] }).errors[0]!.extensions.code).toBe('ALREADY_TEAM_MEMBER');
+  });
+
   it('T10 보낸 초대 · 초대하기: invitedBy를 SentInvitation으로 넘긴다', async () => {
     const sent = { id: '21', createdAt: '2026-09-30T12:00:00+09:00', invitee: brief('5', '서연'), invitedBy: { id: '1', nickname: '한동관' } };
     on('inviteToTeam', ok({ inviteToTeam: sent }));

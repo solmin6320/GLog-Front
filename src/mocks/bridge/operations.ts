@@ -574,6 +574,8 @@ type BackendProfile = {
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
   teams: { id: string; name: string }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
+  /** 내 프로필이면 null (profile.graphqls inviteOptions) */
+  inviteOptions?: { teamId: string; teamName: string; invited: boolean; myInvitationId: string | null }[] | null;
 };
 
 /** GitHub처럼 그 사람의 최댓값 대비 4단계 (0은 0단계) */
@@ -608,7 +610,8 @@ const profileQuery: Op = async ({ id }, auth) => {
         grassStatus
         warning { onHold warningCount penaltyTarget }
         teams { id name }
-        teamWarnings { onHold teams { name count } } } }`,
+        teamWarnings { onHold teams { name count } }
+        inviteOptions { teamId teamName invited myInvitationId } } }`,
       { id },
       auth,
     ),
@@ -659,6 +662,7 @@ const profileQuery: Op = async ({ id }, auth) => {
         name: t.name,
         viewerRole: v.leaderTeamIds.has(t.id) ? 'LEADER' : v.teamIds.has(t.id) ? 'MEMBER' : null,
       })),
+      inviteOptions: p.inviteOptions?.map((o) => ({ __typename: 'ProfileInviteOption', ...o })) ?? null,
     },
     grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null,
   };
@@ -1028,7 +1032,7 @@ type BackendSentInvitation = {
   invitedBy: { id: string; nickname: string };
 };
 const SENT_INVITATION_FIELDS = 'id createdAt invitee { id nickname githubLogin } invitedBy { id nickname }';
-/** 보낸 초대. invitedBy = 실제로 보낸 팀장 또는 관리자 (Q-20, 흐름문구 25-3 ②) */
+/** 보낸 초대. invitedBy = 실제로 보낸 팀원 · 팀장 또는 관리자 (Q-20, 흐름문구 25-3 ② · 29-3 ⑤) */
 const toSentInvitation = (i: BackendSentInvitation) => ({
   __typename: 'SentInvitation',
   id: i.id,
@@ -1104,6 +1108,16 @@ const teamInviteMember: Op = async ({ teamId, githubLogin }, auth) => {
   const d = await askTeam<{ inviteToTeam: BackendSentInvitation }>(
     `mutation($teamId: ID!, $login: String!) { inviteToTeam(teamId: $teamId, githubLogin: $login) { ${SENT_INVITATION_FIELDS} } }`,
     { teamId, login: githubLogin },
+    auth,
+  );
+  return { inviteMember: toSentInvitation(d.inviteToTeam) };
+};
+
+/** 프로필 [팀에 초대] — 아이디는 그사이 바뀔 수 있어 회원 id로 보낸다 (흐름문구 29-5 · 29-12 B2) */
+const profileInviteToTeam: Op = async ({ teamId, memberId }, auth) => {
+  const d = await askTeam<{ inviteToTeam: BackendSentInvitation }>(
+    `mutation($teamId: ID!, $memberId: ID!) { inviteToTeam(teamId: $teamId, memberId: $memberId) { ${SENT_INVITATION_FIELDS} } }`,
+    { teamId, memberId },
     auth,
   );
   return { inviteMember: toSentInvitation(d.inviteToTeam) };
@@ -1815,6 +1829,7 @@ export const BRIDGED: Record<string, Op> = {
   PostDeleteComment: commentDelete,
   ProfileQuery: profileQuery,
   ProfileHistoryQuery: profileHistoryQuery,
+  ProfileInviteToTeam: profileInviteToTeam,
   GrassRefresh: refreshMyGrass,
   ActivityLogQuery: myActivityLogQuery,
   MemberActivityLogQuery: memberActivityLogQuery,

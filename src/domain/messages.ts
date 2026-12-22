@@ -102,6 +102,12 @@ export const RATE_LIMIT_COPY: Record<WriteKind, { minute: string; day?: string }
   inviteToTeam: { minute: '초대를 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.', day: '오늘은 초대를 더 보낼 수 없어요. 내일 다시 보내 주세요.' },
 };
 
+/**
+ * 프로필 팀 고르기 창에서 한 번에 초대할 수 있는 팀 수 (흐름문구 29-13 ③). 서버의 초대 1분 상한(회원당 10번, 팀 수만큼 셈)과 같은 값이라
+ * 11번째부터는 반드시 막힌다 — 서버 설정이 바뀌면 함께 바꾼다
+ */
+export const INVITE_TEAMS_MAX = 10;
+
 /** 표에 없는 쓰기에서 RATE_LIMITED가 올 때 (35-3 마지막 줄). 서버 문구의 '요청'은 쓰지 않는다 */
 const RATE_LIMIT_GENERIC = '너무 자주 시도했어요. 잠시 뒤에 다시 시도해 주세요.';
 

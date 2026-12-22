@@ -310,6 +310,22 @@ type Member {
 
   "PR-01 ⑫ 공개 팀만. 비공개 팀은 항목째 뺀다(기능명세서 2장, PR-01 비고)"
   publicTeams: [Team!]!
+
+  """
+  PR-01 ② [팀에 초대] · [초대 취소] (흐름문구 29-3 · 29-12). 보는 사람(나)의 팀마다 이 회원을 초대할 수 있는지, 내 팀 순서.
+  내 프로필이면 null. 이미 팀원인 팀 · 추방 1년 안이라 내가 초대할 수 없는 팀은 빠진다
+  """
+  inviteOptions: [ProfileInviteOption!]
+}
+
+type ProfileInviteOption {
+  teamId: ID!
+  "비공개 팀도 실제 이름(나는 그 팀 팀원이다)"
+  teamName: String!
+  "그 팀이 이 회원에게 보낸 대기 중인 초대가 있다(누가 보냈든)"
+  invited: Boolean!
+  "그 대기 중인 초대를 내가 보냈으면 그 초대 id, 아니면 null"
+  myInvitationId: ID
 }
 
 """
@@ -648,7 +664,7 @@ type ReceivedInvitation {
 type SentInvitation {
   id: ID!
   invitee: Member!
-  "초대를 보낸 사람(팀장 또는 관리자, Q-20). 내가 보내지 않은 초대에만 '{닉네임} 님이 보냄'(흐름문구 25-3 ②)"
+  "초대를 보낸 사람(팀원 · 팀장 또는 관리자, Q-20 · 흐름문구 29-3 ⑤). 내가 보내지 않은 초대에만 '{닉네임} 님이 보냄'(흐름문구 25-3 ②)"
   invitedBy: Member!
   createdAt: DateTime!
 }
@@ -1253,9 +1269,13 @@ type Mutation {
   createTeam(input: CreateTeamInput!): CreateTeamPayload!
   "TM-03. E-10 · E-11 · E-12(차단 사유 · 남은 기간 미노출)"
   joinTeamByInviteCode(code: String!): Team!
-  "TM-06 ②. 가입 회원만(E-15), 이미 팀원(E-16), 추방자 재초대 허용(E-13)"
-  inviteMember(teamId: ID!, githubLogin: String!): SentInvitation!
-  "TM-06 ③ [취소]. DB에 철회 상태값이 없어 행 삭제로 해석 (추측)"
+  """
+  TM-06 ②(githubLogin) · PR-01 [팀에 초대](memberId). 둘 중 하나만 준다. 그 팀 팀원 · 팀장 · 관리자.
+  가입 회원만(E-15), 이미 팀원(E-16). 추방 1년 안 회원은 팀장 · 관리자만(팀원은 FORBIDDEN).
+  회원당 1분 10번 · 하루 50번, 넘으면 RATE_LIMITED(retryAfterSeconds)
+  """
+  inviteMember(teamId: ID!, githubLogin: String, memberId: ID): SentInvitation!
+  "TM-06 ③ [취소] · PR-01 [초대 취소]. 팀장 · 관리자 · 보낸 본인. 이미 끝난 초대는 NOT_FOUND"
   cancelInvitation(invitationId: ID!): ID!
   "TM-04 ②③. E-17 · E-18"
   respondInvitation(invitationId: ID!, accept: Boolean!): RespondInvitationPayload!
