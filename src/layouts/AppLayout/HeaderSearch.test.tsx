@@ -520,6 +520,17 @@ describe('HeaderSearch — 회원', () => {
     expect(selected()).toHaveAccessibleName('kim 트러블슈팅에서 검색');
   });
 
+  it('목록을 스크롤한 채 검색어를 바꾸면 맨 위로 돌아가 기본 선택(게시판 줄)이 보인다', async () => {
+    const { user } = setup();
+    await openAndType(user, 'ki');
+    const scroll = screen.getByRole('listbox').parentElement!;
+    scroll.scrollTop = 120;
+    await user.keyboard('{ArrowDown}');
+    expect(scroll.scrollTop).toBe(120);
+    await user.type(combobox(), 'm');
+    expect(scroll.scrollTop).toBe(0);
+  });
+
   it('같은 검색어를 다시 치면 쉬지 않고 바로 보인다 (29-5)', async () => {
     backend.on('searchMembers', KIMS);
     const { user } = setup();

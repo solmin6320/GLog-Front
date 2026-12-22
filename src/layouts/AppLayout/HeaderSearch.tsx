@@ -49,6 +49,7 @@ export function HeaderSearch() {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const mobileTriggerRef = useRef<HTMLSpanElement>(null);
   const restoreFocusRef = useRef(false);
@@ -124,6 +125,11 @@ export function HeaderSearch() {
       (visible ?? triggerRef.current)?.focus();
     }
   }, [open]);
+
+  // 검색어가 바뀌면 목록을 맨 위로 — 아래로 스크롤한 채 남으면 기본 선택(게시판 줄)이 가려진다 (화면 키보드가 열린 좁은 화면)
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [q]);
 
   // 바깥 클릭 → 닫기 (배경 dim 없음, 설계서 7-2)
   const onOutsidePointer = useEffectEvent((e: PointerEvent) => {
@@ -313,7 +319,7 @@ export function HeaderSearch() {
           <div className={s.pop} onMouseDown={(e) => e.preventDefault()}>
             {/* 제안 부분만 스크롤한다 — 메시지 · 안내 줄은 늘 보인다 (시각규격 22-4).
                 tabIndex -1: 스크롤 칸이 Tab 자리가 되면 Tab으로 검색을 나갈 수 없다 */}
-            <div className={s.scroll} tabIndex={-1}>
+            <div ref={scrollRef} className={s.scroll} tabIndex={-1}>
               {expanded ? (
                 <div id={ids.listbox} role="listbox" aria-label="검색 제안">
                   {suggestions.map(({ type, chips }, i) => (
