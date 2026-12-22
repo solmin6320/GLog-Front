@@ -357,6 +357,7 @@
 }
 .footLeft p {
   margin-top: 0;
+  text-wrap: balance; /* 시각규격 21절 */
 }
 .hiddenNote {
   display: flex;
@@ -483,6 +484,13 @@
     white-space: normal;
     word-break: keep-all;
     overflow-wrap: normal;
+  }
+}
+
+/* 전환 버튼은 주 · 달 모두 늘 다음 줄 — 기간 글자 길이에 따라 버튼 자리 · 카드 높이가 바뀌지 않게 (V7) */
+@media (max-width: 429px) {
+  .titleGroup {
+    flex-basis: 100%;
   }
 }
 
