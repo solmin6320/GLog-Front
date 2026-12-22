@@ -1,6 +1,7 @@
-import { GRASS_TODAY_NOTE, pickHomeBanner } from '@/domain/banner';
+import { bannerSentences, GRASS_TODAY_NOTE, pickHomeBanner } from '@/domain/banner';
 import { liveProgressText } from '@/domain/weekly';
 import type { WeeklyQueryQuery } from '@/gql/graphql';
+import { Sentences } from '@/features/Sentences';
 import { useClock, useViewer } from '@/session';
 import { asOfLabel, formatMDW } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
@@ -236,7 +237,8 @@ export function WeekDetail({ week, ruleNoticeId }: { week: Week; ruleNoticeId: s
               ) : undefined
             }
           >
-            {banner.text}
+            {/* 홈 배너와 같은 곳에서 꺾이게 문장마다 감싼다 (시각규격 21절 · 동일성 ①) */}
+            <Sentences items={bannerSentences(banner)} />
           </InfoBox>
         </div>
       ) : null}

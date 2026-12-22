@@ -1,7 +1,8 @@
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { bannerSentences, GRASS_TODAY_NOTE_SENTENCES, type HomeBanner } from '@/domain/banner';
 import { deductionText, liveProgressSentences } from '@/domain/weekly';
 import type { HomeNoticesQueryQuery, HomeQueryQuery } from '@/gql/graphql';
+import { Sentences } from '@/features/Sentences';
 import { TEAMLESS_COPY, TeamLostBody, TeamlessActions, TeamlessBody } from '@/features/teams/components/Teamless';
 import { TEAM_LOST_COPY } from '@/features/teams/lib';
 import { GrassRefreshButton } from '@/features/grass/GrassRefreshButton';
@@ -33,19 +34,6 @@ import s from '../home.module.css';
 
 type Week = HomeQueryQuery['myWeek'];
 type WarningState = HomeQueryQuery['myWarnings']['state'];
-
-/**
- * 문장 단위 줄바꿈 (시각규격 16-6): 문장마다 inline-block — 넓으면 한 줄로 잇고, 넘치면 문장째 다음 줄로 간다.
- * 문장 사이 띄어쓰기는 글자로 남겨 화면 읽기 · 복사 글자가 원래 문장과 같다
- */
-function Sentences({ items }: { items: readonly string[] }) {
-  return items.map((t, i) => (
-    <Fragment key={t}>
-      {i > 0 ? ' ' : null}
-      <span className={s.sent}>{t}</span>
-    </Fragment>
-  ));
-}
 
 /** 카드 머리 (시각규격 16-11 ②): 제목 + 기간 · 오른쪽 묶음(기준 시각 + [새로고침] / [자세히]). 높이 32 — 두 카드 제목이 같은 y에 선다 */
 function CardHead({ id, title, range, right }: { id: string; title: string; range?: string; right?: ReactNode }) {

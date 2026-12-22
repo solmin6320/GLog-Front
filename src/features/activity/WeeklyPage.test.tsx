@@ -75,7 +75,10 @@ describe('AC-01 주간 활동', () => {
       weeklyActivity(currentWeek({ banner: 'GRASS_NOT_LOADED', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null })),
     );
     renderRoute('/weekly');
-    expect(await screen.findByText('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.')).toBeInTheDocument();
+    // 배너는 홈과 같이 문장마다 .sent — 같은 문장이 두 화면에서 같은 곳에서 꺾인다 (시각규격 16-6 · 21절, 동일성 ①)
+    const banner = (await screen.findByText('매일 아침 다시 불러와요.')).closest('.banner')!;
+    expect(Array.from(banner.querySelectorAll('.sent')).map((x) => x.textContent)).toEqual(['잔디를 불러오지 못했어요.', '매일 아침 다시 불러와요.']);
+    expect(banner).toHaveTextContent('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.');
     expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
   });
 

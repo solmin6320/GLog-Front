@@ -1,0 +1,6 @@
+/* 문장 단위 줄바꿈 (시각규격 16-6): 넘치면 문장째 다음 줄로, 문장 하나가 한 줄보다 길 때만 그 안에서 어절로 꺾인다 */
+.sent {
+  display: inline-block;
+  max-width: 100%;
+  text-wrap: balance; /* 시각규격 21절 */
+}
