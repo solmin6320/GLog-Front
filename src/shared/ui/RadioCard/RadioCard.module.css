@@ -1,4 +1,4 @@
-/* 목업 .radio-c .rdo */
+/* 목업 .radio-c .rdo. RadioCard · CheckCard가 같이 쓴다 */
 .card {
   position: relative;
   display: flex;
@@ -11,7 +11,8 @@
   background: var(--surface);
   cursor: pointer;
 }
-.card:hover:not(.on):not(.disabled) {
+/* 끈 줄(흐린 줄 · 결과가 붙은 줄 · 보내는 중)은 올려도 테두리가 그대로다 */
+.card:hover:not(.on):not(:has(.input:disabled)) {
   border-color: var(--ink-4);
 }
 .on {
@@ -27,7 +28,7 @@
   outline: 2px solid var(--green);
   outline-offset: 2px;
 }
-/* 실제 라디오는 보이지 않게 두되 포커스 · 키보드는 그대로 */
+/* 실제 input은 보이지 않게 두되 포커스 · 키보드는 그대로 */
 .input {
   position: absolute;
   width: 1px;
@@ -69,8 +70,64 @@
   font-size: var(--fs-lg);
   font-weight: 700;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .desc {
   font-size: var(--fs-xs);
   color: var(--ink-3);
+}
+
+/* ===== CheckCard (시각규격 22-7) — 네모 = 여럿, 동그라미 = 하나 ===== */
+.chk {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  margin-top: 1px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--line-input);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--surface);
+}
+.on .chk {
+  border-color: var(--green);
+  background: var(--green);
+}
+/* 보내는 중: 0.몇 초 동안 목록이 깜빡이지 않게 흐리게 하지 않는다 */
+.busy {
+  cursor: default;
+}
+/* 결과가 붙은 끈 줄: opacity 대신 바탕 · 네모 · 이름 색으로 끔을 알린다(결과 글자는 또렷하게) */
+.done {
+  cursor: default;
+  background: var(--surface-2);
+}
+.done .title {
+  color: var(--ink-3);
+}
+.done .chk {
+  border-color: var(--line);
+  background: var(--mute-bg);
+}
+.done.sent .chk {
+  border-color: var(--green-disabled);
+  background: var(--green-disabled);
+}
+.result {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.5;
+}
+.result svg {
+  margin-top: 2.5px;
+}
+.ok {
+  color: var(--green);
+}
+.no {
+  color: var(--amber);
 }
