@@ -1,40 +1,32 @@
-import { useEffect, useEffectEvent, useId, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { parsePostsSearch, paths, SEARCH_MAX } from '@/shared/lib/paths';
 import { isComposingEvent, useHotkey } from '@/shared/lib/useHotkey';
-import { LIMITS, normalizeTag, trimBlank, VALIDATION_MSG, validateSearch } from '@/shared/lib/validators';
-import { Icon, IconButton, Kbd } from '@/shared/ui';
+import { trimBlank, VALIDATION_MSG, validateSearch } from '@/shared/lib/validators';
+import { Avatar, Icon, IconButton, Kbd, VisuallyHidden } from '@/shared/ui';
+import { boardOptions, memberOption, type SearchOption } from './headerSearchOptions';
+import { useMemberSearch } from './useMemberSearch';
 import s from './HeaderSearch.module.css';
 
-type OptionKind = 'troubleshooting' | 'devlog' | 'tag';
-type Option = { kind: OptionKind; label: string; to: string };
+/** 닫힘 단추 글자 · 입력칸 · 돋보기의 이름 — 모든 폭에서 같은 말이다 (흐름문구 29-2 ⑧, 사용자 결정 2026-12-14) */
+const NAME = '글 · 회원 검색';
+const NOTE = '글은 제목 · 내용 · 태그로, 회원은 닉네임 · 아이디로 찾아요. 팀은 찾지 않아요.';
 
-const SUB: Record<OptionKind, string> = {
-  troubleshooting: '트러블슈팅에서 검색',
-  devlog: '개발일지에서 검색',
-  tag: '태그 글 모아보기',
+/** 회원 자리에 줄 대신 보이는 글자 (흐름문구 29-2 ④) */
+const MEMBER_STATE = {
+  loading: '회원을 찾는 중이에요.',
+  none: '맞는 회원이 없어요.',
+  error: '회원을 불러오지 못했어요.',
 };
 
-const NOTE = '제목 · 내용 · 태그를 찾아요. 팀과 회원은 찾지 않아요.';
-
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
-
-/** 제안 3줄 (서버 호출 없음). 태그 줄은 태그 규칙(20자)을 넘는 검색어면 뺀다. */
-function buildOptions(q: string): Option[] {
-  const options: Option[] = [
-    { kind: 'troubleshooting', label: q, to: paths.posts({ type: 'troubleshooting', q }) },
-    { kind: 'devlog', label: q, to: paths.posts({ type: 'devlog', q }) },
-  ];
-  const tag = normalizeTag(q);
-  if (tag && tag.length <= LIMITS.tagLength) options.push({ kind: 'tag', label: tag, to: paths.posts({ tag }) });
-  return options;
-}
 
 /**
  * 헤더 검색 (설계서 7-2 · A1 3-1 · ACC-HS-*). W-02 닫힘 · W-04 입력 중.
  * - 열기: 검색창 클릭 · `/` 키(입력칸 · 모달 · 한글 조합 중 제외 — useHotkey)
- * - 입력 중 서버 호출 0건. 제안은 BD-01로 가는 링크 3개뿐이다
- * - ↑↓ 이동 · Enter 이동 · Esc · 바깥 클릭 · Tab으로 나가면 닫고 입력을 비운다
+ * - 제안: 게시판 · 태그 줄(BD-01로 가는 링크, 서버 호출 없음) + 회원 최대 5명(입력이 300ms 멈추면 묻는다, 흐름문구 29절)
+ * - 기본 선택은 늘 게시판 줄이라 화살표 없이 Enter는 글 검색이다. 회원 결과가 오고 가도 선택은 움직이지 않는다
+ * - ↑↓ 이동 · Enter 선택 · Esc · 바깥 클릭 · Tab으로 나가면 닫고 입력을 비운다
  * - 768px 미만: 돋보기 버튼으로 접히고, 열면 헤더 한 줄을 덮는다(CSS)
  * - 1024px 이상: 열면 칸이 넓어지며 메뉴를 왼쪽으로 민다. 768~1023: 메뉴를 감추고 칸이 400까지 겹쳐 펴진다(CSS, 시각규격 18절)
  */
@@ -48,7 +40,8 @@ export function HeaderSearch() {
     note: `${uid}-note`,
     groupBoard: `${uid}-group-board`,
     groupTag: `${uid}-group-tag`,
-    option: (k: OptionKind) => `${uid}-option-${k}`,
+    groupMember: `${uid}-group-member`,
+    option: (index: number) => `${uid}-option-${index}`,
   };
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -59,26 +52,37 @@ export function HeaderSearch() {
 
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
-  const [activeKind, setActiveKind] = useState<OptionKind | null>(null);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
 
   // BD-01 개발일지 탭을 보던 중이면 ⓑ가 기본 선택
   const viewingDevlog =
     location.pathname === paths.posts() && parsePostsSearch(new URLSearchParams(location.search)).type === 'devlog';
-  const defaultKind: OptionKind = viewingDevlog ? 'devlog' : 'troubleshooting';
+  const defaultKey = viewingDevlog ? 'devlog' : 'troubleshooting';
 
   // 2자 판단 · 보내는 검색어 모두 앞뒤 빈 칸 글자(제로폭 · 소프트 하이픈 포함)를 지운 값으로 본다 (5-2-8, E-61)
   const q = trimBlank(value);
   const error = validateSearch(value);
-  const options = q && !error ? buildOptions(q) : [];
-  const active =
-    options.find((o) => o.kind === activeKind) ?? options.find((o) => o.kind === defaultKind) ?? options[0];
+  const search = useMemberSearch(value);
+  const posts = q && !error ? boardOptions(q) : [];
+  const members = search.members.map(memberOption);
+  // 보이는 순서 = ↑↓ 순서. 회원은 맨 아래라 결과가 와도 위 줄이 밀리지 않는다
+  const options: SearchOption[] = [...posts, ...members];
+  const active = options.find((o) => o.key === activeKey) ?? options.find((o) => o.key === defaultKey);
   const expanded = options.length > 0;
   const message = error ?? (value.length >= SEARCH_MAX ? VALIDATION_MSG.searchTooLong : null);
-  const boardOptions = options.filter((o) => o.kind !== 'tag');
-  const tagOption = options.find((o) => o.kind === 'tag');
+  const boards = posts.filter((o) => o.kind === 'board');
+  const tags = posts.filter((o) => o.kind === 'tag');
+  const memberState = search.status === 'idle' || search.status === 'found' ? null : MEMBER_STATE[search.status];
+  // 숨김 알림: 찾는 중은 읽지 않는다(글자마다 떠들지 않게)
+  const announcement =
+    !search.settled || search.status === 'loading'
+      ? null
+      : search.status === 'found'
+        ? `회원 ${members.length}명을 찾았어요.`
+        : memberState;
 
   const openSearch = () => {
-    setActiveKind(null);
+    setActiveKey(null);
     setOpen(true);
   };
 
@@ -86,13 +90,19 @@ export function HeaderSearch() {
     restoreFocusRef.current = restoreFocus;
     setOpen(false);
     setValue('');
-    setActiveKind(null);
+    setActiveKey(null);
   };
 
-  const go = (to: string) => {
+  const go = (o: SearchOption) => {
     closeSearch(false);
-    // 게시판이 "결과가 없으면 결과 있는 탭으로" 옮길 수 있게 헤더 검색에서 왔다고 알린다(주소는 그대로)
-    void navigate(to, { state: { fromHeaderSearch: true } });
+    // 게시판이 "결과가 없으면 결과 있는 탭으로" 옮길 수 있게 헤더 검색에서 왔다고 알린다(주소는 그대로). 프로필에는 쓸 곳이 없다
+    void navigate(o.to, o.kind === 'member' ? undefined : { state: { fromHeaderSearch: true } });
+  };
+
+  const changeValue = (next: string) => {
+    // 검색어가 바뀌면 고른 회원은 버린다 — 새 결과에 같은 회원이 있어도 선택은 기본(게시판 줄)이어야 Enter가 글 검색이다
+    if (trimBlank(next) !== q && active?.kind === 'member') setActiveKey(null);
+    setValue(next);
   };
 
   useEffect(() => {
@@ -119,6 +129,20 @@ export function HeaderSearch() {
     return () => document.removeEventListener('pointerdown', listener);
   }, [open]);
 
+  // 화면 키보드를 뺀 높이 — 목록이 키보드 위에서 끝나게 CSS 최대 높이가 쓴다. 값이 없으면 100dvh (시각규격 22-4)
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const root = rootRef.current;
+    if (!open || !viewport || !root) return;
+    const sync = () => root.style.setProperty('--hs-vvh', `${viewport.height}px`);
+    sync();
+    viewport.addEventListener('resize', sync);
+    return () => {
+      viewport.removeEventListener('resize', sync);
+      root.style.removeProperty('--hs-vvh');
+    };
+  }, [open]);
+
   useHotkey('/', (e) => {
     e.preventDefault(); // 입력칸에 '/'가 들어가지 않게
     if (open) inputRef.current?.focus();
@@ -134,13 +158,17 @@ export function HeaderSearch() {
         e.preventDefault();
         const n = options.length;
         const next = options[(options.indexOf(active) + (e.key === 'ArrowDown' ? 1 : -1) + n) % n];
-        if (next) setActiveKind(next.kind);
+        if (next) {
+          setActiveKey(next.key);
+          // 목록이 화면 키보드에 눌려 스크롤될 때 고른 줄이 보이게 (시각규격 22-4)
+          document.getElementById(ids.option(options.indexOf(next)))?.scrollIntoView({ block: 'nearest' });
+        }
         return;
       }
       case 'Enter': {
         e.preventDefault();
         // 빈 칸 · 1자(E-61)는 무동작 — 1자 안내는 이미 떠 있다
-        if (active) go(active.to);
+        if (active) go(active);
         return;
       }
       case 'Escape': {
@@ -157,22 +185,38 @@ export function HeaderSearch() {
     if (open && next instanceof Node && !e.currentTarget.contains(next)) closeSearch(false);
   };
 
-  const renderOption = (o: Option) => {
+  // 마우스를 움직였을 때만 고른다 — 멈춘 마우스 아래로 목록이 열리거나 회원 줄이 들어온 것만으로는 선택이 바뀌지 않는다.
+  // 브라우저는 그때도 mouseenter를 보내지만 움직인 거리는 0이다 (흐름문구 29-2 ⑤ · 39-4)
+  const onPointAt = (e: MouseEvent, o: SearchOption) => {
+    const { movementX, movementY } = e.nativeEvent;
+    if (movementX === 0 && movementY === 0) return;
+    setActiveKey(o.key);
+  };
+
+  const optionProps = (o: SearchOption) => ({
+    id: ids.option(options.indexOf(o)),
+    role: 'option',
+    'aria-selected': o === active,
+    'aria-label': o.name,
+    onMouseMove: (e: MouseEvent) => onPointAt(e, o),
+    onClick: () => go(o),
+  });
+
+  const renderRow = (o: SearchOption) => {
     const on = o === active;
     return (
-      <div
-        key={o.kind}
-        id={ids.option(o.kind)}
-        role="option"
-        aria-selected={on}
-        aria-label={`${o.kind === 'tag' ? '#' : ''}${o.label} ${SUB[o.kind]}`}
-        className={cx(s.option, on && s.on)}
-        onMouseEnter={() => setActiveKind(o.kind)}
-        onClick={() => go(o.to)}
-      >
-        <Icon name={o.kind === 'tag' ? 'hash' : 'search'} size={16} />
-        <b className={s.q}>{o.label}</b>{' '}
-        <span className={s.sub}>{SUB[o.kind]}</span>
+      <div key={o.key} {...optionProps(o)} className={cx(s.option, o.kind === 'member' && s.member, on && s.on)}>
+        {o.kind === 'member' ? (
+          <>
+            <Avatar name={o.member.nickname} imageUrl={o.member.profileImageUrl} size={28} />
+            <b className={s.q}>{o.member.nickname}</b> <span className={s.sub}>@{o.member.githubLogin}</span>
+          </>
+        ) : (
+          <>
+            <Icon name={o.kind === 'tag' ? 'hash' : 'search'} size={16} />
+            <b className={s.q}>{o.label}</b> <span className={s.sub}>{o.sub}</span>
+          </>
+        )}
         {on ? (
           <span className={s.enter} aria-hidden="true">
             <Kbd>
@@ -183,6 +227,16 @@ export function HeaderSearch() {
       </div>
     );
   };
+
+  const renderGroup = (id: string, label: string, rows: SearchOption[], first = false) =>
+    rows.length > 0 ? (
+      <div role="group" aria-labelledby={id} className={cx(s.group, !first && s.groupNext)}>
+        <div id={id} role="presentation" className={s.groupLabel}>
+          {label}
+        </div>
+        {rows.map(renderRow)}
+      </div>
+    ) : null;
 
   return (
     // data-open: 768~1023에서 헤더 메뉴가 검색 열림을 알고 감춘다(HeaderNav.module.css — 모듈 클래스 .open은 다른 모듈에서 못 부른다)
@@ -213,11 +267,11 @@ export function HeaderSearch() {
               className={s.input}
               type="text"
               role="combobox"
-              aria-label="글 검색"
+              aria-label={NAME}
               aria-expanded={expanded}
               aria-controls={expanded ? ids.listbox : undefined}
               aria-autocomplete="list"
-              aria-activedescendant={expanded && active ? ids.option(active.kind) : undefined}
+              aria-activedescendant={expanded && active ? ids.option(options.indexOf(active)) : undefined}
               aria-describedby={`${ids.msg} ${ids.note}`}
               aria-invalid={error ? true : undefined}
               maxLength={SEARCH_MAX}
@@ -226,7 +280,7 @@ export function HeaderSearch() {
               spellCheck={false}
               enterKeyHint="search"
               value={value}
-              onChange={(e) => setValue(e.target.value)}
+              onChange={(e) => changeValue(e.target.value)}
               onKeyDown={onKeyDown}
             />
             <span className={s.esc} aria-hidden="true">
@@ -239,34 +293,37 @@ export function HeaderSearch() {
 
           {/* 팝업 안 빈 곳을 눌러도 입력칸 포커스를 잃지 않게 */}
           <div className={s.pop} onMouseDown={(e) => e.preventDefault()}>
-            {expanded ? (
-              <div id={ids.listbox} role="listbox" aria-label="검색 제안" className={s.listbox}>
-                <div role="group" aria-labelledby={ids.groupBoard} className={s.group}>
-                  <div id={ids.groupBoard} role="presentation" className={s.groupLabel}>
-                    게시판에서 찾기
-                  </div>
-                  {boardOptions.map(renderOption)}
+            {/* 제안 부분만 스크롤한다 — 메시지 · 안내 줄은 늘 보인다 (시각규격 22-4).
+                tabIndex -1: 스크롤 칸이 Tab 자리가 되면 Tab으로 검색을 나갈 수 없다 */}
+            <div className={s.scroll} tabIndex={-1}>
+              {expanded ? (
+                <div id={ids.listbox} role="listbox" aria-label="검색 제안">
+                  {renderGroup(ids.groupBoard, '게시판에서 찾기', boards, true)}
+                  {renderGroup(ids.groupTag, '태그', tags)}
+                  {renderGroup(ids.groupMember, '회원', members)}
                 </div>
-                {tagOption ? (
-                  <div role="group" aria-labelledby={ids.groupTag} className={cx(s.group, s.groupTag)}>
-                    <div id={ids.groupTag} role="presentation" className={s.groupLabel}>
-                      태그
-                    </div>
-                    {renderOption(tagOption)}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
+              ) : null}
+              {/* 고를 수 없는 줄이라 listbox 밖이다. 아래 숨김 알림이 따로 읽는다 (흐름문구 29-2 ⑦) */}
+              {memberState ? (
+                <div className={s.state} aria-hidden="true">
+                  <div className={s.groupLabel}>회원</div>
+                  <p className={s.stateText}>{memberState}</p>
+                </div>
+              ) : null}
+            </div>
             <p id={ids.msg} role="status" className={s.msg}>
               {message}
             </p>
+            <VisuallyHidden as="div">
+              <p role="status">{announcement}</p>
+            </VisuallyHidden>
             <div className={s.footer}>
               <span className={s.keys}>
                 <span>
                   <Kbd>↑</Kbd> <Kbd>↓</Kbd> 이동
                 </span>
                 <span>
-                  <Kbd>Enter</Kbd> 검색
+                  <Kbd>Enter</Kbd> 선택
                 </span>
               </span>
               <span id={ids.note} className={s.note}>
@@ -277,17 +334,17 @@ export function HeaderSearch() {
         </>
       ) : (
         <>
-          {/* 읽기 이름은 보이는 글자 "글 검색" — 좁은 화면 돋보기 버튼과 같다. aria-label로 덮지 않는다(WCAG 2.5.3).
+          {/* 읽기 이름은 보이는 글자 "글 · 회원 검색" — 좁은 화면 돋보기 버튼과 같다. aria-label로 덮지 않는다(WCAG 2.5.3).
               오른쪽 끝 "/" 키 표시는 꾸밈이라 aria-hidden, 단축키는 aria-keyshortcuts가 알린다 (흐름문구 18절 M9-2 ③ · 시각규격 10-4) */}
           <button ref={triggerRef} type="button" className={s.trigger} aria-keyshortcuts="/" onClick={openSearch}>
             <Icon name="search" size={16} />
-            <span>글 검색</span>
+            <span>{NAME}</span>
             <span className={s.slash} aria-hidden="true">
               <Kbd>/</Kbd>
             </span>
           </button>
           <span ref={mobileTriggerRef} className={s.mobileTrigger}>
-            <IconButton label="글 검색" icon="search" aria-keyshortcuts="/" onClick={openSearch} />
+            <IconButton label={NAME} icon="search" aria-keyshortcuts="/" onClick={openSearch} />
           </span>
         </>
       )}

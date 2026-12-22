@@ -661,6 +661,18 @@ const profileQuery: Op = async ({ id }, auth) => {
   };
 };
 
+/* ---------------- 헤더 회원 검색 (흐름문구 29절 · 백엔드 #122) ---------------- */
+
+/** 순서 · 대상(활성 회원만)은 서버가 정한다 — 받은 그대로 넘긴다 */
+const headerMemberSearchQuery: Op = async ({ query, first }, auth) => {
+  const { searchMembers } = await ask<{ searchMembers: { id: string; nickname: string; githubLogin: string; profileImageUrl: string | null }[] }>(
+    `query($query: String!, $first: Int) { searchMembers(query: $query, first: $first) { id nickname githubLogin profileImageUrl } }`,
+    { query, first: first ?? 5 },
+    auth,
+  );
+  return { searchMembers: searchMembers.map((m) => ({ __typename: 'Member', ...m })) };
+};
+
 /* ---------------- 잔디 [새로고침] (흐름문구 27절 · 백엔드 #115 · #117) ---------------- */
 
 /**
@@ -1802,6 +1814,7 @@ export const BRIDGED: Record<string, Op> = {
   PostDeleteComment: commentDelete,
   ProfileQuery: profileQuery,
   ProfileHistoryQuery: profileHistoryQuery,
+  HeaderMemberSearchQuery: headerMemberSearchQuery,
   GrassRefresh: refreshMyGrass,
   ActivityLogQuery: myActivityLogQuery,
   MemberActivityLogQuery: memberActivityLogQuery,

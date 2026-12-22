@@ -134,6 +134,8 @@ function installDefaults() {
   });
   resolvers.set('myTeams', () => []);
   resolvers.set('receivedTeamInvitations', () => ({ items: [], nextCursor: null }));
+  // 헤더 검색은 모든 회원 화면에 있다 — 2자 이상 치면 회원을 묻는다
+  resolvers.set('searchMembers', () => []);
 }
 
 type Backend = {
@@ -145,7 +147,7 @@ type Backend = {
 };
 
 export const backend: Backend = {
-  /** 응답 함수를 지우고 기본값(me · 빈 팀 · 빈 초대)만 남긴다. setup.ts가 테스트마다 부른다 */
+  /** 응답 함수를 지우고 기본값(me · 빈 팀 · 빈 초대 · 빈 회원 검색)만 남긴다. setup.ts가 테스트마다 부른다 */
   reset() {
     resolvers = new Map();
     log = [];

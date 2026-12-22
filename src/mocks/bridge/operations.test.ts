@@ -211,6 +211,25 @@ describe('글 · 댓글 삭제: 작성자 삭제가 FORBIDDEN이면 관리자 �
   });
 });
 
+describe('헤더 회원 검색 (HeaderMemberSearchQuery, 흐름문구 29-9 T15)', () => {
+  it('검색어 · 5명을 searchMembers에 넘기고 받은 순서 그대로 Member로 바꾼다', async () => {
+    const rows = [
+      { id: '7', nickname: '김하늘', githubLogin: 'kim', profileImageUrl: 'https://x/7' },
+      { id: '3', nickname: '김철수', githubLogin: 'kimcs', profileImageUrl: null },
+    ];
+    on('searchMembers', ok({ searchMembers: rows }));
+    const r = await runBridged('HeaderMemberSearchQuery', { query: 'kim' }, AUTH);
+    expect(callsOf('searchMembers')[0]!.vars).toEqual({ query: 'kim', first: 5 });
+    expect(r.data).toEqual({ searchMembers: rows.map((m) => ({ __typename: 'Member', ...m })) });
+  });
+
+  it('서버 오류는 그대로 넘긴다', async () => {
+    on('searchMembers', fail('INVALID_INPUT'));
+    const r = await runBridged('HeaderMemberSearchQuery', { query: 'a' }, AUTH);
+    expect(r.data).toBeNull();
+  });
+});
+
 describe('게시판 많이 쓰인 태그 (PostTagsQuery)', () => {
   const tags = (n: number) => Array.from({ length: n }, (_, i) => ({ tag: `t${i}`, count: n - i }));
 
