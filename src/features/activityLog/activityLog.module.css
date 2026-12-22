@@ -54,6 +54,13 @@
   --ph: 36px;
   position: relative;
 }
+/* 열 간격 — 주 8(767 이하 6) · 달 2 */
+.week {
+  --gap: 8px;
+}
+.month {
+  --gap: 2px;
+}
 .grid {
   position: relative;
 }
@@ -112,15 +119,10 @@
   height: calc(var(--ph) + 18px);
   border-bottom: 1px solid var(--line);
 }
-.week .plot,
-.week .axis,
-.week .hits {
-  column-gap: 8px;
-}
-.month .plot,
-.month .axis,
-.month .hits {
-  column-gap: 2px;
+.plot,
+.axis,
+.hits {
+  column-gap: var(--gap);
 }
 .col {
   position: relative;
@@ -290,7 +292,8 @@
   position: absolute;
   z-index: 5;
   bottom: calc(100% - 8px);
-  left: calc(var(--labw) + (100% - var(--labw)) * (var(--ti) + 0.5) / var(--n));
+  /* 열 가운데 = 열 + 간격 한 벌의 가운데에서 간격 반을 뺀 자리 */
+  left: calc(var(--labw) + (100% - var(--labw) + var(--gap)) * (var(--ti) + 0.5) / var(--n) - var(--gap) / 2);
   transform: translateX(calc(-50% + var(--shift, 0px)));
   display: flex;
   flex-direction: column;
@@ -364,10 +367,21 @@
   flex: none;
 }
 
-/* 뼈대 — 정상과 같은 높이: 줄 3 × 54 + 사이 6 × 2 + 눈금 22 + 바닥 12 + 28 (V8) */
+/* 뼈대 — 정상과 같은 높이: 그래프 198(줄 3 × 54 + 사이 6 × 2 + 눈금 24) + 바닥 12 + 28 (V8, [자세히]는 16-11 ① 버튼 28) */
 .skeleton {
   display: block;
-  height: 236px;
+  height: 238px;
+}
+/* 받는 동안 머리의 기간 · 기준 시각 자리 */
+.holdWeek {
+  width: 64px;
+}
+.holdMonth {
+  width: 24px;
+}
+.holdAsOf {
+  flex-basis: 100%;
+  height: 18px;
 }
 .skeleton > span[data-skeleton] {
   display: block;
@@ -447,14 +461,33 @@
   .axisRow .label {
     display: none;
   }
-  .week .plot,
-  .week .axis,
-  .week .hits {
-    column-gap: 6px;
+  /* 이름 줄이 막대 위로 올라간 만큼 그래프 281 + 바닥 40. 팀 없음은 바닥 안내가 세 줄(54) */
+  .skeleton {
+    height: 321px;
+  }
+  .skeletonStandalone {
+    height: 347px;
+  }
+  .week {
+    --gap: 6px;
   }
   /* 전환 버튼 칸 · [자세히] 누름 44는 Segmented · Button xs ::after가 맡는다 */
   .dtab th,
   .dtab td {
     padding: 10px 6px;
+  }
+  /* 좁으면 표 머리 'GitHub 기여' · '잔디 못 불러옴'이 낱말에서 꺾인다 — 320에서 표가 대화상자를 밀어내지 않게 (H6) */
+  .dtab thead th,
+  .dtab .unknownCell {
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: normal;
+  }
+}
+
+@media (max-width: 359px) {
+  .dtab th,
+  .dtab td {
+    padding: 10px 4px;
   }
 }

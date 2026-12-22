@@ -166,7 +166,7 @@ export function ActivityCard({
   } else {
     // 뼈대 — 정상과 같은 높이(16-5 V8). 제목 · 전환 버튼은 그대로 보인다
     body = (
-      <div className={s.skeleton} role="status" aria-busy="true">
+      <div className={standalone ? `${s.skeleton} ${s.skeletonStandalone}` : s.skeleton} role="status" aria-busy="true">
         <VisuallyHidden>{ACTIVITY_COPY.loading}</VisuallyHidden>
         <Skeleton height="100%" radius={8} />
       </div>
@@ -183,6 +183,13 @@ export function ActivityCard({
             </h2>
             {log ? <span className={s.range}>{periodRangeText(log.period, log.from)}</span> : null}
             {standalone && log ? <AsOf updatedAt={log.grassUpdatedAt} /> : null}
+            {/* 받는 동안 기간 · 기준 시각의 자리만 — 받은 뒤 전환 버튼 줄이 밀리지 않게 (16-5 V8 '정상과 같은 높이') */}
+            {!log && !q.error ? (
+              <>
+                <span aria-hidden="true" className={period === 'THIS_WEEK' ? s.holdWeek : s.holdMonth} />
+                {standalone ? <span aria-hidden="true" className={s.holdAsOf} /> : null}
+              </>
+            ) : null}
           </div>
           <div role="group" aria-label={ACTIVITY_COPY.periodGroup} className={s.toggle}>
             {PERIODS.map((p) => (
