@@ -124,6 +124,7 @@ function PostView({
     },
     {
       success: MSG.deleted,
+      rateLimit: 'deletePost',
       onError: (e) => {
         if (e.code === 'POST_DELETED') onPostGone();
         return false;

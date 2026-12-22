@@ -185,7 +185,7 @@ function DeleteContent({ row }: { row: Row }) {
       if (isPost) await deletePost(options);
       else await deleteComment(options);
     },
-    { success: MSG.deleted },
+    { success: MSG.deleted, rateLimit: isPost ? 'deletePost' : 'deleteComment' },
   );
 
   return (

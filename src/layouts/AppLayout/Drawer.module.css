@@ -105,10 +105,6 @@
   color: var(--ink);
 }
 
-a.top:hover {
-  background: var(--surface-2);
-}
-
 .top.on {
   color: var(--green);
   font-weight: 800;
@@ -147,11 +143,6 @@ a.top:hover {
   border-top-color: var(--green);
 }
 
-.subLink:hover {
-  background: var(--surface);
-  color: var(--ink);
-}
-
 /* 지금 보고 있는 소메뉴: 흰 알약 + 초록 글자 (QA 2-5, design-a 2026-12-05-visual 7절).
    흰 알약과 --green-tint의 대비가 1.10이라 굵기 700이 현재 소메뉴의 단서다 — 빼지 않는다 */
 .subOn {
@@ -159,9 +150,34 @@ a.top:hover {
   color: var(--green);
   font-weight: 700;
 }
-.groupOn .subOn:hover {
-  background: var(--surface);
-  color: var(--green);
+
+/* 고를 때 색 바뀌기 (design-a visual 15절) — 반투명 잉크라 흰 서랍 · 지금 묶음(tint) 어디서나 같은 만큼 어두워진다.
+   현재 항목(aria-current)은 hover로 바뀌지 않아 '올린 것'과 '지금 위치'가 섞이지 않는다 */
+a.top,
+.subLink {
+  transition: background-color 150ms, color 150ms;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 마우스만 — 터치에서 hover 색이 남지 않게 (HeaderNav 말풍선과 같은 방식) */
+@media (hover: hover) {
+  a.top:not([aria-current]):hover,
+  .subLink:not([aria-current]):hover {
+    background: var(--hover-veil);
+    color: var(--ink);
+  }
+}
+/* 누름: 위 hover 규칙과 같은 무게(0,3,0)로 뒤에 둔다 — 마우스는 hover 중에 누른다. 손가락을 떼기 전에 보이게 바로 바뀐다 */
+a.top:not([aria-current]):active,
+.subLink:not([aria-current]):active {
+  background: var(--press-veil);
+  color: var(--ink);
+  transition-duration: 0s;
+}
+/* 현재 항목 누름: 면만 바뀌고 글자(초록 · 굵기)는 그대로 */
+a.top[aria-current]:active,
+.subLink[aria-current]:active {
+  background: var(--press-veil);
+  transition-duration: 0s;
 }
 
 .cnt {

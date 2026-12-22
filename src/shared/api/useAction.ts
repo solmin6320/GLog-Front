@@ -5,10 +5,13 @@
  * - 성공: success 문구가 있으면 토스트
  * - 실패: onError가 true를 돌려주면 끝(인라인 표시 등). 아니면 messageFor(errorOverrides)로 토스트.
  *   UNAUTHENTICATED는 링크 · 세션이 처리하므로(E-03 토스트 1번) 여기서는 토스트하지 않는다.
+ * - 쓰기 빈도 제한(RATE_LIMITED): rateLimit에 준 쓰기 종류의 문구(rateLimitMessage)로 **안내** 토스트(흐름문구 35-3).
+ *   종류가 없으면 '너무 자주 시도했어요. …'. 팀 레포 상한(TEAM_REPO_LIMIT_EXCEEDED)도 안내 토스트(35-4).
+ *   버튼은 처리 중(pending)에만 잠기고, 자동으로 다시 부르지 않는다.
  * - run은 던지지 않는다. 실패하면 undefined를 돌려준다.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { messageFor } from '@/domain/messages';
+import { messageFor, rateLimitMessage, type WriteKind } from '@/domain/messages';
 import { useToast } from '@/shared/ui';
 import { normalizeError, type AppError, type ErrorCode } from './errors';
 
@@ -16,7 +19,12 @@ export type UseActionOptions<R> = {
   success?: string | ((r: R) => string);
   errorOverrides?: Partial<Record<ErrorCode, string>>;
   onError?: (e: AppError) => boolean | void;
+  /** 이 액션이 부르는 쓰기 — RATE_LIMITED 문구를 고른다(흐름문구 35-2) */
+  rateLimit?: WriteKind;
 };
+
+/** 회원 탓이 아닌 규칙 거절 — 오류가 아니라 안내 토스트(흐름문구 35-3 · 27-3) */
+const NOTICE_CODES: ReadonlySet<ErrorCode> = new Set(['RATE_LIMITED', 'TEAM_REPO_LIMIT_EXCEEDED']);
 
 export function useAction<A extends unknown[], R>(
   fn: (...a: A) => Promise<R>,
@@ -46,7 +54,10 @@ export function useAction<A extends unknown[], R>(
         const e = normalizeError(err);
         setError(e);
         const handled = opts?.onError?.(e) === true;
-        if (!handled && e.code !== 'UNAUTHENTICATED') toast.error(messageFor(e, opts?.errorOverrides));
+        if (handled || e.code === 'UNAUTHENTICATED') return undefined;
+        if (e.code === 'RATE_LIMITED') toast.info(rateLimitMessage(opts?.rateLimit, e.retryAfterSeconds));
+        else if (NOTICE_CODES.has(e.code)) toast.info(messageFor(e, opts?.errorOverrides));
+        else toast.error(messageFor(e, opts?.errorOverrides));
         return undefined;
       } finally {
         setInflight((n) => Math.max(0, n - 1));

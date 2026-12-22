@@ -87,6 +87,8 @@ const SERVER_MESSAGES: Record<string, string> = {
   GRASS_REFRESH_TOO_SOON: "잔디는 10분에 한 번 새로고침할 수 있어요. 잠시 뒤에 다시 눌러 주세요.",
   GRASS_FETCH_FAILED: "GitHub 잔디를 불러오지 못했어요.",
   GRASS_IDENTITY_MISMATCH: "GitHub 아이디가 바뀌었어요. 다시 로그인하면 잔디가 연결돼요.",
+  RATE_LIMITED: "요청이 너무 잦아요. 잠시 뒤에 다시 시도해 주세요.",
+  TEAM_REPO_LIMIT_EXCEEDED: "레포는 팀당 20개까지 연결할 수 있어요.",
 };
 
 export class BackendFailure extends Error {
@@ -112,6 +114,13 @@ export const grassTooSoon = (retryAfterSeconds?: number, reason?: string) =>
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
     ...(reason === undefined ? {} : { reason }),
   });
+
+/**
+ * 쓰기 빈도 제한 (백엔드 #120 · WriteRateLimiter, classification BAD_REQUEST). r을 주지 않으면 extensions에 싣지 않는다
+ *   backend.on('createPost', () => { throw rateLimited(37); });
+ */
+export const rateLimited = (retryAfterSeconds?: unknown) =>
+  new BackendFailure('RATE_LIMITED', undefined, retryAfterSeconds === undefined ? {} : { retryAfterSeconds });
 
 let resolvers = new Map<string, Resolver>();
 let log: BackendCall[] = [];

@@ -110,7 +110,10 @@
   .focus td {
     background: transparent;
   }
-  .empty {
+  /* 빈 줄도 첫 칸이라 위 `td` 왼쪽 정렬 · `td:first-child` 600에 덮이지 않게 같은 구체성(0,2,1)으로 뒤에 둔다 — 768 이상과 같은 가운데 · 보통 굵기 */
+  .table td.empty {
     padding: 24px 0 !important;
+    text-align: center;
+    font-weight: inherit;
   }
 }

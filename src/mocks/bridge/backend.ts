@@ -16,7 +16,10 @@ import { env } from '@/shared/config/env';
  */
 const backendUrl = (): string => (import.meta.env.PROD ? `${env.bridgeOrigin}/graphql` : new URL('/__backend/graphql', location.origin).href);
 
-/** extensions: 잔디 [새로고침] 거부(GRASS_REFRESH_TOO_SOON)는 retryAfterSeconds · reason을 더 싣는다 — 브리지는 그대로 넘긴다 */
+/**
+ * extensions: 잔디 [새로고침] 거부(GRASS_REFRESH_TOO_SOON)는 retryAfterSeconds · reason,
+ * 쓰기 빈도 제한(RATE_LIMITED)은 retryAfterSeconds를 더 싣는다 — 브리지는 그대로 넘긴다
+ */
 export type GqlError = {
   message: string;
   path?: unknown;
@@ -40,8 +43,27 @@ export async function callBackend<T>(query: string, variables: Record<string, un
   }
   // 운영 앞단(Caddy)의 본문 상한 413은 본문이 비어 JSON이 아니다 — 상태 코드만 보고 입력 검증 오류로 바꾼다(화면설계서 5-2-8 요청 크기)
   if (res.status === 413) return { data: null, errors: [PAYLOAD_TOO_LARGE] };
+  // 운영 앞단(Caddy) IP 빈도 제한 429 — 백엔드 #124부터 본문이 GraphQL 오류 JSON(code RATE_LIMITED · retryAfterSeconds)이고,
+  // 그 전에는 JSON이 아닐 수 있다. 오류 배열이 있으면 그대로, 없으면 남은 초 없는 RATE_LIMITED로 바꾼다(흐름문구 35-1 (3) · 35-7)
+  if (res.status === 429) {
+    const errors = await gqlErrorsOf(res);
+    return { data: null, errors: errors ?? [TOO_MANY_REQUESTS] };
+  }
   return (await res.json()) as GqlResult<T>;
 }
+
+/** 본문이 GraphQL 오류 JSON이면 그 오류 배열, 아니면 null */
+async function gqlErrorsOf(res: Response): Promise<GqlError[] | null> {
+  try {
+    const body = (await res.json()) as { errors?: unknown };
+    return Array.isArray(body.errors) && body.errors.length > 0 ? (body.errors as GqlError[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 429(본문에 코드 없음) → 쓰기 버튼은 그 쓰기의 1분 문구, 조회는 서버 오류 화면(흐름문구 35-3) */
+const TOO_MANY_REQUESTS: GqlError = { message: 'too many requests', extensions: { code: 'RATE_LIMITED', classification: 'BAD_REQUEST' } };
 
 /** 413 → 화면은 입력 검증 표준형("입력한 내용을 다시 확인해 주세요.") — 앱 본문 상한(400 INVALID_INPUT)과 같은 길 */
 const PAYLOAD_TOO_LARGE: GqlError = { message: 'payload too large', extensions: { code: 'VALIDATION_FAILED', classification: 'BAD_REQUEST' } };
