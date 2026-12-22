@@ -24,6 +24,8 @@
   font-size: var(--fs-md);
   font-weight: 600;
   line-height: 1.45;
+  /* 마지막 어절이 홀로 남지 않게 (시각규격 21절) */
+  text-wrap: balance;
   box-shadow: var(--shadow-pop);
   animation: rise 0.18s ease-out;
 }
