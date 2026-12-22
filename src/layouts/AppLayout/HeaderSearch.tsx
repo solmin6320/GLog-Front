@@ -3,9 +3,10 @@ import { useLocation, useNavigate } from 'react-router';
 import { parsePostsSearch, paths, SEARCH_MAX } from '@/shared/lib/paths';
 import { isComposingEvent, useHotkey } from '@/shared/lib/useHotkey';
 import { trimBlank, VALIDATION_MSG, validateSearch } from '@/shared/lib/validators';
-import { Avatar, Icon, IconButton, Kbd, VisuallyHidden } from '@/shared/ui';
-import { boardOptions, memberOption, type SearchOption } from './headerSearchOptions';
+import { Avatar, Icon, IconButton, Kbd, Tag, VisuallyHidden } from '@/shared/ui';
+import { boardOptions, memberOption, suggestOption, TYPE_NAME, type SearchOption, type SuggestOption } from './headerSearchOptions';
 import { useMemberSearch } from './useMemberSearch';
+import { useTagSuggestions } from './useTagSuggestions';
 import s from './HeaderSearch.module.css';
 
 /** 닫힘 단추 글자 · 입력칸 · 돋보기의 이름 — 모든 폭에서 같은 말이다 (흐름문구 29-2 ⑧, 사용자 결정 2026-12-14) */
@@ -24,6 +25,7 @@ const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boo
 /**
  * 헤더 검색 (설계서 7-2 · A1 3-1 · ACC-HS-*). W-02 닫힘 · W-04 입력 중.
  * - 열기: 검색창 클릭 · `/` 키(입력칸 · 모달 · 한글 조합 중 제외 — useHotkey)
+ * - 빈 칸: 자주 쓰는 태그를 종류마다 3개씩 칩으로 추천한다. 처음에는 고른 것이 없어 Enter는 무동작이다(흐름문구 39절)
  * - 제안: 게시판 · 태그 줄(BD-01로 가는 링크, 서버 호출 없음) + 회원 최대 5명(입력이 300ms 멈추면 묻는다, 흐름문구 29절)
  * - 기본 선택은 늘 게시판 줄이라 화살표 없이 Enter는 글 검색이다. 회원 결과가 오고 가도 선택은 움직이지 않는다
  * - ↑↓ 이동 · Enter 선택 · Esc · 바깥 클릭 · Tab으로 나가면 닫고 입력을 비운다
@@ -41,6 +43,7 @@ export function HeaderSearch() {
     groupBoard: `${uid}-group-board`,
     groupTag: `${uid}-group-tag`,
     groupMember: `${uid}-group-member`,
+    groupSuggest: (type: string) => `${uid}-group-suggest-${type}`,
     option: (index: number) => `${uid}-option-${index}`,
   };
 
@@ -65,8 +68,12 @@ export function HeaderSearch() {
   const search = useMemberSearch(value);
   const posts = q && !error ? boardOptions(q) : [];
   const members = search.members.map(memberOption);
+  // 빈 칸일 때만 추천한다 — 입력 뒤 목록과 함께 보이는 때는 없다
+  const tagSuggestions = useTagSuggestions(open, viewingDevlog);
+  const suggestions = q ? [] : tagSuggestions.map(({ type, tags: names }) => ({ type, chips: names.map((tag) => suggestOption(type, tag)) }));
   // 보이는 순서 = ↑↓ 순서. 회원은 맨 아래라 결과가 와도 위 줄이 밀리지 않는다
-  const options: SearchOption[] = [...posts, ...members];
+  const options: SearchOption[] = [...suggestions.flatMap((g) => g.chips), ...posts, ...members];
+  // 추천(빈 칸)에는 기본 선택이 없다 — `/` 뒤 Enter가 엉뚱한 태그로 가지 않는다
   const active = options.find((o) => o.key === activeKey) ?? options.find((o) => o.key === defaultKey);
   const expanded = options.length > 0;
   const message = error ?? (value.length >= SEARCH_MAX ? VALIDATION_MSG.searchTooLong : null);
@@ -100,8 +107,9 @@ export function HeaderSearch() {
   };
 
   const changeValue = (next: string) => {
-    // 검색어가 바뀌면 고른 회원은 버린다 — 새 결과에 같은 회원이 있어도 선택은 기본(게시판 줄)이어야 Enter가 글 검색이다
-    if (trimBlank(next) !== q && active?.kind === 'member') setActiveKey(null);
+    // 검색어가 바뀌면 고른 회원 · 추천은 버린다 — 새 결과에 같은 회원이 있어도 선택은 기본(게시판 줄)이어야 Enter가 글 검색이고,
+    // 다 지워 추천이 돌아왔을 때는 고른 것이 없어야 한다
+    if (trimBlank(next) !== q && (active?.kind === 'member' || active?.kind === 'suggest')) setActiveKey(null);
     setValue(next);
   };
 
@@ -154,10 +162,13 @@ export function HeaderSearch() {
     switch (e.key) {
       case 'ArrowDown':
       case 'ArrowUp': {
-        if (!active) return;
-        e.preventDefault();
         const n = options.length;
-        const next = options[(options.indexOf(active) + (e.key === 'ArrowDown' ? 1 : -1) + n) % n];
+        if (n === 0) return;
+        e.preventDefault();
+        const down = e.key === 'ArrowDown';
+        // 고른 것이 없으면(추천을 막 연 때) ↓는 처음, ↑는 마지막
+        const from = active ? options.indexOf(active) : down ? -1 : n;
+        const next = options[(from + (down ? 1 : -1) + n) % n];
         if (next) {
           setActiveKey(next.key);
           // 목록이 화면 키보드에 눌려 스크롤될 때 고른 줄이 보이게 (시각규격 22-4)
@@ -167,7 +178,7 @@ export function HeaderSearch() {
       }
       case 'Enter': {
         e.preventDefault();
-        // 빈 칸 · 1자(E-61)는 무동작 — 1자 안내는 이미 떠 있다
+        // 빈 칸에서 고른 추천이 없거나 1자(E-61)면 무동작 — 1자 안내는 이미 떠 있다
         if (active) go(active);
         return;
       }
@@ -202,7 +213,14 @@ export function HeaderSearch() {
     onClick: () => go(o),
   });
 
-  const renderRow = (o: SearchOption) => {
+  // 모양은 Tag 그대로 두고 감싼 요소가 고른 표시 · 누름 영역을 맡는다 (시각규격 26절)
+  const renderChip = (o: SuggestOption) => (
+    <div key={o.key} {...optionProps(o)} className={cx(s.chip, o === active && s.chipOn)}>
+      <Tag label={o.tag} />
+    </div>
+  );
+
+  const renderRow = (o: Exclude<SearchOption, SuggestOption>) => {
     const on = o === active;
     return (
       <div key={o.key} {...optionProps(o)} className={cx(s.option, o.kind === 'member' && s.member, on && s.on)}>
@@ -228,7 +246,7 @@ export function HeaderSearch() {
     );
   };
 
-  const renderGroup = (id: string, label: string, rows: SearchOption[], first = false) =>
+  const renderGroup = (id: string, label: string, rows: Exclude<SearchOption, SuggestOption>[], first = false) =>
     rows.length > 0 ? (
       <div role="group" aria-labelledby={id} className={cx(s.group, !first && s.groupNext)}>
         <div id={id} role="presentation" className={s.groupLabel}>
@@ -298,6 +316,16 @@ export function HeaderSearch() {
             <div className={s.scroll} tabIndex={-1}>
               {expanded ? (
                 <div id={ids.listbox} role="listbox" aria-label="검색 제안">
+                  {suggestions.map(({ type, chips }, i) => (
+                    <div key={type} role="group" aria-labelledby={ids.groupSuggest(type)} className={cx(s.group, i > 0 && s.groupNext)}>
+                      <div id={ids.groupSuggest(type)} role="presentation" className={s.groupLabel}>
+                        {TYPE_NAME[type]}에서 자주 쓰는 태그
+                      </div>
+                      <div role="presentation" className={s.chips}>
+                        {chips.map(renderChip)}
+                      </div>
+                    </div>
+                  ))}
                   {renderGroup(ids.groupBoard, '게시판에서 찾기', boards, true)}
                   {renderGroup(ids.groupTag, '태그', tags)}
                   {renderGroup(ids.groupMember, '회원', members)}

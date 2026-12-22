@@ -623,6 +623,212 @@ describe('HeaderSearch — 회원', () => {
   });
 });
 
+/** 빈 칸 추천 — 자주 쓰는 태그 (흐름문구 39-12 T1~T12, 사용자 결정 2026-12-22 A안 · 3개) */
+describe('HeaderSearch — 빈 칸 태그 추천', () => {
+  const TAGS: Record<string, string[]> = {
+    TROUBLESHOOTING: ['spring', 'redis', 'docker', 'jpa', 'react', 'mysql', 'aws', 'nginx', 'flyway', 'kotlin'],
+    DEVLOG: ['회고', 'redis', 'til', 'react', 'graphql', 'css', 'vite', 'git', 'figma', 'expo'],
+  };
+  const counted = (tags: string[]) => tags.map((tag, i) => ({ tag, count: 90 - i }));
+  const TS = '트러블슈팅에서 자주 쓰는 태그';
+  const DEV = '개발일지에서 자주 쓰는 태그';
+  const groups = () => screen.queryAllByRole('group').map((g) => document.getElementById(g.getAttribute('aria-labelledby')!)!.textContent);
+  const names = () => options().map((o) => o.getAttribute('aria-label'));
+  const active = () => screen.queryByRole('option', { selected: true });
+  const shown = () => screen.findByRole('group', { name: TS });
+
+  beforeEach(() => {
+    backend.on('popularTags', ({ type }: Record<string, unknown>) => counted(TAGS[String(type)]!));
+  });
+
+  it('T1 · T9 · T10 두 묶음이 트러블슈팅 → 개발일지 순서로 앞 3개씩. 같은 태그도 이름이 다르고, 횟수 · "검색된" 글자가 없다', async () => {
+    const { user } = setup();
+    await user.keyboard('/');
+    await shown();
+    expect(groups()).toEqual([TS, DEV]);
+    expect(names()).toEqual([
+      '#spring 트러블슈팅 태그 글 모아보기',
+      '#redis 트러블슈팅 태그 글 모아보기',
+      '#docker 트러블슈팅 태그 글 모아보기',
+      '#회고 개발일지 태그 글 모아보기',
+      '#redis 개발일지 태그 글 모아보기',
+      '#til 개발일지 태그 글 모아보기',
+    ]);
+    // 보이는 글자가 읽기 이름 앞에 그대로 있다(WCAG 2.5.3). option 안에 링크 · 버튼 없음
+    for (const o of options()) {
+      expect(o.getAttribute('aria-label')!.startsWith(o.textContent)).toBe(true);
+      expect(o.querySelector('a, button')).toBeNull();
+    }
+    const list = screen.getByRole('listbox', { name: '검색 제안' });
+    expect(list.textContent).toBe(`${TS}#spring#redis#docker${DEV}#회고#redis#til`);
+    expect(combobox()).toHaveAttribute('aria-expanded', 'true');
+    expect(combobox()).toHaveAttribute('aria-controls', list.id);
+    // 추천이 떴다고 읽지 않는다
+    expect(announced()).toHaveTextContent('');
+    // 안내 줄은 그대로
+    expect(screen.getByText(/^글은 제목 · 내용 · 태그로/)).toBeInTheDocument();
+  });
+
+  it('T1 개발일지 탭을 보던 중이면 개발일지 묶음이 먼저다', async () => {
+    const { user } = setup('/posts?type=devlog');
+    await user.click(trigger());
+    await shown();
+    expect(groups()).toEqual([DEV, TS]);
+    expect(names()[0]).toBe('#회고 개발일지 태그 글 모아보기');
+  });
+
+  it('T2 연 직후에는 고른 것이 없고 Enter는 무동작이다', async () => {
+    const { user, url } = setup();
+    await user.keyboard('/');
+    await shown();
+    expect(combobox()).not.toHaveAttribute('aria-activedescendant');
+    expect(active()).toBeNull();
+    await user.keyboard('{Enter}');
+    expect(url()).toBe('/');
+    expect(combobox()).toBeInTheDocument();
+  });
+
+  it('T3 ↓는 첫 추천, 묶음을 넘어 돌고 Enter로 그 종류 · 태그 주소로 간다', async () => {
+    const { user, url } = setup();
+    await user.click(trigger());
+    await shown();
+    await user.keyboard('{ArrowDown}');
+    expect(selected()).toHaveAccessibleName('#spring 트러블슈팅 태그 글 모아보기');
+    expect(combobox()).toHaveAttribute('aria-activedescendant', selected().id);
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(selected()).toHaveAccessibleName('#회고 개발일지 태그 글 모아보기');
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(selected()).toHaveAccessibleName('#spring 트러블슈팅 태그 글 모아보기');
+    await user.keyboard('{ArrowUp}{ArrowUp}{Enter}');
+    await waitFor(() => expect(url()).toBe('/posts?type=devlog&tag=redis'));
+  });
+
+  it('T3 고른 것이 없을 때 ↑는 마지막 추천', async () => {
+    const { user } = setup();
+    await user.click(trigger());
+    await shown();
+    await user.keyboard('{ArrowUp}');
+    expect(selected()).toHaveAccessibleName('#til 개발일지 태그 글 모아보기');
+  });
+
+  it('T4 추천을 고른 채 글자를 치면 사라지고 Enter는 글 검색. 다 지우면 고른 것 없이 돌아온다', async () => {
+    const { user, url } = setup();
+    await user.click(trigger());
+    await shown();
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    await user.type(combobox(), 'R');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(message()).toHaveTextContent('2자 이상 입력해 주세요.');
+    await user.keyboard('{Backspace}');
+    expect(groups()).toEqual([TS, DEV]);
+    expect(active()).toBeNull();
+
+    await user.keyboard('{ArrowDown}');
+    await user.type(combobox(), 'Re');
+    expect(groups()).not.toContain(TS);
+    expect(selected()).toHaveAccessibleName('Re 트러블슈팅에서 검색');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(url()).toBe('/posts?type=troubleshooting&q=Re'));
+  });
+
+  it('T5 빈 칸 글자만 넣으면 추천이 그대로, 한글 조합 첫 글자에서는 사라진다', async () => {
+    const { user } = setup();
+    await user.click(trigger());
+    await shown();
+    await user.type(combobox(), '  ');
+    expect(groups()).toEqual([TS, DEV]);
+    fireEvent.compositionStart(combobox());
+    fireEvent.change(combobox(), { target: { value: 'ㄹ' } });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('T6 한 종류가 늦으면 아무 묶음도 없다가 함께 나온다 — 글자 · 뼈대도 없다', async () => {
+    let answer: (rows: unknown[]) => void = () => {};
+    backend.on('popularTags', ({ type }: Record<string, unknown>) =>
+      type === 'DEVLOG' ? new Promise((resolve) => (answer = resolve)) : counted(TAGS.TROUBLESHOOTING!),
+    );
+    const { user } = setup();
+    await user.click(trigger());
+    await waitFor(() => expect(backend.calls('popularTags')).toHaveLength(2));
+    await act(() => new Promise<void>((done) => setTimeout(done, 100)));
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(combobox()).toHaveAttribute('aria-expanded', 'false');
+    await act(async () => answer(counted(TAGS.DEVLOG!)));
+    await shown();
+    expect(groups()).toEqual([TS, DEV]);
+  });
+
+  it('T6 한 종류가 실패하거나 0개면 다른 묶음만, 1~2개면 있는 만큼', async () => {
+    backend.on('popularTags', ({ type }: Record<string, unknown>) => {
+      if (type === 'DEVLOG') throw backendError('INTERNAL_ERROR');
+      return counted(['spring']);
+    });
+    const { user } = setup();
+    await user.click(trigger());
+    await shown();
+    expect(groups()).toEqual([TS]);
+    expect(options()).toHaveLength(1);
+  });
+
+  it('T6 둘 다 실패하면 안내 줄만 있고 오류 글자가 없다. 다음에 열 때 다시 부른다', async () => {
+    backend.on('popularTags', () => {
+      throw backendError('INTERNAL_ERROR');
+    });
+    const { user } = setup();
+    await user.click(trigger());
+    await waitFor(() => expect(backend.calls('popularTags')).toHaveLength(2));
+    await act(() => new Promise<void>((done) => setTimeout(done, 100)));
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(message()).toHaveTextContent('');
+    expect(screen.queryByText(/못했어요/)).not.toBeInTheDocument();
+
+    backend.on('popularTags', ({ type }: Record<string, unknown>) => counted(TAGS[String(type)]!));
+    await user.keyboard('{Escape}');
+    await user.keyboard('{Enter}');
+    await shown();
+    expect(groups()).toEqual([TS, DEV]);
+    expect(backend.calls('popularTags')).toHaveLength(4);
+  });
+
+  it('T7 열기 전에는 부르지 않고, 한 번 받았으면 다시 열어도 부르지 않는다', async () => {
+    const { user } = setup();
+    expect(backend.calls('popularTags')).toEqual([]);
+    await user.click(trigger());
+    await shown();
+    expect(backend.calls('popularTags').map((c) => c.args.type)).toEqual(['TROUBLESHOOTING', 'DEVLOG']);
+    await user.keyboard('{Escape}');
+    await user.click(trigger());
+    expect(groups()).toEqual([TS, DEV]);
+    expect(backend.calls('popularTags')).toHaveLength(2);
+  });
+
+  it('T8 멈춘 마우스 아래에 목록이 열려도 고른 것이 없다. 움직이면 고른다', async () => {
+    const { user } = setup();
+    await user.click(trigger());
+    await shown();
+    const chip = options()[1]!;
+    const still = new MouseEvent('mousemove', { bubbles: true });
+    Object.defineProperties(still, { movementX: { value: 0 }, movementY: { value: 0 } });
+    fireEvent.mouseOver(chip);
+    fireEvent.mouseEnter(chip);
+    fireEvent(chip, still);
+    expect(active()).toBeNull();
+    await user.hover(chip);
+    expect(active()).toBe(chip);
+  });
+
+  it('T11 칩을 누르면 그 묶음 종류의 태그 글로 가고, 검색이 닫히며 입력은 비어 있다', async () => {
+    const { user, url } = setup();
+    await user.click(trigger());
+    await shown();
+    await user.click(screen.getByRole('option', { name: '#redis 개발일지 태그 글 모아보기' }));
+    await waitFor(() => expect(url()).toBe('/posts?type=devlog&tag=redis'));
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    await user.click(trigger());
+    expect(combobox()).toHaveValue('');
+  });
+});
+
 // PC 헤더 검색 펼침 — 덮지 않고 메뉴를 왼쪽으로 민다 (시각규격 18절, 사용자 결정 2026-12-14).
 // jsdom은 미디어 조건 · :has() · 전환을 계산하지 않아 CSS 파일을 직접 읽는다(위 767 이하 테스트와 같은 방법). 실측은 브라우저에서 했다.
 describe('HeaderSearch — PC 펼침 (시각규격 18절)', () => {

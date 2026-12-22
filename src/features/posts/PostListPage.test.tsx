@@ -122,6 +122,18 @@ describe('BD-01 게시판 목록', () => {
     expect(screen.getByRole('link', { name: '필터 해제' })).toHaveAttribute('href', '/posts?type=troubleshooting');
   });
 
+  it('흐름문구 39-12 T7 · 26절 WV4 게시판이 이미 받은 태그는 헤더 추천이 새로 부르지 않고, 두 곳의 순서가 같다', async () => {
+    const { user } = open('/posts');
+    await list();
+    await waitFor(() => expect(backend.calls('popularTags').map((c) => c.args.type)).toEqual(['TROUBLESHOOTING', 'DEVLOG']));
+    const boardTags = within(tagGroup()).getAllByRole('link', { name: /^#/ }).map((a) => a.textContent);
+    await user.click(screen.getAllByRole('button', { name: '글 · 회원 검색' })[0]!);
+    const group = await screen.findByRole('group', { name: '트러블슈팅에서 자주 쓰는 태그' });
+    expect(within(group).getAllByRole('option').map((o) => o.textContent)).toEqual(boardTags.slice(0, 3));
+    expect(screen.getByRole('group', { name: '개발일지에서 자주 쓰는 태그' })).toBeInTheDocument();
+    expect(backend.calls('popularTags')).toHaveLength(2);
+  });
+
   it('ACC-HS-08 헤더 검색 태그 줄 → ?tag=redis 목록(정리한 값) · 걸린 태그는 ✕로 푼다', async () => {
     const { user, router } = open('/posts');
     await list();
