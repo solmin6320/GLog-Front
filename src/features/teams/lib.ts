@@ -35,6 +35,8 @@ export const TEAM_COPY = {
   declined: '거절했어요.',
   invited: '초대를 보냈어요.',
   inviteCanceled: '초대를 취소했어요.',
+  /** [취소](TM-06 ③) · [초대 취소](PR-01)에서 NOT_FOUND — 그새 수락 · 거절됐거나 닫힌 초대 (흐름문구 29-12 ①) */
+  inviteEnded: '이미 끝난 초대예요.',
   /** TM-06 ③ 내가 보내지 않은 초대의 셋째 칸 (흐름문구 25-3 ② W6) */
   sentBy: (nickname: string) => `${nickname} 님이 보냄`,
   kicked: '추방했어요.',

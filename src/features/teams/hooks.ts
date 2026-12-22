@@ -1,8 +1,10 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import type { ApolloCache, Reference } from '@apollo/client';
-import { useApolloClient } from '@apollo/client/react';
+import { useApolloClient, useMutation } from '@apollo/client/react';
 import { MSG } from '@/domain/messages';
+import { normalizeError, useAction } from '@/shared/api';
 import { useToast } from '@/shared/ui';
+import { TeamCancelInvitationMutation } from './api';
 import { TEAM_COPY } from './lib';
 
 /** 클립보드 복사 + 토스트 "복사했어요." (TM-02 ⑤ · TM-06 ①) */
@@ -20,6 +22,38 @@ export function useCopyText(): (text: string) => Promise<void> {
     },
     [toast],
   );
+}
+
+/**
+ * 보낸 초대 거두기 — 팀 관리 ③ [취소] · 프로필 [초대 취소]가 같은 일 · 같은 글자다 (흐름문구 29-12 ①, 동일성 ①). 확인 없이 바로.
+ * 그새 끝난 초대(NOT_FOUND)는 안내 토스트. 두 경우 모두 refresh로 다시 받은 뒤 끝난다(refresh는 던지지 않아야 한다).
+ */
+export function useCancelInvitation(refresh: () => Promise<unknown>): {
+  run: (invitationId: string) => Promise<void>;
+  pending: boolean;
+  /** 지금 거두는 중인 초대 */
+  pendingId: string | null;
+} {
+  const toast = useToast();
+  const [cancelInvitation] = useMutation(TeamCancelInvitationMutation);
+  const [lastId, setLastId] = useState<string | null>(null);
+  const { run: act, pending } = useAction(async (invitationId: string) => {
+    let ended = false;
+    try {
+      await cancelInvitation({ variables: { invitationId } });
+    } catch (err) {
+      if (normalizeError(err).code !== 'NOT_FOUND') throw err;
+      ended = true;
+    }
+    if (ended) toast.info(TEAM_COPY.inviteEnded);
+    else toast.success(TEAM_COPY.inviteCanceled);
+    await refresh();
+  });
+  const run = async (invitationId: string) => {
+    setLastId(invitationId);
+    await act(invitationId);
+  };
+  return { run, pending, pendingId: pending ? lastId : null };
 }
 
 /** 내 팀 목록(myTeams)에서 그 팀을 뺀다 — 나가기 · 삭제 직후 TM-01이 옛 카드를 잠깐 그리지 않게 */

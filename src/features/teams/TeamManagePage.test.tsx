@@ -9,6 +9,7 @@ import { renderRoute } from '@/test/render';
 let world: TeamWorld;
 const me = (ctx: BackendCtx) => ctx.viewer!.id;
 const teamOf = (id: unknown) => findTeam(world, id)!;
+const toastTone = async (text: string) => (await screen.findByText(text, { selector: '[data-tone] > span' })).parentElement?.getAttribute('data-tone');
 
 /** 팀 관리 화면이 부르는 백엔드 뮤테이션 (team.graphqls 규칙) */
 function serveManageMutations() {
@@ -161,6 +162,20 @@ describe('TM-06 팀 관리', () => {
     await user.click(await screen.findByRole('button', { name: '취소: @seoyeon-lee 초대' }));
     expect(await screen.findByText('초대를 취소했어요.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('list', { name: '보낸 초대' })).not.toBeInTheDocument());
+  });
+
+  it("29-12 T16 · 29-13 T28 보낸 초대 [취소]는 테두리 버튼(sm) · 그새 끝난 초대(NOT_FOUND) → 안내 '이미 끝난 초대예요.' → 목록을 다시 받는다", async () => {
+    backend.on('cancelTeamInvitation', () => {
+      teamOf('1').sent = [];
+      throw backendError('NOT_FOUND');
+    });
+    const { user } = renderRoute('/teams/1/manage', { bridge: true });
+    const button = await screen.findByRole('button', { name: '취소: @seoyeon-lee 초대' });
+    expect(button).toHaveClass('outline', 'sm');
+    await user.click(button);
+    expect(await toastTone('이미 끝난 초대예요.')).toBe('info');
+    await waitFor(() => expect(screen.queryByRole('list', { name: '보낸 초대' })).not.toBeInTheDocument());
+    expect(screen.queryByText('초대를 취소했어요.')).not.toBeInTheDocument();
   });
 
   it('ACC-TM06-06 [추방] → 확인 문구 · 취소면 그대로 · 확정하면 행 제거 + 토스트 + 경고 삭제 표시', async () => {
@@ -427,8 +442,6 @@ describe('TM-06 ③ 보낸 초대의 보낸 사람 (Q-20, 흐름문구 25-3 ②)
 });
 
 describe('TM-06 쓰기 빈도 제한 RATE_LIMITED (흐름문구 35-2 · 29-12 ③ · 35-8 R8 · R11)', () => {
-  const toastTone = async (text: string) => (await screen.findByText(text, { selector: '[data-tone] > span' })).parentElement?.getAttribute('data-tone');
-
   it.each([
     [30, '초대를 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.'],
     [60, '초대를 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.'],
