@@ -20,7 +20,9 @@ import {
   dayKindText,
   daySentence,
   dayTipTitle,
+  daysInMonth,
   detailDateText,
+  monthTicksStaggered,
   periodRangeText,
   summarySentence,
   tickLabels,
@@ -87,6 +89,33 @@ function useSeenOnce(ref: React.RefObject<HTMLElement | null>): boolean {
 }
 
 /**
+ * 그래프 자리 폭과 두 자리 숫자 폭을 잰다 — 견본(.probe)은 글자가 CSS content라 화면 읽기 · 복사에 나오지 않는다.
+ * 뼈대일 때도 같은 자리에 있어 받기 전 · 주 · 달이 같은 값을 쓴다. 글꼴이 늦게 와 숫자 폭이 바뀌어도 다시 잰다
+ */
+function useTickSize(ref: React.RefObject<HTMLElement | null>): { plot: number; label: number } {
+  const [size, setSize] = useState({ plot: 0, label: 0 });
+  useLayoutEffect(() => {
+    const plotEl = ref.current;
+    const labelEl = plotEl?.firstElementChild;
+    if (!plotEl || !labelEl) return;
+    const measure = () => {
+      const plot = plotEl.getBoundingClientRect().width;
+      const label = labelEl.getBoundingClientRect().width;
+      // 가려진 동안(폭 0)에는 앞 값을 둔다 — 다시 보일 때 눈금 줄 수가 깜박이지 않게
+      if (plot <= 0 || label <= 0) return;
+      setSize((p) => (p.plot === plot && p.label === label ? p : { plot, label }));
+    };
+    measure();
+    if (!('ResizeObserver' in window)) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(plotEl);
+    ro.observe(labelEl);
+    return () => ro.disconnect();
+  }, [ref]);
+  return size;
+}
+
+/**
  * 활동 내역 카드 (CM-01 ⑥ · PR-01, 흐름문구 28절 · 33절 W2~W8 · 시각규격 16-5). 홈 · 내 프로필 · 남의 프로필이 같이 쓴다.
  * - [일주일] / [한 달] 토글(기본 일주일, 기억하지 않음). 기간마다 따로 받아 캐시에 둔다 — 한 번 받은 기간은 바로 그린다.
  * - 따로 부르고 실패해도 카드만 바뀐다(28-4). 남의 프로필은 memberActivityLog(캐시만).
@@ -111,6 +140,13 @@ export function ActivityCard({
   // 기간을 바꾸는 중에 앞 기간 값을 그리지 않는다
   const log = raw && raw.period === period ? raw : undefined;
 
+  // 달 눈금이 두 줄이 되는 폭에서는 주 · 뼈대도 같은 높이를 둔다 — [일주일] ↔ [한 달]에 카드 높이가 바뀌지 않게.
+  // 이번 달의 날 수는 서버 today로 정하고, 첫 값을 받기 전에는 가장 긴 31일로 본다
+  const probeRef = useRef<HTMLDivElement>(null);
+  const tickSize = useTickSize(probeRef);
+  const today = (raw ?? mine.previousData?.myActivityLog ?? theirs.previousData?.memberActivityLog)?.today;
+  const staggered = monthTicksStaggered(tickSize.plot, tickSize.label, today ? daysInMonth(today) : 31);
+
   const titleId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const seen = useSeenOnce(wrapRef);
@@ -129,7 +165,7 @@ export function ActivityCard({
   if (log && view) {
     body = (
       <>
-        <Chart key={log.period} view={view} motion={reduce ? 'off' : seen ? 'play' : 'wait'} />
+        <Chart key={log.period} view={view} staggered={staggered} motion={reduce ? 'off' : seen ? 'play' : 'wait'} />
         {view.empty ? (
           <p className={s.empty} aria-hidden="true">
             {ACTIVITY_COPY.empty[period]}
@@ -166,7 +202,11 @@ export function ActivityCard({
   } else {
     // 뼈대 — 정상과 같은 높이(16-5 V8). 제목 · 전환 버튼은 그대로 보인다
     body = (
-      <div className={standalone ? `${s.skeleton} ${s.skeletonStandalone}` : s.skeleton} role="status" aria-busy="true">
+      <div
+        className={`${s.skeleton} ${standalone ? s.skeletonStandalone : ''} ${staggered ? s.staggered : ''}`}
+        role="status"
+        aria-busy="true"
+      >
         <VisuallyHidden>{ACTIVITY_COPY.loading}</VisuallyHidden>
         <Skeleton height="100%" radius={8} />
       </div>
@@ -211,6 +251,11 @@ export function ActivityCard({
             {liveText}
           </p>
         ) : null}
+        <div className={`${s.act} ${s.probe}`} aria-hidden="true">
+          <div ref={probeRef}>
+            <span />
+          </div>
+        </div>
         {body}
       </Card>
     </div>
@@ -269,7 +314,7 @@ function useMotion(motion: Motion, view: ActivityView): Motion {
 
 type Tip = { index: number; source: 'hover' | 'pin' | 'focus' } | null;
 
-function Chart({ view, motion: wanted }: { view: ActivityView; motion: Motion }) {
+function Chart({ view, staggered, motion: wanted }: { view: ActivityView; staggered: boolean; motion: Motion }) {
   const motion = useMotion(wanted, view);
   const n = view.days.length;
   const ticks = tickLabels(view);
@@ -315,7 +360,7 @@ function Chart({ view, motion: wanted }: { view: ActivityView; motion: Motion })
   return (
     <div
       ref={actRef}
-      className={`${s.act} ${view.period === 'THIS_WEEK' ? s.week : s.month}`}
+      className={`${s.act} ${view.period === 'THIS_WEEK' ? s.week : s.month} ${staggered ? s.staggered : ''}`}
       data-motion={motion}
       style={vars}
       onPointerLeave={(e) => {
@@ -332,7 +377,7 @@ function Chart({ view, motion: wanted }: { view: ActivityView; motion: Motion })
             <div className={s.axis}>
               {view.days.map((d, i) => (
                 <span key={d.date} className={`${s.tick} ${d.isFuture ? s.tickFuture : ''} ${d.isToday ? s.tickToday : ''}`}>
-                  {ticks[i] ? <span>{ticks[i]}</span> : null}
+                  <span>{ticks[i]}</span>
                 </span>
               ))}
             </div>

@@ -1,4 +1,4 @@
-import { diffDays, parseDate, weekdayLabel } from '@/shared/lib/kst';
+import { parseDate, weekdayLabel } from '@/shared/lib/kst';
 import { formatMD, formatMDW, formatMonthDay, formatWeekRange } from '@/shared/lib/format';
 
 /**
@@ -198,19 +198,33 @@ export function busiestDay(view: ActivityView): string | null {
 }
 
 /**
- * 날짜 눈금 (16-5 V2 · V4). 주 = 요일 7개. 달 = 1 · 8 · 15 · 22 · 29 + 오늘, 오늘과 2일 안으로 붙는 눈금은 숨긴다(14 옆 15).
- * 숨긴 눈금은 null
+ * 날짜 눈금 (16-5 V2 · V4). 주 = 요일 7개. 달 = 1일부터 말일까지 모두 — 몇 개만 보이면 일주일씩 묶은 그래프로 읽힌다
+ * (사용자 지시 2026-12-22)
  */
-export function tickLabels(view: ActivityView): (string | null)[] {
-  if (view.period === 'THIS_WEEK') return view.days.map((d) => weekdayLabel(d.date));
-  const today = view.days[view.todayIndex]?.date ?? null;
-  return view.days.map((d) => {
-    const day = new Date(parseDate(d.date)).getUTCDate();
-    if (d.isToday) return String(day);
-    if (![1, 8, 15, 22, 29].includes(day)) return null;
-    if (today && Math.abs(diffDays(d.date, today)) <= 2) return null;
-    return String(day);
-  });
+export function tickLabels(view: ActivityView): string[] {
+  return view.days.map((d) => (view.period === 'THIS_WEEK' ? weekdayLabel(d.date) : String(new Date(parseDate(d.date)).getUTCDate())));
+}
+
+/** 그 날이 든 달의 날 수 (28 ~ 31) */
+export function daysInMonth(date: string): number {
+  const d = new Date(parseDate(date));
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+}
+
+/** 달 그래프의 열 간격(px) — activityLog.module.css `.month --gap`과 같은 값 */
+const MONTH_GAP = 2;
+/** 오늘 표시 테두리의 좌우 안쪽 여백(px) — `.tick > span` padding과 같은 값 */
+const TODAY_PAD = 4;
+/** 숫자 사이에 적어도 남길 틈(px) */
+const TICK_SPACE = 2;
+
+/**
+ * 달 눈금을 두 줄(홀수 날 위 · 짝수 날 아래)로 엇갈릴지 — 창 폭이 아니라 실제 열 폭으로 정한다.
+ * 오늘 테두리가 옆 두 자리 숫자와 닿지 않을 만큼 열이 넓으면 한 줄이다. 아직 재지 못했으면(0) 한 줄
+ */
+export function monthTicksStaggered(plotWidth: number, labelWidth: number, days: number): boolean {
+  if (plotWidth <= 0 || labelWidth <= 0) return false;
+  return (plotWidth + MONTH_GAP) / days < labelWidth + TODAY_PAD + TICK_SPACE;
 }
 
 /** [자세히] 표 날짜 칸 '12/10 수' (33절 W3) */

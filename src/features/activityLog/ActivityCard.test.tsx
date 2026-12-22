@@ -230,7 +230,7 @@ describe('활동 내역 카드 — 홈', () => {
     if ('contributionsHidden' in o) expect(within(region).getByRole('link', { name: '설정 방법' })).toHaveAttribute('href', '/notices/2');
   });
 
-  it('16-5 V2 · V4 한 달: 31열, 눈금 1 · 8 · 14(오늘) · 22 · 29 — 오늘과 2일 안인 15는 숨김. 오늘 뒤는 아직 오지 않은 날', async () => {
+  it('16-5 V2 · V4 한 달: 31열, 눈금은 1일부터 31일까지 모두(오늘 14만 테두리). 합계는 1일부터 오늘까지. 오늘 뒤는 아직 오지 않은 날', async () => {
     installActivityLog(weekLog(), decemberLog());
     const { user } = renderRoute('/', { now: '2026-12-14T10:00:00+09:00' });
     const region = await card();
@@ -241,11 +241,38 @@ describe('활동 내역 카드 — 홈', () => {
     expect(cols.filter((c) => c.tabIndex === 0)).toEqual([cols[13]]);
     expect(cols[13]).toHaveAccessibleName('12월 14일 월요일, 오늘, 기여 6회, 기록글 1개, 댓글 없음');
     expect(cols[14]).toHaveAccessibleName('12월 15일 화요일, 아직 오지 않은 날');
-    const ticks = Array.from(region.querySelectorAll('[aria-hidden="true"] span > span')).map((t) => t.textContent);
-    expect(ticks).toEqual(['1', '8', '14', '22', '29']);
+    const ticks = Array.from(region.querySelectorAll('.tick'));
+    expect(ticks.map((t) => t.textContent)).toEqual(Array.from({ length: 31 }, (_, i) => String(i + 1)));
+    expect(ticks.filter((t) => t.classList.contains('tickToday')).map((t) => t.textContent)).toEqual(['14']);
+    expect(ticks.filter((t) => t.classList.contains('tickFuture'))).toHaveLength(17);
+    // 줄 머리 합계 = 1일부터 오늘까지 날마다의 값을 모두 더한 값
+    for (const [name, total] of [['GitHub 기여', '45회'], ['기록글', '5개'], ['댓글', '10개']] as const) {
+      expect(within(region).getByText(name).parentElement).toHaveTextContent(`${name}${total}`);
+    }
     expect(
       within(region).getByText('12월 1일부터 오늘까지 GitHub 기여 45회, 기록글 5개, 댓글 10개. 가장 많은 날은 12월 10일 목요일이에요.'),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    [254, true], // 320 화면의 그래프 폭
+    [699, false], // 960 화면의 그래프 폭
+  ])('한 달 눈금 두 줄: 그래프 폭 %i → %s. 주 · 달이 같은 판단이라 카드 높이가 바뀌지 않는다', async (plot, staggered) => {
+    const rect = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.parentElement?.classList.contains('probe')) return new DOMRect(0, 0, plot, 0);
+      if (this.parentElement?.parentElement?.classList.contains('probe')) return new DOMRect(0, 0, 15, 0);
+      return rect.call(this);
+    });
+    installActivityLog(weekLog(), decemberLog());
+    const { user } = renderRoute('/', { now: '2026-12-14T10:00:00+09:00' });
+    const region = await card();
+    await within(region).findByText('4회');
+    const chart = () => region.querySelector('[data-motion]')!;
+    expect(chart().classList.contains('staggered')).toBe(staggered);
+    await user.click(within(region).getByRole('button', { name: '한 달' }));
+    await within(region).findByText('12월');
+    expect(chart().classList.contains('staggered')).toBe(staggered);
   });
 
   it('H4: 카드가 30% 보일 때 한 번 오르고, 전환 때 다시 오른다. 움직임 줄이기면 없음', async () => {
