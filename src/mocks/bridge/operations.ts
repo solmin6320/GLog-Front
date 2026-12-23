@@ -683,19 +683,23 @@ const refreshMyGrass: Op = async (_v, auth) => {
   return { refreshMyGrass: { __typename: 'GrassRefreshResult', fetchedAt: r.fetchedAt, nextAvailableAt: r.nextAvailableAt } };
 };
 
-/* ---------------- 활동 내역 (흐름문구 28절 · 백엔드 #125) ---------------- */
+/* ---------------- 활동 내역 (흐름문구 28절 · 28-15 · 백엔드 #125 · #133) ---------------- */
 
 type BackendActivityLog = {
-  period: 'THIS_WEEK' | 'THIS_MONTH';
+  period: 'THIS_WEEK' | 'THIS_YEAR';
   from: string;
   to: string;
   today: string;
+  /** THIS_YEAR면 빈 목록 */
   days: { date: string; contributionCount: number | null; recordCount: number; commentCount: number }[];
+  /** THIS_WEEK면 빈 목록 */
+  months: { month: string; contributionCount: number | null; unknownDays: number; recordCount: number; commentCount: number }[];
   grassStatus: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
   contributionsHidden: boolean;
   grassFetchedAt: string | null;
 };
-const ACTIVITY_LOG_FIELDS = 'period from to today days { date contributionCount recordCount commentCount } grassStatus contributionsHidden grassFetchedAt';
+const ACTIVITY_LOG_FIELDS =
+  'period from to today days { date contributionCount recordCount commentCount } months { month contributionCount unknownDays recordCount commentCount } grassStatus contributionsHidden grassFetchedAt';
 
 /**
  * 백엔드 ActivityLog → 화면 계약 ActivityLog.
@@ -713,6 +717,7 @@ function toActivityLog(a: BackendActivityLog, own: boolean) {
     to: a.to,
     today: a.today,
     days: a.days.map((d) => ({ __typename: 'ActivityLogDay', ...d })),
+    months: a.months.map((m) => ({ __typename: 'ActivityLogMonth', ...m })),
     grassStatus,
     contributionsHidden: a.contributionsHidden,
     grassUpdatedAt: a.grassFetchedAt,

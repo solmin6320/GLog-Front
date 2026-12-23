@@ -17,6 +17,13 @@ export const ActivityLogQuery = graphql(`
         recordCount
         commentCount
       }
+      months {
+        month
+        contributionCount
+        unknownDays
+        recordCount
+        commentCount
+      }
       grassStatus
       contributionsHidden
       grassUpdatedAt
@@ -35,6 +42,13 @@ export const MemberActivityLogQuery = graphql(`
       days {
         date
         contributionCount
+        recordCount
+        commentCount
+      }
+      months {
+        month
+        contributionCount
+        unknownDays
         recordCount
         commentCount
       }

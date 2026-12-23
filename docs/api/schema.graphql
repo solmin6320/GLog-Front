@@ -441,24 +441,26 @@ type WeekActivity {
 enum ActivityPeriod {
   "이번 주 월~일 (7일)"
   THIS_WEEK
-  "이번 달 1일~말일 (28~31일)"
-  THIS_MONTH
+  "올해 1월 1일~오늘. 달별 합계(months)로 받는다 (흐름문구 28-15)"
+  THIS_YEAR
 }
 
 """
-활동 내역 그래프 (CM-01 ⑥ · PR-01, 흐름문구 28절 · 시각규격 16-5). 날마다 GitHub 기여 · 인정 기록글 · 댓글 수.
-합계는 서버가 주지 않는다 — 화면이 days를 더한다(아는 날만, 28-7).
+활동 내역 그래프 (CM-01 ⑥ · PR-01, 흐름문구 28절 · 28-15 · 시각규격 16-5 · 16-12). [일주일]은 날마다, [올해]는 달마다 GitHub 기여 · 인정 기록글 · 댓글 수.
+기간 합계는 서버가 주지 않는다 — 화면이 days · months를 더한다(아는 것만, 28-7).
 """
 type ActivityLog {
   period: ActivityPeriod!
-  "기간 첫날 (월요일 또는 1일)"
+  "기간 첫날 (월요일 또는 1월 1일)"
   from: Date!
-  "기간 마지막 날 (일요일 또는 말일). 오늘보다 뒤일 수 있다"
+  "기간 마지막 날 (일요일 또는 오늘). 이번 주는 오늘보다 뒤일 수 있다"
   to: Date!
   "서버 KST 오늘. 화면은 이 날 뒤를 '아직 오지 않은 날'로 그린다(브라우저 시계로 정하지 않는다)"
   today: Date!
-  "from~to 모든 날, 날짜 오름차순. 오늘 뒤 날도 넣는다"
+  "from~to 모든 날, 날짜 오름차순. 오늘 뒤 날도 넣는다. THIS_YEAR면 빈 목록"
   days: [ActivityLogDay!]!
+  "1월~이번 달, 오름차순. THIS_WEEK면 빈 목록"
+  months: [ActivityLogMonth!]!
   """
   잔디 상태. OK · FAILED(E-32, 잔디 캐시 없음) · IDENTITY_MISMATCH(E-08).
   남의 활동 내역은 아이디 변경 사정을 드러내지 않고 FAILED로 보인다(흐름문구 28-7 · 1-4)
@@ -477,6 +479,20 @@ type ActivityLogDay {
   "그날 최초 저장된 인정 기록글 수 (지운 글 제외). 오늘 뒤는 0"
   recordCount: Int!
   "그날(KST) 쓴 댓글 수 (지운 댓글 · 지운 글에 달렸던 댓글 제외). 오늘 뒤는 0"
+  commentCount: Int!
+}
+
+"올해의 한 달 합계. 이번 달은 오늘까지 (흐름문구 28-15)"
+type ActivityLogMonth {
+  "'yyyy-MM' (KST)"
+  month: String!
+  "잔디 캐시에 있는 날의 기여 합. 아는 날이 하나도 없으면 null('잔디 못 불러옴'). GitHub 가입 전 날은 0으로 센다"
+  contributionCount: Int
+  "그 달에서 오늘까지 중 잔디 캐시에 없는 날 수(오늘 포함). 화면은 아직 받지 않은 오늘을 빼고 알린다(28-15 ③)"
+  unknownDays: Int!
+  "인정 기록글 수. 세는 규칙은 ActivityLogDay와 같다"
+  recordCount: Int!
+  "댓글 수. 세는 규칙은 ActivityLogDay와 같다"
   commentCount: Int!
 }
 
