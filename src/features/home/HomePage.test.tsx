@@ -171,8 +171,8 @@ describe('CM-01 홈', () => {
     const warning = screen.getByRole('region', { name: '내 경고' });
     expect(warning).toHaveTextContent(/3\s*\/\s*3/);
     expect(within(warning).getByText('벌칙 대상')).toBeInTheDocument();
-    expect(within(warning).getByText(E40)).toBeInTheDocument();
-    expect(screen.getAllByText(E40)).toHaveLength(1);
+    expect(within(warning).getByText(sentences(E40))).toBeInTheDocument();
+    expect(screen.getAllByText(sentences(E40))).toHaveLength(1);
   });
 
   // bridge의 HomeQuery도 잔디 규칙 공지 id를 위해 notices를 묻지만, 그 실패는 홈 전체 실패로 만들지 않는다 → 공지 영역만 바뀐다
@@ -213,7 +213,7 @@ describe('CM-01 홈', () => {
     await progressRegion();
     const warning = screen.getByRole('region', { name: '내 경고' });
     expect(within(warning).getByText('확인 중')).toBeInTheDocument();
-    expect(within(warning).getByText('판정을 확인하는 중이에요. 확인이 끝나면 경고 수를 보여 드려요.')).toBeInTheDocument();
+    expect(within(warning).getByText(sentences('판정을 확인하는 중이에요. 확인이 끝나면 경고 수를 보여 드려요.'))).toBeInTheDocument();
     expect(within(warning).queryByText('받은 경고가 없어요. 잘하고 있어요.')).not.toBeInTheDocument();
   });
 });
