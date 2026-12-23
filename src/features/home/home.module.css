@@ -50,6 +50,11 @@
   font-size: var(--fs-xs);
   color: var(--ink-3);
 }
+/* 이번 주 카드: 가장 긴 기준 시각 + [새로고침](223.1)만큼 늘 잡아 둔다 — 시각 글자 길이에 따라 머리 줄 수가 바뀌지 않게 (16-13) */
+.weekCard .meta {
+  min-width: 224px;
+  justify-content: flex-end;
+}
 .more {
   flex: none;
 }
