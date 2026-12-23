@@ -44,6 +44,16 @@ export function liveProgressSentences(live: LiveInput | null): readonly string[]
   }
 }
 
+/**
+ * 잔디를 몰라 이번 주 결론을 낼 수 없는가 (흐름문구 42-2 P-U1 = A, PM 판단 2026-12-22). 홈 · 주간 활동이 함께 쓴다(동일성 ①).
+ * 인증일이 null이면 며칠 남았는지 알 수 없다 — 남은 날 수(verifiedDaysNeeded)는 null을 0일로 본 값이라 문장에 쓰지 않고, 배너만 까닭을 말한다.
+ * 면제 주 · 판정 제외 주의 결론 규칙은 그대로다(false)
+ */
+export function isConclusionUnknown(week: { verifiedDays?: number | null; live?: { status: string } | null }): boolean {
+  const status = week.live?.status;
+  return week.verifiedDays == null && (status === 'NOT_YET' || status === 'CONDITION_MET');
+}
+
 /** E-41 "다음 차감까지 n주 남았어요." — 서버가 null을 주면(벌칙 대상 · 경고 0) 숨긴다 */
 /** 경고 0회 문장 — 홈 · 내 경고 · 프로필이 같은 문장을 쓴다 (동일성 ①, design-b flow-copy 12절 C12 6c50b72) */
 export const NO_WARNING_TEXT = '받은 경고가 없어요. 잘하고 있어요.';

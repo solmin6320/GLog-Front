@@ -79,6 +79,10 @@
 .next {
   margin-top: 12px;
 }
+/* 결론이 없는 주(잔디 모름, 흐름문구 42)에는 머리 바로 아래 — 머리의 16만 */
+.head + .next {
+  margin-top: 0;
+}
 .nextBtn {
   min-width: 180px;
 }
@@ -89,7 +93,8 @@
   align-items: flex-start;
   gap: 20px 32px;
 }
-.concl ~ .weekBody {
+.concl ~ .weekBody,
+.next ~ .weekBody {
   margin-top: 20px;
 }
 .stats {

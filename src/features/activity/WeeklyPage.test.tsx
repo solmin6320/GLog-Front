@@ -91,6 +91,28 @@ describe('AC-01 주간 활동', () => {
     expect(within(card).getByText('월요일 오전 판정에서 확정돼요.')).toBeInTheDocument();
   });
 
+  // 흐름문구 42-3 (P-U1 = A, PM 판단 2026-12-22) — 홈도 같다(HomePage.test)
+  it.each([0, 1])('42 L1: 잔디를 모르는 이번 주 — ④ 결론 · "월요일 오전 판정에서…" 없음, 배너와 "—"는 있다 (기록글 %i개)', async (recordCount) => {
+    backend.on(
+      'myWeeklyActivity',
+      weeklyActivity(currentWeek({ banner: 'GRASS_NOT_LOADED', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null, recordCount })),
+    );
+    renderRoute('/weekly');
+    const card = await screen.findByRole('region', { name: '이번 주 판정' });
+    expect(card).toHaveTextContent(/인증일 3일 이상\s*—/);
+    expect(card.querySelectorAll('.message, .subMessage')).toHaveLength(0);
+    expect(screen.queryByText(/아직 통과 전이에요|더 인증|월요일 오전 판정에서 확정돼요/)).not.toBeInTheDocument();
+    expect(screen.getByText('잔디를 불러오지 못했어요.')).toBeInTheDocument();
+  });
+
+  it('42 L3: 잔디가 정상인 0일은 지금처럼 결론을 쓴다', async () => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ verifiedDays: 0, recordCount: 0 })));
+    renderRoute('/weekly');
+    const card = await screen.findByRole('region', { name: '이번 주 판정' });
+    expect(card).toHaveTextContent('아직 통과 전이에요. 3일 더 인증하고 기록글 1개를 쓰면 통과!');
+    expect(within(card).getByText('월요일 오전 판정에서 확정돼요.')).toBeInTheDocument();
+  });
+
   // 홈 B안만 범례에서 '남은 날'을 뺀다(시각규격 16-11 ⑥, WeekStrip legendFuture) — 주간 활동 7칸 범례는 다섯 개 그대로
   it("이번 주 7칸 범례는 '남은 날'까지 그대로 (홈 B안 변경이 옮겨 오지 않는다)", async () => {
     renderRoute('/weekly');

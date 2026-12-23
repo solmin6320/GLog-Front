@@ -1,5 +1,5 @@
 import { bannerSentences, GRASS_TODAY_NOTE, pickHomeBanner } from '@/domain/banner';
-import { liveProgressText } from '@/domain/weekly';
+import { isConclusionUnknown, liveProgressText } from '@/domain/weekly';
 import type { WeeklyQueryQuery } from '@/gql/graphql';
 import { Sentences } from '@/features/Sentences';
 import { useClock, useViewer } from '@/session';
@@ -141,7 +141,10 @@ function ThisWeekCard({ week }: { week: Week }) {
   const teamLost = !hasTeam && !teamless;
   let message: string | null = null;
   let sub: string | null = null;
-  if (live?.status === 'CONDITION_MET') {
+  // 잔디를 몰라 인증일이 '—'인 주는 결론 · '월요일 오전 판정에서…' 둘 다 비운다 — 까닭은 위 배너가 말한다 (흐름문구 42-2)
+  if (isConclusionUnknown(week)) {
+    message = null;
+  } else if (live?.status === 'CONDITION_MET') {
     message = WEEKLY_COPY.conditionMet;
     sub = WEEKLY_COPY.confirmMonday;
   } else if (live?.status === 'NOT_YET') {

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { bannerSentences, GRASS_TODAY_NOTE_SENTENCES, type HomeBanner } from '@/domain/banner';
-import { deductionText, liveProgressSentences } from '@/domain/weekly';
+import { deductionText, isConclusionUnknown, liveProgressSentences } from '@/domain/weekly';
 import type { HomeNoticesQueryQuery, HomeQueryQuery } from '@/gql/graphql';
 import { Sentences } from '@/features/Sentences';
 import { TEAMLESS_COPY, TeamLostBody, TeamlessActions, TeamlessBody, TeamlessFoot } from '@/features/teams/components/Teamless';
@@ -65,12 +65,12 @@ function CardFoot({ children }: { children: ReactNode }) {
  * 기준 시각 · 잔디 [새로고침]은 카드 머리 오른쪽(14절 §3 → 16-11 ⑥, 사용자 결정 2026-12-14). E-08(아이디 변경)에는 버튼이 없다(흐름문구 27-2).
  * 다음 차감 문장(E-41)은 경고 카드 바닥으로 옮겼다(16-11 ②, 흐름문구 33 W1).
  * 면제 주에는 결론 '이번 주는 면제예요.'를 쓰지 않는다 — ⑥ E-46 배너가 대신 말한다. 첫 주(EXCLUDED → null, 배너만)와 같은 규칙
- * (흐름문구 33 W9 = A, PM 판단 P-H1 2026-12-14). 주간 활동 '이번 주 판정' 카드의 결론은 판정 결과 자리라 그대로 둔다
+ * (흐름문구 33 W9 = A, PM 판단 P-H1 2026-12-14). 잔디를 몰라 인증일이 '—'인 주도 배너만 둔다(42-2) — [기록글 쓰기]는 그대로다. 주간 활동 '이번 주 판정' 카드의 결론은 판정 결과 자리라 그대로 둔다
  */
 export function WeekProgress({ week }: { week: Week }) {
   const clock = useClock();
   const asOf = asOfLabel(week.grassUpdatedAt, clock.now);
-  const progress = week.live?.status === 'EXEMPT' ? null : liveProgressSentences(week.live);
+  const progress = week.live?.status === 'EXEMPT' || isConclusionUnknown(week) ? null : liveProgressSentences(week.live);
   const refresh = week.grassStatus !== 'IDENTITY_MISMATCH';
   return (
     <Card as="section" className={s.weekCard} aria-labelledby="home-progress-title">

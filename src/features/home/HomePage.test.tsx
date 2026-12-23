@@ -151,6 +151,32 @@ describe('CM-01 홈', () => {
     expect(screen.queryByText(sentences(NOTE))).not.toBeInTheDocument(); // H-01 T6: E-32 배너가 이미 있다
   });
 
+  // 흐름문구 42-3 (P-U1 = A, PM 판단 2026-12-22) — 주간 활동도 같다(WeeklyPage.test)
+  it.each([0, 1])('42 L1 · L2: 잔디를 모르는 주(인증일 null)는 결론 없이 배너만 — 기록글 %i개', async (recordCount) => {
+    backend.on(
+      'myWeeklyActivity',
+      weeklyActivity(currentWeek({ banner: 'GRASS_NOT_LOADED', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null, recordCount })),
+    );
+    renderRoute('/', { bridge: true });
+    const progress = await progressRegion();
+    expect(screen.getByText(sentences('잔디를 불러오지 못했어요. 새로고침을 누르면 다시 불러와요.'))).toBeInTheDocument();
+    expect(progress.querySelector('.concl')).toBeNull();
+    expect(screen.queryByText(/아직 통과 전이에요|더 인증|월요일 오전 판정에서 확정돼요/)).not.toBeInTheDocument();
+    expect(progress).toHaveTextContent(/인증일\s*—/);
+    // 기록글 1개는 잔디와 상관없이 필요하다 — 0개면 [기록글 쓰기]는 그대로
+    const write = within(progress).queryByRole('link', { name: '기록글 쓰기' });
+    if (recordCount === 0) expect(write).toHaveAttribute('href', '/posts/new?type=devlog');
+    else expect(write).not.toBeInTheDocument();
+  });
+
+  it('42 L3 · 37-9 K10: 잔디가 정상인 0일은 지금처럼 결론을 쓴다 · [기록글 쓰기] → 개발일지', async () => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ verifiedDays: 0, recordCount: 0 })));
+    renderRoute('/', { bridge: true });
+    const progress = await progressRegion();
+    expect(within(progress).getByText(sentences('아직 통과 전이에요. 3일 더 인증하고 기록글 1개를 쓰면 통과!'))).toBeInTheDocument();
+    expect(within(progress).getByRole('link', { name: '기록글 쓰기' })).toHaveAttribute('href', '/posts/new?type=devlog');
+  });
+
   // 흐름문구 33 W9 = A(PM 판단 P-H1, 2026-12-14): 홈은 면제 주 결론 문장을 빼고 배너만 — 첫 주(결론 없이 배너만)와 같은 규칙.
   // 주간 활동 '이번 주 판정' 카드의 결론은 그대로다(WeeklyPage.test)
   it('ACC-HOME-05 · W9: 면제 주간만이면 E-46 배너만 — ② 결론 "이번 주는 면제예요." 없음', async () => {

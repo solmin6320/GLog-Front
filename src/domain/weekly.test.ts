@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLeftToPass, deductionText, groupJudgmentWeeks, isUnloadedFail, liveProgressSentences, liveProgressText } from './weekly';
+import { daysLeftToPass, deductionText, groupJudgmentWeeks, isConclusionUnknown, isUnloadedFail, liveProgressSentences, liveProgressText } from './weekly';
 
 describe('daysLeftToPass', () => {
   it('max(0, needed − v)', () => {
@@ -34,6 +34,18 @@ describe('liveProgressText (CM-01 ③ · AC-01 ④)', () => {
     expect(liveProgressText(live('EXCLUDED'))).toBeNull();
     expect(liveProgressText(live('SOMETHING_NEW'))).toBeNull();
     expect(liveProgressText(null)).toBeNull();
+  });
+});
+
+describe('isConclusionUnknown (흐름문구 42-2 P-U1 = A)', () => {
+  it('인증일 null인 NOT_YET · CONDITION_MET만 참 — 0일(잔디 정상) · 면제 · 제외 주는 거짓', () => {
+    const week = (verifiedDays: number | null, status: string | null) => ({ verifiedDays, live: status ? { status } : null });
+    expect(isConclusionUnknown(week(null, 'NOT_YET'))).toBe(true);
+    expect(isConclusionUnknown(week(null, 'CONDITION_MET'))).toBe(true);
+    expect(isConclusionUnknown(week(0, 'NOT_YET'))).toBe(false);
+    expect(isConclusionUnknown(week(null, 'EXEMPT'))).toBe(false);
+    expect(isConclusionUnknown(week(null, 'EXCLUDED'))).toBe(false);
+    expect(isConclusionUnknown(week(null, null))).toBe(false);
   });
 });
 
