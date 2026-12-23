@@ -1,0 +1,612 @@
+/* 활동 내역 카드 — 시각규격 16-5 (V1~V8 · 움직임 · 툴팁 · [자세히]). 새 토큰 · 새 색 · 새 공용 부품 없음 */
+
+.sent {
+  display: inline-block;
+  max-width: 100%;
+  text-wrap: balance; /* 시각규격 21절 */
+}
+
+.card {
+  min-width: 0;
+}
+
+/* 머리 — 제목 --fs-lg 700 + 기간 --fs-xs --ink-3 · 오른쪽 전환 버튼. 좁으면 버튼이 다음 줄 오른쪽 (V7) */
+.head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+.titleGroup {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.title {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.range,
+.asOf {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+/* 팀 없음: 기준 시각은 제목 줄 아래 (V7) */
+.asOf {
+  flex-basis: 100%;
+}
+/* Segmented 바깥 상자 값 그대로(바깥 40 · 칸 32). 칸 · 눌림은 Segmented 클래스 */
+.toggle {
+  display: inline-flex;
+  margin-left: auto;
+  padding: 4px;
+  gap: 2px;
+  background: var(--seg-bg);
+  border-radius: var(--radius-lg);
+}
+
+/* 그래프 — 줄 3개(줄마다 자기 축) + 날짜 눈금 (V1 · V2 · V4) */
+.act {
+  --labw: 148px;
+  --ph: 36px;
+  position: relative;
+}
+/* 열 간격 — 주 8(767 이하 6) · 달 2 */
+.week {
+  --gap: 8px;
+}
+.month {
+  --gap: 2px;
+}
+.grid {
+  position: relative;
+}
+.row {
+  display: grid;
+  grid-template-columns: var(--labw) minmax(0, 1fr);
+  align-items: end;
+}
+.row + .row {
+  margin-top: 6px;
+}
+.label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 2px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.name {
+  white-space: nowrap;
+}
+.total {
+  margin-left: 2px;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.sw {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+/* V6 색: 기여 --h3 · 기록글 --blue(② 기록글 모서리와 같은 색) · 댓글 --ink-3 */
+.swG {
+  background: var(--h3);
+}
+.swR {
+  background: var(--blue);
+}
+.swC {
+  background: var(--ink-3);
+}
+/* 숫자 머리 18 + 막대 36 = 54, 바닥선 1px --line */
+.plot,
+.axis,
+.hits {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+.plot {
+  height: calc(var(--ph) + 18px);
+  border-bottom: 1px solid var(--line);
+}
+.plot,
+.axis,
+.hits {
+  column-gap: var(--gap);
+}
+.col {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  min-width: 0;
+}
+/* 막대: 폭 = 열 폭(최대 24) · 위 모서리 3 · 최소 높이 3 */
+.bar {
+  display: block;
+  width: 100%;
+  max-width: 24px;
+  height: calc(var(--h) * var(--ph));
+  min-height: 3px;
+  border-radius: 3px 3px 0 0;
+  transform-origin: 50% 100%;
+}
+/* 0: 2px --gauge-off 막대 자리 — '없음'이 '모름'과 섞이지 않게 */
+.zero {
+  display: block;
+  width: 100%;
+  max-width: 24px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--gauge-off);
+}
+/* 모름(잔디 못 불러옴): '—' (② 7칸과 같은 어휘) */
+.unknown {
+  padding-bottom: 4px;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--ink-4);
+}
+.month .unknown {
+  font-size: 9px;
+}
+/* 오늘 뒤: 막대 없이 바닥선이 1.5px 점선 (② '남은 날' 점선과 같은 선) */
+.colFuture::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  border-top: 1.5px dashed var(--future-line);
+}
+.month .colFuture::after {
+  left: -1px;
+  right: -1px;
+}
+/* 줄마다 가장 큰 날 값 — 그 막대 위 3, --fs-xs 700 --ink-2 (V3) */
+.peak {
+  position: absolute;
+  bottom: calc(var(--h) * var(--ph) + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-style: normal;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 움직임 — 막대가 바닥에서 자란다 420ms, 왼쪽부터 주 40 · 달 10ms 늦게. 숫자는 그 막대 시작 + 360ms에 160ms (16-5) */
+[data-motion='wait'] .bar {
+  transform: scaleY(0);
+}
+[data-motion='wait'] .peak {
+  opacity: 0;
+}
+[data-motion='play'] .bar {
+  animation: actGrow 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i) * var(--stag));
+}
+[data-motion='play'] .peak {
+  animation: actFade 160ms ease-out both;
+  animation-delay: calc(var(--i) * var(--stag) + 360ms);
+}
+@keyframes actGrow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes actFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* 움직임 줄이기: 움직임 없음(처음부터 끝 모양) — 진행 표시가 아니라 장식이므로 끈다 (10절) */
+@media (prefers-reduced-motion: reduce) {
+  [data-motion] .bar,
+  [data-motion] .peak {
+    animation: none;
+    transform: none;
+    opacity: 1;
+  }
+  [data-motion] .peak {
+    transform: translateX(-50%);
+  }
+}
+
+/* 날짜 눈금 — 주 = 요일 7개, 달 = 1일부터 말일까지 모두.
+   열이 좁으면(.staggered, 실제 폭을 재서 정함) 홀수 날 윗줄 · 짝수 날 아랫줄. 주도 같은 높이를 둬 전환 때 카드가 그대로다 */
+.axisRow {
+  margin-top: 0 !important;
+}
+.axis {
+  padding-top: 6px;
+}
+.staggered {
+  --tick2: 18px; /* 눈금 한 줄(글자 12 + 위아래 3) */
+}
+.staggered .axis {
+  padding-bottom: var(--tick2);
+}
+.staggered.month .tick:nth-child(even) {
+  transform: translateY(var(--tick2));
+}
+/* 두 줄에서는 한 줄 안의 옆 숫자가 이틀 뒤라 열 두 칸(320의 31일 달 16.5px)이 자리다 — 글자 크기는 12 그대로 두고 자간을 조금 좁힌다.
+   오늘 테두리의 좌우 여백은 열 폭(%)을 따라 2 ~ 4px — 넓으면 한 줄일 때와 같은 4. 한 자리 날도 테두리가 숫자를 물지 않게 최소 16 */
+.staggered.month .tick {
+  letter-spacing: -0.04em;
+}
+.staggered.month .tickToday > span {
+  box-sizing: border-box;
+  flex: none;
+  min-width: 16px;
+  padding-inline: clamp(2px, 85% - 3.3px, 4px);
+  text-align: center;
+}
+/* 그래프 자리 폭 · 두 자리 숫자 폭을 재는 견본 (보이지 않음) */
+.probe {
+  height: 0;
+  padding-left: var(--labw);
+  overflow: hidden;
+  visibility: hidden;
+}
+.probe span {
+  display: inline-block;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.probe span::before {
+  content: '28';
+}
+.tick {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.tick > span {
+  padding: 3px 4px;
+  border-radius: var(--radius-sm);
+}
+.tickFuture {
+  color: var(--ink-4);
+}
+/* 오늘: 2px --dark 테두리 + 700 — ② 7칸 오늘 칸과 같은 표시 */
+.tickToday > span {
+  box-shadow: inset 0 0 0 2px var(--dark);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* 열 버튼 — 세 줄 + 눈금을 덮는 투명 버튼. 탭 한 자리(로빙), 포커스는 2px --green 링(간격 1) */
+.hits {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--labw);
+  right: 0;
+  /* 세로는 보통 스크롤, 가로는 문지르기(손가락 · 펜). 두 손가락 확대는 그대로 둔다 */
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.hit {
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.hit:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+/* 열 띠 — 누른 · 초점 · (마우스) 올린 열. 15절 --hover-veil과 같은 8% */
+.hitOn {
+  background: var(--hover-veil, rgba(23, 32, 27, 0.08));
+}
+
+/* '고른 날' 줄 — 눈금과 바닥 줄 사이. 767 이하와 손가락이 주 입력인 기기에서만 보인다(아래 미디어 조건).
+   줄 높이 44 = 버튼(보이는 32)의 누름 자리. 글자는 늘 두 줄이라 날을 바꿔도 카드 높이가 그대로다 */
+.dayRow {
+  display: none;
+  position: relative;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: var(--tap);
+  margin-top: 8px;
+}
+.dayRow .dayBtn {
+  position: relative;
+  flex: none;
+  width: var(--control-sm);
+  padding: 0;
+}
+.dayRow .dayBtn::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--tap);
+  height: var(--tap);
+  transform: translate(-50%, -50%);
+}
+.dayRow .dayBtn[aria-disabled='true'] {
+  border-color: var(--line);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.dayText {
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.dayText b,
+.dayText span {
+  display: block;
+}
+.dayText b {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* 말풍선 — --dark 바탕 · 흰 글자, 열 가운데 위, 차트 위 끝에서 8 겹쳐 뜬다. 카드 안쪽 끝 8에서 멈추고 꼬리는 열 가운데 */
+.tip {
+  position: absolute;
+  z-index: 5;
+  bottom: calc(100% - 8px);
+  /* 열 가운데 = 열 + 간격 한 벌의 가운데에서 간격 반을 뺀 자리 */
+  left: calc(var(--labw) + (100% - var(--labw) + var(--gap)) * (var(--ti) + 0.5) / var(--n) - var(--gap) / 2);
+  transform: translateX(calc(-50% + var(--shift, 0px)));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--dark);
+  color: #fff;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  white-space: nowrap;
+  box-shadow: var(--shadow-pop);
+}
+.tip b {
+  margin-bottom: 2px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.tip span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* 댓글 견본: 어두운 바탕에서 --ink-3은 보이지 않아 밝힌 값 (7.71 : 1, 이 자리 한 곳) */
+.tip .swC {
+  background: #aab3ae;
+}
+.tip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - var(--shift, 0px));
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: var(--dark);
+}
+
+/* 0건 · 일부 모름 문장 */
+.empty {
+  margin-top: 10px;
+  font-size: var(--fs-md);
+  color: var(--ink-3);
+}
+.note {
+  margin-top: 10px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+/* 바닥 — 위 12. 오른쪽 [자세히](outline xs), 팀 없음이면 왼쪽에 반영 안내 · 잔디 상태 (V7) */
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+.footLeft {
+  min-width: 0;
+}
+.footLeft p {
+  margin-top: 0;
+  text-wrap: balance; /* 시각규격 21절 */
+}
+.hiddenNote {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.more {
+  flex: none;
+}
+
+/* 뼈대 — 정상과 같은 높이: 그래프 198(줄 3 × 54 + 사이 6 × 2 + 눈금 24) + 눈금 둘째 줄 + '고른 날' 줄, 그 아래 바닥 줄은 실제 글자로 (V8) */
+.skeleton {
+  --graph: 198px;
+  position: relative;
+  padding-top: calc(var(--graph) + var(--tick2, 0px) + var(--day, 0px));
+}
+.footHold {
+  visibility: hidden;
+}
+/* 받는 동안 머리의 기간 · 기준 시각 자리 */
+.holdWeek {
+  width: 64px;
+}
+.holdMonth {
+  width: 24px;
+}
+.holdAsOf {
+  flex-basis: 100%;
+  height: 18px;
+}
+.skeleton > span[data-skeleton] {
+  position: absolute;
+  inset: 0;
+}
+
+/* [자세히] 대화상자 표 (16-5 · 33절 W3) */
+.dsum {
+  margin-bottom: 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+.dtabWrap {
+  min-width: 0;
+}
+.dtab {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-md);
+  color: var(--ink);
+}
+.dtab th,
+.dtab td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dtab th:first-child {
+  text-align: left;
+  font-weight: 600;
+}
+.dtab thead th {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.zeroCell {
+  color: var(--ink-4);
+}
+.unknownCell {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+/* 오늘 행 '오늘' 작은 표시 (1.5px --dark 테두리) */
+.todayBadge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1.5px var(--dark);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.dnote {
+  margin-top: 10px;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  .dayRow {
+    display: flex;
+  }
+  /* 고른 열의 띠 — 말풍선이 닫힌 뒤에도 '고른 날' 줄이 어느 열인지 보인다 */
+  .hitPicked {
+    background: var(--hover-veil, rgba(23, 32, 27, 0.08));
+  }
+  .skeleton {
+    --day: calc(var(--tap) + 8px);
+  }
+}
+
+@media (max-width: 767px) {
+  /* 이름 칸은 막대 위 한 줄, 줄 사이 10, 주 열 간격 6 (V2) */
+  .act {
+    --labw: 0px;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row + .row {
+    margin-top: 10px;
+  }
+  .label {
+    padding-bottom: 4px;
+  }
+  .axisRow .label {
+    display: none;
+  }
+  /* 이름 줄이 막대 위로 올라간 만큼 그래프 281 */
+  .skeleton {
+    --graph: 281px;
+  }
+  .week {
+    --gap: 6px;
+  }
+  /* 전환 버튼 칸 · [자세히] 누름 44는 Segmented · Button xs ::after가 맡는다 */
+  .dtab th,
+  .dtab td {
+    padding: 10px 6px;
+  }
+  /* 좁으면 표 머리 'GitHub 기여' · '잔디 못 불러옴'이 낱말에서 꺾인다 — 320에서 표가 대화상자를 밀어내지 않게 (H6) */
+  .dtab thead th,
+  .dtab .unknownCell {
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: normal;
+  }
+}
+
+/* 전환 버튼은 주 · 달 모두 늘 다음 줄 — 기간 글자 길이에 따라 버튼 자리 · 카드 높이가 바뀌지 않게 (V7) */
+@media (max-width: 429px) {
+  .titleGroup {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 359px) {
+  /* '잔디 못 불러옴 · 기록글 없음 · 댓글 없음'이 두 버튼 사이 한 줄에 들어가게 — 글자 크기는 12 그대로 */
+  .dayText span {
+    letter-spacing: -0.04em;
+  }
+  .dtab th,
+  .dtab td {
+    padding: 10px 4px;
+  }
+}

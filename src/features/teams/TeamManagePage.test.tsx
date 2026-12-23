@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { backend, backendError, type BackendCtx } from '@/test/backend';
+import { backend, backendError, rateLimited, type BackendCtx } from '@/test/backend';
 import { comment, post } from '@/test/fixtures/posts';
 import { findTeam, PEOPLE, postId, sentInvitation, serveTeams, teamAs, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
 import { installJudgments, judgmentWorld } from '@/test/fixtures/admin';
@@ -423,5 +423,47 @@ describe('TM-06 ③ 보낸 초대의 보낸 사람 (Q-20, 흐름문구 25-3 ②)
     const rows = within(await screen.findByRole('list', { name: '보낸 초대' })).getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('@jihoon-park');
     expect(rows[0]).not.toHaveTextContent('님이 보냄');
+  });
+});
+
+describe('TM-06 쓰기 빈도 제한 RATE_LIMITED (흐름문구 35-2 · 29-12 ③ · 35-8 R8 · R11)', () => {
+  const toastTone = async (text: string) => (await screen.findByText(text, { selector: '[data-tone] > span' })).parentElement?.getAttribute('data-tone');
+
+  it.each([
+    [30, '초대를 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.'],
+    [60, '초대를 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.'],
+    [61, '오늘은 초대를 더 보낼 수 없어요. 내일 다시 보내 주세요.'],
+    [3600, '오늘은 초대를 더 보낼 수 없어요. 내일 다시 보내 주세요.'],
+    [undefined, '초대를 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.'],
+  ])('29-12 T17 ② 아이디 초대 r = %s → 안내 "%s", 입력칸 그대로 · 칸 아래 오류 없음 · [초대]가 다시 눌린다', async (r, text) => {
+    backend.on('inviteToTeam', () => {
+      throw rateLimited(r);
+    });
+    const { user } = renderRoute('/teams/1/manage', { bridge: true });
+    const input = await screen.findByRole('textbox', { name: 'GitHub 아이디' });
+    await user.type(input, 'jihoon-park');
+    await user.click(screen.getByRole('button', { name: '초대' }));
+    expect(await toastTone(text)).toBe('info');
+    expect(input).toHaveValue('jihoon-park');
+    expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('GitHub 아이디 형식이 아니에요.')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: '초대' })).toBeEnabled());
+  });
+
+  it('R8 팀 글 관리 댓글 [저장] → 안내 "댓글을 너무 자주 수정했어요. …", 수정 칸이 열린 채 글자 그대로', async () => {
+    backend.on('updateComment', () => {
+      throw rateLimited(10);
+    });
+    const { user } = renderRoute('/teams/1/manage', { bridge: true });
+    const list = await screen.findByRole('list', { name: '팀 글과 댓글' });
+    const editButtons = await within(list).findAllByRole('button', { name: /^수정: 댓글/ });
+    await user.click(editButtons[0] as HTMLElement);
+    const editor = await screen.findByRole('textbox', { name: '댓글 수정' });
+    await user.clear(editor);
+    await user.type(editor, '막혀도 남는 댓글');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(await toastTone('댓글을 너무 자주 수정했어요. 잠시 뒤에 다시 수정해 주세요.')).toBe('info');
+    expect(screen.getByRole('textbox', { name: '댓글 수정' })).toHaveValue('막혀도 남는 댓글');
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeEnabled());
   });
 });

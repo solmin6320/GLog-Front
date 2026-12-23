@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach } from 'vitest';
-import { backend } from '@/test/backend';
+import { backend, rateLimited } from '@/test/backend';
 import { boardFixture, installBoard, POST_ID, serveBoardMutations, type BoardFixture } from '@/test/fixtures/posts';
 import { PERSONAS } from '@/test/personas';
 import { renderRoute, type RenderRouteOptions } from '@/test/render';
@@ -248,5 +248,77 @@ describe('BD-03 글 상세', () => {
     await title('GraphQL N+1을 @BatchMapping으로 해결하기');
     const body = screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === '<script>alert(1)</script>\n둘째 줄');
     expect(body.querySelector('script')).toBeNull();
+  });
+});
+
+describe('BD-03 쓰기 빈도 제한 RATE_LIMITED (흐름문구 35-2 · 35-8 R7 · R8 · R10 · R11)', () => {
+  const toastTone = async (text: string) => (await screen.findByText(text, { selector: '[data-tone] > span' })).parentElement?.getAttribute('data-tone');
+  const limit = (field: string, r?: number) =>
+    backend.on(field, () => {
+      throw rateLimited(r);
+    });
+
+  it('R7 댓글 등록(r = 3600) → 안내 "오늘은 댓글을 더 등록할 수 없어요. 내일 다시 등록해 주세요.", 댓글 칸 글자 그대로 · [등록]이 다시 눌린다', async () => {
+    limit('createComment', 3600);
+    const { user } = renderRouteB(postPath('redisTtl'), { as: 'plain' });
+    await title('Redis TTL이 적용되지 않던 문제');
+    const input = screen.getByRole('textbox', { name: '댓글' });
+    await user.type(input, '남아야 하는 댓글');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    expect(await toastTone('오늘은 댓글을 더 등록할 수 없어요. 내일 다시 등록해 주세요.')).toBe('info');
+    expect(input).toHaveValue('남아야 하는 댓글');
+    expect(within(commentList()).getAllByRole('listitem')).toHaveLength(3);
+    await waitFor(() => expect(screen.getByRole('button', { name: '등록' })).toBeEnabled());
+    expect(backend.calls('createComment')).toHaveLength(1);
+  });
+
+  it('댓글 등록 r 없음 → 1분 문구', async () => {
+    limit('createComment');
+    const { user } = renderRouteB(postPath('redisTtl'), { as: 'plain' });
+    await title('Redis TTL이 적용되지 않던 문제');
+    await user.type(screen.getByRole('textbox', { name: '댓글' }), '댓글');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    expect(await toastTone('댓글을 너무 자주 등록했어요. 잠시 뒤에 다시 등록해 주세요.')).toBe('info');
+  });
+
+  it('R8 댓글 수정 [저장] → 수정 칸이 열린 채 글자 그대로, 안내 "댓글을 너무 자주 수정했어요. …"', async () => {
+    limit('updateComment', 20);
+    const { user } = renderRouteB(postPath('redisTtl'));
+    await title('Redis TTL이 적용되지 않던 문제');
+    await user.click(screen.getByRole('button', { name: '한동관 댓글 수정' }));
+    const box = screen.getByRole('textbox', { name: '댓글 수정' });
+    await user.clear(box);
+    await user.type(box, '고친 댓글');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(await toastTone('댓글을 너무 자주 수정했어요. 잠시 뒤에 다시 수정해 주세요.')).toBe('info');
+    expect(screen.getByRole('textbox', { name: '댓글 수정' })).toHaveValue('고친 댓글');
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeEnabled());
+  });
+
+  it('R10 댓글 삭제 → 확인창이 닫힌 뒤 안내 "댓글을 너무 자주 삭제했어요. …", 댓글은 그대로', async () => {
+    limit('deleteComment', 10);
+    const { user } = renderRouteB(postPath('redisTtl'));
+    await title('Redis TTL이 적용되지 않던 문제');
+    await user.click(screen.getByRole('button', { name: '김철수 댓글 삭제' }));
+    const dialog = await screen.findByRole('dialog', { name: '댓글을 삭제할까요?' });
+    await user.click(within(dialog).getByRole('button', { name: '삭제' }));
+    expect(await toastTone('댓글을 너무 자주 삭제했어요. 잠시 뒤에 다시 삭제해 주세요.')).toBe('info');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(commentList()).getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.getByRole('heading', { level: 2, name: '댓글 3' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '김철수 댓글 삭제' })).toBeEnabled();
+  });
+
+  it('R10 글 삭제 → 안내 "글을 너무 자주 삭제했어요. …", 글이 그대로 보이고 [삭제]가 다시 눌린다', async () => {
+    limit('deletePost', 30);
+    const { user, router } = renderRouteB(postPath('redisTtl'));
+    await title('Redis TTL이 적용되지 않던 문제');
+    await user.click(screen.getByRole('button', { name: '삭제' }));
+    const dialog = await screen.findByRole('dialog', { name: '이 글을 삭제할까요?' });
+    await user.click(within(dialog).getByRole('button', { name: '삭제' }));
+    expect(await toastTone('글을 너무 자주 삭제했어요. 잠시 뒤에 다시 삭제해 주세요.')).toBe('info');
+    expect(router.state.location.pathname).toBe(postPath('redisTtl'));
+    expect(screen.getByRole('heading', { level: 1, name: 'Redis TTL이 적용되지 않던 문제' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: '삭제' })).toBeEnabled());
   });
 });

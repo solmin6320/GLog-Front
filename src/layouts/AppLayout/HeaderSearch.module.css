@@ -207,9 +207,21 @@
     border-bottom: 1px solid var(--line);
   }
 
+  /* 입력칸은 누름 44 — 보이는 크기를 키운다(시각규격 5절 표 '입력칸'). 헤더 58 안에 위아래 7.
+     글자 16: iOS는 16px 미만 입력에 포커스하면 화면을 확대한다(_field/field.module.css 767 이하와 같다) */
   .open .field {
     flex: 1;
     width: auto;
+    height: var(--tap);
+  }
+
+  .open .input {
+    font-size: var(--fs-lg);
+  }
+
+  /* 제안 줄도 누름 44 — 위아래가 붙어 있어 ::after는 겹침 규칙에 걸리므로 보이는 크기를 키운다 (사용자 결정 2026-12-14) */
+  .option {
+    min-height: var(--tap);
   }
 
   .esc,
@@ -236,13 +248,65 @@
   }
 }
 
-/* ---------- 768px 이상: 열면 제자리에서 왼쪽(메뉴 쪽)으로 겹쳐 펼친다 — 헤더 폭이 늘지 않고,
-   오른쪽의 글쓰기 버튼 · 아바타는 가려지지 않는다 ---------- */
+/* ---------- 768px 이상: 열면 칸이 오른쪽 끝을 고정한 채 왼쪽으로 커진다 (design-a visual 18절, 사용자 결정 2026-12-14) ----------
+   1024 이상은 뿌리의 flex-basis가 커지고 .grow(로고 ↔ 메뉴 빈 칸)가 그만큼 줄어 메뉴가 왼쪽으로 밀린다 — 덮지 않는다.
+   [글쓰기] · 구분선 · 아바타는 움직이지 않는다. .root는 열고 닫아도 같은 요소라(안의 trigger ↔ field만 바뀐다) 전환이 걸린다 */
 
 @media screen and (min-width: 768px) {
-  .open {
-    width: 288px;
+  .root {
+    --hs-closed: 288px;
+    --hs-open: 420px;
+    flex: 0 1 var(--hs-closed);
+    min-width: var(--hs-closed);
     height: 34px;
+    transition: flex-basis 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .trigger {
+    width: 100%;
+  }
+
+  /* .root와 같은 요소 · 같은 강도 — .root 뒤에 둬야 이긴다 */
+  .open {
+    flex-basis: var(--hs-open);
+  }
+
+  .open .field {
+    position: static;
+    width: 100%;
+  }
+
+  /* 목록은 칸과 한 덩어리 — 칸 폭을 따라 함께 넓어진다 */
+  .open .pop {
+    width: 100%;
+  }
+}
+
+/* ---------- 중간 폭 (768~1279px): 닫힘 180 → 열림 400 ---------- */
+
+@media screen and (min-width: 768px) and (max-width: 1279px) {
+  .root {
+    --hs-closed: 180px;
+    --hs-open: 400px;
+  }
+
+  .keys {
+    display: none;
+  }
+
+  /* 768~1023은 메뉴를 감추고 겹쳐 펴므로 닫는 방법을 눈에 보이게 (1024~1279도 같은 모양을 유지) */
+  .close {
+    display: inline-flex;
+    margin-left: auto;
+  }
+}
+
+/* ---------- 768~1023px: 밀 자리가 없어(768에서 0) 칸 자리는 180 그대로, 입력칸 · 목록만 400까지 겹쳐 펴진다.
+   메뉴는 HeaderNav.module.css가 감춘다(반쯤 덮인 아이콘이 남지 않게) ---------- */
+
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .open {
+    flex-basis: var(--hs-closed);
   }
 
   .open .field {
@@ -250,33 +314,34 @@
     top: 0;
     right: 0;
     z-index: 9;
-    width: min(470px, calc(100vw - 32px));
+    width: var(--hs-open);
+    animation: hs-cover 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 
   .open .pop {
-    width: min(470px, calc(100vw - 32px));
+    width: var(--hs-open);
+    animation: hs-cover 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 }
 
-/* ---------- 중간 폭 (768~1279px): 닫힘은 좁게 ---------- */
+@keyframes hs-cover {
+  from {
+    width: var(--hs-closed);
+  }
+  to {
+    width: var(--hs-open);
+  }
+}
 
-@media screen and (min-width: 768px) and (max-width: 1279px) {
-  .trigger {
-    width: 180px;
+/* 움직임 줄이기: 전환 없이 바로 끝 모양 (시각규격 10절) */
+@media (prefers-reduced-motion: reduce) {
+  .root {
+    transition: none;
   }
 
-  .open {
-    width: 180px;
-  }
-
-  .keys {
-    display: none;
-  }
-
-  /* 열면 메뉴를 덮으므로 닫는 방법을 눈에 보이게 */
-  .close {
-    display: inline-flex;
-    margin-left: auto;
+  .open .field,
+  .open .pop {
+    animation: none;
   }
 }
 

@@ -211,6 +211,27 @@ describe('글 · 댓글 삭제: 작성자 삭제가 FORBIDDEN이면 관리자 �
   });
 });
 
+describe('게시판 많이 쓰인 태그 (PostTagsQuery)', () => {
+  const tags = (n: number) => Array.from({ length: n }, (_, i) => ({ tag: `t${i}`, count: n - i }));
+
+  it('지금 탭의 type을 백엔드 popularTags(type)에 넘기고 10개 · TagCount로 바꾼다', async () => {
+    on('popularTags', ok({ popularTags: tags(12) }));
+    const r = await runBridged('PostTagsQuery', { type: 'DEVLOG' }, AUTH);
+    const call = callsOf('popularTags')[0]!;
+    expect(call.vars).toEqual({ type: 'DEVLOG' });
+    expect(call.query).toMatch(/popularTags\(type: \$type\)/);
+    const out = (r.data as { popularTags: { __typename: string; tag: string }[] }).popularTags;
+    expect(out).toHaveLength(10);
+    expect(out[0]).toEqual({ __typename: 'TagCount', tag: 't0', count: 12 });
+  });
+
+  it('type이 없으면 null로 보낸다 (서버 규칙: 두 종류 전체)', async () => {
+    on('popularTags', ok({ popularTags: [] }));
+    await runBridged('PostTagsQuery', {}, AUTH);
+    expect(callsOf('popularTags')[0]!.vars).toEqual({ type: null });
+  });
+});
+
 describe('관리자 주간 판정 (AdminDashboardWeekQuery)', () => {
   const page = (items: unknown[] = []) =>
     ok({

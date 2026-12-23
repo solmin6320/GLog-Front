@@ -75,14 +75,14 @@ function CommentItem({ comment, onPostGone }: { comment: CommentNode; onPostGone
       await updateComment({ variables: { id: comment.id, content } });
       return true as const;
     },
-    { success: '댓글을 수정했어요.', onError },
+    { success: '댓글을 수정했어요.', onError, rateLimit: 'updateComment' },
   );
   const remove = useAction(
     async () => {
       await deleteComment({ variables: { id: comment.id }, ...refetchDetail() });
       return true as const;
     },
-    { success: MSG.deleted, onError },
+    { success: MSG.deleted, onError, rateLimit: 'deleteComment' },
   );
 
   const startEdit = () => {
@@ -184,6 +184,7 @@ function CommentForm({ postId, onPostGone }: { postId: string; onPostGone: () =>
       return true as const;
     },
     {
+      rateLimit: 'createComment',
       onError: (e) => {
         if (e.code === 'POST_DELETED') onPostGone();
         return false;

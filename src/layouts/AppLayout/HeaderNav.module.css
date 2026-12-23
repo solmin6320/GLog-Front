@@ -74,6 +74,28 @@
 
 }
 
+/* 768~1023: 헤더 검색이 열리면 메뉴를 흐려 감춘다 — 검색 칸이 메뉴 자리 위로 400까지 펴진다(design-a visual 18절).
+   visibility hidden이라 감춘 동안 Tab · 스크린리더가 메뉴로 가지 않는다. 열 때는 120ms 흐려진 뒤 hidden, 닫을 때는 바로 보이며 다시 짙어진다.
+   검색 열림은 HeaderSearch 뿌리의 data-open으로 안다(모듈 클래스 .open은 다른 CSS 모듈에서 부를 수 없다) */
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .nav {
+    transition: opacity 120ms linear, visibility 0s linear 0s;
+  }
+  header:has([role='search'][data-open]) .nav {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 120ms linear, visibility 0s linear 120ms;
+  }
+}
+
+/* 움직임 줄이기: 바로 사라지고 바로 나타난다. 감추는 규칙과 같은 강도로 꺼야 열 때도 흐려짐이 남지 않는다 */
+@media (prefers-reduced-motion: reduce) {
+  .nav,
+  header:has([role='search'][data-open]) .nav {
+    transition: none;
+  }
+}
+
 /* 헤더의 채워진 초록 버튼은 이것 하나라 가장 먼저 눈에 들어온다. 모든 폭에서 헤더에 있다
    (본문의 [팀 만들기]도 채움이다 — 그 화면의 주 동작, design-a visual 10-8절) */
 .write {

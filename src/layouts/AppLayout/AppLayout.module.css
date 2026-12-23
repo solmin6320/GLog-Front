@@ -35,6 +35,13 @@
   min-width: 0;
 }
 
+/* 1024 이상: 헤더 검색이 펼쳐지며 메뉴를 왼쪽으로 밀어도 로고와 메뉴 사이 16은 남긴다 (design-a visual 18절) */
+@media screen and (min-width: 1024px) {
+  .grow {
+    min-width: 16px;
+  }
+}
+
 .sep {
   flex: none;
   width: 1px;

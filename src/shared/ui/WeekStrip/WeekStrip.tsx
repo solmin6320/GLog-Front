@@ -10,12 +10,14 @@ import styles from './WeekStrip.module.css';
  * size 12 = 표 안 미니(라벨 · 밑줄 없음). 32 · 46 · 54 = 큰 스트립(요일 라벨 + 인증일 밑줄).
  * 큰 스트립은 좁은 화면에서 칸이 함께 줄어든다.
  * 46 · 54는 칸 표시(진하기 · 기록글 모서리 · 밑줄 · 오늘 테두리 · 남은 날 점선) 범례를 기본으로 단다. 끄려면 legend={false}.
+ * legendFuture={false}면 범례에서 '남은 날'만 뺀다 — 홈 B안(시각규격 16-9 · 16-11 ⑥, 사용자 결정 2026-12-14). 기본은 넣는다(주간 활동 그대로).
  */
 export function WeekStrip({
   days,
   size = 46,
   showLabels,
   legend,
+  legendFuture = true,
   fallbackLevel = 3,
   className,
 }: {
@@ -23,6 +25,8 @@ export function WeekStrip({
   size?: 12 | 32 | 46 | 54;
   showLabels?: boolean;
   legend?: boolean;
+  /** 범례에 '남은 날'(점선 칸)을 넣는가. 기본 true */
+  legendFuture?: boolean;
   fallbackLevel?: number;
   className?: string;
 }) {
@@ -88,7 +92,7 @@ export function WeekStrip({
       {(legend ?? size >= 46) ? (
         <StripLegend
           today={days.some((d) => d.isToday)}
-          future={days.some((d) => d.isFuture)}
+          future={legendFuture && days.some((d) => d.isFuture)}
           unknown={days.some(isGrassUnknown)}
         />
       ) : null}

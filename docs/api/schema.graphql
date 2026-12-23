@@ -418,6 +418,49 @@ type WeekActivity {
   privateContributionSuspected: Boolean!
 }
 
+"활동 내역 기간 (흐름문구 28-3). 경계는 서버가 KST로 정한다 — 화면이 날짜를 보내지 않는다"
+enum ActivityPeriod {
+  "이번 주 월~일 (7일)"
+  THIS_WEEK
+  "이번 달 1일~말일 (28~31일)"
+  THIS_MONTH
+}
+
+"""
+활동 내역 그래프 (CM-01 ⑥ · PR-01, 흐름문구 28절 · 시각규격 16-5). 날마다 GitHub 기여 · 인정 기록글 · 댓글 수.
+합계는 서버가 주지 않는다 — 화면이 days를 더한다(아는 날만, 28-7).
+"""
+type ActivityLog {
+  period: ActivityPeriod!
+  "기간 첫날 (월요일 또는 1일)"
+  from: Date!
+  "기간 마지막 날 (일요일 또는 말일). 오늘보다 뒤일 수 있다"
+  to: Date!
+  "서버 KST 오늘. 화면은 이 날 뒤를 '아직 오지 않은 날'로 그린다(브라우저 시계로 정하지 않는다)"
+  today: Date!
+  "from~to 모든 날, 날짜 오름차순. 오늘 뒤 날도 넣는다"
+  days: [ActivityLogDay!]!
+  """
+  잔디 상태. OK · FAILED(E-32, 잔디 캐시 없음) · IDENTITY_MISMATCH(E-08).
+  남의 활동 내역은 아이디 변경 사정을 드러내지 않고 FAILED로 보인다(흐름문구 28-7 · 1-4)
+  """
+  grassStatus: GrassFetchStatus!
+  "E-39 판단 (myWeek.privateContributionSuspected와 같은 기준)"
+  contributionsHidden: Boolean!
+  "잔디 갱신 기준 시각. 캐시가 없으면 null"
+  grassUpdatedAt: DateTime
+}
+
+type ActivityLogDay {
+  date: Date!
+  "그날 기여 수. 오늘 뒤 · 잔디 캐시에 없는 날은 null('잔디 못 불러옴'), 0은 '기여 없음'"
+  contributionCount: Int
+  "그날 최초 저장된 인정 기록글 수 (지운 글 제외). 오늘 뒤는 0"
+  recordCount: Int!
+  "그날(KST) 쓴 댓글 수 (지운 댓글 · 지운 글에 달렸던 댓글 제외). 오늘 뒤는 0"
+  commentCount: Int!
+}
+
 "DB weekly_judgment (1-6)"
 type WeeklyJudgment {
   id: ID!
@@ -1105,6 +1148,10 @@ type Query {
   myWeek(weekStart: Date): WeekActivity!
   "AC-02 · CM-01 ④"
   myWarnings: MyWarnings!
+  "CM-01 ⑥ · 내 PR-01 활동 내역 (흐름문구 28-7). 이번 주 캐시가 비었으면 myWeek처럼 바로 채운다"
+  myActivityLog(period: ActivityPeriod!): ActivityLog!
+  "남의 PR-01 활동 내역 (28-13 U1 = C). 캐시만 읽는다. 없거나 활성이 아닌 회원 → NOT_FOUND"
+  memberActivityLog(memberId: ID!, period: ActivityPeriod!): ActivityLog!
 
   # --- 팀 (TM-01~TM-08) -----------------------------------------------
   "TM-01 참가 순서(오래된 순, 제안) · BD-04 ⑨ 셀렉트 · TM-04 이후 갱신"

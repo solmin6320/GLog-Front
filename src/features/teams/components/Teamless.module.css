@@ -1,4 +1,8 @@
 /* 팀 미소속 안내 (홈 ⑨ · 주간 활동 ④ 공용) */
+/* 마지막 어절이 홀로 남지 않게 (시각규격 21절) */
+.body p {
+  text-wrap: balance;
+}
 .body p + p {
   margin-top: 2px;
 }

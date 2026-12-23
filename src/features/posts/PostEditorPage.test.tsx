@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach } from 'vitest';
 import { server } from '@/test/server';
-import { backend } from '@/test/backend';
+import { backend, rateLimited } from '@/test/backend';
 import { boardFixture, installBoard, POST_ID, serveBoardMutations, type BoardFixture } from '@/test/fixtures/posts';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
 
@@ -428,5 +428,61 @@ describe('BD-04 글 수정', () => {
     expect(alert).toHaveTextContent('삭제된 글이에요.');
     expect(within(alert).getByRole('link', { name: '목록으로' })).toHaveAttribute('href', '/posts');
     expect(field(/^제목/)).toHaveValue('Redis TTL이 적용되지 않던 문제!');
+  });
+});
+
+describe('BD-04 쓰기 빈도 제한 RATE_LIMITED (흐름문구 35-2 · 35-8 R6 · R11)', () => {
+  /** 토스트 한 줄의 종류(success · error · info) — Toast가 바깥 div에 data-tone을 단다 */
+  const toastTone = async (text: string) => (await screen.findByText(text, { selector: '[data-tone] > span' })).parentElement?.getAttribute('data-tone');
+
+  it('R6 글 등록 → 안내 토스트 "글을 너무 자주 등록했어요. …", 값 그대로 · 칸 아래 빨간 글씨 없음 · 이동 없음 · [등록]이 다시 눌린다', async () => {
+    backend.on('createPost', () => {
+      throw rateLimited(37);
+    });
+    const { user, router } = renderRoute('/posts/new?type=devlog');
+    await heading('글쓰기');
+    await user.type(field(/^제목/), '막혀도 남는 글');
+    await user.type(field(/^한 일/), '한 일');
+    await user.type(field(/^배운 점/), '배운 점');
+    await user.type(field(/^태그/), 'redis{Enter}');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    expect(await toastTone('글을 너무 자주 등록했어요. 잠시 뒤에 다시 등록해 주세요.')).toBe('info');
+    expect(screen.queryByText('입력한 내용을 다시 확인해 주세요.')).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/posts/new');
+    expect(field(/^제목/)).toHaveValue('막혀도 남는 글');
+    expect(field(/^제목/)).not.toHaveAttribute('aria-invalid');
+    expect(field(/^한 일/)).toHaveValue('한 일');
+    expect(field(/^배운 점/)).toHaveValue('배운 점');
+    expect(screen.getByRole('button', { name: '#redis 태그 지우기' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: '등록' })).toBeEnabled());
+    expect(backend.calls('createPost')).toHaveLength(1); // 자동으로 다시 보내지 않는다
+  });
+
+  it('하루 상한(r > 60) → "오늘은 글을 더 등록할 수 없어요. 내일 다시 등록해 주세요."', async () => {
+    backend.on('createPost', () => {
+      throw rateLimited(40000);
+    });
+    const { user } = renderRoute('/posts/new?type=devlog');
+    await heading('글쓰기');
+    await user.type(field(/^제목/), '제목');
+    await user.type(field(/^한 일/), '한 일');
+    await user.type(field(/^배운 점/), '배움');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    expect(await toastTone('오늘은 글을 더 등록할 수 없어요. 내일 다시 등록해 주세요.')).toBe('info');
+  });
+
+  it('글 수정 → "글을 너무 자주 수정했어요. …"(r > 60이어도 1분 문구), 값 그대로 · 이동 없음', async () => {
+    backend.on('updatePost', () => {
+      throw rateLimited(3600);
+    });
+    const { user, router } = renderRoute(editPath('redisTtl'));
+    await heading('글 수정');
+    await user.type(field(/^제목/), '!');
+    await user.click(screen.getByRole('button', { name: '수정' }));
+    expect(await toastTone('글을 너무 자주 수정했어요. 잠시 뒤에 다시 수정해 주세요.')).toBe('info');
+    expect(router.state.location.pathname).toBe(editPath('redisTtl'));
+    expect(field(/^제목/)).toHaveValue('Redis TTL이 적용되지 않던 문제!');
+    await waitFor(() => expect(screen.getByRole('button', { name: '수정' })).toBeEnabled());
   });
 });

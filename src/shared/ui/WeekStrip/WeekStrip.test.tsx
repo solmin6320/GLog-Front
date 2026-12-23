@@ -141,6 +141,16 @@ describe('WeekStrip', () => {
     expect(screen.queryByText('인증일')).toBeNull();
   });
 
+  it("legendFuture={false}면 범례에서 '남은 날'만 빠진다 — 칸의 점선은 그대로 · 기본은 넣는다 (시각규격 16-11 ⑥)", () => {
+    const { container, unmount } = render(<WeekStrip days={WEEK} legend legendFuture={false} />);
+    expect(screen.queryByText('남은 날')).toBeNull();
+    for (const t of ['잔디(진할수록 기여 많음)', '기록글', '인증일', '오늘']) expect(screen.getByText(t)).toBeInTheDocument();
+    expect(container.querySelectorAll('.sq.future').length).toBeGreaterThan(0);
+    unmount();
+    render(<WeekStrip days={WEEK} size={54} />);
+    expect(screen.getByText('남은 날')).toBeInTheDocument();
+  });
+
   it('showLabels=false면 요일 라벨을 숨긴다', () => {
     const { container } = render(<WeekStrip days={WEEK} showLabels={false} />);
     expect(container.querySelector('.dl')).toBeNull();

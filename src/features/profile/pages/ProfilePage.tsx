@@ -5,6 +5,7 @@ import { useIsAdmin, useViewer } from '@/session';
 import { usePagedList } from '@/shared/api';
 import { isBigintId } from '@/shared/lib/ids';
 import { FullState, PageContainer, QueryBoundary } from '@/shared/ui';
+import { ActivityCard } from '@/features/activityLog/ActivityCard';
 import { ProfileHistoryQuery, ProfileQuery } from '../api';
 import {
   ActivityCounts,
@@ -63,6 +64,9 @@ export default function ProfilePage() {
             <ProfileHeader member={m} isOwn={isOwn} isAdmin={isAdmin} />
             <ActivityCounts member={m} />
             <GrassSection member={m} isOwn={isOwn} ruleNoticeId={q.data?.grassRuleNotice?.id ?? null} />
+            {/* 활동 내역 — ④ 잔디 바로 아래 · 경고 | 이력 위, 홈과 같은 카드(사용자 결정 2026-12-14, 흐름문구 28-13 U1).
+                기준 시각 · 잔디 상태 안내는 바로 위 ④에 있어 카드에 다시 쓰지 않는다. 남의 것은 캐시만 읽는다 */}
+            <ActivityCard memberId={isOwn ? undefined : m.id} className={s.section} />
             <div className={s.grid}>
               <WarningSection member={m} />
               <HistorySection list={history} />
