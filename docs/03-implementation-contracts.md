@@ -262,32 +262,9 @@ export default function TeamBoardPage() { return <Placeholder id="TM-05" title="
 
 `Placeholder`는 `@/features/errors/components/Placeholder` (셸 담당).
 
-## 5. `@/mocks` (목 담당)
+## 5. `@/mocks` — (목은 지움, 2026-10-31)
 
-```ts
-// mocks/control.ts
-export type PersonaKey = 'member' | 'plain' | 'noteam' | 'penalty' | 'suspended'; // 지금은 src/test/personas.ts
-export const MOCK_PERSONAS: { key: PersonaKey; label: string; memberId: string }[];
-export function mockTokenFor(p: PersonaKey): string;          // 'mock.<memberId>'
-export type MockControl = { failure: 'none' | 'network' | 'server' | 'slow'; failOnce: string | null; now: string; grass: 'auto' | 'ok' | 'failed' | 'identity'; latency: number };
-export function getMockControl(): MockControl;
-export function setMockControl(p: Partial<MockControl>): void; // localStorage 'glog.mock'
-export function resetMockDb(): void;                           // 시드로 되돌림 (테스트 beforeEach)
-// mocks/browser.ts
-export async function startMockWorker(): Promise<void>;        // onUnhandledRequest: 'bypass'
-// mocks/node.ts
-export const server: SetupServerApi;
-// mocks/handlers.ts
-export const handlers: RequestHandler[];
-// mocks/errors.ts
-export function gqlError(code: ErrorCode, opts?: { field?: string; message?: string }): GraphQLError; // extensions { code, classification, field }
-// mocks/DevToolbar.tsx
-export default function DevToolbar(): JSX.Element;
-// mocks/resolvers/<area>.ts — 각 파일은 `export const <area>Resolvers: Resolvers` ({ Query?, Mutation?, 타입별 필드 })
-//   area: auth · common · activity · teams · posts · notices · profile · admin
-```
-
-로그인 코드 형식: `mock-<PersonaKey>` (그 외 → `LOGIN_CODE_INVALID`). 같은 코드 재사용도 허용(새로고침 대비)하되 **잘못된 코드만** 실패.
+지금 `src/mocks/`에는 `bridge/`만 있다. 화면 연산을 백엔드 GraphQL로 바꾸는 곳이고, 목록은 `src/mocks/bridge/operations.ts`의 `BRIDGED`다. 옛 목 인터페이스는 2026-12-23에 지웠다. git 이력(`b0c43bd`)에 있다.
 
 ## 6. 테스트 하네스 (테스트 담당)
 
