@@ -322,6 +322,7 @@
 .confirmList {
   margin: 0;
   padding-left: 18px;
+  list-style: disc; /* global.css가 목록 점을 지운다 */
   display: flex;
   flex-direction: column;
   gap: 6px;
