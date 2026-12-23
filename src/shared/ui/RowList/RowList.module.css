@@ -37,14 +37,12 @@
   align-items: center;
   gap: 10px;
 }
-a.inner {
+.link {
+  composes: row from '../../styles/lift.module.css';
   color: inherit;
   border-radius: var(--radius);
 }
-a.inner:hover {
-  background: var(--surface-2);
-}
-a.inner:focus-visible {
+.link:focus-visible {
   outline-offset: -2px;
 }
 
