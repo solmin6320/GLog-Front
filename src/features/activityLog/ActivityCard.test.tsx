@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import { backend, backendError } from '@/test/backend';
 import { decemberLog, installActivityLog, monthLog, weekLog } from '@/test/fixtures/activityLog';
@@ -325,6 +325,267 @@ describe('활동 내역 카드 — 홈', () => {
     } finally {
       mm.mockRestore();
     }
+  });
+});
+
+/** jsdom 26에는 PointerEvent가 없다 — 없으면 fireEvent가 pointerType · clientX 없는 Event를 보낸다 */
+class TestPointerEvent extends MouseEvent {
+  readonly pointerId: number;
+  readonly pointerType: string;
+  readonly isPrimary: boolean;
+  constructor(type: string, init: PointerEventInit = {}) {
+    super(type, init);
+    this.pointerId = init.pointerId ?? 0;
+    this.pointerType = init.pointerType ?? '';
+    this.isPrimary = init.isPrimary ?? false;
+  }
+}
+
+describe('고른 날 — 문지르기 · 이전/다음 버튼 (사용자 결정 2026-12-22)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('PointerEvent', TestPointerEvent);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const row = (region: HTMLElement) => within(region).getByRole('group', { name: '고른 날' });
+  const rowText = (region: HTMLElement) => row(region).querySelector('p')!.textContent;
+  const said = (region: HTMLElement) => row(region).querySelector('[aria-live]')!.textContent;
+  const tip = (region: HTMLElement) => region.querySelector('[style*="--ti"]');
+  const prev = (region: HTMLElement) => within(row(region)).getByRole('button', { name: '이전 날' });
+  const next = (region: HTMLElement) => within(row(region)).getByRole('button', { name: '다음 날' });
+  /** 12월(31일) 그래프를 폭 310에 두면 하루가 10px — 12월 d일의 가운데는 100 + (d - 0.5) × 10 */
+  const LEFT = 100;
+  const xOf = (day: number) => LEFT + (day - 0.5) * 10;
+
+  function mockPlot() {
+    const rect = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.classList.contains('hits') ? new DOMRect(LEFT, 0, 310, 200) : rect.call(this);
+    });
+  }
+  async function openMonth(o: Parameters<typeof decemberLog>[0] = {}) {
+    mockPlot();
+    installActivityLog(weekLog({ from: '2026-12-14', to: '2026-12-20', today: '2026-12-17' }), decemberLog({ today: '2026-12-17', ...o }));
+    const r = renderRoute('/', { now: '2026-12-17T10:00:00+09:00' });
+    const region = await card();
+    await r.user.click(within(region).getByRole('button', { name: '한 달' }));
+    await within(region).findByText('12월');
+    return { ...r, region };
+  }
+  /** 손가락은 처음 닿은 열에 붙잡힌 채 움직인다 — 이벤트는 늘 그 열에서 난다 */
+  const finger = (el: Element, pointerType = 'touch') => {
+    const at = (x: number, y = 50) => ({ pointerId: 7, isPrimary: true, pointerType, clientX: x, clientY: y });
+    return {
+      down: (x: number, y?: number) => fireEvent.pointerDown(el, at(x, y)),
+      move: (x: number, y?: number) => fireEvent.pointerMove(el, at(x, y)),
+      up: (x: number, y?: number) => fireEvent.pointerUp(el, at(x, y)),
+      cancel: () => fireEvent.pointerCancel(el, at(0, 0)),
+      /** 누르기 뒤에 브라우저가 이어 보내는 focus · click */
+      echo: () => {
+        act(() => (el as HTMLElement).focus());
+        fireEvent.click(el);
+      },
+    };
+  };
+
+  it('처음은 오늘: 두 줄 글자 · › 못 씀(aria-disabled, 초점은 받음). 그래프에 하단 탭 밀기를 막는 표시', async () => {
+    const { region } = await openMonth();
+    expect(row(region).querySelector('b')).toHaveTextContent('12월 17일 목요일 · 오늘');
+    expect(row(region).querySelector('p span')).toHaveTextContent('기여 없음 · 기록글 없음 · 댓글 없음');
+    expect(next(region)).toHaveAttribute('aria-disabled', 'true');
+    expect(next(region)).toBeEnabled();
+    expect(prev(region)).not.toHaveAttribute('aria-disabled');
+    expect(within(region).getByRole('group', { name: '날짜별 활동' }).closest('[data-no-tab-swipe]')).not.toBeNull();
+    expect(said(region)).toBe('');
+  });
+
+  it.each(['touch', 'pen'])('문지르기(%s): 가장 가까운 날로 바뀌고 말풍선이 따라온다. 떼면 말풍선만 사라지고 띠 · 줄이 남는다. 읽지 않는다', async (type) => {
+    const { region } = await openMonth();
+    const f = finger(COLS(region)[4]!, type);
+    f.down(xOf(5));
+    expect(tip(region)).toBeNull();
+    f.move(xOf(6));
+    expect(tip(region)).toHaveTextContent('12월 6일 일요일');
+    f.move(xOf(10) + 4);
+    expect(tip(region)).toHaveTextContent('12월 10일 목요일기여 12회기록글 1개댓글 2개');
+    expect(rowText(region)).toBe('12월 10일 목요일 기여 12회 · 기록글 1개 · 댓글 2개');
+    f.up(xOf(10) + 4);
+    expect(tip(region)).toBeNull();
+    expect(COLS(region)[9]).toHaveClass('hitPicked');
+    expect(region.querySelectorAll('.hitPicked')).toHaveLength(1);
+    expect(rowText(region)).toContain('12월 10일');
+    expect(said(region)).toBe('');
+  });
+
+  it('양 끝: 왼쪽 밖은 첫날, 오른쪽 밖 · 오지 않은 날은 오늘에서 멈춘다', async () => {
+    const { region } = await openMonth();
+    const f = finger(COLS(region)[4]!);
+    f.down(xOf(5));
+    f.move(20);
+    expect(rowText(region)).toContain('12월 1일 화요일');
+    f.move(xOf(25));
+    expect(rowText(region)).toContain('12월 17일 목요일 · 오늘');
+    expect(tip(region)).toHaveTextContent('12월 17일 목요일 · 오늘');
+    f.move(900);
+    f.up(900);
+    expect(rowText(region)).toContain('12월 17일 목요일 · 오늘');
+  });
+
+  it('그냥 누르기: 그 날을 고르고, 이어 오는 focus · click이 말풍선을 다시 열지 않는다. 오지 않은 날을 누르면 오늘', async () => {
+    const { region } = await openMonth();
+    const past = finger(COLS(region)[7]!);
+    past.down(xOf(8));
+    past.up(xOf(8));
+    past.echo();
+    expect(rowText(region)).toBe('12월 8일 화요일 기여 9회 · 기록글 없음 · 댓글 3개');
+    expect(tip(region)).toBeNull();
+    const future = finger(COLS(region)[24]!);
+    future.down(xOf(25));
+    future.up(xOf(25));
+    future.echo();
+    expect(rowText(region)).toContain('12월 17일 목요일 · 오늘');
+    expect(tip(region)).toBeNull();
+  });
+
+  it('세로로 움직이면 스크롤 — 고른 날이 그대로고, 도중에 옆으로 꺾어도 문지르기가 되지 않는다', async () => {
+    const { region } = await openMonth();
+    const f = finger(COLS(region)[4]!);
+    f.down(xOf(5), 50);
+    f.move(xOf(5) + 3, 70);
+    f.move(xOf(12), 75);
+    expect(tip(region)).toBeNull();
+    f.up(xOf(12), 75);
+    expect(rowText(region)).toContain('12월 17일 목요일 · 오늘');
+    // 브라우저가 스크롤을 가져가면 pointercancel이 온다
+    f.down(xOf(5), 50);
+    f.cancel();
+    expect(rowText(region)).toContain('12월 17일 목요일 · 오늘');
+  });
+
+  it('멈춘 채 누르고 있으면 말풍선이 열리고, 그대로 스크롤로 바뀌면 고른 날을 되돌린다. 문지르다 끊기면 마지막 날을 남긴다', async () => {
+    const { region } = await openMonth();
+    const f = finger(COLS(region)[4]!);
+    f.down(xOf(5));
+    await waitFor(() => expect(tip(region)).toHaveTextContent('12월 5일 토요일'));
+    f.cancel();
+    expect(tip(region)).toBeNull();
+    expect(rowText(region)).toContain('12월 17일 목요일 · 오늘');
+    f.down(xOf(5));
+    f.move(xOf(8));
+    f.cancel();
+    expect(tip(region)).toBeNull();
+    expect(rowText(region)).toContain('12월 8일 화요일');
+  });
+
+  it('문지르는 동안에만 touchmove를 막는다(세로 스크롤로 넘어가지 않게)', async () => {
+    const { region } = await openMonth();
+    const col = COLS(region)[4]!;
+    const f = finger(col);
+    const touchMove = () => {
+      const e = createEvent.touchMove(col, { cancelable: true });
+      fireEvent(col, e);
+      return e.defaultPrevented;
+    };
+    f.down(xOf(5));
+    expect(touchMove()).toBe(false);
+    f.move(xOf(8));
+    expect(touchMove()).toBe(true);
+    f.up(xOf(8));
+    expect(touchMove()).toBe(false);
+  });
+
+  it('두 번째 손가락은 넘긴다', async () => {
+    const { region } = await openMonth();
+    const col = COLS(region)[4]!;
+    fireEvent.pointerDown(col, { pointerId: 8, isPrimary: false, pointerType: 'touch', clientX: xOf(5), clientY: 50 });
+    fireEvent.pointerMove(col, { pointerId: 8, isPrimary: false, pointerType: 'touch', clientX: xOf(9), clientY: 50 });
+    expect(tip(region)).toBeNull();
+    expect(rowText(region)).toContain('오늘');
+  });
+
+  it("'고른 날' 줄이 없는 화면(터치되는 마우스 PC)에서는 손을 떼도 말풍선이 남고, 카드 밖을 누르면 닫힌다", async () => {
+    const { region, user } = await openMonth();
+    row(region).style.display = 'none';
+    const f = finger(COLS(region)[4]!);
+    f.down(xOf(5));
+    f.up(xOf(5));
+    f.echo();
+    expect(tip(region)).toHaveTextContent('12월 5일 토요일');
+    await user.click(screen.getByRole('heading', { level: 1 }));
+    expect(tip(region)).toBeNull();
+  });
+
+  it('버튼: 하루씩 옮기고 새 날이 한 번 읽힌다. 첫날이면 ‹ · 오늘이면 ›가 aria-disabled이고 초점은 버튼에 남는다', async () => {
+    const { region, user } = await openMonth();
+    await user.click(prev(region));
+    expect(rowText(region)).toContain('12월 16일 수요일');
+    expect(said(region)).toBe('12월 16일 수요일, 기여 없음, 기록글 없음, 댓글 없음');
+    // 읽힐 문장이 있는 동안 보이는 글자는 화면 읽기에서 뺀다 — 같은 날이 두 번 읽히지 않게
+    expect(row(region).querySelector('p')).toHaveAttribute('aria-hidden', 'true');
+    await user.click(next(region));
+    expect(said(region)).toContain('12월 17일 목요일, 오늘');
+    expect(next(region)).toHaveAttribute('aria-disabled', 'true');
+    expect(next(region)).toHaveFocus();
+    await user.click(next(region));
+    expect(rowText(region)).toContain('12월 17일 목요일 · 오늘');
+    // 첫날
+    const f = finger(COLS(region)[1]!);
+    f.down(xOf(2));
+    f.up(xOf(2));
+    expect(said(region)).toBe('');
+    expect(row(region).querySelector('p')).not.toHaveAttribute('aria-hidden');
+    await user.click(prev(region));
+    expect(rowText(region)).toContain('12월 1일 화요일');
+    expect(prev(region)).toHaveAttribute('aria-disabled', 'true');
+    expect(prev(region)).toHaveFocus();
+    await user.click(prev(region));
+    expect(rowText(region)).toContain('12월 1일 화요일');
+  });
+
+  it('키보드와 버튼은 같은 날을 쓴다: 버튼으로 옮긴 열이 탭 자리, 화살표로 옮기면 줄도 바뀐다. 오지 않은 날에서 ‹는 오늘', async () => {
+    const { region, user } = await openMonth();
+    await user.click(prev(region));
+    const cols = COLS(region);
+    expect(cols.filter((c) => c.tabIndex === 0)).toEqual([cols[15]]);
+    act(() => cols[15]!.focus());
+    await user.keyboard('{ArrowLeft}');
+    expect(rowText(region)).toContain('12월 15일 화요일');
+    expect(said(region)).toBe('');
+    await user.keyboard('{End}');
+    expect(rowText(region)).toBe('12월 31일 목요일 아직 오지 않은 날');
+    expect(next(region)).toHaveAttribute('aria-disabled', 'true');
+    await user.click(prev(region));
+    expect(rowText(region)).toContain('12월 17일 목요일 · 오늘');
+  });
+
+  it('기간 전환: 새 기간 안에 있으면 고른 날을 유지하고, 없으면 오늘', async () => {
+    const { region, user } = await openMonth();
+    const month = within(region).getByRole('button', { name: '한 달' });
+    const week = within(region).getByRole('button', { name: '일주일' });
+    await user.click(prev(region));
+    await user.click(week);
+    await within(region).findByRole('heading', { name: '이번 주 활동 내역' });
+    expect(rowText(region)).toContain('12월 16일 수요일');
+    await user.click(month);
+    expect(rowText(region)).toContain('12월 16일 수요일');
+    const f = finger(COLS(region)[2]!);
+    f.down(xOf(3));
+    f.up(xOf(3));
+    expect(rowText(region)).toContain('12월 3일 목요일');
+    await user.click(week);
+    expect(rowText(region)).toContain('12월 17일 목요일 · 오늘');
+    await user.click(month);
+    expect(rowText(region)).toContain('12월 17일 목요일 · 오늘');
+  });
+
+  it('기여를 모르는 날은 말풍선과 같은 글자(잔디 못 불러옴)', async () => {
+    const { region } = await openMonth({ contributions: [2, null, 5] });
+    const f = finger(COLS(region)[1]!);
+    f.down(xOf(2));
+    f.up(xOf(2));
+    expect(rowText(region)).toBe('12월 2일 수요일 잔디 못 불러옴 · 기록글 1개 · 댓글 없음');
   });
 });
 

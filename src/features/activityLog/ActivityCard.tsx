@@ -2,6 +2,7 @@ import {
   Fragment,
   type CSSProperties,
   type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useEffect,
   useId,
@@ -17,6 +18,8 @@ import {
   type ActivityPeriod,
   type ActivityView,
   type DayView,
+  dayCountsText,
+  dayIndexAt,
   dayKindText,
   daySentence,
   dayTipTitle,
@@ -152,10 +155,16 @@ export function ActivityCard({
   const seen = useSeenOnce(wrapRef);
   const reduce = useReducedMotion();
   const [detailOpen, setDetailOpen] = useState(false);
+  // 고른 날 — 문지르기 · 이전/다음 버튼 · 키보드가 같이 쓴다. null = 오늘(날이 바뀌면 새 오늘을 따라간다)
+  const [picked, setPicked] = useState<string | null>(null);
 
   const title = ACTIVITY_COPY.title[period];
   const view = log ? toActivityView(log) : null;
   const summary = log && view ? summarySentence(log, view) : null;
+
+  // 기간을 바꿔도 새 기간 안에 있으면 그대로, 없으면 오늘
+  const pickedIndex = view && picked !== null ? view.days.findIndex((d) => d.date === picked) : -1;
+  if (view && picked !== null && pickedIndex < 0) setPicked(null);
 
   // 요약은 aria-live — 처음 그릴 때는 읽지 않고 바뀔 때만(28-2). 그래서 첫 값이 온 뒤에 자리를 만들고, 다른 기간을 받는 동안에는 앞 문장을 둔다
   const [liveText, setLiveText] = useState<string | null>(null);
@@ -165,7 +174,17 @@ export function ActivityCard({
   if (log && view) {
     body = (
       <>
-        <Chart key={log.period} view={view} staggered={staggered} motion={reduce ? 'off' : seen ? 'play' : 'wait'} />
+        <Chart
+          key={log.period}
+          view={view}
+          staggered={staggered}
+          motion={reduce ? 'off' : seen ? 'play' : 'wait'}
+          selected={pickedIndex >= 0 ? pickedIndex : view.todayIndex}
+          onSelect={(i) => {
+            const d = view.days[i];
+            if (d) setPicked(d.isToday ? null : d.date);
+          }}
+        />
         {view.empty ? (
           <p className={s.empty} aria-hidden="true">
             {ACTIVITY_COPY.empty[period]}
@@ -200,15 +219,18 @@ export function ActivityCard({
       </InfoBox>
     );
   } else {
-    // 뼈대 — 정상과 같은 높이(16-5 V8). 제목 · 전환 버튼은 그대로 보인다
+    // 뼈대 — 정상과 같은 높이(16-5 V8). 제목 · 전환 버튼은 그대로 보인다.
+    // 바닥 줄은 실제 글자를 보이지 않게 두어 높이를 잡는다 — 반영 안내가 몇 줄로 꺾이는지는 폭마다 다르다
     body = (
-      <div
-        className={`${s.skeleton} ${standalone ? s.skeletonStandalone : ''} ${staggered ? s.staggered : ''}`}
-        role="status"
-        aria-busy="true"
-      >
+      <div className={`${s.skeleton} ${staggered ? s.staggered : ''}`} role="status" aria-busy="true">
         <VisuallyHidden>{ACTIVITY_COPY.loading}</VisuallyHidden>
         <Skeleton height="100%" radius={8} />
+        <div className={`${s.foot} ${s.footHold}`} aria-hidden="true">
+          <div className={s.footLeft}>{standalone ? <GrassNote /> : null}</div>
+          <Button variant="outline" size="xs" className={s.more} disabled>
+            {ACTIVITY_COPY.more}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -285,6 +307,11 @@ function StandaloneNote({ log, ruleNoticeId }: { log: Log; ruleNoticeId: string 
   }
   if (log.grassStatus === 'FAILED') return <Foot>GitHub 잔디를 불러오지 못했어요.</Foot>;
   if (log.grassStatus === 'IDENTITY_MISMATCH') return <Foot>{BANNER_TEXT.grassIdentity}</Foot>;
+  return <GrassNote />;
+}
+
+/** 반영 안내 두 문장 — 정상 바닥 줄과 뼈대가 같이 쓴다 */
+function GrassNote() {
   return (
     <Foot>
       <Sentences items={GRASS_TODAY_NOTE_SENTENCES} />
@@ -312,17 +339,48 @@ function useMotion(motion: Motion, view: ActivityView): Motion {
   return motion;
 }
 
-type Tip = { index: number; source: 'hover' | 'pin' | 'focus' } | null;
+type Tip = { index: number; source: 'hover' | 'pin' | 'focus' | 'touch' } | null;
 
-function Chart({ view, staggered, motion: wanted }: { view: ActivityView; staggered: boolean; motion: Motion }) {
+/** 누른 채 이만큼 지나면(ms) 움직이지 않아도 말풍선을 연다 — 그 전에 세로로 움직이면 스크롤이라 말풍선이 깜박이지 않는다 */
+const HOLD_MS = 150;
+/** 가로 · 세로를 정하는 움직임(px) */
+const TOUCH_SLOP = 6;
+/** 손을 뗀 뒤 브라우저가 이어 보내는 focus · click을 같은 터치로 보는 시간(ms) */
+const TOUCH_ECHO_MS = 700;
+
+/** 손가락 · 펜 동작 하나. wait 방향을 아직 모름 · hold 멈춘 채 누름 · scrub 문지르기 · scroll 세로 스크롤(이번 동작은 끝까지 넘긴다) */
+type Touch = { id: number; x: number; y: number; mode: 'wait' | 'hold' | 'scrub' | 'scroll'; before: number; timer: number };
+
+function Chart({
+  view,
+  staggered,
+  motion: wanted,
+  selected,
+  onSelect,
+}: {
+  view: ActivityView;
+  staggered: boolean;
+  motion: Motion;
+  selected: number;
+  onSelect: (index: number) => void;
+}) {
   const motion = useMotion(wanted, view);
   const n = view.days.length;
   const ticks = tickLabels(view);
   const hintId = useId();
   const actRef = useRef<HTMLDivElement>(null);
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const [focusIndex, setFocusIndex] = useState(view.todayIndex);
+  const hitsRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const touch = useRef<Touch | null>(null);
+  const touchEndedAt = useRef(-Infinity);
   const [tip, setTip] = useState<Tip>(null);
+  /** 화면 읽기에 읽힐 날 — 이전 · 다음 버튼으로 바꿀 때만 채운다. 문지르기 · 키보드는 비운다(키보드는 열 이름이 읽힌다) */
+  const [said, setSaid] = useState<string | null>(null);
+  const select = (i: number) => {
+    setSaid(null);
+    onSelect(i);
+  };
 
   // 누름으로 연 툴팁은 카드 밖을 누르면 닫힌다(저절로 닫히지 않는다, 16-5)
   useEffect(() => {
@@ -335,9 +393,100 @@ function Chart({ view, staggered, motion: wanted }: { view: ActivityView; stagge
     return () => document.removeEventListener('pointerdown', onDown);
   }, [tip?.source]);
 
+  // 가로로 정해진 동작 동안 세로 스크롤을 막는다 — touch-action: pan-y는 도중에 아래로 꺾으면 스크롤로 넘어가는 브라우저가 있다.
+  // React의 touchmove는 passive라 직접 단다
+  useEffect(() => {
+    const el = hitsRef.current;
+    if (!el) return;
+    const onTouchMove = (e: TouchEvent) => {
+      if (touch.current?.mode === 'scrub' && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => {
+      el.removeEventListener('touchmove', onTouchMove);
+      window.clearTimeout(touch.current?.timer);
+      touch.current = null;
+    };
+  }, []);
+
+  const indexAt = (clientX: number) => {
+    const el = hitsRef.current;
+    if (!el) return selected;
+    const box = el.getBoundingClientRect();
+    return dayIndexAt(clientX - box.left, box.width, parseFloat(getComputedStyle(el).columnGap) || 0, n, view.todayIndex);
+  };
+  const scrubTo = (clientX: number) => {
+    const i = indexAt(clientX);
+    select(i);
+    setTip((t) => (t?.source === 'touch' && t.index === i ? t : { index: i, source: 'touch' }));
+  };
+  const onPointerDown = (e: ReactPointerEvent) => {
+    if (e.pointerType === 'mouse' || !e.isPrimary) return;
+    window.clearTimeout(touch.current?.timer);
+    const x = e.clientX;
+    const timer = window.setTimeout(() => {
+      if (touch.current?.mode !== 'wait') return;
+      touch.current.mode = 'hold';
+      scrubTo(x);
+    }, HOLD_MS);
+    touch.current = { id: e.pointerId, x, y: e.clientY, mode: 'wait', before: selected, timer };
+  };
+  const onPointerMove = (e: ReactPointerEvent) => {
+    const t = touch.current;
+    if (!t || t.id !== e.pointerId || t.mode === 'scroll') return;
+    if (t.mode !== 'scrub') {
+      const dx = Math.abs(e.clientX - t.x);
+      const dy = Math.abs(e.clientY - t.y);
+      if (Math.max(dx, dy) < TOUCH_SLOP) return;
+      window.clearTimeout(t.timer);
+      if (dy > dx) {
+        undoHold(t);
+        t.mode = 'scroll';
+        return;
+      }
+      t.mode = 'scrub';
+      // 펜은 저절로 붙잡히지 않는다 — 그래프 밖으로 나가도 이어서 받는다
+      hitsRef.current?.setPointerCapture?.(e.pointerId);
+    }
+    scrubTo(e.clientX);
+  };
+  /** 누르고 있다가 스크롤로 바뀌면 고른 날을 되돌린다 */
+  const undoHold = (t: Touch) => {
+    if (t.mode !== 'hold') return;
+    select(t.before);
+    setTip(null);
+  };
+  const onPointerEnd = (e: ReactPointerEvent) => {
+    const t = touch.current;
+    if (!t || t.id !== e.pointerId) return;
+    window.clearTimeout(t.timer);
+    touch.current = null;
+    touchEndedAt.current = e.timeStamp;
+    if (t.mode === 'scroll') return;
+    if (e.type === 'pointercancel' && t.mode !== 'scrub') {
+      undoHold(t);
+      return;
+    }
+    // 취소 이벤트의 좌표는 0일 수 있어 마지막으로 고른 날을 그대로 둔다
+    const i = e.type === 'pointercancel' ? null : indexAt(e.clientX);
+    if (i !== null) select(i);
+    // 손을 떼면 말풍선은 닫고 띠 · '고른 날' 줄이 남는다. 그 줄이 없는 화면(터치되는 마우스 PC)에서는 말풍선을 그대로 둔다
+    const rowShown = rowRef.current !== null && getComputedStyle(rowRef.current).display !== 'none';
+    setTip((prev) => (rowShown ? null : i !== null ? { index: i, source: 'pin' } : prev && { ...prev, source: 'pin' }));
+  };
+  /** 터치에 이어 브라우저가 보내는 focus · click인가 — 고르기는 위에서 끝났으므로 넘긴다 */
+  const isTouchEcho = (timeStamp: number) => touch.current !== null || timeStamp - touchEndedAt.current < TOUCH_ECHO_MS;
+
+  const step = (to: number) => {
+    const i = Math.max(0, Math.min(view.todayIndex, to));
+    setTip(null);
+    onSelect(i);
+    setSaid(daySentence(view.days[i]!));
+  };
+
   const move = (to: number) => {
     const i = Math.max(0, Math.min(n - 1, to));
-    setFocusIndex(i);
+    select(i);
     btnRefs.current[i]?.focus();
   };
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
@@ -358,65 +507,130 @@ function Chart({ view, staggered, motion: wanted }: { view: ActivityView; stagge
 
   const vars = { '--n': n, '--stag': `${STAGGER[view.period]}ms` } as CSSProperties;
   return (
-    <div
-      ref={actRef}
-      className={`${s.act} ${view.period === 'THIS_WEEK' ? s.week : s.month} ${staggered ? s.staggered : ''}`}
-      data-motion={motion}
-      style={vars}
-      onPointerLeave={(e) => {
-        if (e.pointerType === 'mouse' && tip?.source === 'hover') setTip(null);
-      }}
-    >
-      <div role="group" aria-label={ACTIVITY_COPY.chartGroup} aria-describedby={hintId} className={s.grid}>
-        <div aria-hidden="true">
-          {ACTIVITY_KINDS.map((k) => (
-            <Row key={k.key} kind={k.key} view={view} />
-          ))}
-          <div className={`${s.row} ${s.axisRow}`}>
-            <div className={s.label} />
-            <div className={s.axis}>
-              {view.days.map((d, i) => (
-                <span key={d.date} className={`${s.tick} ${d.isFuture ? s.tickFuture : ''} ${d.isToday ? s.tickToday : ''}`}>
-                  <span>{ticks[i]}</span>
-                </span>
-              ))}
+    <>
+      <div
+        ref={actRef}
+        data-no-tab-swipe=""
+        className={`${s.act} ${view.period === 'THIS_WEEK' ? s.week : s.month} ${staggered ? s.staggered : ''}`}
+        data-motion={motion}
+        style={vars}
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'mouse' && tip?.source === 'hover') setTip(null);
+        }}
+      >
+        <div role="group" aria-label={ACTIVITY_COPY.chartGroup} aria-describedby={hintId} className={s.grid}>
+          <div aria-hidden="true">
+            {ACTIVITY_KINDS.map((k) => (
+              <Row key={k.key} kind={k.key} view={view} />
+            ))}
+            <div className={`${s.row} ${s.axisRow}`}>
+              <div className={s.label} />
+              <div className={s.axis}>
+                {view.days.map((d, i) => (
+                  <span key={d.date} className={`${s.tick} ${d.isFuture ? s.tickFuture : ''} ${d.isToday ? s.tickToday : ''}`}>
+                    <span>{ticks[i]}</span>
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
+          <div
+            ref={hitsRef}
+            className={s.hits}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerEnd}
+            onPointerCancel={onPointerEnd}
+            // 길게 누르면 뜨는 메뉴가 문지르기를 끊지 않게
+            onContextMenu={(e) => {
+              if (touch.current) e.preventDefault();
+            }}
+          >
+            {view.days.map((d, i) => (
+              <button
+                key={d.date}
+                ref={(el) => {
+                  btnRefs.current[i] = el;
+                }}
+                type="button"
+                className={`${s.hit} ${tip?.index === i ? s.hitOn : ''} ${i === selected ? s.hitPicked : ''}`}
+                tabIndex={i === selected ? 0 : -1}
+                aria-label={daySentence(d)}
+                onKeyDown={(e) => onKeyDown(e, i)}
+                onFocus={(e) => {
+                  if (isTouchEcho(e.timeStamp)) return;
+                  select(i);
+                  setTip((t) => (t?.source === 'pin' && t.index === i ? t : { index: i, source: 'focus' }));
+                }}
+                onBlur={(e) => {
+                  const next = e.relatedTarget;
+                  if (next instanceof HTMLElement && btnRefs.current.includes(next as HTMLButtonElement)) return;
+                  setTip((t) => (t?.source === 'focus' ? null : t));
+                }}
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== 'mouse') return;
+                  setTip((t) => (t?.source === 'pin' ? t : { index: i, source: 'hover' }));
+                }}
+                onClick={(e) => {
+                  if (isTouchEcho(e.timeStamp)) return;
+                  select(i);
+                  setTip((t) => (t?.source === 'pin' && t.index === i ? null : { index: i, source: 'pin' }));
+                }}
+              />
+            ))}
+          </div>
         </div>
-        <div className={s.hits}>
-          {view.days.map((d, i) => (
-            <button
-              key={d.date}
-              ref={(el) => {
-                btnRefs.current[i] = el;
-              }}
-              type="button"
-              className={tip?.index === i ? `${s.hit} ${s.hitOn}` : s.hit}
-              tabIndex={i === focusIndex ? 0 : -1}
-              aria-label={daySentence(d)}
-              onKeyDown={(e) => onKeyDown(e, i)}
-              onFocus={() => {
-                setFocusIndex(i);
-                setTip((t) => (t?.source === 'pin' && t.index === i ? t : { index: i, source: 'focus' }));
-              }}
-              onBlur={(e) => {
-                const next = e.relatedTarget;
-                if (next instanceof HTMLElement && btnRefs.current.includes(next as HTMLButtonElement)) return;
-                setTip((t) => (t?.source === 'focus' ? null : t));
-              }}
-              onPointerEnter={(e) => {
-                if (e.pointerType !== 'mouse') return;
-                setTip((t) => (t?.source === 'pin' ? t : { index: i, source: 'hover' }));
-              }}
-              onClick={() => setTip((t) => (t?.source === 'pin' && t.index === i ? null : { index: i, source: 'pin' }))}
-            />
-          ))}
-        </div>
+        <VisuallyHidden>
+          <span id={hintId}>{ACTIVITY_COPY.chartHint}</span>
+        </VisuallyHidden>
+        {tip ? <Tooltip day={view.days[tip.index]!} index={tip.index} actRef={actRef} /> : null}
       </div>
-      <VisuallyHidden>
-        <span id={hintId}>{ACTIVITY_COPY.chartHint}</span>
-      </VisuallyHidden>
-      {tip ? <Tooltip day={view.days[tip.index]!} index={tip.index} actRef={actRef} /> : null}
+      <PickedDay rowRef={rowRef} view={view} selected={selected} said={said} onStep={step} />
+    </>
+  );
+}
+
+/**
+ * '고른 날' 줄 — ‹ 날짜 · 세 종류 › (사용자 결정 2026-12-22). 767 이하와 손가락이 주 입력인 기기에서만 보인다(CSS).
+ * 끝에 닿은 버튼은 aria-disabled로 두어 초점을 잃지 않는다. 읽힐 문장(said)이 있는 동안 보이는 글자는 숨겨 두 번 읽히지 않게 한다
+ */
+function PickedDay({
+  rowRef,
+  view,
+  selected,
+  said,
+  onStep,
+}: {
+  rowRef: React.RefObject<HTMLDivElement | null>;
+  view: ActivityView;
+  selected: number;
+  said: string | null;
+  onStep: (to: number) => void;
+}) {
+  const day = view.days[selected]!;
+  const button = (icon: 'chevL' | 'chevR', label: string, enabled: boolean, to: number) => (
+    <Button
+      variant="outline"
+      size="sm"
+      icon={icon}
+      className={s.dayBtn}
+      aria-label={label}
+      aria-disabled={enabled ? undefined : true}
+      onClick={() => {
+        if (enabled) onStep(to);
+      }}
+    />
+  );
+  return (
+    <div ref={rowRef} className={s.dayRow} role="group" aria-label={ACTIVITY_COPY.dayGroup}>
+      {button('chevL', ACTIVITY_COPY.prevDay, selected > 0, selected - 1)}
+      <p className={s.dayText} aria-hidden={said !== null ? true : undefined}>
+        <b>{dayTipTitle(day)}</b> <span>{dayCountsText(day)}</span>
+      </p>
+      {button('chevR', ACTIVITY_COPY.nextDay, selected < view.todayIndex, selected + 1)}
+      <p className="visually-hidden" aria-live="polite">
+        {said}
+      </p>
     </div>
   );
 }

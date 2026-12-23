@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '@/shared/lib/kst';
-import { type ActivityLogInput, daysInMonth, monthTicksStaggered, tickLabels, toActivityView } from './activityLog';
+import { type ActivityLogInput, dayCountsText, dayIndexAt, daysInMonth, monthTicksStaggered, tickLabels, toActivityView } from './activityLog';
 
 /** from ~ to, 오늘까지는 날마다 다른 값. 오늘 뒤에는 서버가 주지 않는 값(100)을 넣어 합계에 섞이지 않는지 본다 */
 function log(from: string, to: string, today: string, o: Partial<ActivityLogInput> = {}): ActivityLogInput {
@@ -61,5 +61,36 @@ describe('한 달 합계 = 1일부터 오늘까지 날마다의 값을 모두 �
     expect(partial.unknownDays).toBe(3);
     const failed = toActivityView({ ...base, grassStatus: 'FAILED' });
     expect(failed.totals).toEqual({ contribution: null, record: sumTo(14, (i) => i % 3), comment: sumTo(14, (i) => i % 5) });
+  });
+});
+
+describe('고른 날 (사용자 결정 2026-12-22)', () => {
+  // 폭 254 · 간격 2 · 31열(320 화면) — 하루 256 / 31 = 8.26px
+  const at = (x: number, last = 16) => dayIndexAt(x, 254, 2, 31, last);
+  const center = (i: number) => ((i + 0.5) * 256) / 31 - 1;
+
+  it('열 가운데와 그 둘레는 그 날, 두 열의 한가운데를 넘으면 다음 날', () => {
+    for (let i = 0; i <= 16; i += 1) expect(at(center(i))).toBe(i);
+    expect(at(center(4) + 4.0)).toBe(4);
+    expect(at(center(4) + 4.3)).toBe(5);
+  });
+
+  it('왼쪽 밖은 첫날, 오른쪽 밖 · 오지 않은 날은 오늘. 폭을 모르면 오늘', () => {
+    expect(at(-50)).toBe(0);
+    expect(at(center(25))).toBe(16);
+    expect(at(999)).toBe(16);
+    expect(at(999, 30)).toBe(30);
+    expect(dayIndexAt(10, 0, 2, 31, 16)).toBe(16);
+  });
+
+  it('둘째 줄 글자: 0은 없음, 모르는 기여는 잔디 못 불러옴, 오늘 뒤는 아직 오지 않은 날', () => {
+    const base = log('2026-12-01', '2026-12-31', '2026-12-03');
+    const view = toActivityView({ ...base, days: base.days.map((d, i) => (i === 1 ? { ...d, contributionCount: null, commentCount: 0 } : d)) });
+    expect(view.days.slice(0, 4).map(dayCountsText)).toEqual([
+      '기여 1회 · 기록글 1개 · 댓글 1개',
+      '잔디 못 불러옴 · 기록글 2개 · 댓글 없음',
+      '기여 3회 · 기록글 없음 · 댓글 3개',
+      '아직 오지 않은 날',
+    ]);
   });
 });

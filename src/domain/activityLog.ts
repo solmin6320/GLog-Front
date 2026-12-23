@@ -37,6 +37,10 @@ export const ACTIVITY_COPY = {
   /** W6 */
   chartGroup: '날짜별 활동',
   chartHint: '왼쪽 · 오른쪽 화살표로 날짜를 옮겨요.',
+  /** '고른 날' 줄 (사용자 결정 2026-12-22: 휴대폰에서 문지르기 + 이전 · 다음 버튼) */
+  dayGroup: '고른 날',
+  prevDay: '이전 날',
+  nextDay: '다음 날',
   empty: { THIS_WEEK: '이번 주에는 아직 활동이 없어요.', THIS_MONTH: '이번 달에는 아직 활동이 없어요.' } satisfies Record<ActivityPeriod, string>,
   partialUnknown: (n: number) => `잔디를 못 불러온 날 ${n}일은 빼고 셌어요.`,
   failed: '활동 내역을 불러오지 못했어요.',
@@ -169,6 +173,22 @@ export function daySentence(day: DayView): string {
 /** 툴팁 첫 줄: '12월 10일 수요일' (오늘이면 ' · 오늘', 16-5) */
 export function dayTipTitle(day: DayView): string {
   return day.isToday ? `${longDate(day.date)} · ${ACTIVITY_COPY.today}` : longDate(day.date);
+}
+
+/** '고른 날' 둘째 줄: '기여 12회 · 기록글 1개 · 댓글 2개' — 툴팁 · 열 이름과 같은 글자. 오늘 뒤는 '아직 오지 않은 날' */
+export function dayCountsText(day: DayView): string {
+  return day.isFuture ? ACTIVITY_COPY.future : ACTIVITY_KINDS.map((k) => dayKindText(k.key, day)).join(' · ');
+}
+
+/**
+ * 손가락 자리에서 가장 가까운 날 (문지르기 · 누르기). x는 열 자리 왼쪽 끝에서 잰 px.
+ * 왼쪽 밖은 첫날, 오른쪽 밖과 아직 오지 않은 날은 오늘(lastIndex)에 붙는다
+ */
+export function dayIndexAt(x: number, width: number, gap: number, count: number, lastIndex: number): number {
+  if (width <= 0 || count <= 0) return lastIndex;
+  // 열 가운데 = (i + 0.5) × (열 + 간격) - 간격 / 2
+  const nearest = Math.round((x + gap / 2) / ((width + gap) / count) - 0.5);
+  return Math.max(0, Math.min(lastIndex, nearest));
 }
 
 /**
