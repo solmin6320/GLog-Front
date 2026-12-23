@@ -32,7 +32,7 @@ describe('AD-01 ②-4 공지 관리 탭', () => {
     ]);
     expect(screen.getByRole('button', { name: `${RULES} 고정`, pressed: true })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: `${RULES} 삭제` })).not.toBeInTheDocument();
-    expect(screen.getByText('이 공지는 판정 기준 안내라 삭제할 수 없어요.')).toBeInTheDocument();
+    expect(screen.getByText('고정 공지는 삭제할 수 없어요.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: `${MEETING} 삭제` })).toBeInTheDocument();
   });
 
