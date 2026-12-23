@@ -5,6 +5,7 @@
  *
  * - 두 탭: sessionStorage는 탭마다 따로라 서로의 값을 덮지 않는다. 같은 탭에서 다시 시작하면 마지막 값만 남고 마지막 이동과 짝이 맞는다.
  * - 저장소 · crypto.subtle(https · localhost에만 있다)을 쓸 수 없으면 시작하지 않는다 — GitHub에 다녀와도 교환할 수 없다.
+ *   저장소 때문이면 LOGIN_STORAGE_BLOCKED(설정을 바꾸면 된다), 그 밖은 INTERNAL로 나눈다.
  * - 값 없이 돌아온 코드는 이 탭이 시작한 로그인이 아니다 → 교환하지 않는다(SessionProvider.completeLogin).
  */
 import { appError } from '@/shared/api/errors';
@@ -46,14 +47,20 @@ export async function beginLogin(): Promise<string> {
     takeLoginVerifier(); // 하다 만 GitHub 로그인의 값이 남아 있으면 서버가 묶이지 않은 코드와 함께 온 값을 거절한다
     return '/__dev-login';
   }
+  // 원인 오류에 값이 실려 나가지 않게 코드만 던진다
+  let verifier: string;
+  let challenge: string;
   try {
-    const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32))); // 43자
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
-    window.sessionStorage.setItem(VERIFIER_KEY, verifier);
-    const origin = isBridgeMode ? env.bridgeOrigin : env.apiOrigin;
-    return `${origin}/oauth2/authorization/github?code_challenge=${base64Url(new Uint8Array(digest))}`;
+    verifier = base64Url(crypto.getRandomValues(new Uint8Array(32))); // 43자
+    challenge = base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
   } catch {
-    // 원인 오류에 값이 실려 나가지 않게 코드만 던진다
     throw appError('INTERNAL');
   }
+  try {
+    window.sessionStorage.setItem(VERIFIER_KEY, verifier);
+  } catch {
+    throw appError('LOGIN_STORAGE_BLOCKED');
+  }
+  const origin = isBridgeMode ? env.bridgeOrigin : env.apiOrigin;
+  return `${origin}/oauth2/authorization/github?code_challenge=${challenge}`;
 }

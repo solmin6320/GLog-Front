@@ -54,7 +54,7 @@ describe('로그인 시작 (PKCE S256)', () => {
         throw new DOMException('denied', 'QuotaExceededError');
       },
     });
-    await expect(beginLogin()).rejects.toEqual({ code: 'INTERNAL', category: 'server' });
+    await expect(beginLogin()).rejects.toEqual({ code: 'LOGIN_STORAGE_BLOCKED', category: 'validation' });
   });
 
   it('보안 연결이 아니라 crypto.subtle이 없으면 시작하지 않는다', async () => {

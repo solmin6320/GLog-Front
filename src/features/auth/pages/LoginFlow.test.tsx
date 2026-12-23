@@ -90,7 +90,7 @@ describe('로그인 시작과 교환', () => {
     expect(exchanges()).toEqual([{ code: 'a', codeVerifier: valueA }]);
   });
 
-  it('로그인을 끝낼 수 없는 브라우저(저장소 막힘)면 GitHub로 보내지 않고 로그인 실패 화면', async () => {
+  it('브라우저 저장소가 막혀 있으면 GitHub로 보내지 않고 저장을 허용하라고 알린다', async () => {
     vi.stubGlobal('sessionStorage', {
       getItem: () => null,
       removeItem: () => undefined,
@@ -100,8 +100,17 @@ describe('로그인 시작과 교환', () => {
     });
     const { user } = renderRoute('/login', { as: null });
     await user.click(await loginButton());
-    expect(await screen.findByRole('heading', { level: 1, name: '로그인에 실패했어요.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: '이 브라우저 설정에서는 로그인할 수 없어요.' })).toBeInTheDocument();
+    expect(screen.getByText('쿠키와 사이트 데이터 저장을 허용한 뒤 다시 로그인해 주세요.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '로그인으로' })).toBeInTheDocument();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('보안 연결이 아니라 crypto.subtle이 없으면 일반 실패 — 저장소 안내를 쓰지 않는다', async () => {
+    vi.stubGlobal('crypto', { getRandomValues: (a: Uint8Array) => a });
+    const { user } = renderRoute('/login', { as: null });
+    await user.click(await loginButton());
+    expect(await screen.findByRole('heading', { level: 1, name: '로그인에 실패했어요.' })).toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();
   });
 
@@ -109,7 +118,7 @@ describe('로그인 시작과 교환', () => {
     const { user, router } = renderRoute('/login', { as: null });
     await user.click(await loginButton());
     await waitFor(() => expect(sessionStorage).toHaveLength(1));
-    await act(() => router.navigate('/auth/callback?error=access_denied'));
+    await act(() => router.navigate('/auth/callback?error=cancelled'));
     await screen.findByRole('heading', { level: 1, name: '로그인이 취소됐어요.' });
     expect(sessionStorage).toHaveLength(0);
   });

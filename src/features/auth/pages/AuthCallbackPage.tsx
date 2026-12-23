@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { takeLoginVerifier, useSession } from '@/session';
 import { normalizeError } from '@/shared/api/errors';
@@ -8,7 +8,7 @@ import { FullState, LinkButton, Spinner } from '@/shared/ui';
 import s from './AuthPages.module.css';
 
 /** 로그인 콜백의 끝 상태 (QA 1-6 · design-b 문구 2026-12-05) */
-type Failure = 'failed' | 'cancelled' | 'expired' | 'network';
+type Failure = 'failed' | 'cancelled' | 'expired' | 'network' | 'storage';
 
 const FAILURE: Record<Failure, { docTitle: string; title: string; body?: string }> = {
   // AU-02 ② 일반 실패
@@ -19,6 +19,12 @@ const FAILURE: Record<Failure, { docTitle: string; title: string; body?: string 
   expired: { docTitle: '로그인 실패', title: '로그인 정보가 만료됐어요.', body: '처음부터 다시 해 주세요.' },
   // E-51 — 일회용 코드는 한 번만 쓸 수 있어 [다시 시도] 대신 새로 로그인한다
   network: { docTitle: '로그인 실패', title: '인터넷 연결을 확인해 주세요.', body: '연결된 뒤 다시 로그인해 주세요.' },
+  // 브라우저 저장소가 막혀 시작하지 못함 — messages.ts LOGIN_STORAGE_BLOCKED를 나눈 것 (PM 결정 2026-12-23)
+  storage: {
+    docTitle: '로그인 실패',
+    title: '이 브라우저 설정에서는 로그인할 수 없어요.',
+    body: '쿠키와 사이트 데이터 저장을 허용한 뒤 다시 로그인해 주세요.',
+  },
 };
 
 /** 코드 교환 실패 분류: 재사용 · 만료(E-05 · E-06) · 네트워크(E-51), 그 밖은 AU-02 ② */
@@ -27,6 +33,12 @@ function failureOf(err: unknown): Failure {
   if (e.code === 'LOGIN_CODE_INVALID') return 'expired';
   if (e.category === 'network') return 'network';
   return 'failed';
+}
+
+/** code 없이 온 까닭. 백엔드는 error에 cancelled(E-04)와 failed만 싣는다(OAuthLoginFailureHandler). 저장소 막힘은 LoginPage가 state로 넘긴다 */
+function failureWithoutCode(error: string | null, state: unknown): Failure {
+  if (error === 'cancelled') return 'cancelled';
+  return (state as { loginError?: unknown } | null)?.loginError === 'LOGIN_STORAGE_BLOCKED' ? 'storage' : 'failed';
 }
 
 /**
@@ -38,7 +50,7 @@ function failureOf(err: unknown): Failure {
 export default function AuthCallbackPage() {
   const [sp] = useSearchParams();
   const code = sp.get('code');
-  const oauthError = sp.get('error');
+  const { state } = useLocation();
   const { status, completeLogin } = useSession();
   const navigate = useNavigate();
   const [exchangeError, setExchangeError] = useState<Failure | null>(null);
@@ -65,8 +77,8 @@ export default function AuthCallbackPage() {
     };
   }, [code, completeLogin, navigate]);
 
-  // code가 없으면 교환하지 않는다. OAuth 화면에서 취소하고 돌아온 경우(E-04)는 취소 문구
-  const failure: Failure | null = code ? exchangeError : oauthError === 'access_denied' ? 'cancelled' : 'failed';
+  // code가 없으면 교환하지 않는다
+  const failure: Failure | null = code ? exchangeError : failureWithoutCode(sp.get('error'), state);
   const copy = failure ? FAILURE[failure] : null;
   useDocumentTitle(copy ? copy.docTitle : '로그인 처리 중');
 

@@ -147,6 +147,7 @@ const BY_CODE: Record<string, string> = {
   NOT_FOUND: MSG.notFound, // E-53
   POST_DELETED: MSG.deletedPost, // E-31
   LOGIN_CODE_INVALID: '로그인 정보가 만료됐어요. 처음부터 다시 해 주세요.', // E-05 · E-06
+  LOGIN_STORAGE_BLOCKED: '이 브라우저 설정에서는 로그인할 수 없어요. 쿠키와 사이트 데이터 저장을 허용한 뒤 다시 로그인해 주세요.', // AU-02 (PM 결정 2026-12-23)
   VALIDATION_FAILED: '입력한 내용을 다시 확인해 주세요.',
   INVITE_CODE_NOT_FOUND: '그런 초대코드가 없어요. 다시 확인해 주세요.', // E-10
   ALREADY_TEAM_MEMBER: '이미 참가한 팀이에요.', // E-11 (TM-06은 E-16, TM-04는 E-17로 덮는다)
