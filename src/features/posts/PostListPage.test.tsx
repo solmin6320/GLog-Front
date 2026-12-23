@@ -119,7 +119,12 @@ describe('BD-01 게시판 목록', () => {
     expect(titles(ul)).toEqual(['Redis TTL이 적용되지 않던 문제', 'Upstash Redis 명령 수가 갑자기 늘어난 이유', '헬스체크에서 캐시 서버를 뺀 이유']);
     expect(within(ul).getAllByText('Redis', { selector: 'mark' })).toHaveLength(2);
     expect(backend.calls('posts').some((c) => c.args.type === 'DEVLOG' && c.args.q === 'Redis')).toBe(true);
-    expect(screen.getByRole('link', { name: '필터 해제' })).toHaveAttribute('href', '/posts?type=troubleshooting');
+    // 흐름문구 37-9 K3 · 시각규격 23절 L2: 칩 줄 안의 테두리 xs 버튼 모양 링크
+    const reset = within(tagGroup()).getByRole('link', { name: '필터 해제' });
+    expect(reset).toHaveAttribute('href', '/posts?type=troubleshooting');
+    expect(reset).toHaveClass('btn', 'outline', 'xs');
+    expect(reset).not.toHaveAttribute('aria-label');
+    expect(reset.parentElement).toBe(tagGroup());
   });
 
   it('ACC-HS-08 헤더 검색 태그 줄 → ?tag=redis 목록(정리한 값) · 걸린 태그는 ✕로 푼다', async () => {
@@ -188,7 +193,7 @@ describe('BD-01 게시판 목록', () => {
     expect(searchbox()).toHaveValue('');
   });
 
-  it('ACC-BD01-08 · ACC-BD01-09 검색 결과 0건 → 안내 + [필터 해제] · 다른 탭에 있으면 링크', async () => {
+  it('ACC-BD01-08 · ACC-BD01-09 검색 결과 0건 → 안내 + [필터 해제]', async () => {
     open('/posts?tag=없는태그');
     expect(await screen.findByText('검색 결과가 없어요.')).toBeInTheDocument();
     expect(screen.getByText('다른 말로 찾아보세요.')).toBeInTheDocument();
@@ -196,13 +201,22 @@ describe('BD-01 게시판 목록', () => {
     expect(resets.every((a) => a.getAttribute('href') === '/posts?type=troubleshooting')).toBe(true);
   });
 
-  it('검색 결과가 다른 탭에만 있으면 "개발일지에 n건 있어요" 링크', async () => {
+  it('37-9 K4: 검색 결과가 다른 탭에만 있으면 글자 "개발일지에 n건 있어요." + [개발일지에서 보기] [필터 해제]', async () => {
     open(`/posts?q=${encodeURIComponent('스키마 초안')}`);
     await screen.findByText('검색 결과가 없어요.');
-    expect(await screen.findByRole('link', { name: '개발일지에 1건 있어요' })).toHaveAttribute(
-      'href',
-      `/posts?type=devlog&q=${encodeURIComponent('스키마 초안').replace(/%20/g, '+')}`,
-    );
+    const go = await screen.findByRole('link', { name: '개발일지에서 보기' });
+    expect(go).toHaveAttribute('href', `/posts?type=devlog&q=${encodeURIComponent('스키마 초안').replace(/%20/g, '+')}`);
+    expect(screen.getByText('개발일지에 1건 있어요.').closest('a')).toBeNull();
+    expect(screen.queryByRole('link', { name: /1건 있어요/ })).not.toBeInTheDocument();
+    // 결과가 있는 탭이 앞, 둘 다 테두리 md
+    const actions = within(go.parentElement!).getAllByRole('link');
+    expect(actions.map((a) => a.textContent)).toEqual(['개발일지에서 보기', '필터 해제']);
+    for (const a of actions) {
+      expect(a).toHaveClass('btn', 'outline');
+      expect(a).not.toHaveClass('xs');
+      expect(a).not.toHaveClass('sm');
+    }
+    expect(screen.getByRole('main').querySelector('.lnk')).toBeNull(); // K9
   });
 
   it('ACC-BD01-08 글이 하나도 없으면 "아직 글이 없어요" — 글쓰기 버튼은 헤더 하나만(본문에 중복 없음)', async () => {

@@ -3,7 +3,7 @@ import { bannerSentences, GRASS_TODAY_NOTE_SENTENCES, type HomeBanner } from '@/
 import { deductionText, liveProgressSentences } from '@/domain/weekly';
 import type { HomeNoticesQueryQuery, HomeQueryQuery } from '@/gql/graphql';
 import { Sentences } from '@/features/Sentences';
-import { TEAMLESS_COPY, TeamLostBody, TeamlessActions, TeamlessBody } from '@/features/teams/components/Teamless';
+import { TEAMLESS_COPY, TeamLostBody, TeamlessActions, TeamlessBody, TeamlessFoot } from '@/features/teams/components/Teamless';
 import { TEAM_LOST_COPY } from '@/features/teams/lib';
 import { GrassRefreshButton } from '@/features/grass/GrassRefreshButton';
 import { useClock } from '@/session';
@@ -237,7 +237,7 @@ export function StatusBanner({ banner, ruleNoticeId }: { banner: HomeBanner; rul
 
 /**
  * ⑨ 팀 미소속 (5-2-7) — ②③④ 대신. 가로로 줄인 안내 카드(시각규격 16-4 · 16-11 ④ (나), 사용자 결정 2026-12-14):
- * 아이콘 · 글 · 버튼 한 줄, 767 이하 아이콘을 숨기고 글 → 버튼 세로. 글자 · 버튼 · 순서는 주간 활동 ④와 같은 조각(TEAMLESS_COPY · 32절)
+ * 아이콘 · 글 · 버튼 한 줄, 767 이하 아이콘을 숨기고 글 → 버튼 세로. 그 아래 카드 폭 전체의 바닥 줄 [기록글 쓰기](23절 L1). 글자 · 버튼 · 순서는 주간 활동 ④와 같은 조각(TEAMLESS_COPY · 32절)
  */
 export function TeamlessCard() {
   return (
@@ -255,6 +255,7 @@ export function TeamlessCard() {
             <TeamlessActions />
           </div>
         </div>
+        <TeamlessFoot />
       </Card>
     </div>
   );

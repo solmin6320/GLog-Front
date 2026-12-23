@@ -320,19 +320,22 @@ describe('AC-01 주간 활동', () => {
     renderRoute('/weekly', { as: 'noteam' });
     const card = await screen.findByRole('region', { name: '이번 주 판정' });
     expect(within(card).getByText('팀과 함께 잔디를 심어 보세요')).toBeInTheDocument();
-    // 2-1 · 흐름문구 32-3 T1 · T2 (U-C1 = A): 홈 ⑨와 글자까지 같은 세 줄(팀 → 첫 주 → 기록글 + [기록글 쓰기]) · [팀 만들기] [팀 참가]
+    // 2-1 · 흐름문구 32-3 T1 · T2 (U-C1 = A): 홈 ⑨와 글자까지 같은 세 줄(팀 → 첫 주 → 바닥 줄 기록글) · [팀 만들기] [팀 참가] · [기록글 쓰기](37-4 L1)
     // 제목 · 본문이 홈 ⑨(HomePage.test T5)와 글자까지 같다(32-3 T1)
     expect(Array.from(card.querySelectorAll('p')).map((p) => p.textContent)).toEqual([
       '팀과 함께 잔디를 심어 보세요',
       '팀에 들어가면 팀원과 서로의 이번 주 활동을 볼 수 있어요.',
       '처음 팀에 들어간 주는 판정하지 않아요.',
-      '기록글은 지금도 쓸 수 있어요. 기록글 쓰기',
+      '기록글은 지금도 쓸 수 있어요.',
     ]);
-    expect(within(card).getByRole('link', { name: '기록글 쓰기' })).toHaveAttribute('href', '/posts/new?type=devlog');
+    const write = within(card).getByRole('link', { name: '기록글 쓰기' });
+    expect(write).toHaveAttribute('href', '/posts/new?type=devlog');
+    expect(write).toHaveClass('btn', 'outline', 'xs');
+    expect(card.querySelector('p a')).toBeNull();
     expect(within(card).getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
     expect(within(card).getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
-    // [팀 만들기] 채운 초록 → [팀 참가] 테두리 (글자 링크 [기록글 쓰기] 뒤). 채움 시각규격 10-8 §1-1, 순서 흐름문구 26-8
-    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['기록글 쓰기', '팀 만들기', '팀 참가']);
+    // [팀 만들기] 채운 초록 → [팀 참가] 테두리 → 바닥 줄 [기록글 쓰기]. 채움 시각규격 10-8 §1-1, 순서 흐름문구 26-8
+    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['팀 만들기', '팀 참가', '기록글 쓰기']);
     expect(within(card).getByRole('link', { name: '팀 만들기' })).toHaveClass('primary');
     expect(within(card).getByRole('link', { name: '팀 참가' })).toHaveClass('outline');
     expect(within(card).queryByText(/인증하면 통과/)).not.toBeInTheDocument();

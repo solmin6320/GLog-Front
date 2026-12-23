@@ -22,9 +22,9 @@
 .empty {
   margin-top: 20px;
 }
-.otherTab {
+/* 빈 상태 문장마다 한 줄 (시각규격 23절 L3) */
+.sentence {
   display: block;
-  margin-top: 6px;
 }
 
 /* U7: 이 쪽 목록에 '인증 미포함' 배지가 하나라도 있을 때만 */

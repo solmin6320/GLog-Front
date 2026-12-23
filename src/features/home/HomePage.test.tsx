@@ -5,6 +5,7 @@ import { installHome, installTeamless, installTeamLost, invitations, noticePage 
 import { TEAMLESS_COPY } from '@/features/teams/components/Teamless';
 import { TEAM_LOST_COPY } from '@/features/teams/lib';
 import { renderRoute } from '@/test/render';
+import { sentences } from '@/test/sentences';
 
 // CM-01 홈 (화면설계서 5-1-3 · 목업 W-02). 기준 시각: TEST_NOW 2026-10-01(목) 10:00 KST · 이번 주 9/28 ~ 10/4
 
@@ -15,19 +16,12 @@ const TEAMLESS_LINES = [
   '팀과 함께 잔디를 심어 보세요',
   '팀에 들어가면 팀원과 서로의 이번 주 활동을 볼 수 있어요.',
   '처음 팀에 들어간 주는 판정하지 않아요.',
-  '기록글은 지금도 쓸 수 있어요. 기록글 쓰기',
+  '기록글은 지금도 쓸 수 있어요.',
 ];
 
 async function progressRegion() {
   return screen.findByRole('region', { name: '이번 주 진행' });
 }
-
-/**
- * 문장 단위 줄바꿈(시각규격 16-6)으로 문장마다 span(.sent)이 된 글자 — 문장 span만 담은 요소를 글자 전체로 찾는다.
- * 문장 사이 띄어쓰기는 글자로 남아 있어 원래 문장과 같다
- */
-const sentences = (text: string) => (_: string, el: Element | null) =>
-  !!el && el.textContent === text && el.children.length > 0 && Array.from(el.children).every((c) => c.classList.contains('sent'));
 
 /** 내 경고 [자세히] 이름 — 보이는 '자세히' + 숨김 ', 내 경고'(흐름문구 33 W4). jsdom은 숨김 span 앞에 공백을 하나 넣어 계산한다 */
 const WARN_MORE = /^자세히 ?, 내 경고$/;
@@ -92,12 +86,17 @@ describe('CM-01 홈', () => {
     // 뼈대 제목도 '환영해요'라서 카드가 나온 뒤에 본다
     expect(await screen.findByText(TEAMLESS_COPY.title)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: '서연님, 환영해요' })).toBeInTheDocument();
-    // 흐름문구 32-3 T1 · T2 (U-C1 = A): 주간 활동 ④와 글자까지 같은 제목 · 본문, 팀 문장 → 첫 주 문장 → 기록글 문장 + [기록글 쓰기]
+    // 흐름문구 32-3 T1 · T2 (U-C1 = A): 주간 활동 ④와 글자까지 같은 제목 · 본문, 팀 문장 → 첫 주 문장, 바닥 줄 기록글 문장 + [기록글 쓰기](37-4 L1)
     const card = screen.getByRole('region', { name: '팀 참가 안내' });
     expect(within(card).getByText('팀과 함께 잔디를 심어 보세요')).toBeInTheDocument();
     expect(Array.from(card.querySelectorAll('p')).map((p) => p.textContent)).toEqual(TEAMLESS_LINES);
-    expect(within(card).getByRole('link', { name: '기록글 쓰기' })).toHaveAttribute('href', '/posts/new?type=devlog');
-    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['기록글 쓰기', '팀 만들기', '팀 참가']);
+    const write = within(card).getByRole('link', { name: '기록글 쓰기' });
+    expect(write).toHaveAttribute('href', '/posts/new?type=devlog');
+    expect(write).toHaveClass('btn', 'outline', 'xs');
+    expect(card.querySelector('p a')).toBeNull();
+    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['팀 만들기', '팀 참가', '기록글 쓰기']);
+    // 바닥 줄은 가로 카드(.tlCard) 다음 형제 — 카드 폭 전체를 쓴다 (시각규격 23절 V-K1)
+    expect(card.querySelector('.tlCard')?.nextElementSibling).toContainElement(write);
     expect(screen.getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
     expect(screen.getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
     // [팀 만들기] 채운 초록 → [팀 참가] 테두리 (채움 시각규격 10-8 §1-1, 순서 흐름문구 26-8)
@@ -248,7 +247,7 @@ describe('CM-01 홈 — Q-04 팀 잃음(B)', () => {
     expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['팀 만들기', '팀 참가']);
     expect(within(card).getByRole('link', { name: '팀 만들기' })).toHaveClass('primary');
     expect(within(card).getByRole('link', { name: '팀 참가' })).toHaveClass('outline');
-    // 기록글 쓰기 글자 링크는 카드에 넣지 않는다 (③ 아래 버튼이 맡는다)
+    // [기록글 쓰기]는 팀 잃음 카드에 넣지 않는다 (③ 아래 버튼이 맡는다)
     expect(within(card).queryByRole('link', { name: '기록글 쓰기' })).not.toBeInTheDocument();
     expect(screen.queryByText(TEAMLESS_COPY.title)).not.toBeInTheDocument();
     // 자리: 이번 주 진행 뒤 · 공지 앞

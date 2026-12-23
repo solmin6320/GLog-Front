@@ -4,7 +4,7 @@ import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { formatDotDateTime } from '@/shared/lib/format';
 import { isBigintId } from '@/shared/lib/ids';
 import { paths } from '@/shared/lib/paths';
-import { FullState, PageContainer, Pill, QueryBoundary, TextLink } from '@/shared/ui';
+import { FullState, LinkButton, PageContainer, Pill, QueryBoundary } from '@/shared/ui';
 import { NoticeDetailQuery } from '../api';
 import s from './NoticeDetailPage.module.css';
 
@@ -50,9 +50,11 @@ function NoticeDetail({ id }: { id: string }) {
               {notice.updatedAt && notice.updatedAt !== notice.createdAt ? ' (수정됨)' : null}
             </p>
             <div className={s.content}>{notice.content}</div>
-            <p className={s.back}>
-              <TextLink to={paths.notices()}>공지 목록으로</TextLink>
-            </p>
+            <div className={s.back}>
+              <LinkButton to={paths.notices()} variant="outline" size="sm">
+                공지 목록으로
+              </LinkButton>
+            </div>
           </article>
         )}
       </QueryBoundary>

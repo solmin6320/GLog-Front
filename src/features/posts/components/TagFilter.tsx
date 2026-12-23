@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router';
 import { paths, type PostTypeParam } from '@/shared/lib/paths';
-import { Skeleton, Tag, TextLink } from '@/shared/ui';
+import { LinkButton, Skeleton, Tag } from '@/shared/ui';
 import s from './TagFilter.module.css';
 
 const sameTag = (a: string, b: string | undefined) => !!b && a.toLowerCase() === b.toLowerCase();
@@ -51,9 +51,9 @@ export function TagFilter({
         ),
       )}
       {filtered ? (
-        <span className={s.reset}>
-          <TextLink to={paths.posts({ type })}>필터 해제</TextLink>
-        </span>
+        <LinkButton to={paths.posts({ type })} variant="outline" size="xs">
+          필터 해제
+        </LinkButton>
       ) : null}
     </div>
   );
