@@ -11,6 +11,7 @@
 .summary {
   margin-top: 14px;
   font-size: var(--fs-md);
+  text-wrap: balance; /* 시각규격 21절 */
 }
 .muted {
   color: var(--ink-3);
@@ -32,4 +33,5 @@
   margin-top: 12px;
   font-size: var(--fs-sm);
   color: var(--ink-3);
+  text-wrap: balance; /* 시각규격 21절 */
 }

@@ -5,6 +5,7 @@ import { comment, post } from '@/test/fixtures/posts';
 import { findTeam, PEOPLE, postId, sentInvitation, serveTeams, teamAs, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
 import { installJudgments, judgmentWorld } from '@/test/fixtures/admin';
 import { renderRoute } from '@/test/render';
+import { sentences } from '@/test/sentences';
 
 let world: TeamWorld;
 const me = (ctx: BackendCtx) => ctx.viewer!.id;
@@ -311,7 +312,7 @@ describe('TM-06 팀 관리', () => {
   it('ACC-TM06-12 팀장 혼자인 팀: 빈 상태 + [팀 나가기] → E-20 확인 → 삭제', async () => {
     world.teams.push({ id: '50', name: '혼자 팀', isPublic: true, leaderId: '1', memberIds: ['1'], inviteCode: 'SOLO-TEAM' });
     const { user, router } = renderRoute('/teams/50/manage', { bridge: true });
-    expect(await screen.findByText('아직 팀원이 없어요. 초대코드를 알려주거나 아이디로 초대해 보세요.')).toBeInTheDocument();
+    expect(await screen.findByText(sentences('아직 팀원이 없어요. 초대코드를 알려주거나 아이디로 초대해 보세요.'))).toBeInTheDocument();
     await user.click(within(sectionOf('팀 나가기 · 삭제')).getByRole('button', { name: '팀 나가기' }));
     const dialog = await screen.findByRole('dialog', { name: '혼자 있는 팀이에요.' });
     expect(within(dialog).getByText('나가면 팀이 삭제돼요. 삭제할까요?')).toBeInTheDocument();

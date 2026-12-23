@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { WeeklyHistoryQueryQuery } from '@/gql/graphql';
+import { Sentences } from '@/features/Sentences';
 import type { PagedList } from '@/shared/api';
 import { FAIL_UNLOADED_NOTE, groupJudgmentWeeks, isUnloadedFail, type JudgmentGroup } from '@/domain/weekly';
 import { formatMD, formatMonthDay, formatWeekRange } from '@/shared/lib/format';
@@ -52,9 +53,9 @@ export function JudgmentHistory({ list }: { list: PagedList<WeeklyHistoryQueryQu
         {/* 이어진 같은 제외 · 면제 주는 한 행으로 (Q5 = A). [더 보기]는 서버 페이지(묶기 전 행 수) 그대로 */}
         <DataTable caption="지난 판정" columns={COLUMNS} rows={groupJudgmentWeeks(list.nodes)} rowKey={(g) => g.key} />
         <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.loadMoreError} onLoadMore={list.loadMore} endText={null} />
-        {list.nodes.some((r) => r.status === 'HOLD') ? <Foot>{WEEKLY_COPY.holdNote}</Foot> : null}
+        {list.nodes.some((r) => r.status === 'HOLD') ? <Foot><Sentences items={WEEKLY_COPY.holdNote} /></Foot> : null}
         {/* 인증일이 '—'인 미달 주 — 확인 중 각주 다음 (흐름문구 25-5 W8) */}
-        {list.nodes.some(isUnloadedFail) ? <Foot>{FAIL_UNLOADED_NOTE}</Foot> : null}
+        {list.nodes.some(isUnloadedFail) ? <Foot><Sentences items={FAIL_UNLOADED_NOTE} /></Foot> : null}
       </>
     );
   }
@@ -62,7 +63,9 @@ export function JudgmentHistory({ list }: { list: PagedList<WeeklyHistoryQueryQu
     <section className={s.history} aria-labelledby="weekly-history-title">
       <SectionHeader id="weekly-history-title" title="지난 판정" />
       {body}
-      <Foot>{WEEKLY_COPY.immutable}</Foot>
+      <Foot>
+        <Sentences items={WEEKLY_COPY.immutable} />
+      </Foot>
     </section>
   );
 }

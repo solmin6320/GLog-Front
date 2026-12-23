@@ -66,9 +66,10 @@ export function deductionText(weeksUntilDeduction: number | null | undefined): s
 /**
  * 인증일 · 기록글이 비어 있는 미달 주의 각주 (흐름문구 25-5 W8). 주간 활동 지난 판정 · 프로필 주간 판정 이력이 같은 문장을 쓴다(동일성 ①).
  * 내 경고 이력은 칸 이름('사유')에 맞춘 문장이다(activity/copy.ts WARNINGS_COPY.failUnloadedNote, 사용자 결정 2026-12-12).
- * 원인(아이디 변경 · 재로그인 안 함)은 쓰지 않는다 — 사용자 탓 금지. 관리자 표 문장은 admin/dashboard/model.ts COPY.failUnloadedNote
+ * 원인(아이디 변경 · 재로그인 안 함)은 쓰지 않는다 — 사용자 탓 금지. 관리자 표 문장은 admin/dashboard/model.ts COPY.failUnloadedNote.
+ * 문장마다 하나씩 — 문장 단위 줄바꿈 (시각규격 16-6)
  */
-export const FAIL_UNLOADED_NOTE = "인증일이 '—'인 미달 주는 잔디를 끝내 불러오지 못한 주예요. 잘못된 결과라면 관리자에게 문의해 주세요.";
+export const FAIL_UNLOADED_NOTE = ["인증일이 '—'인 미달 주는 잔디를 끝내 불러오지 못한 주예요.", '잘못된 결과라면 관리자에게 문의해 주세요.'] as const;
 
 /**
  * 각주를 붙일 행인가: 미달 · 인증일 null · 정정 없음 (흐름문구 25-5).

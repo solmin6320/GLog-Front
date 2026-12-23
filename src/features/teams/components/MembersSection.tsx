@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import type { TeamManageQueryQuery } from '@/gql/graphql';
 import { useTeamScope } from '@/guards';
 import { useIsAdmin } from '@/session';
+import { Sentences } from '@/features/Sentences';
 import { useAction } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
 import { Avatar, Button, RowItem, RowList, SectionHeader, StatusBadge, useConfirm } from '@/shared/ui';
@@ -132,7 +133,11 @@ export function MembersSection({
           );
         })}
       </RowList>
-      {others.length === 0 ? <p className={m.emptyNote}>아직 팀원이 없어요. 초대코드를 알려주거나 아이디로 초대해 보세요.</p> : null}
+      {others.length === 0 ? (
+        <p className={m.emptyNote}>
+          <Sentences items={TEAM_COPY.noOthers} />
+        </p>
+      ) : null}
     </section>
   );
 }

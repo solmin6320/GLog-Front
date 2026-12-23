@@ -1,6 +1,7 @@
 import { useQuery } from '@apollo/client/react';
 import type { WarningsQueryQuery } from '@/gql/graphql';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
+import { Sentences } from '@/features/Sentences';
 import { formatWeekRange } from '@/shared/lib/format';
 import {
   BigStat,
@@ -94,7 +95,9 @@ function WarningsBody({ data }: { data: MyWarnings }) {
             <>
               <p className={s.label}>누적 경고</p>
               <StatusBadge kind="judgment" status="HOLD" context="member" />
-              <p className={s.calm}>{WARNINGS_COPY.onHold}</p>
+              <p className={s.calm}>
+                <Sentences items={WARNINGS_COPY.onHold} />
+              </p>
             </>
           ) : (
             // 0회도 숫자 · 게이지를 그린다 — 홈 · 프로필과 같은 모양 (design-a visual.md 2절, QA 2-4)
@@ -123,7 +126,11 @@ function WarningsBody({ data }: { data: MyWarnings }) {
           ) : (
             <BigStat label="연속 통과" value={state.consecutivePasses} unit="/ 2주" />
           )}
-          {state.isPenaltyTarget ? <p className={s.penaltyText}>{WARNINGS_COPY.penalty}</p> : null}
+          {state.isPenaltyTarget ? (
+            <p className={s.penaltyText}>
+              <Sentences items={WARNINGS_COPY.penalty} />
+            </p>
+          ) : null}
           {guide ? <p className={s.guide}>{guide}</p> : null}
         </section>
       </div>
@@ -134,8 +141,14 @@ function WarningsBody({ data }: { data: MyWarnings }) {
           <SectionHeader id="warnings-history-title" title="경고 이력" />
           <DataTable caption="경고 이력" columns={COLUMNS} rows={history} rowKey={(r) => r.id} />
           {/* 사유 칸이 '—'(인증일 null)인 경고가 있을 때만, 늘 있는 안내 앞 (흐름문구 25-5 W8, 시각규격 10-7 4항 · 7항 Q2 = A) */}
-          {history.some((r) => r.verifiedDays == null) ? <Foot>{WARNINGS_COPY.failUnloadedNote}</Foot> : null}
-          <Foot>{WARNINGS_COPY.historyNote.join(' ')}</Foot>
+          {history.some((r) => r.verifiedDays == null) ? (
+            <Foot>
+              <Sentences items={WARNINGS_COPY.failUnloadedNote} />
+            </Foot>
+          ) : null}
+          <Foot>
+            <Sentences items={WARNINGS_COPY.historyNote} />
+          </Foot>
         </section>
       ) : null}
 
@@ -160,7 +173,9 @@ function WarningsBody({ data }: { data: MyWarnings }) {
           <h2 id="warnings-penalty-title" className={s.guideTitle}>
             벌칙 대상이 되면
           </h2>
-          <p className={s.penaltyGuide}>{WARNINGS_COPY.penaltyGuide.join(' ')}</p>
+          <p className={s.penaltyGuide}>
+            <Sentences items={WARNINGS_COPY.penaltyGuide} />
+          </p>
         </section>
       </div>
     </>

@@ -1,4 +1,4 @@
-import { bannerSentences, GRASS_TODAY_NOTE, pickHomeBanner } from '@/domain/banner';
+import { bannerSentences, GRASS_TODAY_NOTE_SENTENCES, pickHomeBanner } from '@/domain/banner';
 import { isConclusionUnknown, liveProgressText } from '@/domain/weekly';
 import type { WeeklyQueryQuery } from '@/gql/graphql';
 import { Sentences } from '@/features/Sentences';
@@ -263,7 +263,7 @@ export function WeekDetail({ week, ruleNoticeId }: { week: Week; ruleNoticeId: s
           {!current && !week.judgment && week.grassStatus !== 'OK' ? (
             <div className={s.banner}>
               <InfoBox tone="mute" icon="info" role="status">
-                {WEEKLY_COPY.grassUnknownWeek}
+                <Sentences items={WEEKLY_COPY.grassUnknownWeek} />
               </InfoBox>
             </div>
           ) : null}
@@ -277,8 +277,14 @@ export function WeekDetail({ week, ruleNoticeId }: { week: Week; ruleNoticeId: s
             rowKey={(d) => d.date}
             rowClassName={dayRowClass}
           />
-          {todayNote ? <Foot>{GRASS_TODAY_NOTE}</Foot> : null}
-          <Foot>{WEEKLY_COPY.countRule}</Foot>
+          {todayNote ? (
+            <Foot>
+              <Sentences items={GRASS_TODAY_NOTE_SENTENCES} />
+            </Foot>
+          ) : null}
+          <Foot>
+            <Sentences items={WEEKLY_COPY.countRule} />
+          </Foot>
         </section>
         {/* 한 단(1023px 이하)에서는 CSS order로 표 위에 온다 — 결과가 날짜 7줄 아래에 묻히지 않게 */}
         {current ? <ThisWeekCard week={week} /> : null}

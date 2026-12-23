@@ -5,6 +5,7 @@ import { currentWeek, judgmentHistory, weeklyActivity } from '@/test/fixtures/ac
 import { installHome, installTeamLost } from '@/test/fixtures/home';
 import { TEAM_LOST_COPY, teamLostLines } from '@/features/teams/lib';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
+import { sentences } from '@/test/sentences';
 
 // bridge + 가짜 백엔드 (judgment.graphqls myWeeklyActivity · myJudgmentHistory)
 beforeEach(() => installHome());
@@ -46,7 +47,7 @@ describe('AC-01 주간 활동', () => {
     expect(within(days).getByText('진행 중')).toBeInTheDocument();
     expect(within(days).getByText('오늘 오전 6시 기준')).toBeInTheDocument();
     expect(
-      within(days).getByText('잔디와 기록글이 둘 다 있어도 인증일은 1일로만 세요. 하루에 여러 번 활동해도 인증일은 하루예요.'),
+      within(days).getByText(sentences('잔디와 기록글이 둘 다 있어도 인증일은 1일로만 세요. 하루에 여러 번 활동해도 인증일은 하루예요.')),
     ).toBeInTheDocument();
     expect(screen.getByText('9월 28일 ~ 10월 4일')).toBeInTheDocument();
   });
@@ -61,13 +62,13 @@ describe('AC-01 주간 활동', () => {
 
     const days = screen.getByRole('region', { name: '날짜별 인증' });
     // Foot 첫 줄 — 다음 줄이 지금 계산 안내
-    expect(within(days).getByText(NOTE).nextElementSibling).toHaveTextContent(/^잔디와 기록글이 둘 다 있어도/);
+    expect(within(days).getByText(sentences(NOTE)).nextElementSibling).toHaveTextContent(/^잔디와 기록글이 둘 다 있어도/);
   });
 
   it('H-01 T5: 지난 주 · 이번 주 잔디 못 불러옴(FAILED)이면 반영 안내가 없다', async () => {
     const { unmount } = renderRoute('/weekly?week=2026-09-21');
     await screen.findByRole('table', { name: '날짜별 인증' });
-    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+    expect(screen.queryByText(sentences(NOTE))).not.toBeInTheDocument();
     unmount();
 
     backend.on(
@@ -79,7 +80,7 @@ describe('AC-01 주간 활동', () => {
     const banner = (await screen.findByText('매일 아침 다시 불러와요.')).closest('.banner')!;
     expect(Array.from(banner.querySelectorAll('.sent')).map((x) => x.textContent)).toEqual(['잔디를 불러오지 못했어요.', '매일 아침 다시 불러와요.']);
     expect(banner).toHaveTextContent('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.');
-    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+    expect(screen.queryByText(sentences(NOTE))).not.toBeInTheDocument();
   });
 
   it('④ 이번 주 판정: 2/3일 · 1/1개 ✓ + 미달 문구 재사용 + "월요일 오전 판정에서 확정돼요."', async () => {
@@ -173,7 +174,7 @@ describe('AC-01 주간 활동', () => {
     renderRoute('/weekly?week=2026-09-07');
     const table = await screen.findByRole('table', { name: '날짜별 인증' });
     const days = screen.getByRole('region', { name: '날짜별 인증' });
-    expect(within(days).getByText('이 주의 잔디를 불러오지 못했어요. 기록글만 보여 드려요.')).toBeInTheDocument();
+    expect(within(days).getByText(sentences('이 주의 잔디를 불러오지 못했어요. 기록글만 보여 드려요.'))).toBeInTheDocument();
 
     const mon = rowOf(table, '9/7 월');
     expect(mon).toHaveTextContent('못 불러옴');
@@ -189,7 +190,7 @@ describe('AC-01 주간 활동', () => {
   it('1-5: 잔디를 받은 주에는 주 안내가 없다', async () => {
     renderRoute('/weekly?week=2026-09-21');
     await screen.findByRole('table', { name: '날짜별 인증' });
-    expect(screen.queryByText('이 주의 잔디를 불러오지 못했어요. 기록글만 보여 드려요.')).not.toBeInTheDocument();
+    expect(screen.queryByText(sentences('이 주의 잔디를 불러오지 못했어요. 기록글만 보여 드려요.'))).not.toBeInTheDocument();
   });
 
   it('2-2 · Q5: 이어진 같은 제외 주는 한 행 "8/24 ~ 9/20 (4주)", 통과 주는 그대로 한 행', async () => {
@@ -241,9 +242,7 @@ describe('AC-01 주간 활동', () => {
       renderRoute('/weekly');
       await screen.findByRole('table', { name: '지난 판정' });
       const section = screen.getByRole('heading', { name: '지난 판정' }).closest('section') as HTMLElement;
-      const notes = within(section)
-        .getAllByText(/./, { selector: 'p' })
-        .map((p) => p.textContent);
+      const notes = Array.from(section.querySelectorAll('p')).map((p) => p.textContent);
       const hold = notes.findIndex((t) => t?.startsWith('확인 중인 주는'));
       const w8 = notes.indexOf(W8);
       expect(hold).toBeGreaterThanOrEqual(0);
@@ -255,7 +254,7 @@ describe('AC-01 주간 활동', () => {
       backend.on('myJudgmentHistory', judgmentHistory([week('2026-09-21', 'FAIL', { verifiedDays: 1, recordCount: 0 }), week('2026-09-14', 'FAIL', { corrected: true })] as never));
       renderRoute('/weekly');
       await screen.findByRole('table', { name: '지난 판정' });
-      expect(screen.queryByText(W8)).not.toBeInTheDocument();
+      expect(screen.queryByText(sentences(W8))).not.toBeInTheDocument();
     });
   });
 
@@ -296,7 +295,7 @@ describe('AC-01 주간 활동', () => {
       '8/31 ~ 9/63일2개통과',
       '8/24 ~ 8/30——첫 참가',
     ]);
-    expect(screen.getByText('확정된 판정은 글을 지워도 바뀌지 않아요. 관리자 정정으로만 바꿀 수 있어요.')).toBeInTheDocument();
+    expect(screen.getByText(sentences('확정된 판정은 글을 지워도 바뀌지 않아요. 관리자 정정으로만 바꿀 수 있어요.'))).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
   });
 

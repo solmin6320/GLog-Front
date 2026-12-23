@@ -5,6 +5,7 @@ import { backend } from '@/test/backend';
 import { installHome, myTeam } from '@/test/fixtures/home';
 import { grassShort, installProfiles, profileHeldWeek, profiles, profileWeek, type ProfileFx } from '@/test/fixtures/profile';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
+import { sentences } from '@/test/sentences';
 
 // bridge + 가짜 백엔드 (profile · profile-history · profile-warning.graphqls)
 let all: Record<string, ProfileFx>;
@@ -116,7 +117,7 @@ describe('PR-01 프로필', () => {
     const warning = screen.getByRole('region', { name: '경고' });
     expect(held).toHaveAttribute('data-tone', 'mute');
     expect(within(warning).getByText('확인 중')).toHaveAttribute('data-tone', 'mute');
-    expect(screen.getByText('확인 중인 주는 잔디를 불러오지 못해 판정을 미뤘어요. 다시 판정하면 결과가 나와요.')).toBeInTheDocument();
+    expect(screen.getByText(sentences('확인 중인 주는 잔디를 불러오지 못해 판정을 미뤘어요. 다시 판정하면 결과가 나와요.'))).toBeInTheDocument();
   });
 
   it("T12 인증일 '—' 미달 주가 있으면 확인 중 각주 다음에 주간 활동과 같은 각주 (흐름문구 25-5 W8)", async () => {
@@ -126,7 +127,7 @@ describe('PR-01 프로필', () => {
     renderRoute('/profile/me');
     const table = await screen.findByRole('table', { name: '주간 판정 이력' });
     await waitFor(() => expect(rowsOf(table)).toContain('9/7 ~ 9/13——미달'));
-    const w8 = screen.getByText(W8);
+    const w8 = screen.getByText(sentences(W8));
     expect(w8.previousElementSibling).toHaveTextContent('확인 중인 주는 잔디를 불러오지 못해 판정을 미뤘어요. 다시 판정하면 결과가 나와요.');
   });
 
@@ -163,7 +164,7 @@ describe('PR-01 프로필', () => {
     expect(screen.queryByRole('link', { name: '관리자 메뉴' })).not.toBeInTheDocument();
     const warning = screen.getByRole('region', { name: '경고' });
     expect(within(warning).getByText('벌칙 대상')).toBeInTheDocument();
-    expect(within(warning).getByText('벌칙을 이행해야 경고가 사라져요. 지금은 차감되지 않아요.')).toBeInTheDocument();
+    expect(within(warning).getByText(sentences('벌칙을 이행해야 경고가 사라져요. 지금은 차감되지 않아요.'))).toBeInTheDocument();
     const byTeam = within(warning).getByRole('list', { name: '팀별 경고' });
     expect(within(byTeam).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['비공개 팀3회', '사이드 프로젝트 A팀2회']);
     // 박지훈의 소속 팀은 비공개 팀뿐 → 목록이 비어 있다 (EX-PR01-02)
@@ -224,7 +225,7 @@ describe('PR-01 프로필', () => {
     renderRoute('/profile/me');
     const warning = await screen.findByRole('region', { name: '경고' });
     expect(within(warning).getByText('확인 중')).toBeInTheDocument();
-    expect(within(warning).getByText('판정을 확인하는 중이에요. 확인이 끝나면 경고 수를 보여 드려요.')).toBeInTheDocument();
+    expect(within(warning).getByText(sentences('판정을 확인하는 중이에요. 확인이 끝나면 경고 수를 보여 드려요.'))).toBeInTheDocument();
     expect(within(warning).queryByText(/0\s*\/\s*3/)).not.toBeInTheDocument();
     expect(within(warning).queryByText('받은 경고가 없어요. 잘하고 있어요.')).not.toBeInTheDocument();
   });
