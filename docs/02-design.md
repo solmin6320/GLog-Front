@@ -2,9 +2,9 @@
 
 > v1.0 · 2026-10-02 · 2단계(설계) 산출물
 > 입력: 공용 명세(`docs/명세서/`, 2026-12-08부터 유일한 기준. 처음 입력이던 `docs/01-requirements.md`는 지웠다) · `docs/api/schema.graphql` v0.1 · 목업 v2 (`docs/design/mockup-v2/*.png`, 참고 코드 `docs/design/mockup-v2.reference.{css,js}`)
-> 화면별 구성요소 · 문구 · 상태의 정본은 화면설계서 v0.7이다. 이 문서는 **코드를 어떻게 짜는지**만 정한다.
+> **화면 · 문구 · 기능 · 데이터의 기준은 공용 명세(`D:\GLog-specs`, 로컬 연결 `docs/명세서/`) 하나다.** 이 문서와 다르면 공용 명세가 맞다. 이 문서는 **코드를 어떻게 짜는지**만 정한다.
 >
-> **갱신 2026-12-05 (QA 5-4)** — 브라우저 안 목(MSW 워커 · 목 DB · DevToolbar · 페르소나 선택 · `VITE_API_MODE=mock`)은 2026-10-31에 지웠다(`docs/handoff-2026-10-30.md` 6절). 지금은 **bridge 모드**다. 화면 연산은 `src/mocks/bridge/operations.ts`의 `BRIDGED`를 거쳐 백엔드 GraphQL로 바뀌고, `BRIDGED`에 없는 연산은 `NOT_AVAILABLE`로 막는다. 배포는 **Vercel**이다(11장). ADR-03과 8장은 당시 설계 기록으로 남기되, 지금 구조와 다른 곳에 "(지움)"을 표시했다.
+> **갱신 2026-12-05 (QA 5-4)** — 브라우저 안 목(MSW 워커 · 목 DB · DevToolbar · 페르소나 선택 · `VITE_API_MODE=mock`)은 2026-10-31에 지웠다(`docs/handoff-2026-10-30.md` 6절). 지금은 **bridge 모드**다. 화면 연산은 `src/mocks/bridge/operations.ts`의 `BRIDGED`를 거쳐 백엔드 GraphQL로 바뀌고, `BRIDGED`에 없는 연산은 `NOT_AVAILABLE`로 막는다. 배포는 **Vercel**이다(11장). ADR-03은 당시 설계 기록으로 남기고 "(지움)"을 표시했다. 7 · 8 · 12장의 옛 설명은 2026-12-23에 지웠다(git 이력).
 
 ---
 
@@ -318,104 +318,15 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 
 ## 7. 레이아웃
 
-### 7-1. 헤더 (AppLayout)
+헤더 · 헤더 검색 · 드로어 · 하단 탭 · 관리자 탭의 구성과 동작은 공용 명세를 본다: 화면정의서 1-2(내비게이션 요소) · 3-5(반응형), 흐름문구 29절 · 39절(검색), 시각규격 2 · 5 · 18 · 22절. 코드는 `src/layouts/`에 있다.
 
-목업 W-02: 높이 58 · 흰 배경 · 아래 1px 선. `[☰] 로고 ———— [검색창 288px] | [아바타 닉네임 ▾]`.
-
-- 사용자 표시(아바타 + 닉네임)는 `/profile/me` 링크다(화면설계서 5-1-0-1 ④ 제안). 로그아웃은 드로어 하단.
-- 768px 미만: 검색창을 돋보기 `IconButton`으로 접고, 누르면 헤더 전체 폭 검색으로 바뀐다.
-
-### 7-2. 헤더 검색 (`HeaderSearch`)
-
-| 동작 | 규칙 |
-|---|---|
-| 열기 | 검색창 클릭 · `/` 키(`useHotkey('/')` — 입력칸 · textarea · contenteditable · 열린 모달 · `isComposing` 중이면 무시) |
-| 펼침 | 폭 288 → 480, 아래로 제안 목록. 배경 dim 없음(본문 클릭 시 닫힘) |
-| 제안 | 입력이 있으면 3줄: "{q} — 트러블슈팅에서 검색" · "{q} — 개발일지에서 검색" · "#{q} — 태그 글 모아보기". 입력이 없으면 안내 문구만. **서버 호출 0건** |
-| 키 | ↑↓ 이동 · Enter 선택(기본 첫 줄) · Esc 닫기 · Tab은 목록을 건너뛴다 |
-| 검증 | 공백 제거 후 1자 → Enter 무시 + "2자 이상 입력해 주세요." · 50자 `maxLength` |
-| 이동 | `paths.posts({ type, q })` 또는 `paths.posts({ type: 'troubleshooting', tag })` 로 push, 닫고 입력 초기화 |
-| 하단 | "제목 · 내용 · 태그를 찾아요. 팀과 회원은 찾지 않아요." |
-| ARIA | combobox 패턴: input `role=combobox` `aria-expanded` `aria-controls` `aria-activedescendant`, 목록 `role=listbox` |
-
-### 7-3. 드로어
-
-목업 W-03: 왼쪽 오버레이 · 폭 300 · 배경 dim · 그룹 제목 + 하위 링크 · 하단 로그아웃. 현재 경로 강조. 받은 초대 수 배지(`me.pendingInvitationCount`). 관리자 그룹은 `viewer.role === 'ADMIN'`일 때만. 링크를 누르면 닫힌다. Esc · 바깥 클릭으로 닫힌다. 본문 스크롤 잠금.
-
-### 7-4. AdminLayout
-
-`관리자` 제목 + 오른쪽 오늘 날짜(`clock.now` → "2026년 10월 1일 목요일") + 가로 탭 5개: 관리자 대시보드 · 경고 복구 · 벌칙(벌칙 대상 수) · 면제 관리(요청 대기 수) · 공지 관리 · 게시물 관리. '회원 · 관리자 권한' 탭은 숨겼다 — `/admin/members`는 관리자 레이아웃 안 404 (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제). 배지 수는 `adminDashboardSummary` 한 번. 본문 폭 1120.
+옛 설명(목업 W-02 · W-03 기준, 7-1~7-4)은 지금 화면과 달라 2026-12-23에 지웠다. git 이력(`b0c43bd`)에 있다.
 
 ---
 
 ## 8. 목(mock) 설계 — (지움, 2026-10-31)
 
-> 이 장은 당시 설계 기록이다. MSW 워커 · 목 DB · `control.ts` · DevToolbar · 페르소나 선택은 코드에서 지웠다. 지금 남은 것은 `src/mocks/bridge/{backend,operations,transport}.ts`와 그 테스트다. 테스트 이름에 쓰는 회원(한동관 · 김철수 등)은 `src/test/personas.ts`의 테스트 로그인 사용자로만 남았다.
-
-### 8-1. 구조
-
-```
-브라우저 → Apollo HttpLink → fetch('/graphql') ──MSW──▶ handlers.ts
-                                                     ├ 장애 주입 (control.failure)
-                                                     ├ 지연 (control.latency, 기본 250ms)
-                                                     └ graphql.execute(schema, document, variables, context)
-                                                          context = { viewer(Authorization), clock, db }
-REST /api/members/me/profile-image ──MSW──▶ multipart 검사(5MB · 형식) → db 갱신 → { profileImageUrl }
-```
-
-- 스키마: `import sdl from '../../docs/api/schema.graphql?raw'` + `resolvers` → `makeExecutableSchema`.
-- 리졸버가 던지는 오류: `gqlError('TEAM_JOIN_BLOCKED')` → `extensions: { code: 'TEAM_JOIN_BLOCKED', classification: 'FORBIDDEN' }` (Spring 응답 모양 흉내).
-- 인증 없음/잘못된 토큰 → HTTP 200 + `UNAUTHENTICATED` 오류. 정지 회원이 `me` · `logout` 외 필드를 부르면 `ACCOUNT_SUSPENDED`.
-- 목 토큰 형식: `mock.<memberId>`. 서버가 발급하는 척만 한다.
-- 목 DB는 메모리. **새로고침하면 시드로 돌아간다.** DevToolbar에 [데이터 초기화].
-
-### 8-2. 페르소나 (시나리오)
-
-| 키 | 회원 | 상태 | 쓰임 |
-|---|---|---|---|
-| `member` (기본) | 한동관 `@handong-gwan` | ACTIVE · 사이드 프로젝트 A팀 **팀장** · 알고리즘 스터디 팀원 · **관리자** | 목업 W-02 ~ W-16을 그대로 재현 |
-| `plain` | 김철수 `@chulsoo-kim` | ACTIVE · A팀 팀원 · 관리자 아님 | 권한 없는 화면 · 남의 글 |
-| `noteam` | 서연 `@seoyeon-lee` | ACTIVE · 팀 없음 · 받은 초대 1 | 팀 미소속 홈(5-2-7) |
-| `penalty` | 박지훈 `@jihoon-park` | ACTIVE · 경고 3 · 벌칙 대상 | 벌칙 배너 · 경고 화면 |
-| `suspended` | 오정지 `@suspended-user` | SUSPENDED | AU-03 이용 정지 안내 (승인 대기 · 거절 페르소나는 지웠다 (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제)) |
-
-목업 W-14(한동관 프로필)에 [관리자 메뉴]가 있으므로 `member`가 관리자다. AU-01 목 모드 버튼 아래에 페르소나 선택(목 모드에서만 보이는 작은 셀렉트)을 둔다.
-
-### 8-3. 장애 · 시각
-
-`control.ts` (localStorage `glog.mock`):
-
-| 값 | 효과 |
-|---|---|
-| `failure: 'none' \| 'network' \| 'server' \| 'slow'` | network = `HttpResponse.error()` · server = 첫 번째 필드에 `INTERNAL` · slow = 지연 3s |
-| `failOnce: operationName` | 다음 한 번만 그 연산 실패 (재시도 확인용) |
-| `now: ISO` | 목 기준 시각. 프리셋: 기본(목 10:00) · 일요일 23:40(E-27) · 월요일 03:00(판정 전) · 월요일 09:00(판정 후) |
-| `grass: 'ok' \| 'failed' \| 'identity'` | 잔디 조회 상태 강제 (E-32 · E-08) |
-
-`DevToolbar`는 `API_MODE=mock`일 때만 동적 import된다. 왼쪽 아래 작은 알약 → 펼치면 위 값들. 실서버 빌드에는 들어가지 않는다.
-
-### 8-4. 시드 (목업 v2와 맞춤)
-
-- 기준 주: 2026-09-28(월) ~ 10-04(일), 오늘 10-01(목) 10:00.
-- 회원 12명: 한동관 · 김철수 · 이영희(`@younghee-dev`) · 박민수(`@minsu-park`) · 서연 · 박지훈 · 정하늘 · 최유진 · 그 밖 회원(가입은 바로 활성이라 승인 대기 · 거절 회원은 없다 (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제)).
-- 팀: 사이드 프로젝트 A팀(공개 · 한동관 팀장 · 4명 · 초대코드 `JD7K-Q2MA`) · 알고리즘 스터디(비공개 · 6명) · 웹 프로젝트 B팀(공개).
-- 한동관 이번 주: 월 잔디 3 · 화 잔디 1 + 기록글 1 · 수 0 · 목(오늘) 0 → 인증일 2/3 · 기록글 1/1 → "아직".
-- 한동관 지난 판정: 9/21 통과 · 9/14 미달(경고, A팀 + 알고리즘 스터디) · 9/7 면제(전체 면제 기간) · 8/31 통과 · 8/24 첫 참가. 누적 경고 1 · 연속 통과 1.
-- 글 20개 이상: 목업 POSTS 4개 + W-05 Redis 검색 결과 3개 + TM-05 기록글 5개 + 채움. 태그 10종(목업 TAGS). 트러블슈팅 · 개발일지 섞어서 `[더 보기]`가 생기게 25개.
-- 공지: 잔디 인정 규칙 안내(고정 · 시스템) · 10월 정기 모임 · 2학기 스터디 팀 모집.
-- 관리자: 9/21 주 판정 25행(통과 18 · 미달 4 · 면제 2 · 첫 참가 1, 9/28 07:00 실행) · 보류 1 · 벌칙 대상 2(박지훈 · 정하늘) · 삭제된 경고 2(이영희 추방 · 최유진 팀 삭제) · 면제 요청 대기 2.
-- 받은 초대: 한동관 2건.
-
-### 8-5. 서버 역할 흉내 (`mocks/db/derive.ts`)
-
-목 리졸버는 **서버가 하는 계산**을 흉내 낸다. 프론트 코드(`src/features` · `src/domain`)는 이 파일을 import하지 않는다.
-
-- 인증일: KST 날짜별 `grassCount > 0 || 기록글 ≥ 1`.
-- 기록글 인정(`isRecord`): 필수 섹션이 다 채워지면 true (트러블슈팅 문제 · 원인 · 해결 / 개발일지 한 일 · 배운 점).
-- 진행 중 상태: 팀 없음 → EXCLUDED · 면제 주 → EXEMPT · 인증일 ≥ 3 && 기록글 ≥ 1 → CONDITION_MET · 그 외 NOT_YET.
-- 마스킹: 조회자가 팀원이 아니고 팀이 비공개면 `TeamLabel { kind: PRIVATE, name: null }` · `Post.publicTeam = null`.
-- 권한 플래그: `viewerCanEdit = 작성자 || 그 글 소속 팀의 팀장` · `viewerCanDelete = 작성자 || ADMIN`.
-- 재계산 미리보기(정정 · 복구 · 면제): 경고 수 ± 1 단순 규칙 + `basis = 'v' + db.version`. 뮤테이션이 오면 `expectedBasis !== basis`이면 `PREVIEW_STALE`.
+브라우저 안 목은 없다. 옛 설계(8-1~8-5)는 2026-12-23에 이 문서에서도 지웠다. git 이력(`b0c43bd`)에 있다. 지금 테스트가 쓰는 가짜 백엔드는 10장과 `src/test/`를 본다.
 
 ---
 
@@ -453,7 +364,7 @@ REST /api/members/me/profile-image ──MSW──▶ multipart 검사(5MB · �
 | AD 공지 | `features/admin/pages/AdminNoticesPage.tsx` | `notices` | 공지 4종 |
 | AD 게시물 | `features/admin/pages/AdminPostsPage.tsx` | `adminContents` | `deletePost` · `deleteComment` |
 
-각 화면의 구성요소 번호(①②…) · 문구 · 상태 · 예외는 화면설계서 v0.7의 해당 절을 그대로 따른다. 구현 PR 설명에 화면설계서 절 번호를 적는다.
+각 화면의 구성요소 번호(①②…) · 상태는 화면정의서, 예외 · 입력 규칙은 화면설계서 5장, 문구는 흐름문구, 크기 · 색은 시각규격을 따른다(모두 공용 명세). 커밋과 PR 설명에 문서 이름과 절 번호를 적는다.
 
 ---
 
@@ -490,25 +401,6 @@ REST /api/members/me/profile-image ──MSW──▶ multipart 검사(5MB · �
 
 ---
 
-## 12. 구현 계획
+## 12. 구현 계획 — (끝남)
 
-### 12-1. 순서
-
-1. **기반 (팀장 직접)** — 스캐폴드 · 의존성 · 설정 · 토큰 CSS · 공통 UI 핵심 · Apollo · 오류 · 세션 · 경로 빌더 · KST 유틸 · 라우터 전체(자리표시 화면) · 가드 · 레이아웃(헤더 · 검색 · 드로어 · Admin 탭) · 목 인프라(핸들러 · 스키마 · 컨텍스트 · 시드 · 영역별 리졸버 빈 껍데기) · 테스트 하네스. **이 단계가 끝나면 모든 경로가 열리고 로그인 → 홈 흐름이 돈다.**
-2. **영역 병렬 (에이전트 4명)** — 각자 자기 `features/<영역>/` · `mocks/resolvers/<영역>.ts` 만 고친다. 공통 컴포넌트가 더 필요하면 자기 영역 `components/`에 만들고 보고서에 "승격 후보"로 적는다.
-
-| 담당 | 영역 | 화면 (1차 → 2차 → 3차) |
-|---|---|---|
-| 에이전트 A | `home` · `activity` · `profile` | CM-01 · AC-01 · PR-01 → AC-02 · PR-02 |
-| 에이전트 B | `teams` | TM-01 · TM-02 · TM-03 · TM-05 → TM-04 · TM-06 → TM-08 |
-| 에이전트 C | `posts` · `notices` | BD-01 · BD-03 · BD-04 → NT-01 · NT-02 |
-| 에이전트 D | `admin` | 대시보드 조회 · 공지 관리 → 정정 패널 · 보류 · 면제 · 게시물 → 경고 복구 · 벌칙 |
-
-3. **통합 (팀장)** — 승격 후보 정리 · 전체 `npm run check` · 브라우저 대조 · 수정.
-
-### 12-2. 에이전트 공통 규칙
-
-- 읽을 것: 이 문서 · 공용 명세(`docs/명세서/`)의 기능명세서 · 화면정의서 · 화면설계서의 자기 화면 절 · `schema.graphql`의 관련 타입 · 해당 목업 PNG. (옛 분석 문서 A1~A5는 2026-12-08에 지웠다.)
-- 고칠 수 있는 곳: 자기 `features/` 폴더 · 자기 `mocks/resolvers/` 파일 · 자기 테스트. **그 밖의 파일은 고치지 않고 보고한다.**
-- 끝내기 전: `npm run typecheck && npm run lint && npm run test -- <영역>` 녹색.
-- 보고: 만든 화면 · 남은 것 · 명세와 다르게 한 것과 이유 · 승격 후보 · 다른 영역에 필요한 변경.
+처음 만들 때의 순서와 담당 나누기는 끝났다. 2026-12-23에 지웠고 git 이력(`b0c43bd`)에 있다.
