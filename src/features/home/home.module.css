@@ -1,12 +1,5 @@
 /* CM-01 홈 — 시각규격 16-11 B안(사용자 결정 2026-12-14): 카드 2개 2 : 1. 새 토큰 · 새 색 · 새 공용 부품 없음 */
 
-/* 문장 단위 줄바꿈 (16-6): 넘치면 문장째 다음 줄로, 문장 하나가 한 줄보다 길 때만 그 안에서 어절로 꺾인다 */
-.sent {
-  display: inline-block;
-  max-width: 100%;
-  text-wrap: balance; /* 시각규격 21절 */
-}
-
 /* ⑥ 상태 배너 — 인사 아래, 위 묶음 위 24 (16-2 P7) */
 .banner {
   margin-bottom: 24px;
@@ -57,6 +50,11 @@
   font-size: var(--fs-xs);
   color: var(--ink-3);
 }
+/* 이번 주 카드: 가장 긴 기준 시각 + [새로고침](223.1)만큼 늘 잡아 둔다 — 시각 글자 길이에 따라 머리 줄 수가 바뀌지 않게 (16-13) */
+.weekCard .meta {
+  min-width: 224px;
+  justify-content: flex-end;
+}
 .more {
   flex: none;
 }
@@ -86,6 +84,10 @@
 .next {
   margin-top: 12px;
 }
+/* 결론이 없는 주(잔디 모름, 흐름문구 42)에는 머리 바로 아래 — 머리의 16만 */
+.head + .next {
+  margin-top: 0;
+}
 .nextBtn {
   min-width: 180px;
 }
@@ -96,7 +98,8 @@
   align-items: flex-start;
   gap: 20px 32px;
 }
-.concl ~ .weekBody {
+.concl ~ .weekBody,
+.next ~ .weekBody {
   margin-top: 20px;
 }
 .stats {
@@ -222,6 +225,13 @@
   border-top: 1px solid var(--line);
   font-size: var(--fs-md);
   color: var(--ink-3);
+}
+
+/* 1024 이상: 범례가 다섯 개(잔디 못 불러옴)여도 7칸이 숫자 옆에 남는다 (값 352는 시각규격 12-3절 F4) */
+@media (min-width: 1024px) {
+  .weekBody > .strip {
+    flex: 1 1 352px;
+  }
 }
 
 /* 1023 이하: 이번 주 카드 전체 폭 → 16 → 오른쪽 단 (16-11 ③) */

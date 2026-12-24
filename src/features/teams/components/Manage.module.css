@@ -13,6 +13,7 @@
 .note {
   font-size: var(--fs-md);
   color: var(--ink-2);
+  text-wrap: balance; /* 시각규격 21절 */
 }
 .emptyNote {
   font-size: var(--fs-sm);

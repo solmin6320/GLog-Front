@@ -57,6 +57,20 @@ describe('Modal', () => {
     expect(screen.getByRole('button', { name: '확인' })).toHaveFocus();
   });
 
+  it('locked(보내는 중): 닫기 버튼은 꺼지고 Esc · 바깥 누르기로 닫히지 않는다 (시각규격 22-6)', async () => {
+    const onClose = vi.fn();
+    render(
+      <Modal open locked title="보내는 중" onClose={onClose}>
+        본문
+      </Modal>,
+    );
+    const dialog = screen.getByRole('dialog', { name: '보내는 중' });
+    expect(screen.getByRole('button', { name: '닫기' })).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(dialog.parentElement!);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('닫기 버튼', async () => {
     const onClose = vi.fn();
     render(<Harness onClose={onClose} />);

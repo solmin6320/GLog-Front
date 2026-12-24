@@ -1,8 +1,9 @@
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { bannerSentences, GRASS_TODAY_NOTE_SENTENCES, type HomeBanner } from '@/domain/banner';
-import { deductionText, liveProgressSentences } from '@/domain/weekly';
+import { deductionText, isConclusionUnknown, liveProgressSentences } from '@/domain/weekly';
 import type { HomeNoticesQueryQuery, HomeQueryQuery } from '@/gql/graphql';
-import { TEAMLESS_COPY, TeamLostBody, TeamlessActions, TeamlessBody } from '@/features/teams/components/Teamless';
+import { Sentences } from '@/features/Sentences';
+import { TEAMLESS_COPY, TeamLostBody, TeamlessActions, TeamlessBody, TeamlessFoot } from '@/features/teams/components/Teamless';
 import { TEAM_LOST_COPY } from '@/features/teams/lib';
 import { GrassRefreshButton } from '@/features/grass/GrassRefreshButton';
 import { useClock } from '@/session';
@@ -34,19 +35,6 @@ import s from '../home.module.css';
 type Week = HomeQueryQuery['myWeek'];
 type WarningState = HomeQueryQuery['myWarnings']['state'];
 
-/**
- * 문장 단위 줄바꿈 (시각규격 16-6): 문장마다 inline-block — 넓으면 한 줄로 잇고, 넘치면 문장째 다음 줄로 간다.
- * 문장 사이 띄어쓰기는 글자로 남겨 화면 읽기 · 복사 글자가 원래 문장과 같다
- */
-function Sentences({ items }: { items: readonly string[] }) {
-  return items.map((t, i) => (
-    <Fragment key={t}>
-      {i > 0 ? ' ' : null}
-      <span className={s.sent}>{t}</span>
-    </Fragment>
-  ));
-}
-
 /** 카드 머리 (시각규격 16-11 ②): 제목 + 기간 · 오른쪽 묶음(기준 시각 + [새로고침] / [자세히]). 높이 32 — 두 카드 제목이 같은 y에 선다 */
 function CardHead({ id, title, range, right }: { id: string; title: string; range?: string; right?: ReactNode }) {
   return (
@@ -77,12 +65,12 @@ function CardFoot({ children }: { children: ReactNode }) {
  * 기준 시각 · 잔디 [새로고침]은 카드 머리 오른쪽(14절 §3 → 16-11 ⑥, 사용자 결정 2026-12-14). E-08(아이디 변경)에는 버튼이 없다(흐름문구 27-2).
  * 다음 차감 문장(E-41)은 경고 카드 바닥으로 옮겼다(16-11 ②, 흐름문구 33 W1).
  * 면제 주에는 결론 '이번 주는 면제예요.'를 쓰지 않는다 — ⑥ E-46 배너가 대신 말한다. 첫 주(EXCLUDED → null, 배너만)와 같은 규칙
- * (흐름문구 33 W9 = A, PM 판단 P-H1 2026-12-14). 주간 활동 '이번 주 판정' 카드의 결론은 판정 결과 자리라 그대로 둔다
+ * (흐름문구 33 W9 = A, PM 판단 P-H1 2026-12-14). 잔디를 몰라 인증일이 '—'인 주도 배너만 둔다(42-2) — [기록글 쓰기]는 그대로다. 주간 활동 '이번 주 판정' 카드의 결론은 판정 결과 자리라 그대로 둔다
  */
 export function WeekProgress({ week }: { week: Week }) {
   const clock = useClock();
   const asOf = asOfLabel(week.grassUpdatedAt, clock.now);
-  const progress = week.live?.status === 'EXEMPT' ? null : liveProgressSentences(week.live);
+  const progress = week.live?.status === 'EXEMPT' || isConclusionUnknown(week) ? null : liveProgressSentences(week.live);
   const refresh = week.grassStatus !== 'IDENTITY_MISMATCH';
   return (
     <Card as="section" className={s.weekCard} aria-labelledby="home-progress-title">
@@ -249,7 +237,7 @@ export function StatusBanner({ banner, ruleNoticeId }: { banner: HomeBanner; rul
 
 /**
  * ⑨ 팀 미소속 (5-2-7) — ②③④ 대신. 가로로 줄인 안내 카드(시각규격 16-4 · 16-11 ④ (나), 사용자 결정 2026-12-14):
- * 아이콘 · 글 · 버튼 한 줄, 767 이하 아이콘을 숨기고 글 → 버튼 세로. 글자 · 버튼 · 순서는 주간 활동 ④와 같은 조각(TEAMLESS_COPY · 32절)
+ * 아이콘 · 글 · 버튼 한 줄, 767 이하 아이콘을 숨기고 글 → 버튼 세로. 그 아래 카드 폭 전체의 바닥 줄 [기록글 쓰기](23절 L1). 글자 · 버튼 · 순서는 주간 활동 ④와 같은 조각(TEAMLESS_COPY · 32절)
  */
 export function TeamlessCard() {
   return (
@@ -267,6 +255,7 @@ export function TeamlessCard() {
             <TeamlessActions />
           </div>
         </div>
+        <TeamlessFoot />
       </Card>
     </div>
   );

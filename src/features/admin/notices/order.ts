@@ -1,6 +1,6 @@
 import { parseServerDateTime } from '@/shared/lib/kst';
-/** EX-AD01-02 잔디 인정 규칙 공지 — [삭제] 대신 이유를 보인다 (messages SYSTEM_NOTICE_UNDELETABLE과 같은 문구) */
-export const SYSTEM_NOTICE_HINT = '이 공지는 판정 기준 안내라 삭제할 수 없어요.';
+/** EX-AD01-02 시스템 고정 공지(잔디 인정 규칙 · 레포 보기와 저작권) — [삭제] 대신 이유를 보인다. 둘 다 맞는 말이어야 해서 공지 내용은 말하지 않는다 */
+export const SYSTEM_NOTICE_HINT = '고정 공지는 삭제할 수 없어요.';
 
 /**
  * 고정 공지 먼저, 그다음 최신순 (②-4 ⑥ · 서버 notices와 같은 표시 순서).

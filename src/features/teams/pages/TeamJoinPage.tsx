@@ -6,7 +6,7 @@ import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useAction } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
 import { LIMITS, normalizeInviteCode, validateInviteCode } from '@/shared/lib/validators';
-import { Button, Card, LinkButton, PageContainer, PageTitle, TextField, TextLink } from '@/shared/ui';
+import { Button, Card, LinkButton, PageContainer, PageTitle, TextField } from '@/shared/ui';
 import { REFRESH_SESSION, TeamJoinMutation } from '../api';
 import { forgetMyWeek } from '../hooks';
 import { TEAM_COPY } from '../lib';
@@ -93,10 +93,13 @@ export default function TeamJoinPage() {
           </div>
         </form>
       </Card>
-      {/* ④ 받은 초대 안내 */}
-      <p className={s.aside}>
-        초대코드 대신 아이디로 초대받았다면 <TextLink to={paths.invitations()}>받은 초대 보기</TextLink>
-      </p>
+      {/* ④ 받은 초대 안내 — 묻는 문장 + 답이 되는 버튼 (흐름문구 37-4 L5) */}
+      <div className={s.aside}>
+        <p>초대코드 대신 아이디로 초대받았나요?</p>
+        <LinkButton to={paths.invitations()} variant="outline" size="sm">
+          받은 초대 보기
+        </LinkButton>
+      </div>
     </PageContainer>
   );
 }

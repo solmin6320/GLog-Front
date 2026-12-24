@@ -1,11 +1,12 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { useMutation } from '@apollo/client/react';
+import { useApolloClient, useMutation } from '@apollo/client/react';
 import type { TeamManageQueryQuery } from '@/gql/graphql';
 import { messageFor } from '@/domain/messages';
 import { useAction } from '@/shared/api';
 import { normalizeGithubLogin, VALIDATION_MSG, validateGithubLogin } from '@/shared/lib/validators';
 import { Button, RowItem, RowList, SectionHeader, TextField } from '@/shared/ui';
-import { TeamCancelInvitationMutation, TeamInviteMemberMutation } from '../api';
+import { TeamInviteMemberMutation } from '../api';
+import { useCancelInvitation } from '../hooks';
 import { TEAM_COPY } from '../lib';
 import m from './Manage.module.css';
 
@@ -16,7 +17,7 @@ const INLINE_CODES = new Set(['INVITEE_NOT_FOUND', 'ALREADY_TEAM_MEMBER', 'INVIT
 
 /**
  * TM-06 ② 아이디로 초대 + ③ 보낸 초대 목록.
- * 내가 보내지 않은 초대(invitedBy가 나 아님)에만 '{닉네임} 님이 보냄'을 붙인다 — 관리자 · 앞 팀장이 보낸 초대를 모르고 취소하지 않게 (Q-20, 흐름문구 25-3 ②)
+ * 내가 보내지 않은 초대(invitedBy가 나 아님)에만 '{닉네임} 님이 보냄'을 붙인다 — 팀원(프로필 [팀에 초대]) · 관리자 · 앞 팀장이 보낸 초대를 모르고 취소하지 않게 (Q-20, 흐름문구 25-3 ②)
  */
 export function InviteMemberSection({ teamId, pending, viewerMemberId }: { teamId: string; pending: PendingInvitation[]; viewerMemberId: string }) {
   const [login, setLogin] = useState('');
@@ -24,7 +25,6 @@ export function InviteMemberSection({ teamId, pending, viewerMemberId }: { teamI
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [inviteMember] = useMutation(TeamInviteMemberMutation);
-  const [cancelInvitation] = useMutation(TeamCancelInvitationMutation);
 
   const invite = useAction(
     (githubLogin: string) =>
@@ -43,12 +43,8 @@ export function InviteMemberSection({ teamId, pending, viewerMemberId }: { teamI
       },
     },
   );
-  const [cancelId, setCancelId] = useState<string | null>(null);
-  const cancel = useAction(
-    (invitationId: string) =>
-      cancelInvitation({ variables: { invitationId }, refetchQueries: ['TeamManageQuery'], awaitRefetchQueries: true }),
-    { success: TEAM_COPY.inviteCanceled },
-  );
+  const client = useApolloClient();
+  const cancel = useCancelInvitation(() => client.refetchQueries({ include: ['TeamManageQuery'] }).catch(() => undefined));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -99,15 +95,12 @@ export function InviteMemberSection({ teamId, pending, viewerMemberId }: { teamI
               key={inv.id}
               right={
                 <Button
-                  variant="text"
+                  variant="outline"
                   size="sm"
                   disabled={cancel.pending}
-                  loading={cancel.pending && cancelId === inv.id}
+                  loading={cancel.pendingId === inv.id}
                   aria-label={`취소: @${inv.invitee.githubLogin} 초대`}
-                  onClick={() => {
-                    setCancelId(inv.id);
-                    void cancel.run(inv.id);
-                  }}
+                  onClick={() => void cancel.run(inv.id)}
                 >
                   취소
                 </Button>

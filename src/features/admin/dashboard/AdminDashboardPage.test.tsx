@@ -243,13 +243,18 @@ describe('AD-01 ⑩ 판정 정정', () => {
     expect(backend.calls('correctJudgment')[0]?.args).toMatchObject({ input: { reason: '확인했어요' } });
   });
 
-  it('ACC-FIX-16: 첫 참가 행은 통과 · 미달 · 면제 3종으로만 정정한다 (다음 페이지 행도 ?fix=로 바로 연다)', async () => {
+  // 제외 판정은 면제로만 정정한다 (화면설계서 ②-0 · EX-AD01-03, 흐름문구 40-7 — 서버도 그 밖은 JUDGMENT_NOT_CORRECTABLE)
+  it.each([
+    ['FIRST_WEEK', '첫 참가'],
+    ['SUSPENDED', '이용 정지'],
+  ])('ACC-FIX-16: 제외(%s) 행은 면제로만 정정한다 (다음 페이지 행도 ?fix=로 바로 연다)', async (skipReason, label) => {
+    Object.assign(rowFx('5'), { skipReason });
     renderRoute(`/admin?fix=${judgmentIdOf('5')}`);
     const p = await screen.findByRole('complementary', { name: '판정 정정' });
     expect(await within(p).findByText('서연')).toBeInTheDocument();
-    expect(within(p).getByRole('radio', { name: '첫 참가' })).toBeChecked();
-    for (const name of ['통과로 정정', '미달로 정정', '면제로 정정']) expect(within(p).getByRole('radio', { name })).toBeInTheDocument();
-    expect(within(p).getAllByRole('radio')).toHaveLength(4);
+    expect(within(p).getByRole('radio', { name: new RegExp(`^${label}`) })).toBeChecked();
+    expect(within(p).getByRole('radio', { name: '면제로 정정' })).toBeInTheDocument();
+    expect(within(p).getAllByRole('radio')).toHaveLength(2);
     expect(within(p).queryByText(/제외/)).not.toBeInTheDocument();
   });
 
@@ -527,6 +532,14 @@ describe("AD-01 ④ 인증일 '—' 미달 각주 (흐름문구 25-5 W9)", () =>
     await screen.findByRole('table', { name: '판정 결과' });
     await screen.findByText('정정됨');
     expect(screen.queryByText(W9)).not.toBeInTheDocument();
+  });
+
+  it('M14 EXCLUDED + SUSPENDED → 관리자 표 "이용 정지", 첫 참가 집계에는 더하지 않는다 (흐름문구 40-7)', async () => {
+    Object.assign(rowFx('8'), { status: 'EXCLUDED', skipReason: 'SUSPENDED' });
+    renderRoute('/admin');
+    await screen.findByRole('table', { name: '판정 결과' });
+    expect(within(rowOf('최수진')).getByText('이용 정지')).toBeInTheDocument();
+    expect(screen.getByText('9/28 07:00 실행').parentElement).toHaveTextContent(/면제\s*1\s*첫 참가\s*1/);
   });
 
   it('T11 EXEMPT + LOOKUP_EXPIRED → 관리자 표에서도 "면제"', async () => {

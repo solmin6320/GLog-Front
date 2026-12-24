@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { TEAMLESS_COPY, TeamlessActions, TeamlessBody } from './Teamless';
+import { TEAMLESS_COPY, TeamlessActions, TeamlessBody, TeamlessFoot } from './Teamless';
 
 // 팀 없음 안내 — 흐름문구 32절 U-C1 = (A)(사용자 결정 2026-12-14). 홈 ⑨ · 주간 활동 ④가 이 상수 하나를 쓴다(동일성 ①).
 describe('TEAMLESS_COPY · TeamlessBody (흐름문구 32-3)', () => {
@@ -10,11 +10,11 @@ describe('TEAMLESS_COPY · TeamlessBody (흐름문구 32-3)', () => {
     expect(TEAMLESS_COPY.body).toEqual([
       '팀에 들어가면 팀원과 서로의 이번 주 활동을 볼 수 있어요.',
       '처음 팀에 들어간 주는 판정하지 않아요.',
-      '기록글은 지금도 쓸 수 있어요.',
     ]);
+    expect(TEAMLESS_COPY.record).toBe('기록글은 지금도 쓸 수 있어요.');
   });
 
-  it('T2: 본문 순서 — 팀 문장 → 첫 주 문장 → 기록글 문장 + [기록글 쓰기] → /posts/new?type=devlog (링크는 마지막 줄)', () => {
+  it('T2: 본문은 팀 문장 → 첫 주 문장, 링크 없음', () => {
     const { container } = render(
       <MemoryRouter>
         <TeamlessBody />
@@ -24,12 +24,27 @@ describe('TEAMLESS_COPY · TeamlessBody (흐름문구 32-3)', () => {
     expect(lines.map((p) => p.textContent)).toEqual([
       '팀에 들어가면 팀원과 서로의 이번 주 활동을 볼 수 있어요.',
       '처음 팀에 들어간 주는 판정하지 않아요.',
-      '기록글은 지금도 쓸 수 있어요. 기록글 쓰기',
     ]);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  // 흐름문구 37-9 K1 · K2 · K8 (U-K1 = A 카드 바닥 줄) · 시각규격 23절 L1
+  it('K1 · K2: 바닥 줄 — 문장 뒤에 테두리 xs 버튼 모양 링크 [기록글 쓰기] → /posts/new?type=devlog, 문장 안에는 링크가 없다', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <TeamlessFoot />
+      </MemoryRouter>,
+    );
+    const text = screen.getByText('기록글은 지금도 쓸 수 있어요.');
+    expect(text.tagName).toBe('P');
+    expect(text.querySelector('a')).toBeNull();
     const link = screen.getByRole('link', { name: '기록글 쓰기' });
+    expect(text.nextElementSibling).toBe(link);
     expect(link).toHaveAttribute('href', '/posts/new?type=devlog');
-    expect(lines[2]).toContainElement(link);
-    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(link).toHaveClass('btn', 'outline', 'xs');
+    expect(link).not.toHaveAttribute('aria-label');
+    expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelector('.link, .lnk')).toBeNull();
   });
 });
 

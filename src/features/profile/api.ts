@@ -42,6 +42,12 @@ export const ProfileQuery = graphql(`
         name
         viewerRole
       }
+      inviteOptions {
+        teamId
+        teamName
+        invited
+        myInvitationId
+      }
     }
     grassRuleNotice {
       id
@@ -74,6 +80,15 @@ export const ProfileHistoryQuery = graphql(`
           endCursor
         }
       }
+    }
+  }
+`);
+
+/** PR-01 [팀에 초대] — 회원 id로 보낸다. 여러 팀이면 팀마다 한 번씩 부른다(묶음 Mutation 없음, 흐름문구 29-13 ④) */
+export const ProfileInviteToTeamMutation = graphql(`
+  mutation ProfileInviteToTeam($teamId: ID!, $memberId: ID!) {
+    inviteMember(teamId: $teamId, memberId: $memberId) {
+      id
     }
   }
 `);

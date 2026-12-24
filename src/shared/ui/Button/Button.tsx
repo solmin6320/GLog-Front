@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, Ref } from 'react';
 import { Icon, type IconName } from '../Icon';
 import { LoadingDots } from '../LoadingDots';
 import {
@@ -41,6 +41,8 @@ export function Button({
   /** 처리 중 모양. 'spin'은 `icon`이 있을 때만 돌고, 없으면 'dots'로 그린다 */
   loadingStyle?: LoadingStyle;
   fullWidth?: boolean;
+  /** 실제 button — 커서를 옮길 때 */
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const spin = loading && loadingStyle === 'spin' && icon !== undefined;
   return (

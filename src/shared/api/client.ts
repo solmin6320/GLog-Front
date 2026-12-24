@@ -21,6 +21,7 @@ const VALUE_OBJECTS = [
   'PostSection',
   'CategoryWarningCount',
   'TagCount',
+  'ProfileInviteOption',
 ] as const;
 
 /** id가 없지만 부모 필드 하나에 하나뿐인 집계 — 다른 쿼리가 다른 필드를 골라 와도 합친다 */
@@ -51,7 +52,8 @@ export function createTypePolicies(): TypePolicies {
         adminTeams: nodesConnection(['first']),
       },
     },
-    Member: { fields: { judgmentHistory: nodesConnection(['first']) } },
+    // inviteOptions: 초대 · 취소 뒤 다시 받은 목록으로 통째로 바꾼다(줄 수가 달라진다)
+    Member: { fields: { judgmentHistory: nodesConnection(['first']), inviteOptions: { merge: false } } },
     Team: { fields: { managedContents: nodesConnection(['first']) } },
     Post: { fields: { comments: nodesConnection(['first']) } },
   };

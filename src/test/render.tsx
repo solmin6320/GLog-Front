@@ -56,7 +56,7 @@ function freezeDate(now: string) {
 export function renderRoute(
   path: string,
   o: RenderRouteOptions = {},
-): RenderResult & { user: UserEvent; router: DataRouter } {
+): RenderResult & { user: UserEvent; router: DataRouter; client: ReturnType<typeof createApolloClient> } {
   signIn(o.as);
   freezeDate(o.now ?? TEST_NOW);
 
@@ -68,7 +68,7 @@ export function renderRoute(
       <RouterProvider router={router} />
     </AppProviders>,
   );
-  return { ...result, user, router };
+  return { ...result, user, router, client };
 }
 
 /**

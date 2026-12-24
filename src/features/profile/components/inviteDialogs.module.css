@@ -1,0 +1,24 @@
+/* PR-01 [팀에 초대] 팀 고르기 창 (시각규격 22-7 ③) */
+.lead,
+.summary {
+  margin: 0 0 14px;
+}
+.summary b {
+  font-weight: 600;
+  color: var(--ink);
+}
+/* 카드 4개 반이 보이고 안에서만 스크롤한다. 여백 -4 · 안쪽 4는 카드 포커스 링 자리 */
+.list {
+  max-height: clamp(120px, 40dvh, 260px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: -4px -4px 0;
+  padding: 4px;
+}
+.list > :last-child {
+  margin-bottom: 0;
+}
+.err {
+  composes: error from '../../../shared/ui/_field/field.module.css';
+  margin: 6px 0 0;
+}

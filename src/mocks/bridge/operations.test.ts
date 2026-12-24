@@ -984,12 +984,13 @@ describe('관리자 건수 (QA 2026-12-05 1-8)', () => {
 
 // 흐름문구 20-9 R1 ~ R3: 서버 IN_PROGRESS는 이번 주(onHold false)와 저장된 보류 주(onHold true) 둘이다 — onHold로 가른다(사용자 결정 2026-12-10)
 describe('프로필 판정 이력 (ProfileHistoryQuery · F-R1)', () => {
-  const w = (weekStart: string, result: string, verifiedDays: number | null, recordCount: number | null, onHold = false) => ({
+  const w = (weekStart: string, result: string, verifiedDays: number | null, recordCount: number | null, onHold = false, skipReason: string | null = null) => ({
     weekStart,
     weekEnd: addDays(weekStart, 6),
     result,
     verifiedDays,
     recordCount,
+    skipReason,
     onHold,
   });
   const history = (items: unknown[], nextCursor: string | null = null) => ok({ profile: { judgmentHistory: { items, nextCursor } } });
@@ -1027,6 +1028,17 @@ describe('프로필 판정 이력 (ProfileHistoryQuery · F-R1)', () => {
     expect(m.judgmentHistory.nodes.map((n) => [n.weekStart, n.status])).toEqual([
       ['2026-05-04', 'HOLD'],
       ['2026-04-27', 'PASS'],
+    ]);
+  });
+
+  it('M14: 제외 주 사유는 서버 값 그대로 — 첫 참가만 FIRST_WEEK, 이용 정지 주는 null을 첫 참가로 채우지 않는다 (흐름문구 40-7)', async () => {
+    on('profile', history([w('2026-09-21', 'EXCLUDED', null, null), w('2026-09-14', 'EXCLUDED', null, null, false, 'FIRST_WEEK'), w('2026-09-07', 'EXEMPT', null, null)]));
+    const m = ((await runBridged('ProfileHistoryQuery', { id: '2' }, AUTH)).data as Hist).member;
+    expect(callsOf('profile')[0]!.query).toEqual(expect.stringContaining('skipReason'));
+    expect(m.judgmentHistory.nodes.map((n) => [n.status, n.skipReason])).toEqual([
+      ['EXCLUDED', null],
+      ['EXCLUDED', 'FIRST_WEEK'],
+      ['EXEMPT', null],
     ]);
   });
 
@@ -1099,8 +1111,13 @@ describe('이번 주 판정 상태 (toWeek · Q-04)', () => {
     expect(await liveOf({ passExpected: true })).toMatchObject({ status: 'CONDITION_MET', skipReason: null });
   });
 
-  it('inTeam=false → EXCLUDED/NO_TEAM (판정 대상 아님)', async () => {
+  it.each([true, false, null])('M15: banner SUSPENDED_WEEK → passExpected %s여도 EXCLUDED/SUSPENDED (흐름문구 40-7)', async (passExpected) => {
+    expect(await liveOf({ banner: 'SUSPENDED_WEEK', passExpected })).toMatchObject({ status: 'EXCLUDED', skipReason: 'SUSPENDED' });
+  });
+
+  it('inTeam=false → EXCLUDED/NO_TEAM (판정 대상 아님) — 이용 정지가 겹쳐도 팀 없음이 먼저(M15-4)', async () => {
     expect(await liveOf({ inTeam: false, passExpected: null })).toMatchObject({ status: 'EXCLUDED', skipReason: 'NO_TEAM' });
+    expect(await liveOf({ inTeam: false, banner: 'SUSPENDED_WEEK' })).toMatchObject({ status: 'EXCLUDED', skipReason: 'NO_TEAM' });
   });
 });
 
@@ -1162,6 +1179,35 @@ describe('백엔드 #110: 관리자 경로 · 초대한 사람 · 기한 지난 
     const r = await runBridged('TeamInvitationsQuery', {}, AUTH);
     expect(callsOf('me')[0]!.query).not.toEqual(expect.stringContaining('inviter'));
     expect(r.data).toMatchObject({ myInvitations: [{ id: '41', invitedBy: { __typename: 'Member', id: '1', nickname: '한동관' } }] });
+  });
+
+  it('29-9 T15 프로필: inviteOptions를 그대로 넘기고, 내 프로필의 null은 null', async () => {
+    const base = {
+      id: '2', nickname: '김철수', githubLogin: 'kim', profileImageUrl: null, postCount: 0, commentCount: 0, grass: null,
+      warning: { onHold: false, warningCount: 0, penaltyTarget: false }, teams: [], teamWarnings: { onHold: false, teams: [] },
+    };
+    onMe();
+    on('notices', ok({ notices: { items: [], nextCursor: null } }));
+    const options = [{ teamId: '3', teamName: '알고리즘', invited: true, myInvitationId: '41' }, { teamId: '4', teamName: '웹', invited: false, myInvitationId: null }];
+    on('profile', ok({ profile: { ...base, inviteOptions: options } }));
+    const other = await runBridged('ProfileQuery', { id: '2' }, AUTH);
+    expect(callsOf('profile')[0]!.query).toEqual(expect.stringContaining('inviteOptions { teamId teamName invited myInvitationId }'));
+    expect(other.data).toMatchObject({ member: { inviteOptions: options.map((o) => ({ __typename: 'ProfileInviteOption', ...o })) } });
+    on('profile', ok({ profile: { ...base, inviteOptions: null } }));
+    expect((await runBridged('ProfileQuery', { id: '1' }, AUTH)).data).toMatchObject({ member: { inviteOptions: null } });
+  });
+
+  it('29-9 T15 프로필 초대: 아이디가 아니라 memberId로 보내고, INVITEE_ALREADY_MEMBER는 ALREADY_TEAM_MEMBER', async () => {
+    const sent = { id: '21', createdAt: '2026-09-30T12:00:00+09:00', invitee: brief('5', '서연'), invitedBy: { id: '2', nickname: '김철수' } };
+    on('inviteToTeam', ok({ inviteToTeam: sent }));
+    const r = await runBridged('ProfileInviteToTeam', { teamId: '1', memberId: '5' }, AUTH);
+    const call = callsOf('inviteToTeam')[0]!;
+    expect(call.query).toEqual(expect.stringContaining('inviteToTeam(teamId: $teamId, memberId: $memberId)'));
+    expect(call.vars).toEqual({ teamId: '1', memberId: '5' });
+    expect(r.data).toMatchObject({ inviteMember: { __typename: 'SentInvitation', id: '21', invitedBy: { id: '2', nickname: '김철수' } } });
+    on('inviteToTeam', fail('INVITEE_ALREADY_MEMBER'));
+    const refused = await runBridged('ProfileInviteToTeam', { teamId: '1', memberId: '5' }, AUTH);
+    expect((refused as { errors: { extensions: { code: string } }[] }).errors[0]!.extensions.code).toBe('ALREADY_TEAM_MEMBER');
   });
 
   it('T10 보낸 초대 · 초대하기: invitedBy를 SentInvitation으로 넘긴다', async () => {

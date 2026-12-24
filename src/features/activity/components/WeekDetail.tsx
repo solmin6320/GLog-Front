@@ -1,6 +1,7 @@
-import { GRASS_TODAY_NOTE, pickHomeBanner } from '@/domain/banner';
-import { liveProgressText } from '@/domain/weekly';
+import { bannerSentences, GRASS_TODAY_NOTE_SENTENCES, pickHomeBanner } from '@/domain/banner';
+import { isConclusionUnknown, liveProgressText } from '@/domain/weekly';
 import type { WeeklyQueryQuery } from '@/gql/graphql';
+import { Sentences } from '@/features/Sentences';
 import { useClock, useViewer } from '@/session';
 import { asOfLabel, formatMDW } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
@@ -18,7 +19,7 @@ import {
   type Column,
   type StripDay,
 } from '@/shared/ui';
-import { TEAMLESS_COPY, TeamLostBody, TeamlessActions, TeamlessBody } from '@/features/teams/components/Teamless';
+import { TEAMLESS_COPY, TeamLostBody, TeamlessActions, TeamlessBody, TeamlessFoot } from '@/features/teams/components/Teamless';
 import { isNoTeamWeek, TEAM_LOST_COPY } from '@/features/teams/lib';
 import { WEEKLY_COPY } from '../copy';
 import s from '../activity.module.css';
@@ -140,7 +141,10 @@ function ThisWeekCard({ week }: { week: Week }) {
   const teamLost = !hasTeam && !teamless;
   let message: string | null = null;
   let sub: string | null = null;
-  if (live?.status === 'CONDITION_MET') {
+  // 잔디를 몰라 인증일이 '—'인 주는 결론 · '월요일 오전 판정에서…' 둘 다 비운다 — 까닭은 위 배너가 말한다 (흐름문구 42-2)
+  if (isConclusionUnknown(week)) {
+    message = null;
+  } else if (live?.status === 'CONDITION_MET') {
     message = WEEKLY_COPY.conditionMet;
     sub = WEEKLY_COPY.confirmMonday;
   } else if (live?.status === 'NOT_YET') {
@@ -161,6 +165,7 @@ function ThisWeekCard({ week }: { week: Week }) {
           <div className={s.teamlessActions}>
             <TeamlessActions />
           </div>
+          <TeamlessFoot />
         </>
       ) : (
         <>
@@ -197,7 +202,7 @@ function ThisWeekCard({ week }: { week: Week }) {
   );
 }
 
-/** ②③④ + 이번 주 상태 배너(E-39 → E-32 → E-36 → E-46, ② 위 — A2 7-4 제안) */
+/** ②③④ + 이번 주 상태 배너(이용 정지 주 → E-39 → E-32 → E-36 → E-46, ② 위 — A2 7-4 제안) */
 export function WeekDetail({ week, ruleNoticeId }: { week: Week; ruleNoticeId: string | null }) {
   const clock = useClock();
   const current = week.isCurrentWeek;
@@ -236,7 +241,8 @@ export function WeekDetail({ week, ruleNoticeId }: { week: Week; ruleNoticeId: s
               ) : undefined
             }
           >
-            {banner.text}
+            {/* 홈 배너와 같은 곳에서 꺾이게 문장마다 감싼다 (시각규격 21절 · 동일성 ①) */}
+            <Sentences items={bannerSentences(banner)} />
           </InfoBox>
         </div>
       ) : null}
@@ -257,7 +263,7 @@ export function WeekDetail({ week, ruleNoticeId }: { week: Week; ruleNoticeId: s
           {!current && !week.judgment && week.grassStatus !== 'OK' ? (
             <div className={s.banner}>
               <InfoBox tone="mute" icon="info" role="status">
-                {WEEKLY_COPY.grassUnknownWeek}
+                <Sentences items={WEEKLY_COPY.grassUnknownWeek} />
               </InfoBox>
             </div>
           ) : null}
@@ -271,8 +277,14 @@ export function WeekDetail({ week, ruleNoticeId }: { week: Week; ruleNoticeId: s
             rowKey={(d) => d.date}
             rowClassName={dayRowClass}
           />
-          {todayNote ? <Foot>{GRASS_TODAY_NOTE}</Foot> : null}
-          <Foot>{WEEKLY_COPY.countRule}</Foot>
+          {todayNote ? (
+            <Foot>
+              <Sentences items={GRASS_TODAY_NOTE_SENTENCES} />
+            </Foot>
+          ) : null}
+          <Foot>
+            <Sentences items={WEEKLY_COPY.countRule} />
+          </Foot>
         </section>
         {/* 한 단(1023px 이하)에서는 CSS order로 표 위에 온다 — 결과가 날짜 7줄 아래에 묻히지 않게 */}
         {current ? <ThisWeekCard week={week} /> : null}

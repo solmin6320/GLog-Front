@@ -1,13 +1,14 @@
 /**
  * CM-01 ⑥ 상태 배너 — 동시에 여러 조건이 참이어도 1개만 (요구사항 5-3 · A2 2-4 · ACC-HOME-05).
  * 재료(서버 값): WeekActivity.privateContributionSuspected · grassStatus · live.skipReason/status.
- * 우선순위 E-39 → E-32(· E-08) → E-36 → E-46 만 프론트가 적용한다.
+ * 우선순위 이용 정지 주 → E-39 → E-32(· E-08) → E-36 → E-46 만 프론트가 적용한다 (이용 정지 주는 흐름문구 40-7, 2026-12-22).
  *
  * | 순위 | 예외 | 조건 | key |
- * | 1 | E-39 비공개 기여 꺼짐 | privateContributionSuspected | privateContribution (+ [설정 방법] → 잔디 인정 규칙 공지) |
- * | 2 | E-32 잔디 미조회 / E-08 아이디 변경 | grassStatus FAILED / IDENTITY_MISMATCH | grassFailed / grassIdentity |
- * | 3 | E-36 생애 첫 참가 주 | skipReason FIRST_WEEK | firstWeek |
- * | 4 | E-46 면제 주간 | liveStatus EXEMPT 또는 skipReason EXEMPTION_PERIOD · PERSONAL_EXEMPTION | exempt |
+ * | 1 | 이용 정지가 있던 주 (판정 제외) | skipReason SUSPENDED | suspendedWeek |
+ * | 2 | E-39 비공개 기여 꺼짐 | privateContributionSuspected | privateContribution (+ [설정 방법] → 잔디 인정 규칙 공지) |
+ * | 3 | E-32 잔디 미조회 / E-08 아이디 변경 | grassStatus FAILED / IDENTITY_MISMATCH | grassFailed / grassIdentity |
+ * | 4 | E-36 생애 첫 참가 주 | skipReason FIRST_WEEK | firstWeek |
+ * | 5 | E-46 면제 주간 | liveStatus EXEMPT 또는 skipReason EXEMPTION_PERIOD · PERSONAL_EXEMPTION | exempt |
  *
  * 벌칙 대상(E-40)은 배너가 아니라 ④ 경고 카드 하단 문구다(ACC-HOME-06). 그래서 'penalty'는 고르지 않는다.
  */
@@ -28,7 +29,7 @@ export type HomeBannerInput = {
 
 export type HomeBanner = {
   /** 'penalty'는 계약서 호환용 — pickHomeBanner는 돌려주지 않는다 */
-  key: 'penalty' | 'grassFailed' | 'grassIdentity' | 'firstWeek' | 'exempt' | 'privateContribution';
+  key: 'penalty' | 'suspendedWeek' | 'grassFailed' | 'grassIdentity' | 'firstWeek' | 'exempt' | 'privateContribution';
   tone: 'red' | 'warn' | 'blue' | 'mute';
   text: string;
 };
@@ -54,6 +55,8 @@ export const GRASS_TODAY_NOTE = GRASS_TODAY_NOTE_SENTENCES.join(' ');
 const GRASS_FAILED_LEAD = '잔디를 불러오지 못했어요.';
 
 export const BANNER_TEXT = {
+  /** 이번 주에 하루라도 정지였고 지금은 풀린 회원 (흐름문구 40-7) — 첫 주 배너와 같은 꼴 · 같은 색. 홈 · 주간 활동이 함께 쓴다(동일성 ①) */
+  suspendedWeek: '이번 주는 이용 정지가 있던 주라 인증하지 않아도 괜찮아요.',
   privateContribution: 'GitHub에서 비공개 기여 표시를 켜야 잔디가 반영돼요.', // E-39
   grassFailed: `${GRASS_FAILED_LEAD} ${GRASS_REFRESH_HINT}`, // E-32 홈 (D1 = A)
   /** E-32 — [새로고침]이 없는 화면(주간 활동 AC-01) */
@@ -67,6 +70,8 @@ export const BANNER_TEXT = {
 const EXEMPT_REASONS = new Set(['EXEMPTION_PERIOD', 'PERSONAL_EXEMPTION']);
 
 export function pickHomeBanner(i: HomeBannerInput): HomeBanner | null {
+  // 판정하지 않는 주라 잔디 안내보다 먼저 알린다 (흐름문구 40-7)
+  if (i.skipReason === 'SUSPENDED') return { key: 'suspendedWeek', tone: 'blue', text: BANNER_TEXT.suspendedWeek };
   if (i.privateContributionSuspected) {
     return { key: 'privateContribution', tone: 'warn', text: BANNER_TEXT.privateContribution };
   }

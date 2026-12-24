@@ -35,6 +35,8 @@ export const TEAM_COPY = {
   declined: '거절했어요.',
   invited: '초대를 보냈어요.',
   inviteCanceled: '초대를 취소했어요.',
+  /** [취소](TM-06 ③) · [초대 취소](PR-01)에서 NOT_FOUND — 그새 수락 · 거절됐거나 닫힌 초대 (흐름문구 29-12 ①) */
+  inviteEnded: '이미 끝난 초대예요.',
   /** TM-06 ③ 내가 보내지 않은 초대의 셋째 칸 (흐름문구 25-3 ② W6) */
   sentBy: (nickname: string) => `${nickname} 님이 보냄`,
   kicked: '추방했어요.',
@@ -54,11 +56,19 @@ export const TEAM_COPY = {
   alreadyJoinedInvitation: '이미 참가한 팀이에요. 초대는 정리했어요.',
   /** E-44 */
   overlapsExemptionPeriod: '이 주간은 이미 면제 기간이에요. 따로 승인하지 않아도 돼요.',
+  /** TM-06 ⑨ [팀 삭제] 앞 설명 */
+  deleteWarning: ['되돌릴 수 없어요.', '글은 남지만 팀 이름은 사라져요.'],
+  /** TM-06 ④ 팀원이 나뿐일 때 */
+  noOthers: ['아직 팀원이 없어요.', '초대코드를 알려주거나 아이디로 초대해 보세요.'],
+  /** TM-06 ⑦ */
+  visibilityHint: ['프로필과 게시글에 팀 이름이 보여요.', '끄면 이름만 숨기고 글은 그대로 전체 공개예요.'],
   /** TM-06 ⑧ 비고 */
   deleteAskAdmin: '삭제는 관리자에게 문의해 주세요.',
   /** 보는 사람이 관리자일 때 (관리자는 글 상세에서 바로 지운다) */
   deleteAsAdmin: '관리자라서 글 상세 화면에서 바로 삭제할 수 있어요.',
   copyFailed: '복사하지 못했어요. 직접 골라서 복사해 주세요.',
+  /** TM-05 표 아래 각주. 문장마다 하나씩 — 문장 단위 줄바꿈 (시각규격 16-6) */
+  boardNote: ['경고는 이 팀에서 받은 것만 세요.', '“아직”은 주가 끝나지 않아 만회할 수 있다는 뜻이에요.'],
   /** TM-05 표 아래 — 경고 '확인 중'(판정 보류가 남은 팀원)이 하나라도 있을 때만 앞 문장 뒤에 덧붙인다 (흐름문구 20-3) */
   warningOnHoldNote: '경고 “확인 중”은 판정 확인이 끝나면 숫자로 보여 드려요.',
 } as const;
@@ -71,10 +81,10 @@ export const TEAM_COPY = {
  */
 export const TEAM_LOST_COPY = {
   title: '지금 소속된 팀이 없어요',
-  /** 본문 1 — 이번 주 판정이 남았을 때만(NOT_YET · CONDITION_MET). 첫 주(E-36) · 면제(E-46)는 배너가 대신 말한다 */
+  /** 본문 1 — 이번 주 판정이 남았을 때만(NOT_YET · CONDITION_MET). 첫 주(E-36) · 면제(E-46) · 이용 정지가 있던 주(40-7)는 배너가 대신 말한다 */
   judgedThisWeek: '이번 주는 팀에 있었던 주라 월요일에 판정해요.',
   nextWeek: '다음 주에도 팀이 없으면 판정하지 않아요.',
-  /** 본문 3 — 첫 참가 주 · 면제 주에는 뺀다(teamLostLines) */
+  /** 본문 3 — 첫 참가 주 · 면제 주 · 이용 정지가 있던 주에는 뺀다(teamLostLines) */
   rejoin: '팀에 다시 참가하면 그 주부터 판정해요.',
 } as const;
 
@@ -90,12 +100,12 @@ export function isNoTeamWeek(live: LiveLike): boolean {
 
 /**
  * 팀 잃음 본문 줄들. 본문 1은 이번 주 판정이 남았을 때만(NOT_YET · CONDITION_MET).
- * 본문 3은 첫 참가 주(FIRST_WEEK) · 면제 주(EXEMPT)이면 뺀다 — 같은 주에 다시 참가해도 그 주는 판정하지 않아서
+ * 본문 3은 첫 참가 주(FIRST_WEEK) · 면제 주(EXEMPT) · 이용 정지가 있던 주(SUSPENDED, 흐름문구 40-7)이면 뺀다 — 같은 주에 다시 참가해도 그 주는 판정하지 않아서
  * '그 주부터 판정해요'가 틀린 말이 된다 (백엔드 K3 답 · 사용자 결정 2026-12-10).
  */
 export function teamLostLines(live: LiveLike): string[] {
   const judged = live?.status === 'NOT_YET' || live?.status === 'CONDITION_MET';
-  const notJudgedEvenIfRejoin = live?.status === 'EXEMPT' || live?.skipReason === 'FIRST_WEEK';
+  const notJudgedEvenIfRejoin = live?.status === 'EXEMPT' || live?.skipReason === 'FIRST_WEEK' || live?.skipReason === 'SUSPENDED';
   return [
     ...(judged ? [TEAM_LOST_COPY.judgedThisWeek] : []),
     TEAM_LOST_COPY.nextWeek,

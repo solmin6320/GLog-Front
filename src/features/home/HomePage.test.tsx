@@ -5,6 +5,7 @@ import { installHome, installTeamless, installTeamLost, invitations, noticePage 
 import { TEAMLESS_COPY } from '@/features/teams/components/Teamless';
 import { TEAM_LOST_COPY } from '@/features/teams/lib';
 import { renderRoute } from '@/test/render';
+import { sentences } from '@/test/sentences';
 
 // CM-01 홈 (화면설계서 5-1-3 · 목업 W-02). 기준 시각: TEST_NOW 2026-10-01(목) 10:00 KST · 이번 주 9/28 ~ 10/4
 
@@ -15,19 +16,12 @@ const TEAMLESS_LINES = [
   '팀과 함께 잔디를 심어 보세요',
   '팀에 들어가면 팀원과 서로의 이번 주 활동을 볼 수 있어요.',
   '처음 팀에 들어간 주는 판정하지 않아요.',
-  '기록글은 지금도 쓸 수 있어요. 기록글 쓰기',
+  '기록글은 지금도 쓸 수 있어요.',
 ];
 
 async function progressRegion() {
   return screen.findByRole('region', { name: '이번 주 진행' });
 }
-
-/**
- * 문장 단위 줄바꿈(시각규격 16-6)으로 문장마다 span(.sent)이 된 글자 — 문장 span만 담은 요소를 글자 전체로 찾는다.
- * 문장 사이 띄어쓰기는 글자로 남아 있어 원래 문장과 같다
- */
-const sentences = (text: string) => (_: string, el: Element | null) =>
-  !!el && el.textContent === text && el.children.length > 0 && Array.from(el.children).every((c) => c.classList.contains('sent'));
 
 /** 내 경고 [자세히] 이름 — 보이는 '자세히' + 숨김 ', 내 경고'(흐름문구 33 W4). jsdom은 숨김 span 앞에 공백을 하나 넣어 계산한다 */
 const WARN_MORE = /^자세히 ?, 내 경고$/;
@@ -92,12 +86,17 @@ describe('CM-01 홈', () => {
     // 뼈대 제목도 '환영해요'라서 카드가 나온 뒤에 본다
     expect(await screen.findByText(TEAMLESS_COPY.title)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: '서연님, 환영해요' })).toBeInTheDocument();
-    // 흐름문구 32-3 T1 · T2 (U-C1 = A): 주간 활동 ④와 글자까지 같은 제목 · 본문, 팀 문장 → 첫 주 문장 → 기록글 문장 + [기록글 쓰기]
+    // 흐름문구 32-3 T1 · T2 (U-C1 = A): 주간 활동 ④와 글자까지 같은 제목 · 본문, 팀 문장 → 첫 주 문장, 바닥 줄 기록글 문장 + [기록글 쓰기](37-4 L1)
     const card = screen.getByRole('region', { name: '팀 참가 안내' });
     expect(within(card).getByText('팀과 함께 잔디를 심어 보세요')).toBeInTheDocument();
     expect(Array.from(card.querySelectorAll('p')).map((p) => p.textContent)).toEqual(TEAMLESS_LINES);
-    expect(within(card).getByRole('link', { name: '기록글 쓰기' })).toHaveAttribute('href', '/posts/new?type=devlog');
-    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['기록글 쓰기', '팀 만들기', '팀 참가']);
+    const write = within(card).getByRole('link', { name: '기록글 쓰기' });
+    expect(write).toHaveAttribute('href', '/posts/new?type=devlog');
+    expect(write).toHaveClass('btn', 'outline', 'xs');
+    expect(card.querySelector('p a')).toBeNull();
+    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['팀 만들기', '팀 참가', '기록글 쓰기']);
+    // 바닥 줄은 가로 카드(.tlCard) 다음 형제 — 카드 폭 전체를 쓴다 (시각규격 23절 V-K1)
+    expect(card.querySelector('.tlCard')?.nextElementSibling).toContainElement(write);
     expect(screen.getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
     expect(screen.getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
     // [팀 만들기] 채운 초록 → [팀 참가] 테두리 (채움 시각규격 10-8 §1-1, 순서 흐름문구 26-8)
@@ -137,7 +136,7 @@ describe('CM-01 홈', () => {
     expect(all.querySelector('.visually-hidden')).toBeNull();
   });
 
-  // 배너 우선순위(E-39 → E-32 → E-36 → E-46)는 서버가 정해 하나만 내려준다(ActivityBanner) — 화면은 그 하나를 그린다
+  // 배너 우선순위(이용 정지 주 → E-39 → E-32 → E-36 → E-46)는 서버가 정해 하나만 내려준다(ActivityBanner) — 화면은 그 하나를 그린다
   it('ACC-HOME-05: 잔디 미조회(GRASS_NOT_LOADED)면 E-32 배너 하나 · 면제 배너 없음 · 인증일 "—"', async () => {
     backend.on(
       'myWeeklyActivity',
@@ -150,6 +149,32 @@ describe('CM-01 홈', () => {
     // 잔디를 못 불러오면 인증일은 서버가 비워 준다 → '—'
     expect(screen.getByRole('region', { name: '이번 주 진행' })).toHaveTextContent(/인증일\s*—/);
     expect(screen.queryByText(sentences(NOTE))).not.toBeInTheDocument(); // H-01 T6: E-32 배너가 이미 있다
+  });
+
+  // 흐름문구 42-3 (P-U1 = A, PM 판단 2026-12-22) — 주간 활동도 같다(WeeklyPage.test)
+  it.each([0, 1])('42 L1 · L2: 잔디를 모르는 주(인증일 null)는 결론 없이 배너만 — 기록글 %i개', async (recordCount) => {
+    backend.on(
+      'myWeeklyActivity',
+      weeklyActivity(currentWeek({ banner: 'GRASS_NOT_LOADED', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null, recordCount })),
+    );
+    renderRoute('/', { bridge: true });
+    const progress = await progressRegion();
+    expect(screen.getByText(sentences('잔디를 불러오지 못했어요. 새로고침을 누르면 다시 불러와요.'))).toBeInTheDocument();
+    expect(progress.querySelector('.concl')).toBeNull();
+    expect(screen.queryByText(/아직 통과 전이에요|더 인증|월요일 오전 판정에서 확정돼요/)).not.toBeInTheDocument();
+    expect(progress).toHaveTextContent(/인증일\s*—/);
+    // 기록글 1개는 잔디와 상관없이 필요하다 — 0개면 [기록글 쓰기]는 그대로
+    const write = within(progress).queryByRole('link', { name: '기록글 쓰기' });
+    if (recordCount === 0) expect(write).toHaveAttribute('href', '/posts/new?type=devlog');
+    else expect(write).not.toBeInTheDocument();
+  });
+
+  it('42 L3 · 37-9 K10: 잔디가 정상인 0일은 지금처럼 결론을 쓴다 · [기록글 쓰기] → 개발일지', async () => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ verifiedDays: 0, recordCount: 0 })));
+    renderRoute('/', { bridge: true });
+    const progress = await progressRegion();
+    expect(within(progress).getByText(sentences('아직 통과 전이에요. 3일 더 인증하고 기록글 1개를 쓰면 통과!'))).toBeInTheDocument();
+    expect(within(progress).getByRole('link', { name: '기록글 쓰기' })).toHaveAttribute('href', '/posts/new?type=devlog');
   });
 
   // 흐름문구 33 W9 = A(PM 판단 P-H1, 2026-12-14): 홈은 면제 주 결론 문장을 빼고 배너만 — 첫 주(결론 없이 배너만)와 같은 규칙.
@@ -248,7 +273,7 @@ describe('CM-01 홈 — Q-04 팀 잃음(B)', () => {
     expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['팀 만들기', '팀 참가']);
     expect(within(card).getByRole('link', { name: '팀 만들기' })).toHaveClass('primary');
     expect(within(card).getByRole('link', { name: '팀 참가' })).toHaveClass('outline');
-    // 기록글 쓰기 글자 링크는 카드에 넣지 않는다 (③ 아래 버튼이 맡는다)
+    // [기록글 쓰기]는 팀 잃음 카드에 넣지 않는다 (③ 아래 버튼이 맡는다)
     expect(within(card).queryByRole('link', { name: '기록글 쓰기' })).not.toBeInTheDocument();
     expect(screen.queryByText(TEAMLESS_COPY.title)).not.toBeInTheDocument();
     // 자리: 이번 주 진행 뒤 · 공지 앞
@@ -284,6 +309,17 @@ describe('CM-01 홈 — Q-04 팀 잃음(B)', () => {
     expect(within(card).queryByText(BODY1)).not.toBeInTheDocument();
     expect(within(card).getByText(BODY2)).toBeInTheDocument();
     expect(within(card).queryByText(BODY3)).not.toBeInTheDocument();
+  });
+
+  it('M15-3: 이용 정지가 있던 주에 마지막 팀을 잃음 — 정지 배너 · 본문 1 · 3 없음 · 본문 2 · 두 버튼 (흐름문구 40-7)', async () => {
+    installTeamLost(currentWeek({ banner: 'SUSPENDED_WEEK' }));
+    renderRoute('/', { as: 'noteam', bridge: true });
+    const card = await teamLostCard();
+    expect(screen.getByText('이번 주는 이용 정지가 있던 주라 인증하지 않아도 괜찮아요.')).toBeInTheDocument();
+    expect(within(card).queryByText(BODY1)).not.toBeInTheDocument();
+    expect(within(card).getByText(BODY2)).toBeInTheDocument();
+    expect(within(card).queryByText(BODY3)).not.toBeInTheDocument();
+    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['팀 만들기', '팀 참가']);
   });
 
   it('T6: 팀 있음인데 이번 주 NO_TEAM(D, 참가 전 캐시) — 팀 있음 모양으로 그리고 myWeek를 한 번 다시 받는다', async () => {
@@ -424,6 +460,46 @@ describe('CM-01 홈 — B안 배치 (시각규격 16-11)', () => {
     const banner = (await screen.findByText('이번 주는 첫 주라 인증하지 않아도 괜찮아요.')).closest('.banner')!;
     expect(banner.nextElementSibling).toHaveClass('top');
     expect(screen.getByRole('region', { name: '이번 주 진행' }).querySelector('.concl')).toBeNull();
+  });
+
+  // 흐름문구 40-7 · 40-13 M15: 판정하지 않는 주라 passExpected 값과 상관없이 배너만
+  it.each([true, false, null])('M15: 이용 정지가 있던 주 — 첫 주와 같은 자리 배너 하나 · 결론 없음 (passExpected %s)', async (passExpected) => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'SUSPENDED_WEEK', passExpected })));
+    renderRoute('/', { bridge: true });
+    const banner = (await screen.findByText('이번 주는 이용 정지가 있던 주라 인증하지 않아도 괜찮아요.')).closest('.banner')!;
+    expect(banner.nextElementSibling).toHaveClass('top');
+    expect(document.querySelectorAll('.banner')).toHaveLength(1);
+    const progress = screen.getByRole('region', { name: '이번 주 진행' });
+    expect(progress.querySelector('.concl')).toBeNull();
+    expect(screen.queryByText(/이번 주 조건을 채웠어요|아직 통과 전이에요|이번 주는 면제/)).not.toBeInTheDocument();
+    expect(within(progress).queryByRole('link', { name: '기록글 쓰기' })).not.toBeInTheDocument();
+    // 숫자 · 7칸은 그대로
+    expect(progress).toHaveTextContent(/인증일\s*2\s*\/\s*3일/);
+    expect(progress).toHaveTextContent(/기록글.*1\s*\/\s*1개/);
+    expect(progress.querySelector('.weekStrip')).not.toBeNull();
+  });
+
+  it('M15-2: 이용 정지 주 + 잔디 못 불러옴 → 정지 배너만, 인증일 "—"', async () => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'SUSPENDED_WEEK', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null })));
+    renderRoute('/', { bridge: true });
+    expect(await screen.findByText('이번 주는 이용 정지가 있던 주라 인증하지 않아도 괜찮아요.')).toBeInTheDocument();
+    expect(screen.queryByText(/잔디를 불러오지 못했어요/)).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '이번 주 진행' })).toHaveTextContent(/인증일\s*—/);
+  });
+
+  it('M15-2: 첫 주 + 잔디 못 불러옴은 지금처럼 잔디 배너', async () => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'FIRST_WEEK', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null })));
+    renderRoute('/', { bridge: true });
+    expect(await screen.findByText(sentences('잔디를 불러오지 못했어요. 새로고침을 누르면 다시 불러와요.'))).toBeInTheDocument();
+    expect(screen.queryByText('이번 주는 첫 주라 인증하지 않아도 괜찮아요.')).not.toBeInTheDocument();
+  });
+
+  it('M15-4: 이용 정지 주 + 이번 주 내내 팀 없음 → 팀이 없을 때 화면, 정지 배너 없음', async () => {
+    installTeamless();
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ inTeam: false, banner: 'SUSPENDED_WEEK', passExpected: null })));
+    renderRoute('/', { as: 'noteam', bridge: true });
+    expect(await screen.findByText(TEAMLESS_COPY.title)).toBeInTheDocument();
+    expect(screen.queryByText(/이용 정지/)).not.toBeInTheDocument();
   });
 
   it('16-11 ④ (나): 팀 없음 안내는 가로 카드 — 아이콘 · 글 · 버튼 한 줄, 가운데 정렬 빈 상태가 아니다 · 초대는 그 아래', async () => {

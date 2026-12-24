@@ -1,17 +1,18 @@
-# 배포 백엔드 GraphQL 스키마 사본 (GLog-Backend main af4229f의 src/main/resources/graphql/*.graphqls를 이어 붙임).
+# 배포 백엔드 GraphQL 스키마 사본 (GLog-Backend main 0468da7의 src/main/resources/graphql/*.graphqls를 이어 붙임).
 # 테스트용 가짜 백엔드(src/test/backend.ts)가 bridge 요청을 이 스키마로 검사한다 — 서버에 없는 필드를 쓰면 테스트가 실패한다.
 # 백엔드 스키마가 바뀌면 다시 만든다: GLog-Backend에서 git show origin/main:<각 .graphqls> 를 이어 붙인다.
 
-# 활동 내역 그래프 (기능명세서 8장, 2026-12-14 사용자 결정). 홈과 프로필(남의 프로필 포함)의 [일주일] / [한 달]
+# 활동 내역 그래프 (기능명세서 8장, 2026-12-14 사용자 결정). 홈과 프로필(남의 프로필 포함)의 [일주일] / [한 달] / [올해]
 
 extend type Query {
     """
     내 활동 내역. 기여 수는 2주 캐시와 프로필용 전체 이력 캐시를 합쳐 쓴다(같은 날이 둘 다 있으면 더 최근에 받은 값).
     전체 이력 캐시가 없으면 내 프로필 잔디처럼 지난 주 월요일~오늘을 GitHub에서 한 번 불러 채운다(실패하면 10분 동안 다시 부르지 않음).
-    캐시가 1시간보다 오래됐으면 뒤에서 다시 불러오고 이번 응답은 기다리지 않는다
+    캐시가 2분보다 오래됐거나 캐시에 오늘(KST)이 없으면 뒤에서 다시 불러오고 이번 응답은 기다리지 않는다(grassRefreshing이 true).
+    서버 전체 시간당 GitHub 호출 상한이 40% 미만으로 남으면 10분, 20% 미만으로 남으면 1시간 기준을 쓴다
     """
     myActivityLog(period: ActivityPeriod!): ActivityLog!
-    "그 회원의 활동 내역 (남의 프로필용). 캐시만 읽고 GitHub를 부르지 않는다. 없거나 활성이 아닌 회원은 NOT_FOUND"
+    "그 회원의 활동 내역 (남의 프로필용). 캐시만 읽고 GitHub를 부르지 않는다. 없거나 활성이 아닌 회원은 NOT_FOUND. 내 id면 myActivityLog와 같다"
     memberActivityLog(memberId: ID!, period: ActivityPeriod!): ActivityLog!
 }
 
@@ -21,6 +22,8 @@ enum ActivityPeriod {
     THIS_WEEK
     "이번 달 1일~말일"
     THIS_MONTH
+    "올해 1월 1일~오늘. 달별 합계(months)로 낸다"
+    THIS_YEAR
 }
 
 type ActivityLog {
@@ -31,14 +34,36 @@ type ActivityLog {
     to: String!
     "서버 기준 오늘 (KST, yyyy-MM-dd)"
     today: String!
-    "from~to 하루씩, 날짜 오름차순"
+    "from~to 하루씩, 날짜 오름차순. THIS_YEAR면 빈 목록"
     days: [ActivityLogDay!]!
+    "1월~이번 달, 오름차순. THIS_YEAR가 아니면 빈 목록"
+    months: [ActivityLogMonth!]!
     "잔디 상태. 프로필 grassStatus와 같은 값이다"
     grassStatus: ProfileGrassStatus!
     "기여 합이 0인데 이번 주 기록글이 있다 (E-39, 주간 활동 배너 CONTRIBUTIONS_HIDDEN과 같은 기준). grassStatus의 우선순위와 상관없이 이 조건만 본다"
     contributionsHidden: Boolean!
     "잔디 갱신 기준 시각 (KST, ISO-8601). 합친 캐시 중 가장 최근에 받은 시각이고 캐시가 없으면 null"
     grassFetchedAt: String
+    """
+    내 잔디를 뒤에서 다시 불러오는 중이라 이 응답이 옛 값일 수 있다. true면 잠시 뒤 다시 조회한다(갱신이 끝난 뒤의 재조회는 새 갱신을 시작하지 않는다).
+    이미 최신이거나, 실패한 지 10분이 안 됐거나, 월요일 00:00~07:40(정기 판정 시각 + 40분)이거나, 시간당 상한이나 대기열이 찼으면 false.
+    남의 것은 늘 false
+    """
+    grassRefreshing: Boolean!
+}
+
+"올해의 한 달 합계"
+type ActivityLogMonth {
+    "yyyy-MM (KST)"
+    month: String!
+    "GitHub 기여 수 합. 잔디 캐시에 있는 날만 더하고, 아는 날이 하나도 없으면 null. GitHub 가입 전 날은 0으로 센다"
+    contributionCount: Int
+    "그 달에서 오늘까지의 날 중 잔디 캐시에 없는 날 수 (오늘 포함). 0이면 합계가 온전하다"
+    unknownDays: Int!
+    "기록글 수. 세는 규칙은 ActivityLogDay와 같다"
+    recordCount: Int!
+    "댓글 수. 세는 규칙은 ActivityLogDay와 같다"
+    commentCount: Int!
 }
 
 type ActivityLogDay {
@@ -51,6 +76,7 @@ type ActivityLogDay {
     "댓글 수 (작성 시각 기준, 지운 댓글과 지운 글에 달렸던 댓글 제외)"
     commentCount: Int!
 }
+
 # 관리자 (기능명세서 9장). 웹 전용, 관리자 권한은 대메뉴 6개(대시보드 · 경고 복구·벌칙 · 가입 승인 · 면제 관리 · 공지 관리 · 게시물 관리) 안에서만.
 # 가입 승인은 member-approval, 면제 관리는 exemption, 공지 관리는 notice 스키마에 있다
 
@@ -432,6 +458,7 @@ type AdminPostPage {
     "다음 페이지 커서. null이면 마지막"
     nextCursor: String
 }
+
 # 로그인·회원 (기능명세서 1장). 다른 도메인 스키마는 `extend type Query`·`extend type Mutation`으로 잇는다
 
 type Query {
@@ -478,6 +505,7 @@ type AuthPayload {
     expiresIn: Int!
     me: Me!
 }
+
 # 팀 채팅 (기능명세서 12장). 지금 그 팀의 팀원만 쓴다. 시스템 관리자도 팀원이 아니면 FORBIDDEN.
 # 없는 팀·채널·메시지는 NOT_FOUND. 실시간 소식은 STOMP 웹소켓 /ws 로 받는다
 
@@ -587,6 +615,7 @@ type ChatMessagePage {
     items: [ChatMessage!]!
     nextCursor: String
 }
+
 # 면제 (기능명세서 7장, 관리자 9장 면제 관리). 면제 기간 관리와 개인 면제 승인·거절은 관리자,
 # 개인 면제 요청은 그 팀의 팀장. 소급 면제는 재계산 미리보기(무변경)를 먼저 부른 뒤 확인하고 반영한다
 
@@ -712,12 +741,13 @@ type RetroExemptionImpact {
     currentStatus: AdminJudgmentStatus!
     impact: AdminRecalcImpact!
 }
+
 # 내 주간 활동·판정 (기능명세서 5장, 화면설계서 CM-01 이번 주 진행·AC-01). 본인 것만 조회한다
 
 extend type Query {
     """
     내 주간 활동. weekStart는 월요일 날짜(yyyy-MM-dd), 생략하면 이번 주, 미래 주는 INVALID_INPUT.
-    잔디는 캐시를 그대로 보여준다(grassFetchedAt이 갱신 기준 시각). 캐시가 1시간보다 오래됐으면 뒤에서 다시 불러오고 이번 응답은 기다리지 않는다.
+    잔디는 캐시를 그대로 보여준다(grassFetchedAt이 갱신 기준 시각). 캐시가 2분보다 오래됐거나(서버 전체 시간당 GitHub 호출 상한이 40% 미만으로 남으면 10분, 20% 미만이면 1시간) 캐시에 오늘(KST)이 없으면 뒤에서 다시 불러오고 이번 응답은 기다리지 않는다(grassRefreshing이 true).
     판정 전 지난 주가 2주 캐시(지난 주 월요일~오늘)에 없으면 프로필용 전체 이력 캐시로 채운다. 같은 날이 둘 다 있으면 더 최근에 받은 값을 쓰고, 7일이 다 채워지지 않으면 grassAvailable이 false다.
     이번 주를 볼 때 캐시가 없으면 본인 잔디(지난 주 월요일~오늘)를 GitHub에서 한 번 불러 채운다. 실패하면 10분 동안 다시 부르지 않고 grassAvailable이 false다.
     기록글 수는 실시간이다. 판정이 끝난 주는 판정 시점에 저장한 값을 보여준다
@@ -813,6 +843,8 @@ type WeeklyActivity {
     grassAvailable: Boolean!
     "잔디 갱신 기준 시각 (KST, ISO-8601). 저장된 판정을 보여줄 때는 null"
     grassFetchedAt: String
+    "내 잔디를 뒤에서 다시 불러오는 중이라 이 응답이 옛 값일 수 있다. 규칙은 ActivityLog.grassRefreshing과 같다"
+    grassRefreshing: Boolean!
     "이번 주를 볼 때 배너 하나. 없으면 null"
     banner: ActivityBanner
     "그 주의 판정 결과. 아직 판정 전이면 null"
@@ -859,6 +891,7 @@ type JudgmentHistoryPage {
     "다음 페이지 커서. null이면 마지막"
     nextCursor: String
 }
+
 # 회원 관리 (기능명세서 9장 '회원 관리', 2026-12-12·12-14 사용자 결정)와 관리자 지정 (2026-10-29 사용자 지시). 관리자 전용
 
 extend type Query {
@@ -905,6 +938,7 @@ type AdminMemberPage {
     "다음 페이지 커서. null이면 마지막"
     nextCursor: String
 }
+
 # 회원 검색 (기능명세서 8장, 헤더 검색, 2026-12-14 사용자 결정)
 
 extend type Query {
@@ -917,6 +951,7 @@ extend type Query {
     """
     searchMembers(query: String!, first: Int = 5): [TeamPerson!]!
 }
+
 # 공지 (기능명세서 4장). 조회는 전체 회원, 작성·수정·삭제·고정은 관리자. 댓글 없음
 
 extend type Query {
@@ -927,6 +962,8 @@ extend type Query {
     ): NoticePage!
     "공지 상세. 없는 공지는 NOT_FOUND"
     notice(id: ID!): Notice!
+    "고정 공지 한 건. 관리자가 상단 고정을 풀어도 찾는다. 서버가 아직 만들지 못했으면 null"
+    systemNotice(key: SystemNoticeKey!): Notice
 }
 
 extend type Mutation {
@@ -936,7 +973,7 @@ extend type Mutation {
     updateNotice(id: ID!, input: NoticeInput!): Notice!
     "상단 고정을 켜고 끈다 (관리자)"
     setNoticePinned(id: ID!, isPinned: Boolean!): Notice!
-    "공지를 삭제한다. 잔디 인정 규칙 공지(isSystem)는 SYSTEM_NOTICE_UNDELETABLE로 거부한다 (관리자)"
+    "공지를 삭제한다. 고정 공지(isSystem: 잔디 인정 규칙 · 레포 보기와 저작권)는 SYSTEM_NOTICE_UNDELETABLE로 거부한다 (관리자)"
     deleteNotice(id: ID!): Boolean!
 }
 
@@ -953,12 +990,22 @@ type Notice {
     title: String!
     content: String!
     isPinned: Boolean!
-    "잔디 인정 규칙 공지. 삭제할 수 없다"
+    "서버가 만든 고정 공지(잔디 인정 규칙 · 레포 보기와 저작권). 삭제할 수 없다"
     isSystem: Boolean!
+    "어느 고정 공지인지. 일반 공지는 null"
+    systemKey: SystemNoticeKey
     "작성 시각 (KST, ISO-8601)"
     createdAt: String!
     "수정 시각 (KST, ISO-8601). 수정 전에는 null"
     updatedAt: String
+}
+
+"서버가 만드는 고정 공지"
+enum SystemNoticeKey {
+    "잔디 인정 규칙"
+    GRASS_RULES
+    "레포 보기와 저작권"
+    REPO_COPYRIGHT
 }
 
 type NoticePage {
@@ -966,6 +1013,7 @@ type NoticePage {
     "다음 페이지 커서. null이면 마지막"
     nextCursor: String
 }
+
 # 사이트 안 알림 (기능명세서 12장, DB명세서 3-4). ACTIVE 회원이 자기 알림만 본다. 30일 뒤 자동 삭제
 
 extend type Query {
@@ -1026,6 +1074,7 @@ type NotificationPage {
     "다음 페이지 커서. null이면 마지막"
     nextCursor: String
 }
+
 # 게시판 (기능명세서 3장): 트러블슈팅·개발일지 글, 태그, 검색, 댓글. 모든 회원 호출 가능, 삭제는 작성자 본인만,
 # 수정은 작성자 본인 또는 그 글이 연결된 팀의 현재 팀장(기능명세서 2장)
 
@@ -1170,6 +1219,7 @@ input UpdatePostInput {
     commitUrls: [String!]
     teamId: ID
 }
+
 # 프로필 조회 (기능명세서 8장, 화면설계서 PR-01).
 # 사진은 GitHub 프로필 사진만 쓰고(로그인 때 갱신, 업로드 없음), 팀별 경고(PR-01 ⑨)는 profile-warning.graphqls, 주간 판정 이력(⑩)은 profile-history.graphqls에서 확장한다
 
@@ -1191,10 +1241,12 @@ type Profile {
     postCount: Int!
     "삭제되지 않은 댓글 수 (MongoDB 집계)"
     commentCount: Int!
-    "GitHub 잔디. GitHub 가입일부터 오늘까지 전체 이력이고, 그 캐시가 없으면 지난 주 월요일부터 오늘까지. 둘 다 없으면 null (E-32). 캐시다(새벽 6시 갱신, 캐시가 1시간보다 오래됐으면 볼 때 뒤에서 최근 구간을 다시 불러오고 응답은 기다리지 않음). 본인 프로필에서 둘 다 없을 때만 지난 주 월요일~오늘을 GitHub에서 한 번 불러 채우고(실패하면 10분 동안 다시 부르지 않음), 남의 프로필은 캐시만 읽는다"
+    "GitHub 잔디. GitHub 가입일부터 오늘까지 전체 이력이고, 그 캐시가 없으면 지난 주 월요일부터 오늘까지. 둘 다 없으면 null (E-32). 캐시다(새벽 6시 갱신, 캐시가 1시간(본인 프로필은 2분, 규칙은 ActivityLog 조회와 같다)보다 오래됐으면 볼 때 뒤에서 최근 구간을 다시 불러오고 응답은 기다리지 않음). 본인 프로필에서 둘 다 없을 때만 지난 주 월요일~오늘을 GitHub에서 한 번 불러 채우고(실패하면 10분 동안 다시 부르지 않음), 남의 프로필은 캐시만 읽는다"
     grass: ProfileGrass
     "잔디 상태 (PR-01 ⑦ 자리 표시). 본인 · 타인이 같은 값이다"
     grassStatus: ProfileGrassStatus!
+    "내 잔디를 뒤에서 다시 불러오는 중이라 이 응답이 옛 값일 수 있다. 규칙은 ActivityLog.grassRefreshing과 같고 남의 프로필은 늘 false"
+    grassRefreshing: Boolean!
     "경고 합계 카드 (n / 3)"
     warning: ProfileWarning!
     "소속 팀. 공개 팀만 나오고 비공개 팀은 빠진다"
@@ -1262,6 +1314,7 @@ type ProfileTeam {
     id: ID!
     name: String!
 }
+
 # 프로필 GitHub 공개 정보 (2026-12-12 사용자 결정, 2026-12-14 PM 계약). 본인 · 타인이 같은 모양이다.
 # 서버 토큰으로 부르고 Redis 캐시(githubprofile:{memberId}, 26시간)를 읽는다. 새벽 6시 일괄 갱신과 로그인 때 채우기가 캐시를 만든다
 
@@ -1353,6 +1406,7 @@ type GitHubProject {
     "마지막 갱신 시각 (KST, ISO-8601)"
     updatedAt: String!
 }
+
 # 프로필 주간 판정 이력 (화면설계서 PR-01 ⑩, 기능명세서 5·8장). 본인 · 타인이 같은 모양이고 팀 이름은 싣지 않는다
 
 extend type Profile {
@@ -1401,6 +1455,7 @@ type ProfileJudgmentPage {
     "다음 페이지 커서. null이면 마지막"
     nextCursor: String
 }
+
 # 프로필 팀별 경고 (화면설계서 PR-01 ⑨, 기능명세서 8장, Q-13 확정). 본인 · 타인이 같은 모양이다
 
 extend type Profile {
@@ -1423,6 +1478,74 @@ type ProfileTeamWarning {
     name: String!
     count: Int!
 }
+
+# 사이트 안 레포 보기의 첫 화면 (기능명세서 8장, 2026-12-14 사용자 결정). 하위 폴더 · 파일은 브라우저가 GitHub를 직접 부른다.
+# 새벽 프로필 갱신 뒤 새 푸시가 있는 레포만 받아 Redis(repoview:{memberId})에 두고, 여기서는 캐시만 읽는다
+
+extend type Query {
+    """
+    회원 본인 소유 공개 레포(Profile.github.repositories, 포크 포함)의 첫 화면. 캐시만 읽고 GitHub를 부르지 않는다.
+    없는 회원 · 활성이 아닌 회원 · 그 목록에 없는 레포는 NOT_FOUND.
+    쿼리 복잡도는 하위 필드를 뺀 이 필드 하나를 10으로 센다(한도 50)
+    """
+    repositoryView(memberId: ID!, name: String!): RepositoryView!
+}
+
+type RepositoryView {
+    status: RepositoryViewStatus!
+    name: String!
+    "owner/name. IDENTITY_MISMATCH이거나 프로필 캐시가 없으면 null"
+    nameWithOwner: String
+    "https://github.com/ 으로 시작한다. IDENTITY_MISMATCH이거나 프로필 캐시가 없으면 null"
+    url: String
+    "받은 시각 (KST, ISO-8601). OK가 아니면 null"
+    fetchedAt: String
+    "OK가 아니면 null"
+    defaultBranch: String
+    "entries · readme를 받은 기본 브랜치 커밋. OK가 아니거나 커밋이 없는 빈 레포면 null"
+    commitSha: String
+    "맨 위 폴더 한 단계. 폴더 먼저, 이름순(대소문자 무시), 최대 500개"
+    entries: [RepositoryEntry!]!
+    "항목이 더 있는데 잘랐다"
+    entriesTruncated: Boolean!
+    "README가 없으면 null"
+    readme: RepositoryReadme
+    "맨 위 폴더의 LICENSE · LICENCE · COPYING · UNLICENSE 파일 이름. 없으면 null"
+    licenseFileName: String
+}
+
+"여러 조건이 겹치면 IDENTITY_MISMATCH > NOT_LOADED > OK 순으로 하나만 나온다"
+enum RepositoryViewStatus {
+    OK
+    "캐시가 없다(아직 받지 못했거나, 너무 크거나, 새 푸시를 2일 넘게 받지 못해 지웠다). 화면은 브라우저가 GitHub를 직접 불러 대신한다"
+    NOT_LOADED
+    "회원의 GitHub 아이디가 바뀌었다(다시 로그인하면 풀린다). 옛 아이디가 남의 것일 수 있으니 브라우저도 GitHub를 직접 부르면 안 된다"
+    IDENTITY_MISMATCH
+}
+
+type RepositoryEntry {
+    name: String!
+    type: RepositoryEntryType!
+    "바이트. FILE만 있다"
+    size: Int
+}
+
+enum RepositoryEntryType {
+    FILE
+    DIRECTORY
+    SYMLINK
+    SUBMODULE
+}
+
+type RepositoryReadme {
+    "레포 안 경로. .github나 docs 폴더의 README일 수도 있다"
+    path: String!
+    "원문 그대로(정리하지 않은 마크다운 · HTML). 화면이 허용 목록으로 정리한다"
+    text: String!
+    "100KB(UTF-8)를 넘어 앞부분만 준다. 1MB를 넘거나 첫 화면 전체가 저장 상한(256KB)을 넘으면 text가 비어 있다"
+    truncated: Boolean!
+}
+
 # 팀 (기능명세서 2장): 생성·참가·아이디 초대·추방·탈퇴·위임·삭제·공개 설정. ACTIVE 회원만 호출할 수 있고,
 # 팀장 전용·팀원 전용은 팀을 읽어서 검사한다(비소속·비팀장 FORBIDDEN, 없는/삭제된 팀 NOT_FOUND).
 # 시스템 관리자(ADMIN)는 team·teamMembers·teamInviteCode·sentTeamInvitations·updateTeam·inviteToTeam·cancelTeamInvitation·
@@ -1616,6 +1739,7 @@ type AdminTeamPage {
     "다음 페이지 커서. null이면 마지막"
     nextCursor: String
 }
+
 # 팀 현황판 (기능명세서 2장 팀 현황판, 화면설계서 TM-05)와 내 팀 목록의 이번 주 요약 (TM-01 ⑧).
 # 이번 주(월~일, KST) 값만 다룬다. 잔디는 하루 한 번 새벽에 갱신한 캐시를 그대로 보여주고 GitHub를 부르지 않는다
 
@@ -1716,6 +1840,7 @@ type TeamWeekSummary {
     "판정 제외·면제 인원 (첫 참가 주·면제 주·이용 정지 주). 현황판 status가 EXCLUDED인 팀원 수와 같다"
     excludedCount: Int!
 }
+
 # 팀 글 관리 (기능명세서 2장, TM-06 ⑧): 팀에 연결된 글·댓글 목록. 그 팀의 팀장만 호출할 수 있고 관리자도 예외 없다
 # (비소속·비팀장 FORBIDDEN, 없는/삭제된 팀 NOT_FOUND). 삭제된 글·댓글은 나오지 않는다. 수정은 updatePost·updateComment를 쓴다
 
@@ -1737,6 +1862,7 @@ type TeamCommentPage {
     "다음 페이지 커서. null이면 마지막"
     nextCursor: String
 }
+
 # GitHub 레포 연결 (기능명세서 12장, DB명세서 1-20). 지금 그 팀의 팀장만 쓴다(시스템 관리자도 팀장이 아니면 FORBIDDEN).
 # 없는/삭제된 팀·연결·다른 팀의 채널은 NOT_FOUND. 레포 관리자가 webhookUrl·webhookSecret으로 레포 설정에 웹훅을 추가한다
 # (Content type application/json, 이벤트 Issues·Issue comments)
@@ -1787,6 +1913,7 @@ type TeamRepoLinkChannel {
     id: ID!
     name: String!
 }
+
 # 내 경고 요약 (기능명세서 6장, 화면설계서 CM-01 ④·AC-02 ①②). 경고 이력 표는 Q-13 결정 뒤에 잇는다
 
 extend type Query {
@@ -1810,6 +1937,7 @@ type WarningSummary {
     "경고가 3개에 도달한 주 월요일 (yyyy-MM-dd). 벌칙 대상일 때만"
     penaltyReachedWeek: String
 }
+
 # 내 경고 이력 표 (화면설계서 AC-02 ③, 기능명세서 6장, Q-13 확정). 본인 것만 조회한다
 
 extend type Query {

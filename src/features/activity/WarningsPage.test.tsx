@@ -5,6 +5,7 @@ import { NO_WARNINGS, PENALTY_WARNINGS, warningHistory, warningItem } from '@/te
 import { installHome } from '@/test/fixtures/home';
 import { installProfiles } from '@/test/fixtures/profile';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
+import { sentences } from '@/test/sentences';
 
 // bridge + 가짜 백엔드 (warning.graphqls myWarningSummary · warning-history.graphqls myWarningHistory)
 beforeEach(() => {
@@ -58,7 +59,7 @@ describe('AC-02 내 경고 · 벌칙', () => {
     renderRoute('/warnings');
     const table = await screen.findByRole('table', { name: '경고 이력' });
     expect(within(table).getAllByRole('row')[1]).toHaveTextContent('—');
-    const note = screen.getByText(NOTE);
+    const note = screen.getByText(sentences(NOTE));
     expect(note.nextElementSibling).toHaveTextContent('비공개 팀은 팀 이름 대신 “비공개 팀”으로 보여요.');
   });
 
@@ -83,7 +84,7 @@ describe('AC-02 내 경고 · 벌칙', () => {
     expect(total).toHaveTextContent(/3\s*\/\s*3회/);
     expect(within(total).getByText('벌칙 대상')).toBeInTheDocument();
     expect(within(total).queryByText(/벌칙까지/)).not.toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: '연속 통과' })).getByText(E40)).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: '연속 통과' })).getByText(sentences(E40))).toBeInTheDocument();
   });
 
   it('ACC-AC02-06: 경고 0 · 이력 0 — "받은 경고가 없어요. 잘하고 있어요." · ③ 없음 · ④⑤ 그대로', async () => {
@@ -115,7 +116,7 @@ describe('AC-02 내 경고 · 벌칙', () => {
     renderRoute('/warnings');
     const total = await screen.findByRole('region', { name: '누적 경고' });
     expect(within(total).getByText('확인 중')).toBeInTheDocument();
-    expect(within(total).getByText('판정을 확인하는 중이에요. 확인이 끝나면 경고 수를 보여 드려요.')).toBeInTheDocument();
+    expect(within(total).getByText(sentences('판정을 확인하는 중이에요. 확인이 끝나면 경고 수를 보여 드려요.'))).toBeInTheDocument();
     expect(within(total).queryByText('받은 경고가 없어요. 잘하고 있어요.')).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: '연속 통과' })).not.toHaveTextContent('0/ 2주');
   });

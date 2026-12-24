@@ -63,9 +63,9 @@ export default function LoginPage() {
 
         <p className={s.hint}>GitHub 계정으로 로그인하면 바로 시작할 수 있어요</p>
 
-        <button type="button" className={s.rulesLink} onClick={() => setRulesOpen(true)}>
+        <Button variant="outline" size="sm" className={s.rules} aria-haspopup="dialog" onClick={() => setRulesOpen(true)}>
           잔디 인정 규칙 보기
-        </button>
+        </Button>
       </div>
 
       <GrassRulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />

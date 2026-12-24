@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { ProfileHistoryQueryQuery, ProfileQueryQuery } from '@/gql/graphql';
 import { GRASS_REFRESH_HINT, GRASS_RELOAD_DAILY } from '@/domain/banner';
 import { FAIL_UNLOADED_NOTE, isUnloadedFail } from '@/domain/weekly';
 import { GrassRefreshButton } from '@/features/grass/GrassRefreshButton';
 import { useClock, useSession } from '@/session';
+import { Sentences } from '@/features/Sentences';
 import type { PagedList } from '@/shared/api';
 import { asOfLabel, formatMonthDay, formatStamp, formatWeekRange } from '@/shared/lib/format';
 import { addDays, kstDateOf } from '@/shared/lib/kst';
@@ -37,6 +38,7 @@ import {
 } from '@/shared/ui';
 import { PROFILE_COPY } from '../copy';
 import s from '../profile.module.css';
+import { ProfileInvite } from './ProfileInvite';
 
 type Member = NonNullable<ProfileQueryQuery['member']>;
 type TeamLabel = Member['warningState']['byCategory'][number]['label'];
@@ -65,17 +67,19 @@ function SectionError({ message, onRetry }: { message: string; onRetry: () => vo
 
 /**
  * ①~⑤ 사진 · 닉네임 · GitHub · [GitHub에서 바꾸기](본인) · [관리자 메뉴](본인 + 관리자).
+ * 남의 프로필은 같은 자리에 [팀에 초대] · 대기 줄 (흐름문구 29-3, 시각규격 22-5).
  * 프로필 수정 화면은 없앴다(QA 2026-12-05 1-3). 이름 · 사진은 GitHub 계정 값이라 GitHub 설정으로 보낸다.
  */
 export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOwn: boolean; isAdmin: boolean }) {
   const { signOut } = useSession();
   // logout 뮤테이션이 끝나면 /login으로 바뀌므로 되돌리지 않는다
   const [signingOut, setSigningOut] = useState(false);
+  const nameRef = useRef<HTMLHeadingElement>(null);
   return (
     <div className={s.head}>
       <Avatar name={member.nickname} imageUrl={member.profileImageUrl} size={88} />
       <div className={s.headMain}>
-        <h1 className={s.name}>{member.nickname}</h1>
+        <h1 ref={nameRef} className={s.name} tabIndex={isOwn ? undefined : -1}>{member.nickname}</h1>
         <a
           className={s.github}
           href={`https://github.com/${encodeURIComponent(member.githubLogin)}`}
@@ -111,7 +115,9 @@ export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOw
               로그아웃
             </Button>
           </div>
-        ) : null}
+        ) : (
+          <ProfileInvite key={member.id} member={member} options={member.inviteOptions} fallbackRef={nameRef} />
+        )}
       </div>
     </div>
   );
@@ -266,7 +272,9 @@ export function WarningSection({ member }: { member: Member }) {
         {ws.isOnHold ? (
           <>
             <StatusBadge kind="judgment" status="HOLD" context="profile" />
-            <p className={s.caption}>{PROFILE_COPY.onHold}</p>
+            <p className={s.caption}>
+              <Sentences items={PROFILE_COPY.onHold} />
+            </p>
           </>
         ) : (
           <WarningNumbers ws={ws} />
@@ -287,7 +295,11 @@ function WarningNumbers({ ws }: { ws: Member['warningState'] }) {
       <div className={s.warnGauge}>
         <WarningGauge count={ws.activeCount} />
       </div>
-      {ws.isPenaltyTarget ? <p className={s.penaltyText}>{PROFILE_COPY.penalty}</p> : null}
+      {ws.isPenaltyTarget ? (
+        <p className={s.penaltyText}>
+          <Sentences items={PROFILE_COPY.penalty} />
+        </p>
+      ) : null}
       {ws.activeCount === 0 ? (
         <p className={s.caption}>{PROFILE_COPY.noWarning}</p>
       ) : ws.byCategory.length > 0 ? (
@@ -299,7 +311,9 @@ function WarningNumbers({ ws }: { ws: Member['warningState'] }) {
               </RowItem>
             ))}
           </RowList>
-          <Foot>{PROFILE_COPY.doubleCount}</Foot>
+          <Foot>
+            <Sentences items={[PROFILE_COPY.doubleCount]} />
+          </Foot>
         </>
       ) : null}
     </>
@@ -364,9 +378,9 @@ export function HistorySection({ list }: { list: PagedList<ProfileHistoryQueryQu
           // 한 쪽뿐이면 끝 문구를 따로 달지 않는다
           endText={list.nodes.length > HISTORY_PAGE ? undefined : null}
         />
-        {list.nodes.some((j) => j.status === 'HOLD') ? <Foot>{PROFILE_COPY.holdNote}</Foot> : null}
+        {list.nodes.some((j) => j.status === 'HOLD') ? <Foot><Sentences items={PROFILE_COPY.holdNote} /></Foot> : null}
         {/* 주간 활동과 같은 각주 — 남의 프로필에도 같다. 서버가 정정 여부를 주지 않아 미달 · 인증일 null로만 고른다 (흐름문구 25-5 W8) */}
-        {list.nodes.some((j) => isUnloadedFail({ status: j.status, verifiedDays: j.verifiedDays })) ? <Foot>{FAIL_UNLOADED_NOTE}</Foot> : null}
+        {list.nodes.some((j) => isUnloadedFail({ status: j.status, verifiedDays: j.verifiedDays })) ? <Foot><Sentences items={FAIL_UNLOADED_NOTE} /></Foot> : null}
       </>
     );
   }
