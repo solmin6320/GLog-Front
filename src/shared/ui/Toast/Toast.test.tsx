@@ -45,6 +45,52 @@ describe('Toast', () => {
     expect(screen.getAllByText('저장했어요.')).toHaveLength(1);
   });
 
+  // 시각규격 29절 4항 — 767 이하에서 화면 키보드가 열려 있으면 보이는 곳의 위에서 12
+  describe('화면 키보드', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 667, offsetTop: 0, scale: 1 });
+    const set = (v: Partial<{ height: number; offsetTop: number; scale: number }>) => {
+      Object.assign(viewport, v);
+      act(() => void viewport.dispatchEvent(new Event('resize')));
+    };
+    const showToast = () => {
+      render(
+        <ToastProvider>
+          <Trigger />
+        </ToastProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'ok' }));
+      return screen.getByRole('status');
+    };
+    beforeEach(() => {
+      Object.assign(viewport, { height: 667, offsetTop: 0, scale: 1 });
+      vi.stubGlobal('visualViewport', viewport);
+      vi.stubGlobal('innerHeight', 667);
+      vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('열리면 위로, 닫히면 원래 자리로', () => {
+      const region = showToast();
+      expect(region.style.top).toBe('');
+      set({ height: 407, offsetTop: 40 });
+      expect(region.style.top).toBe('52px');
+      expect(region.style.bottom).toBe('auto');
+      set({ height: 667, offsetTop: 0 });
+      expect(region.style.top).toBe('');
+    });
+
+    it('확대했거나(배율 ≠ 1), 150 이하로 줄었거나(주소창), 768 이상이면 그대로', () => {
+      const region = showToast();
+      set({ height: 407, scale: 1.5 });
+      expect(region.style.top).toBe('');
+      set({ height: 517, scale: 1 });
+      expect(region.style.top).toBe('');
+      vi.mocked(window.matchMedia).mockReturnValue({ matches: false } as MediaQueryList);
+      set({ height: 300 });
+      expect(region.style.top).toBe('');
+    });
+  });
+
   // jsdom은 레이아웃을 계산하지 않아 아이콘 폭을 잴 수 없다. 그래서 아이콘이 줄어들지 않는 규칙이 있는지만 본다(시각규격 14절 5항).
   // vitest는 CSS를 처리하지 않아 '?raw'로 가져와도 CSS 모듈 대용 객체가 온다. 그래서 파일을 직접 읽는다.
   // 앱 tsconfig에는 node 타입이 없어(앱 코드에 node 전역이 새지 않게) 모듈 이름을 변수로 넘겨 불러온다.

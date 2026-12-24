@@ -149,14 +149,15 @@ describe('보이는 자리 · 조건 (27-2 · 14절 7항 · R11)', () => {
 });
 
 describe('처리 중 (R6 · 14절 V4)', () => {
-  it('누르면 바로 disabled · aria-busy, 글자 · 이름 그대로, 점 묶음 없이 아이콘이 돈다 — 끝나면 다시 켜진다', async () => {
+  it('누르면 바로 aria-disabled · aria-busy, 글자 · 이름 그대로, 점 묶음 없이 아이콘이 돈다 — 끝나면 다시 켜진다', async () => {
     let release: (v: unknown) => void = () => undefined;
     backend.on('refreshMyGrass', () => new Promise((r) => (release = () => r(REFRESHED))));
     const { user } = renderRoute('/');
     await screen.findByRole('region', { name: '이번 주 진행' });
     await user.click(refreshButton());
     const busy = refreshButton();
-    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    expect(busy).toHaveFocus();
     expect(busy).toHaveAttribute('aria-busy', 'true');
     expect(within(busy).getByText('새로고침')).toBeInTheDocument();
     expect(busy.querySelector('[data-loading-dots]')).toBeNull();
@@ -166,7 +167,7 @@ describe('처리 중 (R6 · 14절 V4)', () => {
     await user.click(busy);
     release(undefined);
     expect(await screen.findByText(SUCCESS)).toBeInTheDocument();
-    await waitFor(() => expect(refreshButton()).toBeEnabled());
+    await waitFor(() => expect(refreshButton()).not.toHaveAttribute('aria-disabled'));
     expect(refreshButton()).not.toHaveAttribute('aria-busy');
     expect(refreshButton().querySelector('svg')).not.toHaveClass('spinIcon');
     expect(backend.calls('refreshMyGrass')).toHaveLength(1);

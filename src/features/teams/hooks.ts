@@ -1,28 +1,10 @@
 import { useCallback, useState } from 'react';
 import type { ApolloCache, Reference } from '@apollo/client';
 import { useApolloClient, useMutation } from '@apollo/client/react';
-import { MSG } from '@/domain/messages';
 import { normalizeError, useAction } from '@/shared/api';
 import { useToast } from '@/shared/ui';
 import { TeamCancelInvitationMutation } from './api';
 import { TEAM_COPY } from './lib';
-
-/** 클립보드 복사 + 토스트 "복사했어요." (TM-02 ⑤ · TM-06 ①) */
-export function useCopyText(): (text: string) => Promise<void> {
-  const toast = useToast();
-  return useCallback(
-    async (text: string) => {
-      try {
-        if (!navigator.clipboard) throw new Error('clipboard unavailable');
-        await navigator.clipboard.writeText(text);
-        toast.success(MSG.copied);
-      } catch {
-        toast.error(TEAM_COPY.copyFailed);
-      }
-    },
-    [toast],
-  );
-}
 
 /**
  * 보낸 초대 거두기 — 팀 관리 ③ [취소] · 프로필 [초대 취소]가 같은 일 · 같은 글자다 (흐름문구 29-12 ①, 동일성 ①). 확인 없이 바로.
