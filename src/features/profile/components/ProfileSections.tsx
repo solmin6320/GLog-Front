@@ -193,7 +193,7 @@ export function GrassSection({ member, isOwn, ruleNoticeId }: { member: Member; 
     );
   } else {
     body = (
-      <Card padding={18}>
+      <Card>
         <p className={s.total}>
           {grassPeriodLabel(grass.from, kstDateOf(clock.now))} 기여 <strong>{grass.totalContributions.toLocaleString('ko-KR')}</strong>회
         </p>
@@ -268,7 +268,7 @@ export function WarningSection({ member }: { member: Member }) {
     <section aria-labelledby="profile-warning-title">
       <SectionHeader id="profile-warning-title" title="경고" />
       {/* 프로필의 모든 섹션은 [제목 + 흰 상자] 한 모양 */}
-      <Card padding={18}>
+      <Card>
         {ws.isOnHold ? (
           <>
             <StatusBadge kind="judgment" status="HOLD" context="profile" />
@@ -329,7 +329,7 @@ const HISTORY_COLUMNS: Column<HistoryRow>[] = [
   { key: 'result', header: '결과', render: (r) => r.result },
 ];
 
-/** 결과 배지 — 미달은 그 주 경고가 지금 살아 있으면 "미달 (경고)"(서버 hasActiveWarning), 보류는 "확인 중"(M-05) */
+/** 결과 배지 — 미달은 그 주 경고가 지금 살아 있든 아니든 "미달"(흐름문구 C2, 사용자 결정 2026-12-08), 보류는 "확인 중"(M-05) */
 function judgmentBadge(j: HistoryNode) {
   const context = j.status === 'FAIL' && !j.hasActiveWarning ? 'member' : 'profile';
   return <StatusBadge kind="judgment" status={j.status} skipReason={j.skipReason} context={context} />;
@@ -399,7 +399,7 @@ export function TeamsSection({ member }: { member: Member }) {
     <section className={s.section} aria-labelledby="profile-teams-title">
       <SectionHeader id="profile-teams-title" title="소속 팀" />
       {teams.length > 0 ? (
-        <Card padding={18}>
+        <Card>
           <ul className={s.teams}>
           {teams.map((t) => (
             <li key={t.id}>
