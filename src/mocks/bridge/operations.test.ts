@@ -574,6 +574,36 @@ describe('세션', () => {
   });
 });
 
+describe('저절로 하는 가벼운 조회 (SessionPingQuery)', () => {
+  const CLOCK = { __typename: 'ServerClock', now: '2026-10-01T01:00:00.000Z', currentWeekStart: '2026-09-28', currentWeekEnd: '2026-10-04' };
+
+  it('me { id status }만 묻고, 팀 · 초대는 묻지 않는다', async () => {
+    on('me', ok({ me: { id: '1', status: 'ACTIVE' } }));
+    const r = await runBridged('SessionPingQuery', {}, AUTH);
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0]).toMatchObject({ query: '{ me { id status } }', auth: AUTH });
+    expect(r.data).toEqual({ clock: CLOCK, me: { __typename: 'Me', id: '1', status: 'ACTIVE' } });
+  });
+
+  it('이용 정지: 오류가 아니라 status SUSPENDED', async () => {
+    on('me', ok({ me: { id: '11', status: 'SUSPENDED' } }));
+    const r = await runBridged('SessionPingQuery', {}, AUTH);
+    expect(r).toEqual({ data: { clock: CLOCK, me: { __typename: 'Me', id: '11', status: 'SUSPENDED' } } });
+  });
+
+  it('토큰 만료: UNAUTHENTICATED 오류를 그대로', async () => {
+    on('me', { data: null, errors: [{ message: '로그인 필요', extensions: { code: 'UNAUTHENTICATED', classification: 'UNAUTHORIZED' } }] });
+    const r = await runBridged('SessionPingQuery', {}, AUTH);
+    expect(r).toEqual({ data: null, errors: [{ message: '로그인 필요', extensions: { code: 'UNAUTHENTICATED', classification: 'UNAUTHORIZED' } }] });
+  });
+
+  it('토큰 없음: SessionQuery처럼 백엔드를 부르지 않고 me: null', async () => {
+    const r = await runBridged('SessionPingQuery', {}, null);
+    expect(fake.calls).toHaveLength(0);
+    expect(r.data).toEqual({ clock: CLOCK, me: null });
+  });
+});
+
 describe('로그인 코드 교환 (SessionExchangeLoginCode)', () => {
   it('계정 상태 오류는 데이터로 바꾸지 않고 서버 오류 그대로 넘긴다', async () => {
     on('exchangeAuthCode', fail('ACCOUNT_SUSPENDED'));

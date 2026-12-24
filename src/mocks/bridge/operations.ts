@@ -49,6 +49,13 @@ const sessionQuery: Op = async (_v, auth) => {
   return { clock: clock(), me: toMe(me, extra.myTeams.length > 0, extra.receivedTeamInvitations.items.length) };
 };
 
+/** 저절로 하는 가벼운 조회 — 누구인지 · 상태만 (흐름문구 43-4). 정지 회원에게도 정상으로 온다(status SUSPENDED) */
+const sessionPingQuery: Op = async (_v, auth) => {
+  if (!auth) return { clock: clock(), me: null };
+  const { me } = await ask<{ me: Pick<BackendMe, 'id' | 'status'> }>(`{ me { id status } }`, {}, auth);
+  return { clock: clock(), me: { __typename: 'Me', id: me.id, status: me.status } };
+};
+
 const exchangeLoginCode: Op = async ({ code, codeVerifier }, auth) => {
   const r = await callBackend<{ exchangeAuthCode: { accessToken: string; expiresIn: number; me: BackendMe } }>(
     `mutation($code: String!, $codeVerifier: String) { exchangeAuthCode(code: $code, codeVerifier: $codeVerifier) { accessToken expiresIn me { id githubLogin nickname profileImageUrl status role } } }`,
@@ -1800,6 +1807,7 @@ const warningsQuery: Op = async (_v, auth) => {
 
 export const BRIDGED: Record<string, Op> = {
   SessionQuery: sessionQuery,
+  SessionPingQuery: sessionPingQuery,
   SessionExchangeLoginCode: exchangeLoginCode,
   SessionLogout: logout,
   HomeQuery: homeQuery,
