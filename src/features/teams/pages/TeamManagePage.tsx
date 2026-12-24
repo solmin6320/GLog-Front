@@ -49,7 +49,7 @@ export default function TeamManagePage() {
             <InviteMemberSection teamId={team.id} pending={t.pendingInvitations} viewerMemberId={viewer.memberId} />
             <MembersSection teamId={team.id} members={t.members} viewerMemberId={viewer.memberId} asAdmin={asAdmin} />
             <VisibilitySection />
-            {/* ⑥ 팀 글 관리는 관리자 예외가 없다 — 섹션째 숨기고 대체 문장도 두지 않는다 (S4, 화면설계서 1581) */}
+            {/* ⑥ 팀 글 관리는 관리자 예외가 없다 — 섹션째 숨기고 대체 문장도 두지 않는다 (S4, 화면설계서 5-1-16 TM-06 ⑧) */}
             {asAdmin ? null : <TeamContentsSection teamId={team.id} />}
             <DangerZoneSection teamId={team.id} alone={t.members.length <= 1} asAdmin={asAdmin} />
           </>
