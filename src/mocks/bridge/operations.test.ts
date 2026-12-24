@@ -211,6 +211,25 @@ describe('글 · 댓글 삭제: 작성자 삭제가 FORBIDDEN이면 관리자 �
   });
 });
 
+describe('헤더 회원 검색 (HeaderMemberSearchQuery, 흐름문구 29-9 T15)', () => {
+  it('검색어 · 5명을 searchMembers에 넘기고 받은 순서 그대로 Member로 바꾼다', async () => {
+    const rows = [
+      { id: '7', nickname: '김하늘', githubLogin: 'kim', profileImageUrl: 'https://x/7' },
+      { id: '3', nickname: '김철수', githubLogin: 'kimcs', profileImageUrl: null },
+    ];
+    on('searchMembers', ok({ searchMembers: rows }));
+    const r = await runBridged('HeaderMemberSearchQuery', { query: 'kim' }, AUTH);
+    expect(callsOf('searchMembers')[0]!.vars).toEqual({ query: 'kim', first: 5 });
+    expect(r.data).toEqual({ searchMembers: rows.map((m) => ({ __typename: 'Member', ...m })) });
+  });
+
+  it('서버 오류는 그대로 넘긴다', async () => {
+    on('searchMembers', fail('INVALID_INPUT'));
+    const r = await runBridged('HeaderMemberSearchQuery', { query: 'a' }, AUTH);
+    expect(r.data).toBeNull();
+  });
+});
+
 describe('게시판 많이 쓰인 태그 (PostTagsQuery)', () => {
   const tags = (n: number) => Array.from({ length: n }, (_, i) => ({ tag: `t${i}`, count: n - i }));
 
@@ -526,7 +545,7 @@ describe('세션', () => {
     onMe();
     on('myTeams', ok({ myTeams: [{ id: '3' }], receivedTeamInvitations: { items: [{ id: 'i1' }, { id: 'i2' }] } }));
     const r = await runBridged('SessionQuery', {}, AUTH);
-    expect(callsOf('me')[0]!.query).toEqual(expect.stringContaining('me { id githubLogin nickname profileImageUrl status role }'));
+    expect(callsOf('me')[0]!.query).toEqual(expect.stringContaining('me { id githubLogin nickname profileImageUrl status role suspendedAt suspendReason }'));
     expect((r.data as { me: unknown }).me).toEqual({
       __typename: 'Me',
       id: '1',
@@ -534,6 +553,8 @@ describe('세션', () => {
       role: 'ADMIN',
       hasTeam: true,
       pendingInvitationCount: 2,
+      suspendedAt: null,
+      suspendReason: null,
       member: { __typename: 'Member', id: '1', nickname: '한동관', githubLogin: 'hdg', profileImageUrl: null },
     });
   });
@@ -546,18 +567,18 @@ describe('세션', () => {
   });
 
   it('SUSPENDED면 팀 · 초대를 묻지 않고 false · 0', async () => {
-    onMe({ ...ME, id: '11', status: 'SUSPENDED', role: 'MEMBER' });
+    onMe({ ...ME, id: '11', status: 'SUSPENDED', role: 'MEMBER', suspendedAt: '2026-12-22T18:49:00', suspendReason: '사유' });
     const r = await runBridged('SessionQuery', {}, AUTH);
     expect(callsOf('myTeams')).toHaveLength(0);
-    expect((r.data as { me: Record<string, unknown> }).me).toMatchObject({ id: '11', status: 'SUSPENDED', role: 'MEMBER', hasTeam: false, pendingInvitationCount: 0 });
+    expect((r.data as { me: Record<string, unknown> }).me).toMatchObject({ id: '11', status: 'SUSPENDED', role: 'MEMBER', hasTeam: false, pendingInvitationCount: 0, suspendedAt: '2026-12-22T18:49:00', suspendReason: '사유' });
   });
 });
 
 describe('로그인 코드 교환 (SessionExchangeLoginCode)', () => {
   it('계정 상태 오류는 데이터로 바꾸지 않고 서버 오류 그대로 넘긴다', async () => {
     on('exchangeAuthCode', fail('ACCOUNT_SUSPENDED'));
-    const r = await runBridged('SessionExchangeLoginCode', { code: 'c0de' }, null);
-    expect(callsOf('exchangeAuthCode')[0]!.vars).toEqual({ code: 'c0de' });
+    const r = await runBridged('SessionExchangeLoginCode', { code: 'c0de', codeVerifier: 'v3rifier' }, null);
+    expect(callsOf('exchangeAuthCode')[0]!.vars).toEqual({ code: 'c0de', codeVerifier: 'v3rifier' });
     expect(r).toEqual({ data: null, errors: [{ message: 'ACCOUNT_SUSPENDED', extensions: { code: 'ACCOUNT_SUSPENDED', classification: 'BAD_REQUEST' } }] });
   });
 
@@ -577,6 +598,8 @@ describe('로그인 코드 교환 (SessionExchangeLoginCode)', () => {
           role: 'ADMIN',
           hasTeam: false,
           pendingInvitationCount: 0,
+          suspendedAt: null,
+          suspendReason: null,
           member: { __typename: 'Member', id: '1', nickname: '한동관', githubLogin: 'hdg', profileImageUrl: null },
         },
       },

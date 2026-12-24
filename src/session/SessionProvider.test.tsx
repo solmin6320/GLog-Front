@@ -13,6 +13,9 @@ import type { Session, SessionStatus } from './types';
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('@/shared/ui', () => ({ useToast: () => toast }));
 
+/** 이 탭에서 로그인을 시작해 둔 상태 — 교환마다 하나씩 쓴다 */
+const startedLogin = () => sessionStorage.setItem('glog.login.verifier', 'v'.repeat(43));
+
 const CLOCK = { __typename: 'ServerClock', now: '2026-10-01T10:00:00+09:00', currentWeekStart: '2026-09-28', currentWeekEnd: '2026-10-04' };
 const me = (status: string, hasTeam = true) => ({
   __typename: 'Me',
@@ -21,6 +24,8 @@ const me = (status: string, hasTeam = true) => ({
   role: 'ADMIN',
   hasTeam,
   pendingInvitationCount: 2,
+  suspendedAt: status === 'SUSPENDED' ? '2026-12-22T18:49:00' : null,
+  suspendReason: status === 'SUSPENDED' ? '광고 글을 되풀이해서 올렸어요.' : null,
   member: { __typename: 'Member', id: '1', nickname: '한동관', githubLogin: 'handong-gwan', profileImageUrl: null },
 });
 
@@ -106,6 +111,7 @@ describe('SessionProvider', () => {
   beforeEach(() => {
     toast.error.mockReset();
     toast.info.mockReset();
+    startedLogin();
   });
 
   it('토큰이 없으면 바로 ANONYMOUS, 시계는 받아 둔다', async () => {
@@ -129,6 +135,8 @@ describe('SessionProvider', () => {
       role: 'ADMIN',
       hasTeam: true,
       pendingInvitationCount: 2,
+      suspendedAt: null,
+      suspendReason: null,
     });
     expect(session().clock).toEqual({ now: '2026-10-01T10:00:00+09:00', today: '2026-10-01', currentWeekStart: '2026-09-28', currentWeekEnd: '2026-10-04' });
     expect(ref.isAdmin).toBe(true);
@@ -143,6 +151,8 @@ describe('SessionProvider', () => {
     });
     expect(status()).toBe('SUSPENDED');
     expect(session().viewer?.githubLogin).toBe('handong-gwan');
+    expect(session().viewer?.suspendedAt).toBe('2026-12-22T18:49:00');
+    expect(session().viewer?.suspendReason).toBe('광고 글을 되풀이해서 올렸어요.');
   });
 
   it('me.status가 모르는 값이면 상태를 바꾸지 않고 INTERNAL로 reject한다 (가드 사이 왕복 방지)', async () => {
@@ -180,7 +190,10 @@ describe('SessionProvider', () => {
     expect(status()).toBe('ACTIVE');
     expect(session().completeLogin).toBe(s.completeLogin); // 정체성 유지 (effect deps)
 
-    // 끝난 뒤 같은 code를 다시 쓰면(목 재로그인) 새로 교환한다
+    // 끝난 뒤에는 새로 시작한 로그인만 교환한다. 시작하지 않았으면 서버에 묻지 않고 거절
+    await expect(session().completeLogin('mock-member')).rejects.toEqual({ code: 'LOGIN_CODE_INVALID', category: 'validation' });
+    expect(count('SessionExchangeLoginCode')).toBe(1);
+    startedLogin();
     await act(async () => {
       await session().completeLogin('mock-member');
     });
@@ -270,6 +283,80 @@ describe('SessionProvider', () => {
     await waitFor(() => expect(status()).toBe('SUSPENDED'));
   });
 
+  describe('쓰는 중에 정지됐을 때 (흐름문구 40-6)', () => {
+    const suspendedCall = (client: ApolloClient, name: string) =>
+      client.query({ query: parse(`query ${name} { clock { now } }`), fetchPolicy: 'network-only' }).catch(() => undefined);
+
+    it('한꺼번에 여러 요청이 막혀도 me는 한 번만 묻는다', async () => {
+      const { srv, client, count } = setup({ token: 'tok' });
+      await waitFor(() => expect(status()).toBe('ACTIVE'));
+      const before = count('SessionQuery');
+      srv.meStatus = 'SUSPENDED';
+      srv.other = () => gqlErrorResponse('ACCOUNT_SUSPENDED', { classification: 'FORBIDDEN' });
+      await act(async () => {
+        await Promise.all([suspendedCall(client, 'S1'), suspendedCall(client, 'S2'), suspendedCall(client, 'S3')]);
+      });
+      await waitFor(() => expect(status()).toBe('SUSPENDED'));
+      expect(count('SessionQuery') - before).toBe(1);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it.each(['network', 'server'] as const)('me 재조회가 실패(%s)해도 SUSPENDED — 아이디는 남고 사유 · 시각만 없다, 토큰은 남긴다', async (kind) => {
+      const { srv, client, session } = setup({ token: 'tok' });
+      await waitFor(() => expect(status()).toBe('ACTIVE'));
+      if (kind === 'network') srv.sessionNetworkFail = true;
+      else srv.session500 = true;
+      srv.other = () => gqlErrorResponse('ACCOUNT_SUSPENDED', { classification: 'FORBIDDEN' });
+      await act(async () => {
+        await suspendedCall(client, 'S4');
+      });
+      await waitFor(() => expect(status()).toBe('SUSPENDED'));
+      expect(session().viewer).toMatchObject({ githubLogin: 'handong-gwan', suspendedAt: null, suspendReason: null });
+      expect(session().failure).toBeNull();
+      expect(tokenStore.get()).toBe('tok');
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('me를 묻는 사이 로그아웃했으면 재조회가 실패해도 정지로 바꾸지 않는다', async () => {
+      const { srv, client, session } = setup({ token: 'tok' });
+      await waitFor(() => expect(status()).toBe('ACTIVE'));
+      srv.sessionNetworkFail = true;
+      srv.other = () => gqlErrorResponse('ACCOUNT_SUSPENDED', { classification: 'FORBIDDEN' });
+      await act(async () => {
+        const call = suspendedCall(client, 'S5');
+        await session().signOut();
+        await call;
+      });
+      expect(status()).toBe('ANONYMOUS');
+    });
+
+    it('회원 값이 든 캐시를 비우고, 풀린 뒤에는 viewer가 다시 캐시를 따라간다', async () => {
+      const { srv, client, session } = setup({ token: 'tok' });
+      await waitFor(() => expect(status()).toBe('ACTIVE'));
+      const Secret = parse('query Secret { member(id: "9") { id nickname } }');
+      client.writeQuery({ query: Secret, data: { member: { __typename: 'Member', id: '9', nickname: '옛 값' } } });
+      srv.meStatus = 'SUSPENDED';
+      await act(async () => {
+        await session().refresh();
+      });
+      expect(status()).toBe('SUSPENDED');
+      await waitFor(() => expect(client.readQuery({ query: Secret })).toBeNull());
+      expect(session().viewer?.suspendReason).toBe('광고 글을 되풀이해서 올렸어요.');
+
+      srv.meStatus = 'ACTIVE';
+      await act(async () => {
+        await session().refresh();
+      });
+      expect(status()).toBe('ACTIVE');
+      expect(session().viewer?.suspendReason).toBeNull();
+      srv.other = () => jsonResponse({ data: { me: { __typename: 'Me', id: '1', hasTeam: false } } });
+      await act(async () => {
+        await client.query({ query: parse('query After { me { id hasTeam } }'), fetchPolicy: 'network-only' });
+      });
+      await waitFor(() => expect(screen.getByTestId('hasTeam').textContent).toBe('false'));
+    });
+  });
+
   it('viewer는 캐시를 따라간다 — 다른 쿼리가 me.hasTeam을 다시 받으면 바뀐다', async () => {
     const { srv, client } = setup({ token: 'tok' });
     await waitFor(() => expect(screen.getByTestId('hasTeam').textContent).toBe('true'));
@@ -349,9 +436,8 @@ describe('SessionProvider', () => {
     expect(tokenStore.get()).toBeNull();
   });
 
-  it('loginUrl: bridge 모드는 백엔드 GitHub OAuth 시작 주소로 (페르소나는 무시)', () => {
+  it('beginLogin: 백엔드 GitHub OAuth 시작 주소 + code_challenge', async () => {
     const { session } = setup();
-    expect(session().loginUrl()).toBe('http://localhost:8080/oauth2/authorization/github');
-    expect(session().loginUrl('plain')).toBe('http://localhost:8080/oauth2/authorization/github');
+    expect(await session().beginLogin()).toMatch(/^http:\/\/localhost:8080\/oauth2\/authorization\/github\?code_challenge=[A-Za-z0-9_-]{43}$/);
   });
 });

@@ -64,6 +64,8 @@ export const MSG = {
   saved: '저장했어요.',
   deleted: '삭제했어요.',
   copied: '복사했어요.',
+  /** AU-03을 열어 둔 사이 정지가 풀려 홈으로 갈 때 (흐름문구 40-5) */
+  suspensionLifted: '이용 정지가 풀렸어요.',
 };
 
 /* ---------- 쓰기 빈도 제한 RATE_LIMITED (흐름문구 35-2 · 35-3 · 29-12 ③) ---------- */
@@ -145,6 +147,7 @@ const BY_CODE: Record<string, string> = {
   NOT_FOUND: MSG.notFound, // E-53
   POST_DELETED: MSG.deletedPost, // E-31
   LOGIN_CODE_INVALID: '로그인 정보가 만료됐어요. 처음부터 다시 해 주세요.', // E-05 · E-06
+  LOGIN_STORAGE_BLOCKED: '이 브라우저 설정에서는 로그인할 수 없어요. 쿠키와 사이트 데이터 저장을 허용한 뒤 다시 로그인해 주세요.', // AU-02 (PM 결정 2026-12-23)
   VALIDATION_FAILED: '입력한 내용을 다시 확인해 주세요.',
   INVITE_CODE_NOT_FOUND: '그런 초대코드가 없어요. 다시 확인해 주세요.', // E-10
   ALREADY_TEAM_MEMBER: '이미 참가한 팀이에요.', // E-11 (TM-06은 E-16, TM-04는 E-17로 덮는다)
@@ -157,7 +160,7 @@ const BY_CODE: Record<string, string> = {
   TEAM_HAS_ACTIVE_WARNINGS: '경고가 남아 있는 팀은 삭제할 수 없어요. 시스템 관리자에게 요청해 주세요.', // 기능명세서 2장 팀 삭제 (2026-12-09)
   EXEMPTION_DUPLICATE: '이미 요청한 주간이에요.', // E-47
   JUDGMENT_NOT_CORRECTABLE: MSG.server, // 서버 오류 표준형 (A3 7-2)
-  SYSTEM_NOTICE_UNDELETABLE: '이 공지는 판정 기준 안내라 삭제할 수 없어요.', // EX-AD01-02
+  SYSTEM_NOTICE_UNDELETABLE: '고정 공지는 삭제할 수 없어요.', // EX-AD01-02
   PREVIEW_STALE: MSG.previewStale,
   RATE_LIMITED: RATE_LIMIT_GENERIC, // 쓰기 종류는 rateLimitMessage로 고른다(35-3)
   TEAM_REPO_LIMIT_EXCEEDED: TEAM_REPO_LIMIT_COPY.reached, // 35-4

@@ -18,7 +18,7 @@ function clock() {
   return { __typename: 'ServerClock', now, currentWeekStart: start, currentWeekEnd: addDays(start, 6) };
 }
 
-type BackendMe = { id: string; githubLogin: string; nickname: string; profileImageUrl: string | null; status: 'ACTIVE' | 'SUSPENDED'; role: 'MEMBER' | 'ADMIN' };
+type BackendMe = { id: string; githubLogin: string; nickname: string; profileImageUrl: string | null; status: 'ACTIVE' | 'SUSPENDED'; role: 'MEMBER' | 'ADMIN'; suspendedAt?: string | null; suspendReason?: string | null };
 
 function toMe(me: BackendMe, hasTeam: boolean, pendingInvitationCount: number) {
   return {
@@ -28,6 +28,9 @@ function toMe(me: BackendMe, hasTeam: boolean, pendingInvitationCount: number) {
     role: me.role,
     hasTeam,
     pendingInvitationCount,
+    // 정지 시각은 받은 그대로 넘긴다(오프셋 없는 KST, parseServerDateTime이 읽는다)
+    suspendedAt: me.suspendedAt ?? null,
+    suspendReason: me.suspendReason ?? null,
     member: { __typename: 'Member', id: me.id, nickname: me.nickname, githubLogin: me.githubLogin, profileImageUrl: me.profileImageUrl },
   };
 }
@@ -36,7 +39,7 @@ function toMe(me: BackendMe, hasTeam: boolean, pendingInvitationCount: number) {
 
 const sessionQuery: Op = async (_v, auth) => {
   if (!auth) return { clock: clock(), me: null };
-  const { me } = await ask<{ me: BackendMe }>(`{ me { id githubLogin nickname profileImageUrl status role } }`, {}, auth);
+  const { me } = await ask<{ me: BackendMe }>(`{ me { id githubLogin nickname profileImageUrl status role suspendedAt suspendReason } }`, {}, auth);
   if (me.status !== 'ACTIVE') return { clock: clock(), me: toMe(me, false, 0) };
   const extra = await ask<{ myTeams: { id: string }[]; receivedTeamInvitations: { items: { id: string }[] } }>(
     `{ myTeams { id } receivedTeamInvitations { items { id } } }`,
@@ -46,10 +49,10 @@ const sessionQuery: Op = async (_v, auth) => {
   return { clock: clock(), me: toMe(me, extra.myTeams.length > 0, extra.receivedTeamInvitations.items.length) };
 };
 
-const exchangeLoginCode: Op = async ({ code }, auth) => {
+const exchangeLoginCode: Op = async ({ code, codeVerifier }, auth) => {
   const r = await callBackend<{ exchangeAuthCode: { accessToken: string; expiresIn: number; me: BackendMe } }>(
-    `mutation($code: String!) { exchangeAuthCode(code: $code) { accessToken expiresIn me { id githubLogin nickname profileImageUrl status role } } }`,
-    { code },
+    `mutation($code: String!, $codeVerifier: String) { exchangeAuthCode(code: $code, codeVerifier: $codeVerifier) { accessToken expiresIn me { id githubLogin nickname profileImageUrl status role } } }`,
+    { code, codeVerifier: codeVerifier ?? null },
     auth,
   );
   // 만료 · 재사용 코드: 서버 AUTH_CODE_INVALID = 화면 계약 LOGIN_CODE_INVALID(E-05 · E-06). 이름만 다르다 (src/test/backend.ts:47 ErrorCode)
@@ -659,6 +662,18 @@ const profileQuery: Op = async ({ id }, auth) => {
     },
     grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null,
   };
+};
+
+/* ---------------- 헤더 회원 검색 (흐름문구 29절 · 백엔드 #122) ---------------- */
+
+/** 순서 · 대상(활성 회원만)은 서버가 정한다 — 받은 그대로 넘긴다 */
+const headerMemberSearchQuery: Op = async ({ query, first }, auth) => {
+  const { searchMembers } = await ask<{ searchMembers: { id: string; nickname: string; githubLogin: string; profileImageUrl: string | null }[] }>(
+    `query($query: String!, $first: Int) { searchMembers(query: $query, first: $first) { id nickname githubLogin profileImageUrl } }`,
+    { query, first: first ?? 5 },
+    auth,
+  );
+  return { searchMembers: searchMembers.map((m) => ({ __typename: 'Member', ...m })) };
 };
 
 /* ---------------- 잔디 [새로고침] (흐름문구 27절 · 백엔드 #115 · #117) ---------------- */
@@ -1802,6 +1817,7 @@ export const BRIDGED: Record<string, Op> = {
   PostDeleteComment: commentDelete,
   ProfileQuery: profileQuery,
   ProfileHistoryQuery: profileHistoryQuery,
+  HeaderMemberSearchQuery: headerMemberSearchQuery,
   GrassRefresh: refreshMyGrass,
   ActivityLogQuery: myActivityLogQuery,
   MemberActivityLogQuery: memberActivityLogQuery,

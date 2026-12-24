@@ -117,12 +117,9 @@
 }
 .teamLink {
   composes: tap from '../tapTarget.module.css';
+  composes: chip from '../../shared/styles/lift.module.css';
   display: inline-flex;
   border-radius: var(--radius);
-}
-.teamLink:hover > span {
-  border-color: var(--line-input);
-  color: var(--ink);
 }
 
 /* ---------- PR-02 ---------- */

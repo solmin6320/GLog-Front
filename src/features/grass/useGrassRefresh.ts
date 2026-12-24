@@ -7,7 +7,7 @@
  * | FETCH_FAILED | error '… 10분 뒤에 다시 눌러 주세요.' | 없음 (B3) |
  * | IDENTITY_MISMATCH | error E-08 문구 — 바로 | grassStatus를 담은 조회 (기다리지 않는다) |
  * | NETWORK · INTERNAL 등 | error 공통 문구(messageFor) | 없음 |
- * | UNAUTHENTICATED | 없음 — 링크 · 세션이 처리 (useAction과 같다) | 없음 |
+ * | UNAUTHENTICATED · ACCOUNT_SUSPENDED | 없음 — 링크 · 세션이 처리 (useAction과 같다) | 없음 |
  *
  * 다시 조회: 지금 열린 화면(활성 조회)만 바로 다시 부른다. 열려 있지 않은 화면은 기본 fetchPolicy
  * 'cache-and-network'(shared/api/client.ts)라 다음에 열 때 서버에서 새 값을 받는다.
@@ -62,6 +62,7 @@ export function useGrassRefresh(): { run: () => Promise<void>; pending: boolean 
           void refetchGrassQueries(client).catch(() => undefined);
           break;
         case 'UNAUTHENTICATED':
+        case 'ACCOUNT_SUSPENDED':
           break;
         default:
           toast.error(messageFor(e));

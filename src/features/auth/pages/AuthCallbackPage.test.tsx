@@ -5,7 +5,7 @@ import { renderRoute } from '@/test/render';
 // QA 1-6: 로그인 콜백 실패는 공용 예외 화면(아이콘 + h1 + 본문 + 버튼)으로, 탭 제목도 상태에 맞게
 describe('AU-02 로그인 콜백 실패 화면', () => {
   it('OAuth 화면에서 취소(E-04) → "로그인 취소" + h1 + [로그인으로]', async () => {
-    renderRoute('/auth/callback?error=access_denied', { as: null });
+    renderRoute('/auth/callback?error=cancelled', { as: null });
     expect(await screen.findByRole('heading', { level: 1, name: '로그인이 취소됐어요.' })).toBeInTheDocument();
     const toLogin = screen.getByRole('link', { name: '로그인으로' });
     expect(toLogin).toHaveAttribute('href', '/login');
@@ -20,8 +20,9 @@ describe('AU-02 로그인 콜백 실패 화면', () => {
     expect(arts[0]).toHaveAttribute('data-art', 'seed');
   });
 
-  it('code 없이 들어오면 일반 실패 — h1 · 본문 · 탭 제목 "로그인 실패"', async () => {
-    renderRoute('/auth/callback', { as: null });
+  // 백엔드가 보내는 error는 cancelled와 failed 둘뿐이다
+  it.each(['?error=failed', ''])('취소가 아니면(%s) 일반 실패 — h1 · 본문 · 탭 제목 "로그인 실패"', async (search) => {
+    renderRoute(`/auth/callback${search}`, { as: null });
     expect(await screen.findByRole('heading', { level: 1, name: '로그인에 실패했어요.' })).toBeInTheDocument();
     expect(screen.getByText('다시 시도해 주세요.')).toBeInTheDocument();
     await waitFor(() => expect(document.title).toMatch(/^로그인 실패/));
@@ -33,6 +34,7 @@ describe('AU-02 로그인 콜백 실패 화면', () => {
     backend.on('exchangeAuthCode', () => {
       throw backendError('INTERNAL');
     });
+    sessionStorage.setItem('glog.login.verifier', 'v'.repeat(43)); // 이 탭에서 시작한 로그인
     renderRoute('/auth/callback?code=x', { as: null });
     expect(await screen.findByRole('heading', { level: 1, name: '로그인에 실패했어요.' })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toBeInTheDocument();

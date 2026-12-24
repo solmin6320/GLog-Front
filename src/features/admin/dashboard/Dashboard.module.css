@@ -8,6 +8,7 @@
   margin-bottom: 28px;
 }
 .kpi {
+  composes: card from '../../../shared/styles/lift.module.css';
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -20,9 +21,6 @@
   color: var(--ink-2);
   text-decoration: none;
   min-width: 0;
-}
-.kpi:hover {
-  border-color: var(--ink-4);
 }
 .kpiValue {
   font-size: var(--fs-xl);

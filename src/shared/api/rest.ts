@@ -3,6 +3,7 @@
  * - Authorization: Bearer. Content-Type은 넣지 않는다(브라우저가 multipart boundary를 붙인다).
  * - 실패하면 AppError를 던진다:
  *   401 → UNAUTHENTICATED (+ 'expired' 사건) · 413 → VALIDATION_FAILED field 'file.size' · 415 → field 'file.type'
+ *   403 ACCOUNT_SUSPENDED → + 'status-changed' 사건(흐름문구 40-6 '어느 요청이든')
  *   5xx(502 업로드 실패 포함) · 모르는 응답 → INTERNAL · 연결 실패 → NETWORK
  *   PR-02는 INTERNAL 문구를 errorOverrides로 "사진을 올리지 못했어요. 다시 시도해 주세요."(E-55)로 덮는다.
  */
@@ -13,6 +14,13 @@ import { sessionEvents } from './sessionEvents';
 import { tokenStore } from './tokenStore';
 
 export const PROFILE_IMAGE_PATH = '/api/members/me/profile-image';
+
+/** 오류 본문의 코드 — `{ code }` 또는 백엔드 보안 필터의 `{ errors: [{ extensions: { code } }] }`(SecurityErrorResponder) */
+function codeOf(json: unknown): unknown {
+  if (typeof json !== 'object' || json === null) return undefined;
+  const o = json as { code?: unknown; errors?: { extensions?: { code?: unknown } }[] };
+  return o.code ?? (Array.isArray(o.errors) ? o.errors[0]?.extensions?.code : undefined);
+}
 
 export async function uploadProfileImage(file: File): Promise<{ profileImageUrl: string }> {
   const token = tokenStore.get();
@@ -47,6 +55,7 @@ export async function uploadProfileImage(file: File): Promise<{ profileImageUrl:
   if (res.status >= 500) throw appError('INTERNAL');
 
   const json: unknown = await res.json().catch(() => null);
-  const code = typeof json === 'object' && json !== null ? (json as { code?: unknown }).code : undefined;
-  throw normalizeError({ extensions: { code } });
+  const e = normalizeError({ extensions: { code: codeOf(json) } });
+  if (e.code === 'ACCOUNT_SUSPENDED' && token && tokenStore.get() === token) sessionEvents.emit('status-changed');
+  throw e;
 }

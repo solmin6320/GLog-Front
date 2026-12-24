@@ -28,6 +28,40 @@
   color: var(--ink-2);
 }
 
+/* 정지 사유 상자 (design-a visual 27절 V-M4 · 5항). 높이를 막지 않는다 — 500자면 화면이 스크롤된다 */
+.reason {
+  width: 100%;
+  max-width: 440px;
+  margin-top: 24px;
+  padding: 14px 18px 16px;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.reasonLabel {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.reasonText {
+  margin-top: 4px;
+  font-size: var(--fs-md);
+  line-height: 1.6;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.since {
+  margin-top: 12px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
 .account {
   margin-top: 22px;
   padding: 8px 14px;

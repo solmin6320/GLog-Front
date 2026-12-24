@@ -24,7 +24,7 @@ export function RowItem({ children, right, to, alignTop }: { children: ReactNode
   return (
     <li className={styles.item}>
       {to ? (
-        <Link to={to} className={cls}>
+        <Link to={to} className={cx(cls, styles.link)}>
           {content}
         </Link>
       ) : (

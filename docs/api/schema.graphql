@@ -323,6 +323,10 @@ type Me {
   hasTeam: Boolean!
   "CM-01 ⑤ · TM-01 ③ · 드로어 '받은 초대' 배지(목업 W-03)"
   pendingInvitationCount: Int!
+  "AU-03 정지된 시각. 정지 중일 때만 있다(흐름문구 40-5)"
+  suspendedAt: DateTime
+  "AU-03 관리자가 적은 정지 사유. 정지 중일 때만 있다. 사용자가 쓴 글이라 글자로만 그린다"
+  suspendReason: String
 }
 
 """
@@ -1164,6 +1168,11 @@ type Query {
   # --- 프로필 (PR-01) ------------------------------------------------
   "없는 회원 → null(E-53)"
   member(id: ID!): Member
+  """
+  헤더 회원 검색 (흐름문구 29절, 백엔드 #122). 활성 회원만, 닉네임 · 아이디 부분 일치(대소문자 무시).
+  query는 앞뒤 빈 칸과 맨 앞 '@' 하나를 지운 뒤 2~50자. 순서는 서버가 정한다(정확히 같음 → 앞부분 → 그 밖, 같으면 아이디순)
+  """
+  searchMembers(query: String!, first: Int = 5): [Member!]!
 
   # --- 게시판 (BD-01 · BD-03 · BD-04, 헤더 검색) ----------------------
   "최신순 고정(BD-01 비고 제안). 20개씩(BD-01 ⑪ 제안) [Q-06]"
@@ -1240,8 +1249,11 @@ type Query {
 
 type Mutation {
   # --- 인증 (AU-02 · AU-03) -------------------------------------------
-  "비로그인 허용. 코드 재사용 · 만료 → LOGIN_CODE_INVALID(E-05 · E-06)"
-  exchangeLoginCode(code: String!): AuthPayload!
+  """
+  비로그인 허용. 코드 재사용 · 만료 · codeVerifier가 맞지 않음 → LOGIN_CODE_INVALID(E-05 · E-06).
+  codeVerifier는 로그인 시작 때 보낸 code_challenge의 원래 값(PKCE S256, 기능명세서 1장 '토큰 교환')
+  """
+  exchangeLoginCode(code: String!, codeVerifier: String): AuthPayload!
   "무상태 JWT라 서버 처리는 없다 (제안). 클라이언트가 토큰 폐기 + 캐시 초기화"
   logout: Boolean!
 

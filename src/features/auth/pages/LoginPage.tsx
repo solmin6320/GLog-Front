@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useSession } from '@/session';
+import { normalizeError } from '@/shared/api/errors';
+import { paths } from '@/shared/lib/paths';
 import { Button, WeekStrip, type StripDay } from '@/shared/ui';
 import { GrassRulesModal } from '../components/GrassRulesModal';
 import s from './LoginPage.module.css';
@@ -20,6 +23,7 @@ const DEMO_WEEK: StripDay[] = [
 export default function LoginPage() {
   useDocumentTitle('로그인');
   const session = useSession();
+  const navigate = useNavigate();
   const [redirecting, setRedirecting] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
 
@@ -34,7 +38,11 @@ export default function LoginPage() {
 
   const login = () => {
     setRedirecting(true);
-    window.location.assign(session.loginUrl());
+    session.beginLogin().then(
+      (url) => window.location.assign(url),
+      // 이 브라우저에서는 끝낼 수 없는 로그인 — GitHub로 보내지 않고 로그인 실패 화면으로. 까닭은 주소가 아니라 state로 넘긴다
+      (err: unknown) => navigate(paths.authCallback(), { state: { loginError: normalizeError(err).code } }),
+    );
   };
 
   return (

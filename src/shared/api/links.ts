@@ -42,7 +42,10 @@ export function createErrorLink(): ApolloLink {
         sessionEvents.emit('expired');
       }
     } else if (e.code === 'ACCOUNT_SUSPENDED') {
-      if (!NOT_STATUS_OPERATIONS.has(operation.operationName ?? '')) sessionEvents.emit('status-changed');
+      // 만료와 같다 — 로그아웃 · 다른 계정 로그인 뒤에 온 이전 토큰의 늦은 응답은 지금 계정의 정지가 아니다
+      if (!NOT_STATUS_OPERATIONS.has(operation.operationName ?? '') && sentWithCurrentToken(operation)) {
+        sessionEvents.emit('status-changed');
+      }
     }
   });
 }

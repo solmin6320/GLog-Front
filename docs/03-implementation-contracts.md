@@ -202,21 +202,21 @@ export function usePagedList<TData, TVars extends OperationVariables, TNode>(
 // shared/api/useAction.ts — 뮤테이션 공통 처리
 export function useAction<A extends unknown[], R>(fn: (...a: A) => Promise<R>, o?: { success?: string | ((r: R) => string); errorOverrides?: Partial<Record<ErrorCode, string>>; onError?: (e: AppError) => boolean | void }):
   { run: (...a: A) => Promise<R | undefined>; pending: boolean; error: AppError | null; reset(): void };
-//   실패: onError가 true를 돌려주면 처리 끝(인라인 표시 등), 아니면 messageFor로 토스트. UNAUTHENTICATED는 링크가 처리하므로 토스트 안 함.
+//   실패: onError가 true를 돌려주면 처리 끝(인라인 표시 등), 아니면 messageFor로 토스트. UNAUTHENTICATED · ACCOUNT_SUSPENDED는 세션이 처리하므로 토스트 안 함.
 
 // shared/api/rest.ts — 유일한 fetch
 export async function uploadProfileImage(file: File): Promise<{ profileImageUrl: string }>; // 실패 시 AppError throw
 
 // session/
 export type SessionStatus = 'LOADING' | 'ANONYMOUS' | 'SUSPENDED' | 'ACTIVE'; // 가입은 바로 ACTIVE (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제)
-export type Viewer = { id: string; memberId: string; nickname: string; githubLogin: string; profileImageUrl: string | null; role: 'MEMBER' | 'ADMIN'; hasTeam: boolean; pendingInvitationCount: number };
+export type Viewer = { id: string; memberId: string; nickname: string; githubLogin: string; profileImageUrl: string | null; role: 'MEMBER' | 'ADMIN'; hasTeam: boolean; pendingInvitationCount: number; suspendedAt: string | null; suspendReason: string | null };
 export type Clock = { now: string; today: string; currentWeekStart: string; currentWeekEnd: string };
 export type Session = {
   status: SessionStatus; viewer: Viewer | null; clock: Clock | null;
   refresh(): Promise<SessionStatus>;                 // me 재조회 ('status-changed' 사건 뒤)
   completeLogin(code: string): Promise<SessionStatus>; // 같은 code는 1회만 교환 (StrictMode)
   signOut(): Promise<void>;
-  loginUrl(persona?: string): string;                // real: `${apiOrigin}/oauth2/authorization/github`, mock: `/auth/callback?code=mock-${persona ?? 'member'}`
+  beginLogin(): Promise<string>;                     // 시작 주소(?code_challenge=). 로그인을 끝낼 수 없는 브라우저면 reject
 };
 export function SessionProvider(p: { children: ReactNode }): JSX.Element; // ToastProvider · ApolloProvider 안쪽에 둔다
 export function useSession(): Session;
@@ -230,9 +230,9 @@ export function useIsAdmin(): boolean;
 ```graphql
 query SessionQuery {
   clock { now currentWeekStart currentWeekEnd }
-  me { id status role hasTeam pendingInvitationCount member { id nickname githubLogin profileImageUrl } }
+  me { id status role hasTeam pendingInvitationCount suspendedAt suspendReason member { id nickname githubLogin profileImageUrl } }
 }
-mutation SessionExchangeLoginCode($code: String!) { exchangeLoginCode(code: $code) { status accessToken expiresAt } }
+mutation SessionExchangeLoginCode($code: String!, $codeVerifier: String) { exchangeLoginCode(code: $code, codeVerifier: $codeVerifier) { status accessToken expiresAt } }
 mutation SessionLogout { logout }
 ```
 

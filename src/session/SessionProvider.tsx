@@ -4,7 +4,9 @@
  *   연결 · 서버 오류로 실패하면 ERROR(failure network | server) — 가드가 오류 화면 + [다시 시도]를 그리고, [다시 시도]는 refresh다.
  *   토큰은 남긴다(QA 결함 1, 화면정의서 5절 E-51 · E-52). 만료(UNAUTHENTICATED) · 토큰 없음만 ANONYMOUS(로그인 화면)다
  * - 'expired' 사건: 토큰 폐기 → ANONYMOUS → 토스트 E-03(한 번만) → 캐시 비우기. 이동은 가드가 한다
- * - 'status-changed' 사건(ACCOUNT_SUSPENDED): SessionQuery 재조회 → 가드가 /pending(이용 정지 안내)으로
+ * - 'status-changed' 사건(ACCOUNT_SUSPENDED): SessionQuery 재조회 → 가드가 /pending(이용 정지 안내)으로. 재조회가 실패해도
+ *   SUSPENDED로 바꾼다 — 코드가 이미 정지를 알렸다(흐름문구 40-6). 토큰은 남긴다(me를 묻는 데 쓴다)
+ * - SUSPENDED가 되면 캐시를 비운다 — 정지가 풀린 뒤 옛 회원 값이 보이지 않게 한다(40-6)
  * 이동 · 라우터를 직접 부르지 않는다.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -18,7 +20,7 @@ import { kstDateOf } from '@/shared/lib/kst';
 import { useToast } from '@/shared/ui';
 import { SessionExchangeLoginCode, SessionLogout, SessionQuery } from './api';
 import { SessionContext } from './context';
-import { loginUrl } from './loginUrl';
+import { beginLogin, isDevLogin, takeLoginVerifier } from './loginStart';
 import type { Clock, Session, SessionFailure, SessionStatus, Viewer } from './types';
 
 type MeData = NonNullable<SessionQueryQuery['me']>;
@@ -43,6 +45,8 @@ function toViewer(me: MeData): Viewer {
     role: me.role,
     hasTeam: me.hasTeam,
     pendingInvitationCount: me.pendingInvitationCount,
+    suspendedAt: me.suspendedAt ?? null,
+    suspendReason: me.suspendReason ?? null,
   };
 }
 
@@ -55,8 +59,6 @@ function statusFromError(e: AppError): SessionStatus | null {
   if (e.code === 'ACCOUNT_SUSPENDED') return 'SUSPENDED';
   return null;
 }
-
-const isMemberStatus = (s: SessionStatus) => s === 'ACTIVE' || s === 'SUSPENDED';
 
 /** 실패 → 오류 화면 종류. 연결 끊김만 network, 그 밖(서버 오류 · 모르는 응답)은 server */
 const failureOf = (e: unknown): SessionFailure => (normalizeError(e).category === 'network' ? 'network' : 'server');
@@ -138,9 +140,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const running = exchanges.get(code);
       if (running) return running;
       const p = (async (): Promise<SessionStatus> => {
+        const codeVerifier = takeLoginVerifier();
+        // 이 탭이 시작하지 않은 로그인(남이 보낸 콜백 링크 등)은 서버에 묻지도 않는다
+        if (!codeVerifier && !isDevLogin()) throw appError('LOGIN_CODE_INVALID');
         let payload;
         try {
-          const res = await client.mutate({ mutation: SessionExchangeLoginCode, variables: { code } });
+          const res = await client.mutate({ mutation: SessionExchangeLoginCode, variables: { code, codeVerifier } });
           payload = res.data?.exchangeLoginCode;
         } catch (err) {
           throw normalizeError(err);
@@ -206,8 +211,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         client.clearStore().catch(() => undefined);
       }, 0);
     });
+    // 화면의 여러 요청이 한꺼번에 ACCOUNT_SUSPENDED로 와도 me는 한 번만 묻는다
+    let checking = false;
     const offChanged = sessionEvents.on('status-changed', () => {
-      refresh().catch(() => undefined);
+      if (checking) return;
+      checking = true;
+      const check = refresh();
+      const generationOfCheck = generation.current;
+      check
+        .catch(() => {
+          // 그사이 로그아웃 · 만료 · 새 로그인 · 더 새로운 조회가 있었으면 그 결과를 따른다
+          if (generation.current !== generationOfCheck) return;
+          setState((s) => ({
+            ...s,
+            status: 'SUSPENDED',
+            me: s.me && { ...s.me, status: 'SUSPENDED', suspendedAt: null, suspendReason: null },
+            failure: null,
+          }));
+        })
+        .finally(() => {
+          checking = false;
+        });
     });
     return () => {
       offExpired();
@@ -215,17 +239,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [client, refresh, toast]);
 
-  // viewer는 캐시를 지켜본다 — 다른 쿼리가 me { hasTeam pendingInvitationCount }를 다시 받으면 바로 바뀐다
-  const member = isMemberStatus(state.status) && state.me !== null;
-  const watched = useQuery(SessionQuery, member ? { fetchPolicy: 'cache-only', nextFetchPolicy: 'cache-only' } : skipToken);
-  const me = member ? (watched.data?.me ?? state.me) : null;
-  const watchedClock = member ? watched.data?.clock : undefined;
+  const suspended = state.status === 'SUSPENDED';
+  useEffect(() => {
+    // 가드가 회원 화면을 걷어 낸 뒤(커밋 뒤)에 비운다. 정지 회원의 viewer는 캐시가 아니라 state.me에서 온다
+    if (suspended) client.clearStore().catch(() => undefined);
+  }, [client, suspended]);
+
+  // viewer는 캐시를 지켜본다 — 다른 쿼리가 me { hasTeam pendingInvitationCount }를 다시 받으면 바로 바뀐다.
+  // 정지 회원은 다른 쿼리가 없고 캐시를 비우므로 마지막으로 받은 me(state.me)만 본다
+  const watching = state.status === 'ACTIVE' && state.me !== null;
+  const watched = useQuery(SessionQuery, watching ? { fetchPolicy: 'cache-only', nextFetchPolicy: 'cache-only' } : skipToken);
+  const me = watching ? (watched.data?.me ?? state.me) : suspended ? state.me : null;
+  const watchedClock = watching ? watched.data?.clock : undefined;
 
   const viewer = useMemo(() => (me ? toViewer(me) : null), [me]);
   const clock = useMemo(() => (watchedClock ? toClock(watchedClock) : state.clock), [watchedClock, state.clock]);
 
   const session = useMemo<Session>(
-    () => ({ status: state.status, viewer, clock, failure: state.failure, refresh, completeLogin, signOut, loginUrl }),
+    () => ({ status: state.status, viewer, clock, failure: state.failure, refresh, completeLogin, signOut, beginLogin }),
     [state.status, viewer, clock, state.failure, refresh, completeLogin, signOut],
   );
 
