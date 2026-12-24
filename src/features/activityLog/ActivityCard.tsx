@@ -393,6 +393,8 @@ function Chart({
   const rowRef = useRef<HTMLDivElement>(null);
   const touch = useRef<Touch | null>(null);
   const touchEndedAt = useRef(-Infinity);
+  /** 마우스가 들어왔지만 아직 움직임을 보지 못한 열 */
+  const enteredAt = useRef<number | null>(null);
   const [tip, setTip] = useState<Tip>(null);
   /** 화면 읽기에 읽힐 칸 — 이전 · 다음 버튼으로 바꿀 때만 채운다. 문지르기 · 키보드는 비운다(키보드는 열 이름이 읽힌다) */
   const [said, setSaid] = useState<string | null>(null);
@@ -589,7 +591,13 @@ function Chart({
                   setTip((t) => (t?.source === 'focus' ? null : t));
                 }}
                 onPointerEnter={(e) => {
-                  if (e.pointerType !== 'mouse') return;
+                  if (e.pointerType === 'mouse') enteredAt.current = i;
+                }}
+                // 가만히 둔 마우스 밑에서 스크롤되거나 말풍선이 비켜도 브라우저는 '들어옴'을 보낸다(움직임은 보내지 않는다).
+                // 그때 말풍선이 키보드 초점을 떠나지 않게, 들어온 뒤 실제로 움직였을 때 한 번만 올림으로 본다
+                onPointerMove={(e) => {
+                  if (e.pointerType !== 'mouse' || enteredAt.current !== i) return;
+                  enteredAt.current = null;
                   setTip((t) => (t?.source === 'pin' ? t : { index: i, source: 'hover' }));
                 }}
                 onClick={(e) => {
