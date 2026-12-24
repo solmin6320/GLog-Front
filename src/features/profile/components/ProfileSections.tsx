@@ -91,30 +91,35 @@ export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOw
           <VisuallyHidden>GitHub 프로필, 새 탭에서 열려요</VisuallyHidden>
         </a>
         {isOwn ? (
-          <div className={s.actions}>
-            <ExternalLinkButton href={PROFILE_COPY.editOnGithubUrl} variant="outline" size="sm">
-              {PROFILE_COPY.editOnGithub}
-            </ExternalLinkButton>
-            {/* 관리자 메뉴 · 로그아웃은 보조 동작 — 테두리 없는 글자 버튼으로 무게를 낮춘다 */}
-            {isAdmin ? (
-              <LinkButton to={paths.admin()} variant="text" size="sm" icon="shield">
-                {PROFILE_COPY.adminMenu}
-              </LinkButton>
-            ) : null}
-            {/* 로그아웃은 여기 한 곳 — 헤더 · 드로어에서는 뺐다 (되돌릴 수 없는 동작이라 자주 쓰는 메뉴와 떨어뜨린다) */}
-            <Button
-              variant="text"
-              size="sm"
-              icon="logout"
-              loading={signingOut}
-              onClick={() => {
-                setSigningOut(true);
-                void signOut();
-              }}
-            >
-              로그아웃
-            </Button>
-          </div>
+          <>
+            <div className={s.actions}>
+              <ExternalLinkButton href={PROFILE_COPY.editOnGithubUrl} variant="outline" size="sm">
+                {PROFILE_COPY.editOnGithub}
+              </ExternalLinkButton>
+              {/* 관리자 메뉴 · 로그아웃은 보조 동작 — 테두리 없는 글자 버튼으로 무게를 낮춘다 */}
+              {isAdmin ? (
+                <LinkButton to={paths.admin()} variant="text" size="sm" icon="shield">
+                  {PROFILE_COPY.adminMenu}
+                </LinkButton>
+              ) : null}
+              {/* 로그아웃은 여기 한 곳 — 헤더 · 드로어에서는 뺐다 (되돌릴 수 없는 동작이라 자주 쓰는 메뉴와 떨어뜨린다) */}
+              <Button
+                variant="text"
+                size="sm"
+                icon="logout"
+                loading={signingOut}
+                onClick={() => {
+                  setSigningOut(true);
+                  void signOut();
+                }}
+              >
+                로그아웃
+              </Button>
+            </div>
+            <Foot>
+              <Sentences items={[PROFILE_COPY.githubSync]} />
+            </Foot>
+          </>
         ) : (
           <ProfileInvite key={member.id} member={member} options={member.inviteOptions} fallbackRef={nameRef} />
         )}

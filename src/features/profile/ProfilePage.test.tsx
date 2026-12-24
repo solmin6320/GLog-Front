@@ -17,6 +17,7 @@ const renderRoute = (path: string, o: RenderRouteOptions = {}) => renderRouteRaw
 
 // PR-01 프로필 (화면설계서 5-1-9 · 목업 W-14). 회원 id: 한동관 1 · 김철수 2 · 박지훈 6
 
+const GITHUB_SYNC = '사진과 이름은 GitHub에서 바꾸고 다시 로그인하면 반영돼요.';
 const DOUBLE_COUNT = '경고 1개에 여러 팀이 함께 붙을 수 있어서, 팀별 합계는 누적 경고 수와 다를 수 있어요.';
 
 function rowsOf(table: HTMLElement): string[] {
@@ -52,6 +53,9 @@ describe('PR-01 프로필', () => {
     expect(edit).toHaveAttribute('href', 'https://github.com/settings/profile');
     expect(edit).toHaveAttribute('target', '_blank');
     expect(screen.queryByRole('link', { name: '프로필 수정' })).not.toBeInTheDocument();
+    // 1-2: 버튼 줄 아래 안내 한 줄
+    const sync = screen.getByText(GITHUB_SYNC);
+    expect(edit.compareDocumentPosition(sync) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('link', { name: '관리자 메뉴' })).toHaveAttribute('href', '/admin');
     expect(screen.getAllByRole('term').map((t) => t.textContent)).toEqual(['게시글', '댓글']);
     expect(screen.getAllByRole('definition').map((d) => d.textContent)).toEqual(['12', '34']);
@@ -161,6 +165,7 @@ describe('PR-01 프로필', () => {
     renderRoute('/profile/6', { as: 'plain' });
     expect(await screen.findByRole('heading', { level: 1, name: '박지훈' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /GitHub에서 바꾸기/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(GITHUB_SYNC)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '관리자 메뉴' })).not.toBeInTheDocument();
     const warning = screen.getByRole('region', { name: '경고' });
     expect(within(warning).getByText('벌칙 대상')).toBeInTheDocument();
