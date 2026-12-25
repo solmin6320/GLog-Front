@@ -9,12 +9,15 @@
  * - SUSPENDED가 되면 캐시를 비운다 — 정지가 풀린 뒤 옛 회원 값이 보이지 않게 한다(40-6)
  * - 저절로 하는 가벼운 조회(autoCheck.ts · 43-4)를 앱 전체에 하나 돌린다. 답을 화면에 쓰지 않는다. 예외: 만료 · 정지 ·
  *   다른 탭에서 로그아웃(토큰 없음, 토스트 없음) · 다른 탭에서 다른 회원으로 로그인(캐시를 비우고 홈으로, 43-15) · 오늘 날짜(clock)
+ * - 쓰던 글이 있으면(writeHold.ts · 43-14) 위의 만료 · 정지 · 로그아웃 · 다른 회원을 알아도 상태를 바꾸지 않고 **보류**한다: 토스트 한 번 +
+ *   화면의 안내 상자, 조회는 그친다. 상태 바꾸기 · 캐시 비우기는 회원이 떠날 때(leave) 한다. 돌아올 때마다 me를 한 번 물어 풀렸으면 잇는다
  * - 회원을 확인한 토큰만 요청에 싣는다(sessionIdentity) — 다른 탭이 토큰을 바꾸면 보내기 전에 누구인지 먼저 묻는다
  * 이동 · 라우터를 직접 부르지 않는다.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
 import { MSG } from '@/domain/messages';
+import { WRITE_HOLD_COPY, WRITE_RESUMED, type HoldReason } from '@/domain/writeHold';
 import type { SessionQueryQuery } from '@/gql/graphql';
 import { appError, normalizeError, type AppError } from '@/shared/api/errors';
 import { sessionEvents } from '@/shared/api/sessionEvents';
@@ -28,6 +31,7 @@ import { AutoCheckContext, useAutoCheckScheduler } from './autoCheck';
 import { SessionContext } from './context';
 import { beginLogin, isDevLogin, takeLoginVerifier } from './loginStart';
 import type { Clock, Session, SessionFailure, SessionStatus, Viewer } from './types';
+import { createWriteFields, WriteHoldContext, type WriteHoldApi } from './writeHold';
 
 type MeData = NonNullable<SessionQueryQuery['me']>;
 type ClockData = SessionQueryQuery['clock'];
@@ -44,7 +48,16 @@ type Loaded = {
 };
 
 /** 가벼운 조회로 알게 된 것. unknown = 연결 · 서버 오류라 아무것도 모른다 */
-type Checked = { who: 'same' | 'suspended' | 'other' | 'expired' } | { who: 'unknown'; error: AppError };
+type Checked = { who: 'same' | HoldReason } | { who: 'unknown'; error: AppError };
+
+/** 쓰는 중 보류. quiet = 짧은 입력칸만 있어 안내 없이 조회만 그친 것 */
+type Hold = { reason: HoldReason; quiet: boolean };
+
+/**
+ * 로그인이 풀림 · 정지 · 다른 계정을 알게 된 길.
+ * auto = 저절로 한 조회(말하지 않아도 되는 것을 또 말하지 않는다), signedOut = 만료가 아니라 다른 탭에서 로그아웃(토큰 없음)
+ */
+type How = { auto: boolean; signedOut?: boolean };
 
 const tokenContext = (sessionToken: string | null): SessionTokenContext => ({ sessionToken });
 
@@ -105,6 +118,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   /** 계정이 바뀐 횟수 — 가드가 보고 홈으로 보낸다 (43-15) */
   const [accountSwitches, setAccountSwitches] = useState(0);
 
+  /* 쓰는 중 보류 — 사건 처리는 ref로 지금 값을 보고, 화면은 state로 그린다 */
+  const [fields] = useState(createWriteFields);
+  const [hold, setHoldState] = useState<Hold | null>(null);
+  const holdNow = useRef<Hold | null>(null);
+  /** [나가기]를 눌렀거나 쓰던 칸이 사라졌다 — 끝날 때까지 다시 붙잡지 않는다 */
+  const leaving = useRef(false);
+  const setHold = useCallback(
+    (next: Hold | null) => {
+      holdNow.current = next;
+      if (next) fields.hold(next.quiet ? 'short' : 'text');
+      else {
+        fields.release();
+        leaving.current = false;
+      }
+      setHoldState(next);
+    },
+    [fields],
+  );
+  /** 화면을 바꾸면 쓰던 글이 사라지나 */
+  const isWriting = useCallback(() => !leaving.current && (holdNow.current?.quiet === false || fields.filled('text')), [fields]);
+  /** 아래에서 정하는 found. load · apply가 먼저 있어야 해서 ref로 부른다 */
+  const foundRef = useRef<(reason: HoldReason, how: How) => void>(() => undefined);
+
   /** SessionQuery를 네트워크로 부르고 결과만 계산한다 (상태는 건드리지 않는다) */
   const load = useCallback(async (): Promise<Loaded> => {
     const generationAtStart = ++generation.current;
@@ -142,14 +178,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       throw r.failure;
     }
     if (!current) return r.next;
-    // 토큰이 있는데 me가 없으면 쓸모없는 토큰이다 (만료 오류 없이 null로 온 경우)
-    if (r.next === 'ANONYMOUS') tokenStore.clear();
+    // 토큰이 있는데 me가 없으면 쓸모없는 토큰이다 (만료 오류 없이 null로 온 경우). 그사이 다른 탭이 새로 로그인한 토큰은 지우지 않는다
+    if (r.next === 'ANONYMOUS' && tokenStore.get() === r.token) tokenStore.clear();
+    if (viewerId.current) {
+      // 화면을 보던 중에 다시 물은 답이다. 다른 회원이면 그대로 갈아 끼우지 않는다 — 앞 회원의 화면에 새 회원의 토큰이 실린다
+      if (r.me && r.me.id !== viewerId.current) {
+        foundRef.current('other', { auto: false });
+        return 'LOADING';
+      }
+      if (r.next !== 'ACTIVE' && isWriting()) {
+        foundRef.current(r.next === 'SUSPENDED' ? 'suspended' : 'expired', { auto: false });
+        return r.next;
+      }
+    }
+    if (r.next !== 'ACTIVE') setHold(null);
     viewerId.current = r.me?.id ?? null;
-    sessionIdentity.pin(r.me ? r.token : null);
+    sessionIdentity.pin(r.me ? r.token : null, viewerId.current);
     if (r.data) client.writeQuery({ query: SessionQuery, data: r.data });
     setState((s) => ({ status: r.next, me: r.me, clock: r.clock ?? s.clock, failure: null }));
     return r.next;
-  }, [client]);
+  }, [client, isWriting, setHold]);
 
   const refresh = useCallback(
     () =>
@@ -208,8 +256,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     generation.current++;
     viewerId.current = null;
     sessionIdentity.pin(null);
+    setHold(null);
     setState((s) => ({ status: 'ANONYMOUS', me: null, clock: s.clock, failure: null }));
-  }, []);
+  }, [setHold]);
 
   /** 링크 안에서 동기로 비우면 지금 오는 응답까지 취소된다 — 다음 틱에(가드가 화면을 걷어 낸 뒤에) 비운다 */
   const clearStoreLater = useCallback(
@@ -250,34 +299,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       });
   }, [load, apply]);
 
-  /* ---------- 로그인이 풀림 · 정지 · 다른 계정 — 알게 된 길과 상관없이 여기로 모인다 ---------- */
-
-  /** 만료 — 토큰이 거절됐다. 이미 비웠으면(동시에 온 401 여러 개 · 로그아웃 뒤 늦은 응답) 아무것도 안 한다 → 토스트 1번 */
-  const onExpired = useCallback(() => {
-    if (!tokenStore.get()) return;
-    tokenStore.clear();
-    becomeAnonymous();
-    toast.error(MSG.expired);
-    void clearStoreLater();
-  }, [becomeAnonymous, clearStoreLater, toast]);
-
-  /** 다른 탭에서 로그아웃 — 회원이 한 일이라 토스트가 없다 (43-15) */
-  const onSignedOutElsewhere = useCallback(() => {
-    becomeAnonymous();
-    void clearStoreLater();
-  }, [becomeAnonymous, clearStoreLater]);
+  /* ---------- 로그인이 풀림 · 정지 · 다른 계정 — 알게 된 길과 상관없이 found로 모인다 ---------- */
 
   /** 화면의 여러 요청이 한꺼번에 ACCOUNT_SUSPENDED로 와도 me는 한 번만 묻는다 */
   const checkingSuspension = useRef(false);
-  const onSuspended = useCallback(() => {
+  /** 이용 정지 — me(사유 · 시각)를 다시 받아 /pending으로. [나가기]로 왔는데 그사이 풀렸으면 쓰던 화면에서 잇는다 */
+  const moveToSuspended = useCallback(() => {
     if (checkingSuspension.current) return;
     checkingSuspension.current = true;
     const check = refresh();
     const generationOfCheck = generation.current;
     check
+      .then((next) => {
+        if (next === 'ACTIVE' && leaving.current) toast.success(MSG.suspensionLifted);
+      })
       .catch(() => {
         // 그사이 로그아웃 · 만료 · 새 로그인 · 더 새로운 조회가 있었으면 그 결과를 따른다
         if (generation.current !== generationOfCheck) return;
+        // 묻는 사이 글을 쓰기 시작했다
+        if (isWriting()) return foundRef.current('suspended', { auto: false });
+        setHold(null);
         setState((s) => ({
           ...s,
           status: 'SUSPENDED',
@@ -287,11 +328,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       })
       .finally(() => {
         checkingSuspension.current = false;
+        if (leaving.current) setHold(null);
       });
-  }, [refresh]);
+  }, [refresh, isWriting, setHold, toast]);
 
-  /** 다른 탭에서 다른 회원으로 로그인 — 옛 화면을 걷어 내고(LOADING) 캐시를 비운 뒤 새 회원으로 다시 받는다. 홈으로는 가드가 보낸다 */
-  const onOtherAccount = useCallback(async () => {
+  /** 저장소의 토큰이 다른 회원의 것 — 옛 화면을 걷어 내고(LOADING) 캐시를 비운 뒤 새로 받는다. 홈으로는 가드가 보낸다 */
+  const moveToOtherAccount = useCallback(async () => {
+    const before = viewerId.current;
     becomeAnonymous();
     setState((s) => ({ ...s, status: 'LOADING' }));
     setAccountSwitches((n) => n + 1);
@@ -299,12 +342,82 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await clearStoreLater();
     if (generation.current !== generationOfSwitch) return;
     try {
-      if ((await refresh()) === 'ACTIVE') toast.info(MSG.accountSwitched);
+      if ((await refresh()) === 'ACTIVE' && viewerId.current !== before) toast.info(MSG.accountSwitched);
     } catch (err) {
       const failure = failureOf(err);
       setState((s) => (s.status === 'LOADING' ? { ...s, status: 'ERROR', failure } : s));
     }
   }, [becomeAnonymous, clearStoreLater, refresh, toast]);
+
+  /** 로그인 화면으로. 캐시는 가드가 화면을 걷어 낸 뒤에 비운다 */
+  const moveToLogin = useCallback(
+    (tell: boolean) => {
+      becomeAnonymous();
+      if (tell) toast.error(MSG.expired);
+      void clearStoreLater();
+    },
+    [becomeAnonymous, clearStoreLater, toast],
+  );
+
+  /**
+   * 알게 됐다. 쓰던 글이 있으면 화면을 두고 알리기만 한다(43-14 ②). 아니면 바로 옮긴다.
+   * 짧은 입력칸은 저절로 한 조회가 안 만료 · 다른 계정으로는 옮기지 않고, 회원이 버튼을 누르거나 떠나면 옮긴다(43-14 ①).
+   */
+  const found = useCallback(
+    (reason: HoldReason, { auto, signedOut = false }: How) => {
+      const now = holdNow.current;
+      if (isWriting()) {
+        const loud = now && !now.quiet ? now : null;
+        // 이미 정지 · 다른 계정을 알리는 중에 로그인까지 풀린 것은 새로 말하지 않는다 — 나갈 때 로그인 화면으로 간다(43-14 ④)
+        const next = loud && reason === 'expired' ? loud.reason : reason;
+        if (loud?.reason !== next) setHold({ reason: next, quiet: false });
+        if (loud?.reason !== next || !auto) toast.info(WRITE_HOLD_COPY[next].toast);
+        return;
+      }
+      if (reason === 'suspended') return moveToSuspended();
+      if (auto && !leaving.current && (now || fields.filled('short'))) return setHold({ reason, quiet: true });
+      if (reason === 'other') void moveToOtherAccount();
+      else moveToLogin(!signedOut || now !== null);
+    },
+    [fields, isWriting, moveToLogin, moveToOtherAccount, moveToSuspended, setHold, toast],
+  );
+
+  /** 미뤄 둔 이동 — [나가기]를 눌렀거나 쓰던 칸이 모두 사라졌다 */
+  const leave = useCallback(() => {
+    const now = holdNow.current;
+    if (!now || leaving.current) return;
+    leaving.current = true;
+    // 토큰이 없으면(만료 · 로그아웃) 무엇을 알리던 중이든 갈 곳은 로그인 화면이다. 상자를 본 회원에게 만료 토스트를 또 띄우지 않는다
+    if (!tokenStore.get()) moveToLogin(now.quiet);
+    else if (now.reason === 'suspended') moveToSuspended();
+    else void moveToOtherAccount();
+  }, [moveToLogin, moveToOtherAccount, moveToSuspended]);
+
+  /** 같은 회원이 정상으로 돌아왔다 — 저절로 등록하지 않는다. 조회는 다시 돈다 */
+  const resume = useCallback(() => {
+    const now = holdNow.current;
+    if (!now || leaving.current) return;
+    setHold(null);
+    if (!now.quiet) toast.success(now.reason === 'suspended' ? MSG.suspensionLifted : WRITE_RESUMED);
+  }, [setHold, toast]);
+
+  useLayoutEffect(() => {
+    foundRef.current = found;
+    fields.listen({
+      onGone: leave,
+      onTextInQuiet: () => {
+        if (holdNow.current) found(holdNow.current.reason, { auto: true });
+      },
+    });
+  }, [fields, found, leave]);
+
+  /** 만료 — 토큰이 거절됐다. 이미 비웠으면(동시에 온 401 여러 개 · 로그아웃 뒤 늦은 응답) 아무것도 안 한다 → 토스트 1번 */
+  const onExpired = useCallback(() => {
+    if (!tokenStore.get()) return;
+    tokenStore.clear();
+    found('expired', { auto: false });
+  }, [found]);
+  const onSuspended = useCallback(() => found('suspended', { auto: false }), [found]);
 
   /** 그 토큰의 회원이 누구인지 묻는다. 던지지 않는다. 캐시에는 같은 회원일 때만 쓴다(오늘 날짜가 함께 새로워진다) */
   const check = useCallback(
@@ -324,47 +437,65 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (data.me.id !== viewerId.current) return { who: 'other' };
       if (data.me.status === 'SUSPENDED') return { who: 'suspended' };
       if (data.me.status !== 'ACTIVE') return { who: 'unknown', error: appError('INTERNAL') };
-      sessionIdentity.pin(token);
+      sessionIdentity.pin(token, data.me.id);
       client.writeQuery({ query: SessionPingQuery, data });
       return { who: 'same' };
     },
     [client],
   );
 
+  /** 물은 토큰(token)의 답을 화면에 옮긴다. token은 아직 저장소에 있다 */
   const settle = useCallback(
-    (who: Checked['who']) => {
-      if (who === 'expired') onExpired();
-      else if (who === 'suspended') onSuspended();
-      else if (who === 'other') void onOtherAccount();
+    (who: Checked['who'], how: How) => {
+      if (who === 'unknown') return;
+      if (who === 'same') return resume();
+      if (who === 'expired') tokenStore.clear();
+      found(who, how);
     },
-    [onExpired, onSuspended, onOtherAccount],
+    [found, resume],
   );
 
-  const ping = useCallback(async () => {
-    const token = tokenStore.get();
-    if (!token) return onSignedOutElsewhere();
+  /** 저절로 하는 가벼운 조회. 쓰는 중에 돌아왔을 때도 같은 것을 묻는다 */
+  const ping = useCallback(async (): Promise<void> => {
     const generationAtStart = generation.current;
-    const { who } = await check(token);
-    // 묻는 사이 로그인 · 로그아웃 · 만료가 있었으면 그 결과를 따른다
-    if (generation.current === generationAtStart) settle(who);
-  }, [check, onSignedOutElsewhere, settle]);
+    let token = tokenStore.get();
+    while (token) {
+      const { who } = await check(token);
+      // 묻는 사이 로그인 · 로그아웃 · 만료가 있었으면 그 결과를 따른다
+      if (generation.current !== generationAtStart) return;
+      const stored = tokenStore.get();
+      if (stored === token) return settle(who, { auto: true });
+      // 묻는 사이 다른 탭이 토큰을 바꿨다 — 옛 토큰의 답으로 새 로그인을 지우지 않게 다시 묻는다
+      token = stored;
+    }
+    found('expired', { auto: true, signedOut: true });
+  }, [check, found, settle]);
 
   // 저장소의 토큰이 확인한 것과 다르면 요청을 보내기 전에 여기서 확인한다. 한꺼번에 여러 요청이 와도 한 번만 묻는다
   useEffect(() => {
     let running: { token: string; result: Promise<string> } | null = null;
-    const verify = async (token: string): Promise<string> => {
+    const verify = async (stored: string | null): Promise<string> => {
+      if (!stored) {
+        found('expired', { auto: false, signedOut: true });
+        throw new IdentityError('UNAUTHENTICATED');
+      }
       const generationAtStart = generation.current;
-      const checked = await check(token);
-      if (checked.who === 'same') return token;
+      const checked = await check(stored);
+      const moved = generation.current !== generationAtStart;
+      if (checked.who === 'same') {
+        if (!moved && tokenStore.get() === stored) resume();
+        return stored;
+      }
       if (checked.who === 'unknown') throw new IdentityError(checked.error.code);
-      if (generation.current === generationAtStart) settle(checked.who);
+      if (!moved) {
+        const now = tokenStore.get();
+        if (now !== stored) return verify(now);
+        settle(checked.who, { auto: false });
+      }
       throw new IdentityError(checked.who === 'suspended' ? 'ACCOUNT_SUSPENDED' : 'UNAUTHENTICATED');
     };
     return sessionIdentity.verifyWith((stored) => {
-      if (!stored) {
-        onSignedOutElsewhere();
-        return Promise.reject(new IdentityError('UNAUTHENTICATED'));
-      }
+      if (!stored) return verify(null);
       if (running?.token === stored) return running.result;
       const result = verify(stored);
       const mine = { token: stored, result };
@@ -375,7 +506,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       result.then(done, done);
       return result;
     });
-  }, [check, onSignedOutElsewhere, settle]);
+  }, [check, found, resume, settle]);
 
   useEffect(() => {
     const offExpired = sessionEvents.on('expired', onExpired);
@@ -386,7 +517,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [onExpired, onSuspended]);
 
-  const autoCheck = useAutoCheckScheduler(state.status === 'ACTIVE', ping);
+  const holding = hold !== null;
+  const autoCheck = useAutoCheckScheduler(state.status === 'ACTIVE' && !holding, ping);
+
+  // 보류하는 동안 돌아오면(탭이 다시 보임 · 나란히 둔 창으로 옮겨 옴) 바로 한 번 묻는다. 5초 규칙은 쓰지 않는다(43-14 ④)
+  useEffect(() => {
+    if (!holding) return;
+    let asking = false;
+    const onReturn = () => {
+      if (asking || document.visibilityState !== 'visible' || !tokenStore.get()) return;
+      asking = true;
+      void ping().finally(() => {
+        asking = false;
+      });
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('focus', onReturn);
+    return () => {
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('focus', onReturn);
+    };
+  }, [holding, ping]);
 
   const suspended = state.status === 'SUSPENDED';
   useEffect(() => {
@@ -409,9 +560,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [state.status, viewer, clock, state.failure, accountSwitches, refresh, completeLogin, signOut],
   );
 
+  const reason = hold && !hold.quiet && state.status === 'ACTIVE' ? hold.reason : null;
+  const writeHold = useMemo<WriteHoldApi>(
+    () => ({ reason, isHolding: () => holdNow.current?.quiet === false, leave, fields }),
+    [reason, leave, fields],
+  );
+
   return (
     <SessionContext.Provider value={session}>
-      <AutoCheckContext.Provider value={autoCheck}>{children}</AutoCheckContext.Provider>
+      <AutoCheckContext.Provider value={autoCheck}>
+        <WriteHoldContext.Provider value={writeHold}>{children}</WriteHoldContext.Provider>
+      </AutoCheckContext.Provider>
     </SessionContext.Provider>
   );
 }
