@@ -241,20 +241,7 @@ export function ActivityCard({
       </InfoBox>
     );
   } else {
-    // 뼈대 — 정상과 같은 높이(16-5 V8). 제목 · 전환 버튼은 그대로 보인다.
-    // 바닥 줄은 실제 글자를 보이지 않게 두어 높이를 잡는다 — 반영 안내가 몇 줄로 꺾이는지는 폭마다 다르다
-    body = (
-      <div className={s.skeleton} role="status" aria-busy="true">
-        <VisuallyHidden>{ACTIVITY_COPY.loading}</VisuallyHidden>
-        <Skeleton height="100%" radius={8} />
-        <div className={`${s.foot} ${s.footHold}`} aria-hidden="true">
-          <div className={s.footLeft}>{standalone ? <GrassNote /> : null}</div>
-          <Button variant="outline" size="xs" className={s.more} disabled>
-            {ACTIVITY_COPY.more}
-          </Button>
-        </div>
-      </div>
-    );
+    body = <LoadingBody standalone={standalone} />;
   }
 
   return (
@@ -267,13 +254,7 @@ export function ActivityCard({
             </h2>
             {log ? <span className={s.range}>{periodRangeText(log)}</span> : null}
             {standalone && log ? <AsOf updatedAt={log.grassUpdatedAt} onChange={onAsOf} /> : null}
-            {/* 받는 동안 기간 · 기준 시각의 자리만 — 받은 뒤 전환 버튼 줄이 밀리지 않게 (16-5 V8 '정상과 같은 높이') */}
-            {!log && !q.error ? (
-              <>
-                <span aria-hidden="true" className={period === 'THIS_WEEK' ? s.holdWeek : s.holdYear} />
-                {standalone ? <span aria-hidden="true" className={s.holdAsOf} /> : null}
-              </>
-            ) : null}
+            {!log && !q.error ? <HeadHold period={period} standalone={standalone} /> : null}
           </div>
           <div role="group" aria-label={ACTIVITY_COPY.periodGroup} className={s.toggle} data-no-tab-swipe="">
             {PERIODS.map((p) => (
@@ -300,6 +281,62 @@ export function ActivityCard({
           </div>
         </div>
         {body}
+      </Card>
+    </div>
+  );
+}
+
+/** 받는 동안 기간 · 기준 시각의 자리만 — 받은 뒤 전환 버튼 줄이 밀리지 않게 (16-5 V8 '정상과 같은 높이') */
+function HeadHold({ period, standalone }: { period: ActivityPeriod; standalone: boolean }) {
+  return (
+    <>
+      <span aria-hidden="true" className={period === 'THIS_WEEK' ? s.holdWeek : s.holdYear} />
+      {standalone ? <span aria-hidden="true" className={s.holdAsOf} /> : null}
+    </>
+  );
+}
+
+/**
+ * 그래프 뼈대 — 정상과 같은 높이(16-5 V8). 제목 · 전환 버튼은 그대로 보인다.
+ * 바닥 줄은 실제 글자를 보이지 않게 두어 높이를 잡는다 — 반영 안내가 몇 줄로 꺾이는지는 폭마다 다르다
+ */
+function LoadingBody({ standalone }: { standalone: boolean }) {
+  return (
+    <div className={s.skeleton} role="status" aria-busy="true">
+      <VisuallyHidden>{ACTIVITY_COPY.loading}</VisuallyHidden>
+      <Skeleton height="100%" radius={8} />
+      <div className={`${s.foot} ${s.footHold}`} aria-hidden="true">
+        <div className={s.footLeft}>{standalone ? <GrassNote /> : null}</div>
+        <Button variant="outline" size="xs" className={s.more} disabled>
+          {ACTIVITY_COPY.more}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 화면 전체가 뼈대일 때 이 카드의 자리 (시각규격 8절 C-8) — 카드가 스스로 받는 동안과 같은 모양 · 같은 높이라 이어서 그려도 밀리지 않는다.
+ * 읽기에서 숨긴 자리(aria-hidden) 안에서만 쓴다. 전환 버튼은 모양만 있고 누를 수 없다.
+ */
+export function ActivityCardSkeleton({ className }: { className?: string }) {
+  return (
+    <div className={className} aria-hidden="true">
+      <Card className={s.card}>
+        <div className={s.head}>
+          <div className={s.titleGroup}>
+            <span className={s.title}>{ACTIVITY_COPY.period[FIRST_PERIOD].title}</span>
+            <HeadHold period={FIRST_PERIOD} standalone={false} />
+          </div>
+          <div className={s.toggle}>
+            {PERIODS.map((p) => (
+              <span key={p} className={p === FIRST_PERIOD ? `${seg.item} ${seg.on}` : seg.item}>
+                {ACTIVITY_COPY.period[p].label}
+              </span>
+            ))}
+          </div>
+        </div>
+        <LoadingBody standalone={false} />
       </Card>
     </div>
   );

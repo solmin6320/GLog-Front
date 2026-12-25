@@ -67,7 +67,7 @@ export default function ProfilePage() {
   const retry = () => void q.refetch().catch(() => undefined);
   return (
     <PageContainer>
-      <QueryBoundary loading={q.loading || stale} error={q.error} data={member} skeleton={<ProfileSkeleton />} onRetry={retry}>
+      <QueryBoundary loading={q.loading || stale} error={q.error} data={member} skeleton={<ProfileSkeleton isOwn={isOwn} isAdmin={isAdmin} />} onRetry={retry}>
         {(m) => (
           <>
             <ProfileHeader member={m} isOwn={isOwn} isAdmin={isAdmin} />

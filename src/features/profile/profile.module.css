@@ -270,3 +270,36 @@
   gap: 8px;
   min-width: 224px; /* 가장 긴 기준 시각 + [새로고침](223.1) — 글자 길이에 따라 머리 줄 수가 바뀌지 않게 (16-13) */
 }
+
+/* ---------- 뼈대 (시각규격 8절 C-8) — 받은 뒤 아래가 밀리지 않게 ---------- */
+.hold {
+  visibility: hidden;
+}
+.holdBox {
+  position: relative;
+}
+.holdBar {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+}
+/* 사진 자리는 줄지 않는다 — 줄면 320에서 옆의 버튼이 실제와 다르게 꺾인다 */
+.skAvatar {
+  flex: none;
+}
+/* 잔디: 합계 한 줄 · 달력 · 범례 · 마지막 갱신 — 줄 수가 일정하다. 경고: 0회의 높이. 둘 다 테두리를 넣은 바깥 높이 */
+.skGrass {
+  height: 264.5px;
+}
+.skWarning {
+  height: 134px;
+}
+@media (max-width: 767px) {
+  .skGrass {
+    height: 256.5px;
+  }
+  .skWarning {
+    height: 126px;
+  }
+}

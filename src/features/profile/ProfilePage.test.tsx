@@ -251,3 +251,30 @@ describe('PR-01 프로필', () => {
     expect(screen.queryByRole('table', { name: '주간 판정 이력' })).not.toBeInTheDocument();
   });
 });
+
+// 시각규격 8절 C-8 — 높이는 실제 Chrome으로 잰다. 여기서는 어떤 구역의 자리를 두는지와 읽기 · 키보드에서 빠지는지를 본다
+describe('프로필 뼈대 (C-8)', () => {
+  const skeleton = async () => {
+    // 프로필 조회만 답을 주지 않는다
+    backend.on('profile', () => new Promise(() => undefined));
+    // 안쪽 표 · 그래프 뼈대에도 같은 글자가 있지만 읽기에서 숨겼다 — 읽히는 것은 이것 하나다
+    return within(await screen.findByRole('main')).findByRole('status');
+  };
+  const text = (el: HTMLElement) => el.textContent ?? '';
+
+  it('내 프로필: 활동 수 · 구역 제목 · 활동 내역 카드 · 버튼 줄의 자리가 있고, 누르거나 읽을 수 있는 것은 없다', async () => {
+    renderRoute('/profile/me');
+    const sk = await skeleton();
+    for (const part of ['게시글', 'GitHub 잔디', '새로고침', '활동 내역', '경고', '주간 판정 이력', 'GitHub에서 바꾸기', '관리자 메뉴', GITHUB_SYNC]) expect(text(sk)).toContain(part);
+    expect(within(sk).queryAllByRole('button')).toHaveLength(0);
+    expect(within(sk).queryAllByRole('link')).toHaveLength(0);
+    expect(within(sk).queryAllByRole('heading')).toHaveLength(0);
+  });
+
+  it('남의 프로필: 본인에게만 있는 버튼 줄 · 안내 · [새로고침]의 자리는 두지 않는다', async () => {
+    renderRoute('/profile/2');
+    const sk = await skeleton();
+    for (const part of ['게시글', 'GitHub 잔디', '활동 내역', '경고', '주간 판정 이력']) expect(text(sk)).toContain(part);
+    for (const part of ['새로고침', 'GitHub에서 바꾸기', '관리자 메뉴', '로그아웃', GITHUB_SYNC]) expect(text(sk)).not.toContain(part);
+  });
+});
