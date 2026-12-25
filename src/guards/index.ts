@@ -1,3 +1,4 @@
+export { useAccountSwitchHome } from './useAccountSwitchHome';
 export { PublicOnly } from './PublicOnly';
 export { PendingOnly } from './PendingOnly';
 export { RequireActiveMember } from './RequireActiveMember';

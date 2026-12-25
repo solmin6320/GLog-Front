@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import type { ProfileHistoryQueryQuery, ProfileQueryQuery } from '@/gql/graphql';
 import { GRASS_REFRESH_HINT, GRASS_RELOAD_DAILY } from '@/domain/banner';
 import { FAIL_UNLOADED_NOTE, isUnloadedFail } from '@/domain/weekly';
+import { ActivityCardSkeleton } from '@/features/activityLog/ActivityCard';
 import { GrassRefreshButton } from '@/features/grass/GrassRefreshButton';
 import { useClock, useSession } from '@/session';
 import { Sentences } from '@/features/Sentences';
@@ -15,7 +16,6 @@ import {
   BigStat,
   Button,
   Card,
-  CardSkeleton,
   CategoryChip,
   DataTable,
   EmptyState,
@@ -71,9 +71,6 @@ function SectionError({ message, onRetry }: { message: string; onRetry: () => vo
  * 프로필 수정 화면은 없앴다(QA 2026-12-05 1-3). 이름 · 사진은 GitHub 계정 값이라 GitHub 설정으로 보낸다.
  */
 export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOwn: boolean; isAdmin: boolean }) {
-  const { signOut } = useSession();
-  // logout 뮤테이션이 끝나면 /login으로 바뀌므로 되돌리지 않는다
-  const [signingOut, setSigningOut] = useState(false);
   const nameRef = useRef<HTMLHeadingElement>(null);
   return (
     <div className={s.head}>
@@ -91,30 +88,7 @@ export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOw
           <VisuallyHidden>GitHub 프로필, 새 탭에서 열려요</VisuallyHidden>
         </a>
         {isOwn ? (
-          <div className={s.actions}>
-            <ExternalLinkButton href={PROFILE_COPY.editOnGithubUrl} variant="outline" size="sm">
-              {PROFILE_COPY.editOnGithub}
-            </ExternalLinkButton>
-            {/* 관리자 메뉴 · 로그아웃은 보조 동작 — 테두리 없는 글자 버튼으로 무게를 낮춘다 */}
-            {isAdmin ? (
-              <LinkButton to={paths.admin()} variant="text" size="sm" icon="shield">
-                {PROFILE_COPY.adminMenu}
-              </LinkButton>
-            ) : null}
-            {/* 로그아웃은 여기 한 곳 — 헤더 · 드로어에서는 뺐다 (되돌릴 수 없는 동작이라 자주 쓰는 메뉴와 떨어뜨린다) */}
-            <Button
-              variant="text"
-              size="sm"
-              icon="logout"
-              loading={signingOut}
-              onClick={() => {
-                setSigningOut(true);
-                void signOut();
-              }}
-            >
-              로그아웃
-            </Button>
-          </div>
+          <OwnActions isAdmin={isAdmin} />
         ) : (
           <ProfileInvite key={member.id} member={member} options={member.inviteOptions} fallbackRef={nameRef} />
         )}
@@ -123,8 +97,46 @@ export function ProfileHeader({ member, isOwn, isAdmin }: { member: Member; isOw
   );
 }
 
+/** 내 프로필 머리의 버튼 줄 + 안내 한 줄. 뼈대도 이것을 숨겨 두고 높이를 잡는다 — 버튼이 몇 줄로 꺾이는지는 폭마다 다르다 (8절 C-8) */
+function OwnActions({ isAdmin }: { isAdmin: boolean }) {
+  const { signOut } = useSession();
+  // logout 뮤테이션이 끝나면 /login으로 바뀌므로 되돌리지 않는다
+  const [signingOut, setSigningOut] = useState(false);
+  return (
+    <>
+      <div className={s.actions}>
+        <ExternalLinkButton href={PROFILE_COPY.editOnGithubUrl} variant="outline" size="sm">
+          {PROFILE_COPY.editOnGithub}
+        </ExternalLinkButton>
+        {/* 관리자 메뉴 · 로그아웃은 보조 동작 — 테두리 없는 글자 버튼으로 무게를 낮춘다 */}
+        {isAdmin ? (
+          <LinkButton to={paths.admin()} variant="text" size="sm" icon="shield">
+            {PROFILE_COPY.adminMenu}
+          </LinkButton>
+        ) : null}
+        {/* 로그아웃은 여기 한 곳 — 헤더 · 드로어에서는 뺐다 (되돌릴 수 없는 동작이라 자주 쓰는 메뉴와 떨어뜨린다) */}
+        <Button
+          variant="text"
+          size="sm"
+          icon="logout"
+          loading={signingOut}
+          onClick={() => {
+            setSigningOut(true);
+            void signOut();
+          }}
+        >
+          로그아웃
+        </Button>
+      </div>
+      <Foot>
+        <Sentences items={[PROFILE_COPY.githubSync]} />
+      </Foot>
+    </>
+  );
+}
+
 /** ⑥ 활동 수 — [게시글 n] 링크는 U-02 확인 전까지 숨긴다(글자만) */
-export function ActivityCounts({ member }: { member: Member }) {
+export function ActivityCounts({ member }: { member: Pick<Member, 'postCount' | 'commentCount'> }) {
   return (
     <dl className={s.counts}>
       <div>
@@ -193,7 +205,7 @@ export function GrassSection({ member, isOwn, ruleNoticeId }: { member: Member; 
     );
   } else {
     body = (
-      <Card padding={18}>
+      <Card>
         <p className={s.total}>
           {grassPeriodLabel(grass.from, kstDateOf(clock.now))} 기여 <strong>{grass.totalContributions.toLocaleString('ko-KR')}</strong>회
         </p>
@@ -268,7 +280,7 @@ export function WarningSection({ member }: { member: Member }) {
     <section aria-labelledby="profile-warning-title">
       <SectionHeader id="profile-warning-title" title="경고" />
       {/* 프로필의 모든 섹션은 [제목 + 흰 상자] 한 모양 */}
-      <Card padding={18}>
+      <Card>
         {ws.isOnHold ? (
           <>
             <StatusBadge kind="judgment" status="HOLD" context="profile" />
@@ -329,10 +341,9 @@ const HISTORY_COLUMNS: Column<HistoryRow>[] = [
   { key: 'result', header: '결과', render: (r) => r.result },
 ];
 
-/** 결과 배지 — 미달은 그 주 경고가 지금 살아 있으면 "미달 (경고)"(서버 hasActiveWarning), 보류는 "확인 중"(M-05) */
+/** 결과 배지 — 미달은 그 주 경고가 지금 살아 있든 아니든 "미달"(흐름문구 C2, 사용자 결정 2026-12-08), 보류는 "확인 중"(M-05) */
 function judgmentBadge(j: HistoryNode) {
-  const context = j.status === 'FAIL' && !j.hasActiveWarning ? 'member' : 'profile';
-  return <StatusBadge kind="judgment" status={j.status} skipReason={j.skipReason} context={context} />;
+  return <StatusBadge kind="judgment" status={j.status} skipReason={j.skipReason} context="profile" />;
 }
 
 /** ⑩ 주간 판정 이력(첫 줄 '진행 중') + ⑪ [더 보기] 8주씩 */
@@ -399,7 +410,7 @@ export function TeamsSection({ member }: { member: Member }) {
     <section className={s.section} aria-labelledby="profile-teams-title">
       <SectionHeader id="profile-teams-title" title="소속 팀" />
       {teams.length > 0 ? (
-        <Card padding={18}>
+        <Card>
           <ul className={s.teams}>
           {teams.map((t) => (
             <li key={t.id}>
@@ -421,27 +432,83 @@ export function TeamsSection({ member }: { member: Member }) {
   );
 }
 
-/** 첫 로딩 — ⑦⑧⑩ 스켈레톤(E-54) */
-export function ProfileSkeleton() {
+/**
+ * 첫 로딩 뼈대(E-54) — 받은 뒤와 같은 자리 (시각규격 8절 C-8). 글자가 정하는 높이는 실제 부품을 숨겨 두고(.hold) 잡는다.
+ * 내 프로필에만 있는 것(버튼 줄 · 안내 · 잔디 [새로고침])은 내 프로필일 때만 자리를 둔다.
+ * 구역 제목은 보이는 글자지만 읽기에서는 숨긴다 — 뼈대 전체를 '불러오는 중이에요.' 한 번으로 읽는다.
+ */
+export function ProfileSkeleton({ isOwn, isAdmin }: { isOwn: boolean; isAdmin: boolean }) {
   return (
     <div role="status" aria-busy="true">
       <VisuallyHidden>불러오는 중이에요.</VisuallyHidden>
-      <div className={s.head} aria-hidden="true">
-        <Skeleton width={88} height={88} radius={44} />
-        <div className={s.headMain}>
-          <Skeleton width={160} height={28} />
-          <div style={{ marginTop: 10 }}>
-            <Skeleton width={120} height={14} />
+      <div aria-hidden="true">
+        <div className={s.head}>
+          <span className={s.skAvatar}>
+            <Skeleton width={88} height={88} radius={44} />
+          </span>
+          <div className={s.headMain}>
+            <div className={s.name}>
+              <Hold width={160} height={28}>이름</Hold>
+            </div>
+            <Hold width={120} height={14}>
+              <span className={s.github}>
+                @github
+                <Icon name="ext" size={12} />
+              </span>
+            </Hold>
+            {isOwn ? (
+              <div className={s.hold}>
+                <OwnActions isAdmin={isAdmin} />
+              </div>
+            ) : null}
+          </div>
+        </div>
+        <Hold width={130} height={16}>
+          <ActivityCounts member={{ postCount: 0, commentCount: 0 }} />
+        </Hold>
+        <div className={s.section}>
+          <SectionHeader
+            title="GitHub 잔디"
+            right={
+              isOwn ? (
+                <span className={`${s.headRight} ${s.hold}`}>
+                  <span>오늘 오전 6시 기준</span>
+                  <GrassRefreshButton />
+                </span>
+              ) : undefined
+            }
+          />
+          <Card className={s.skGrass}>
+            <Skeleton height="100%" />
+          </Card>
+        </div>
+        <ActivityCardSkeleton className={s.section} />
+        <div className={s.grid}>
+          <div>
+            <SectionHeader title="경고" />
+            <Card className={s.skWarning}>
+              <Skeleton height="100%" />
+            </Card>
+          </div>
+          <div>
+            <SectionHeader title="주간 판정 이력" />
+            <TableSkeleton rows={5} cols={4} />
           </div>
         </div>
       </div>
-      <div className={s.section} aria-hidden="true">
-        <CardSkeleton height={150} />
-      </div>
-      <div className={s.grid} aria-hidden="true">
-        <CardSkeleton height={180} />
-        <TableSkeleton rows={5} cols={4} />
-      </div>
+    </div>
+  );
+}
+
+/** 실제 부품(children)은 숨겨 자리만 잡고, 그 자리 왼쪽 가운데에 회색 줄을 놓는다 */
+function Hold({ width, height, children }: { width: number; height: number; children: ReactNode }) {
+  return (
+    // 숨긴 글자가 짧아도 회색 줄은 정한 폭 그대로
+    <div className={s.holdBox} style={{ minWidth: width }}>
+      <div className={s.hold}>{children}</div>
+      <span className={s.holdBar}>
+        <Skeleton width={width} height={height} />
+      </span>
     </div>
   );
 }

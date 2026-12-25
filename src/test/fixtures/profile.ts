@@ -29,6 +29,8 @@ export type ProfileFx = {
   grass: { from: string; to: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
   /** 백엔드 ProfileGrassStatus. 없으면 grass 유무로 OK · NOT_LOADED */
   grassStatus?: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
+  /** 내 잔디를 뒤에서 새로 받는 중 (백엔드 #135). 없으면 false */
+  grassRefreshing?: boolean;
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
   teams: { id: string; name: string }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
@@ -140,6 +142,7 @@ export function installProfiles(all: Record<string, ProfileFx> = profiles()) {
     return {
       ...rest,
       grassStatus: p.grassStatus ?? (p.grass ? 'OK' : 'NOT_LOADED'),
+      grassRefreshing: p.grassRefreshing ?? false,
       isMine: ctx.viewer?.id === p.id,
       inviteOptions: ctx.viewer?.id === p.id ? null : (p.inviteOptions ?? []),
       judgmentHistory: { items: after ? page : [...progress, ...page], nextCursor: after + 20 < done.length ? String(after + 20) : null },

@@ -11,6 +11,8 @@ export const PROFILE_COPY = {
   editOnGithub: 'GitHub에서 바꾸기',
   editOnGithubUrl: 'https://github.com/settings/profile',
   adminMenu: '관리자 메뉴',
+  /** 버튼 줄 아래, 본인만 (흐름문구 1-2). 서버가 로그인할 때마다 닉네임 · 사진을 GitHub 값으로 채운다 */
+  githubSync: '사진과 이름은 GitHub에서 바꾸고 다시 로그인하면 반영돼요.',
   /** ⑦ */
   grassFailed: 'GitHub 잔디를 불러오지 못했어요.', // E-32
   grassIdentity: 'GitHub 아이디가 바뀌었어요. 다시 로그인하면 잔디가 연결돼요.', // E-08

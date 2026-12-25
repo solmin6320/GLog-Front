@@ -44,12 +44,19 @@ export const GRASS_RELOAD_DAILY = '매일 아침 다시 불러와요.';
 export const GRASS_REFRESH_HINT = '새로고침을 누르면 다시 불러와요.';
 
 /**
- * 오늘 기여의 반영 시점 안내 (H-01). 자동 갱신(1시간) · [새로고침]으로 보통 더 일찍 보이므로 '늦어도'를 붙였다(D2 = A, 흐름문구 27-8).
- * 홈 CM-01 ③ 아래 · 주간 활동 AC-01 표 아래 · 팀 현황판 TM-05 표 아래가 이 상수 하나를 쓴다(동일성 ①).
- * 시각은 기준 시각("오늘 오전 6시 기준")이 이미 말하므로 '아침'으로만 쓴다. 자동 갱신 주기도 글자로 두지 않는다(M-15).
+ * 오늘 기여의 반영 시점 안내 — **내 잔디**용 (H-01, 사용자 결정 2026-12-23, 흐름문구 43-8).
+ * 홈 CM-01 ② · 팀 없는 홈 활동 내역 · 주간 활동 AC-01 표 아래가 이 상수 하나를 쓴다(동일성 ①).
+ * 첫 문장만 따로 쓰지 않는다 — 이용이 몰리거나 GitHub이 늦으면 더 걸린다. 간격 · 시간을 숫자로 쓰지 않는다(M-15).
  */
-export const GRASS_TODAY_NOTE_SENTENCES = ['오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요.', '기록글은 바로 반영돼요.'] as const;
+export const GRASS_TODAY_NOTE_SENTENCES = [
+  '오늘 GitHub 기여는 보통 몇 분이면 보여요.',
+  'GitHub에서 늦을 때도 있어요.',
+  '기록글은 바로 반영돼요.',
+] as const;
 export const GRASS_TODAY_NOTE = GRASS_TODAY_NOTE_SENTENCES.join(' ');
+
+/** 팀 현황판 TM-05용 — 남의 잔디는 1시간 기준이고 보는 동안 저절로 바뀌지 않아 '몇 분'이 맞지 않는다 (PM 판단 2026-12-23, 43-8) */
+export const TEAM_GRASS_TODAY_NOTE_SENTENCES = ['팀원의 오늘 GitHub 기여는 조금 늦게 보일 수 있어요.', '기록글은 바로 반영돼요.'] as const;
 
 /** E-32 첫 문장 — 다음 갱신 안내(GRASS_REFRESH_HINT · GRASS_RELOAD_DAILY)가 뒤에 붙는다 */
 const GRASS_FAILED_LEAD = '잔디를 불러오지 못했어요.';

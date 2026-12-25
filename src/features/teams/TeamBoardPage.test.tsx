@@ -5,7 +5,7 @@ import { findTeam, serveTeams, teamWorld, type TeamWorld } from '@/test/fixtures
 import { renderRoute } from '@/test/render';
 import { sentences } from '@/test/sentences';
 
-const NOTE = '오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
+const NOTE = '팀원의 오늘 GitHub 기여는 조금 늦게 보일 수 있어요. 기록글은 바로 반영돼요.';
 
 let world: TeamWorld;
 
@@ -159,7 +159,7 @@ describe('TM-05 팀 현황판', () => {
     expect(router.state.location.pathname).toBe('/teams/1');
   });
 
-  // Q-18: 관리자는 소속과 상관없이 모든 팀 현황판을 본다 (흐름문구 25-2 ④, 화면정의서 131). 일반 비소속은 위 403 그대로
+  // Q-18: 관리자는 소속과 상관없이 모든 팀 현황판을 본다 (흐름문구 25-2 ④, 화면정의서 3-1). 일반 비소속은 위 403 그대로
   it('T4 팀원이 아닌 관리자의 TM-05: 경로 "홈 › 팀 › {팀 이름}" · 이름 · 공개 배지 · 소개, 글쓰기 · 팀장 메뉴 · 나가기 없음, "나" 없음', async () => {
     findTeam(world, '3')!.description = '프론트 · 백엔드가 함께 만드는 웹 프로젝트';
     renderRoute('/teams/3', { bridge: true });
@@ -264,7 +264,7 @@ describe('TM-08 개인 면제 요청 — 흐름문구 21 T14', () => {
     expect(backend.calls('requestPersonalExemption')).toHaveLength(0);
   });
 
-  it('화면정의서 153: 사유를 비우고 누르면 커서가 사유 칸으로 간다 · 요청 없음', async () => {
+  it('화면정의서 3-3: 사유를 비우고 누르면 커서가 사유 칸으로 간다 · 요청 없음', async () => {
     const { user } = renderRoute('/teams/1/exemption', { bridge: true });
     const target = await screen.findByRole('combobox', { name: /대상/ });
     const firstMember = within(target)
@@ -278,7 +278,7 @@ describe('TM-08 개인 면제 요청 — 흐름문구 21 T14', () => {
     expect(backend.calls('requestPersonalExemption')).toHaveLength(0);
   });
 
-  it('화면정의서 153: 대상과 사유가 모두 비면 안내는 둘 다, 커서는 첫 칸인 대상으로 간다', async () => {
+  it('화면정의서 3-3: 대상과 사유가 모두 비면 안내는 둘 다, 커서는 첫 칸인 대상으로 간다', async () => {
     const { user } = renderRoute('/teams/1/exemption', { bridge: true });
     const target = await screen.findByRole('combobox', { name: /대상/ });
     await user.click(within(target.closest('form') as HTMLFormElement).getByRole('button', { name: '면제 요청하기' }));

@@ -4,6 +4,7 @@ import { cx } from '../cx';
 import { Icon } from '../Icon';
 import styles from './Toast.module.css';
 import { type ToastApi, ToastContext } from './toastContext';
+import { useKeyboardTop } from './useKeyboardTop';
 
 type Tone = 'success' | 'error' | 'info';
 type Item = { id: number; tone: Tone; message: string };
@@ -15,6 +16,7 @@ const ICON = { success: 'check', error: 'alert', info: 'info' } as const;
 /** 토스트 공급자. 알림 영역(aria-live)은 늘 그려 두고 내용만 바꾼다 — 그래야 스크린리더가 읽는다. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Item[]>([]);
+  const keyboardTop = useKeyboardTop(items.length > 0);
   const nextId = useRef(0);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
 
@@ -60,7 +62,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       {createPortal(
-        <div className={styles.region} role="status" aria-live="polite">
+        <div
+          className={styles.region}
+          role="status"
+          aria-live="polite"
+          style={keyboardTop === null ? undefined : { top: keyboardTop, bottom: 'auto' }}
+        >
           {items.map((t) => (
             <div key={t.id} className={cx(styles.toast, styles[t.tone])} data-tone={t.tone}>
               <Icon name={ICON[t.tone]} size={16} />

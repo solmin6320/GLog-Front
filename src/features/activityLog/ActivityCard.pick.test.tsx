@@ -272,6 +272,29 @@ describe('고른 날 · 고른 달 — 문지르기 · 이전/다음 버튼 (사
     expect(rowText(region)).toMatch(/^1월 /);
   });
 
+  it('가만히 둔 마우스 밑에 열이 들어와도(스크롤 · 말풍선이 비킴) 말풍선은 키보드 초점에 있고, 실제로 움직이면 올림을 따른다', async () => {
+    const { region, user } = await open();
+    const cols = COLS(region);
+    const mouse = { pointerType: 'mouse', isPrimary: true, pointerId: 1 };
+    act(() => cols[11]!.focus());
+    await user.keyboard('{ArrowLeft}');
+    // 브라우저는 움직이지 않은 마우스에도 pointerover · enter를 보낸다. pointermove는 실제로 움직였을 때만 온다
+    fireEvent.pointerOver(cols[5]!, mouse);
+    expect(cols[10]).toHaveFocus();
+    expect(tip(region)).toHaveTextContent(/^11월/);
+    await user.keyboard('{ArrowLeft}');
+    expect(tip(region)).toHaveTextContent(/^10월/);
+    fireEvent.pointerMove(cols[5]!, mouse);
+    expect(tip(region)).toHaveTextContent(/^6월/);
+    // 열 하나에 들어온 뒤 한 번만 — Esc로 닫은 말풍선이 같은 열 안의 움직임으로 다시 열리지 않는다
+    await user.keyboard('{Escape}');
+    fireEvent.pointerMove(cols[5]!, mouse);
+    expect(tip(region)).toBeNull();
+    fireEvent.pointerOver(cols[3]!, mouse);
+    fireEvent.pointerMove(cols[3]!, mouse);
+    expect(tip(region)).toHaveTextContent(/^4월/);
+  });
+
   it('Y9: 고른 날과 고른 달은 서로 넘기지 않는다 — [올해]는 늘 이번 달에서 시작하고, [일주일]로 돌아오면 고른 날이 그대로', async () => {
     const { region, user } = await open();
     const week = within(region).getByRole('button', { name: '일주일' });

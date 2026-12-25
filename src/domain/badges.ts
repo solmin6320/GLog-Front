@@ -85,8 +85,8 @@ export function toBadge(a: BadgeArgs): BadgeSpec | null {
       return null;
     case 'penalty':
       return spec('solid', 'alert', '벌칙 대상');
-    // 관리자 면제 관리의 말: 대기 · 승인함 · 거절함 (화면정의서 450, [요청 상태] 필터와 같음 — 사용자 결정 2026-12-10).
-    // 팀 화면 TM-08 ⑤는 보는 사람이 달라 '대기 중 · 승인됨 · 거절됨'(화면정의서 359)으로 teams/lib.ts가 라벨만 바꿔 쓴다
+    // 관리자 면제 관리의 말: 대기 · 승인함 · 거절함 (화면정의서 AD-01 면제 관리, [요청 상태] 필터와 같음 — 사용자 결정 2026-12-10).
+    // 팀 화면은 보는 사람이 달라 '대기 중 · 승인됨 · 거절됨'(화면정의서 TM-08 ⑤)으로 teams/lib.ts가 라벨만 바꿔 쓴다
     case 'exemptionRequest':
       if (a.status === 'PENDING') return spec('mute', 'clock', '대기');
       if (a.status === 'APPROVED') return spec('ok', 'check', '승인함');

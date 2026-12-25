@@ -378,6 +378,8 @@ type GrassCalendar {
   status: GrassFetchStatus!
   "갱신 기준 시각. 화면에 '오늘 오전 6시 기준'으로 표기(5-2-6). 한 번도 성공 못 했으면 null"
   updatedAt: DateTime
+  "내 잔디를 서버가 뒤에서 새로 받는 중 (WeekActivity.grassRefreshing과 같다). 남의 프로필은 늘 false"
+  grassRefreshing: Boolean!
   "최근 12개월(마지막 날 기준 365일) (PR-01 ⑦). 백엔드가 여러 해(전체 이력 캐시)를 줘도 bridge가 365일로 자른다. from보다 앞 날짜는 들어 있지 않다 → 달력은 '잔디 못 불러옴' 칸"
   days: [GrassDay!]!
   "받은 잔디가 덮는 첫 날(백엔드 ProfileGrass.from과 365일 구간 시작 중 늦은 날). 본인 화면 바로 채움 직후에는 지난 주 월요일이라 1년보다 짧다. 잔디가 없으면 null (QA 2026-12-05 1-4 '짧은 범위')"
@@ -437,6 +439,8 @@ type WeekActivity {
   judgment: WeeklyJudgment
   grassStatus: GrassFetchStatus!
   grassUpdatedAt: DateTime
+  "내 잔디를 서버가 뒤에서 새로 받는 중이라 이 답이 옛 값일 수 있다 → 저절로 다시 묻는다(흐름문구 43-4)"
+  grassRefreshing: Boolean!
   "E-39 (CM-01 ⑥ 배너 우선순위 E-39 → E-32 → E-36 → E-46 은 프론트가 적용)"
   privateContributionSuspected: Boolean!
 }
@@ -474,6 +478,8 @@ type ActivityLog {
   contributionsHidden: Boolean!
   "잔디 갱신 기준 시각. 캐시가 없으면 null"
   grassUpdatedAt: DateTime
+  "내 잔디를 서버가 뒤에서 새로 받는 중 (WeekActivity.grassRefreshing과 같다). 남의 것은 늘 false"
+  grassRefreshing: Boolean!
 }
 
 type ActivityLogDay {
@@ -515,8 +521,6 @@ type WeeklyJudgment {
   corrected: Boolean!
   "확정 시각. AD-01 ⑦ '9/28 07:00 실행'"
   judgedAt: DateTime
-  "그 주 미달로 받은 경고가 지금 살아 있으면 true → PR-01 '미달 (경고)' (추측)"
-  hasActiveWarning: Boolean!
 }
 
 type WeeklyJudgmentConnection {

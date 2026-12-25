@@ -45,7 +45,8 @@ import seg from '@/shared/ui/Segmented/Segmented.module.css';
 import { ActivityLogQuery, MemberActivityLogQuery } from './api';
 import s from './activityLog.module.css';
 
-type Log = ActivityLogQueryQuery['myActivityLog'];
+/** 내 것 · 남의 것이 같이 쓰는 값. grassRefreshing은 내 것에만 있고 카드가 그리지 않는다 */
+type Log = Omit<ActivityLogQueryQuery['myActivityLog'], 'grassRefreshing'>;
 
 /** 버튼 차례는 짧은 기간부터. 처음 눌려 있는 것은 [올해] (사용자 결정 2026-12-22) */
 const PERIODS: readonly ActivityPeriod[] = ['THIS_WEEK', 'THIS_YEAR'];
@@ -131,11 +132,14 @@ export function ActivityCard({
   memberId,
   standalone = false,
   ruleNoticeId = null,
+  onAsOf,
   className,
 }: {
   memberId?: string;
   standalone?: boolean;
   ruleNoticeId?: string | null;
+  /** standalone 카드에 보이는 기준 시각 글자가 바뀔 때 — 화면이 useGrassLive에 넘긴다(흐름문구 43-7) */
+  onAsOf?: (asOf: string | null) => void;
   className?: string;
 }) {
   const [period, setPeriod] = useState<ActivityPeriod>(FIRST_PERIOD);
@@ -237,20 +241,7 @@ export function ActivityCard({
       </InfoBox>
     );
   } else {
-    // 뼈대 — 정상과 같은 높이(16-5 V8). 제목 · 전환 버튼은 그대로 보인다.
-    // 바닥 줄은 실제 글자를 보이지 않게 두어 높이를 잡는다 — 반영 안내가 몇 줄로 꺾이는지는 폭마다 다르다
-    body = (
-      <div className={s.skeleton} role="status" aria-busy="true">
-        <VisuallyHidden>{ACTIVITY_COPY.loading}</VisuallyHidden>
-        <Skeleton height="100%" radius={8} />
-        <div className={`${s.foot} ${s.footHold}`} aria-hidden="true">
-          <div className={s.footLeft}>{standalone ? <GrassNote /> : null}</div>
-          <Button variant="outline" size="xs" className={s.more} disabled>
-            {ACTIVITY_COPY.more}
-          </Button>
-        </div>
-      </div>
-    );
+    body = <LoadingBody standalone={standalone} />;
   }
 
   return (
@@ -262,14 +253,8 @@ export function ActivityCard({
               {copy.title}
             </h2>
             {log ? <span className={s.range}>{periodRangeText(log)}</span> : null}
-            {standalone && log ? <AsOf updatedAt={log.grassUpdatedAt} /> : null}
-            {/* 받는 동안 기간 · 기준 시각의 자리만 — 받은 뒤 전환 버튼 줄이 밀리지 않게 (16-5 V8 '정상과 같은 높이') */}
-            {!log && !q.error ? (
-              <>
-                <span aria-hidden="true" className={period === 'THIS_WEEK' ? s.holdWeek : s.holdYear} />
-                {standalone ? <span aria-hidden="true" className={s.holdAsOf} /> : null}
-              </>
-            ) : null}
+            {standalone && log ? <AsOf updatedAt={log.grassUpdatedAt} onChange={onAsOf} /> : null}
+            {!log && !q.error ? <HeadHold period={period} standalone={standalone} /> : null}
           </div>
           <div role="group" aria-label={ACTIVITY_COPY.periodGroup} className={s.toggle} data-no-tab-swipe="">
             {PERIODS.map((p) => (
@@ -301,10 +286,67 @@ export function ActivityCard({
   );
 }
 
+/** 받는 동안 기간 · 기준 시각의 자리만 — 받은 뒤 전환 버튼 줄이 밀리지 않게 (16-5 V8 '정상과 같은 높이') */
+function HeadHold({ period, standalone }: { period: ActivityPeriod; standalone: boolean }) {
+  return (
+    <>
+      <span aria-hidden="true" className={period === 'THIS_WEEK' ? s.holdWeek : s.holdYear} />
+      {standalone ? <span aria-hidden="true" className={s.holdAsOf} /> : null}
+    </>
+  );
+}
+
+/**
+ * 그래프 뼈대 — 정상과 같은 높이(16-5 V8). 제목 · 전환 버튼은 그대로 보인다.
+ * 바닥 줄은 실제 글자를 보이지 않게 두어 높이를 잡는다 — 반영 안내가 몇 줄로 꺾이는지는 폭마다 다르다
+ */
+function LoadingBody({ standalone }: { standalone: boolean }) {
+  return (
+    <div className={s.skeleton} role="status" aria-busy="true">
+      <VisuallyHidden>{ACTIVITY_COPY.loading}</VisuallyHidden>
+      <Skeleton height="100%" radius={8} />
+      <div className={`${s.foot} ${s.footHold}`} aria-hidden="true">
+        <div className={s.footLeft}>{standalone ? <GrassNote /> : null}</div>
+        <Button variant="outline" size="xs" className={s.more} disabled>
+          {ACTIVITY_COPY.more}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 화면 전체가 뼈대일 때 이 카드의 자리 (시각규격 8절 C-8) — 카드가 스스로 받는 동안과 같은 모양 · 같은 높이라 이어서 그려도 밀리지 않는다.
+ * 읽기에서 숨긴 자리(aria-hidden) 안에서만 쓴다. 전환 버튼은 모양만 있고 누를 수 없다.
+ */
+export function ActivityCardSkeleton({ className }: { className?: string }) {
+  return (
+    <div className={className} aria-hidden="true">
+      <Card className={s.card}>
+        <div className={s.head}>
+          <div className={s.titleGroup}>
+            <span className={s.title}>{ACTIVITY_COPY.period[FIRST_PERIOD].title}</span>
+            <HeadHold period={FIRST_PERIOD} standalone={false} />
+          </div>
+          <div className={s.toggle}>
+            {PERIODS.map((p) => (
+              <span key={p} className={p === FIRST_PERIOD ? `${seg.item} ${seg.on}` : seg.item}>
+                {ACTIVITY_COPY.period[p].label}
+              </span>
+            ))}
+          </div>
+        </div>
+        <LoadingBody standalone={false} />
+      </Card>
+    </div>
+  );
+}
+
 /** C 홈의 기준 시각 — ②와 같은 꼴 '오늘 오전 0시 21분 기준' (28-2) */
-function AsOf({ updatedAt }: { updatedAt: string | null }) {
+function AsOf({ updatedAt, onChange }: { updatedAt: string | null; onChange?: (asOf: string | null) => void }) {
   const clock = useClock();
   const text = asOfLabel(updatedAt, clock.now);
+  useEffect(() => onChange?.(text), [onChange, text]);
   return text ? <span className={s.asOf}>{text}</span> : null;
 }
 
@@ -393,6 +435,8 @@ function Chart({
   const rowRef = useRef<HTMLDivElement>(null);
   const touch = useRef<Touch | null>(null);
   const touchEndedAt = useRef(-Infinity);
+  /** 마우스가 들어왔지만 아직 움직임을 보지 못한 열 */
+  const enteredAt = useRef<number | null>(null);
   const [tip, setTip] = useState<Tip>(null);
   /** 화면 읽기에 읽힐 칸 — 이전 · 다음 버튼으로 바꿀 때만 채운다. 문지르기 · 키보드는 비운다(키보드는 열 이름이 읽힌다) */
   const [said, setSaid] = useState<string | null>(null);
@@ -589,7 +633,13 @@ function Chart({
                   setTip((t) => (t?.source === 'focus' ? null : t));
                 }}
                 onPointerEnter={(e) => {
-                  if (e.pointerType !== 'mouse') return;
+                  if (e.pointerType === 'mouse') enteredAt.current = i;
+                }}
+                // 가만히 둔 마우스 밑에서 스크롤되거나 말풍선이 비켜도 브라우저는 '들어옴'을 보낸다(움직임은 보내지 않는다).
+                // 그때 말풍선이 키보드 초점을 떠나지 않게, 들어온 뒤 실제로 움직였을 때 한 번만 올림으로 본다
+                onPointerMove={(e) => {
+                  if (e.pointerType !== 'mouse' || enteredAt.current !== i) return;
+                  enteredAt.current = null;
                   setTip((t) => (t?.source === 'pin' ? t : { index: i, source: 'hover' }));
                 }}
                 onClick={(e) => {

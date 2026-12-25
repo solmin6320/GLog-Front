@@ -9,7 +9,7 @@ import { sentences } from '@/test/sentences';
 
 // CM-01 홈 (화면설계서 5-1-3 · 목업 W-02). 기준 시각: TEST_NOW 2026-10-01(목) 10:00 KST · 이번 주 9/28 ~ 10/4
 
-const NOTE = '오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
+const NOTE = '오늘 GitHub 기여는 보통 몇 분이면 보여요. GitHub에서 늦을 때도 있어요. 기록글은 바로 반영돼요.';
 const E40 = '벌칙을 이행해야 경고가 사라져요. 지금은 차감되지 않아요.';
 /** 팀 없음 안내 제목 · 본문 (흐름문구 32 U-C1 = A) — WeeklyPage.test T9와 같은 글자(32-3 T1) */
 const TEAMLESS_LINES = [
@@ -387,7 +387,8 @@ describe('CM-01 홈 — B안 배치 (시각규격 16-11)', () => {
     expect(progress.querySelectorAll('.sq.future')).toHaveLength(3);
     // 반영 안내도 문장 단위
     expect(Array.from(within(progress).getByText(sentences(NOTE)).children).map((x) => x.textContent)).toEqual([
-      '오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요.',
+      '오늘 GitHub 기여는 보통 몇 분이면 보여요.',
+      'GitHub에서 늦을 때도 있어요.',
       '기록글은 바로 반영돼요.',
     ]);
   });
