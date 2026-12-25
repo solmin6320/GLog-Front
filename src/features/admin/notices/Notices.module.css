@@ -35,9 +35,11 @@
   font-weight: 600;
   color: var(--ink);
 }
-.noticeLink:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  .noticeLink:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .sysHint {
   flex-basis: 100%;

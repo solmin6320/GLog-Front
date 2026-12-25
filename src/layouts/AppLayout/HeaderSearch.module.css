@@ -36,8 +36,10 @@
   cursor: text;
 }
 
-.trigger:hover {
-  border-color: var(--ink-3);
+@media (hover: hover) {
+  .trigger:hover {
+    border-color: var(--ink-3);
+  }
 }
 
 .mobileTrigger {

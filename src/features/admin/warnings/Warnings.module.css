@@ -20,8 +20,10 @@
   text-decoration: none;
   white-space: nowrap;
 }
-.member:hover .memberName {
-  text-decoration: underline;
+@media (hover: hover) {
+  .member:hover .memberName {
+    text-decoration: underline;
+  }
 }
 .warn {
   display: inline-flex;

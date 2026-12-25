@@ -6,8 +6,10 @@
   composes: tap from '../../tapTarget.module.css'; /* U3 */
   display: inline-flex;
 }
-.typeLink:hover span {
-  border-color: var(--ink-4);
+@media (hover: hover) {
+  .typeLink:hover span {
+    border-color: var(--ink-4);
+  }
 }
 .titleRow {
   display: flex;
@@ -35,8 +37,10 @@
   font-weight: 700;
   color: var(--ink);
 }
-.author:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .author:hover {
+    text-decoration: underline;
+  }
 }
 .date {
   font-size: var(--fs-sm);

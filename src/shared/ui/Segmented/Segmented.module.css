@@ -33,8 +33,10 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.item:hover:not(.on) {
-  color: var(--ink);
+@media (hover: hover) {
+  .item:hover:not(.on) {
+    color: var(--ink);
+  }
 }
 .on {
   background: var(--surface);

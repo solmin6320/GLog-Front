@@ -165,6 +165,7 @@ function CommentEditForm({ comment, onPostGone, onClose }: { comment: CommentNod
   return (
     <form className={s.editForm} onSubmit={(e) => void submit(e)}>
       <textarea
+        id={guard.fieldId}
         className={s.editInput}
         aria-label="댓글 수정"
         value={draft}
@@ -189,7 +190,6 @@ function CommentEditForm({ comment, onPostGone, onClose }: { comment: CommentNod
 
 /** ⑫ 댓글 입력 — 1~500자, 비면 [등록] 비활성(EX-BD03-01). 등록하면 칸을 비우고 목록 맨 아래에 붙는다 */
 function CommentForm({ postId, onPostGone }: { postId: string; onPostGone: () => void }) {
-  const inputId = useId();
   const [value, setValue] = useState('');
   const context = useWriterContext();
   const [addComment] = useMutation(PostAddComment);
@@ -216,11 +216,11 @@ function CommentForm({ postId, onPostGone }: { postId: string; onPostGone: () =>
   return (
     <>
       <form className={s.form} onSubmit={(e) => void submit(e)}>
-        <label htmlFor={inputId} className="visually-hidden">
+        <label htmlFor={guard.fieldId} className="visually-hidden">
           댓글
         </label>
         <input
-          id={inputId}
+          id={guard.fieldId}
           className={s.input}
           value={value}
           onChange={(e) => setValue(e.target.value)}

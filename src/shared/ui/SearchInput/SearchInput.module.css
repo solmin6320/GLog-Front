@@ -38,9 +38,11 @@
   color: var(--ink-3);
   cursor: pointer;
 }
-.clear:hover {
-  background: var(--surface-2);
-  color: var(--ink);
+@media (hover: hover) {
+  .clear:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
 }
 
 .sm .input {

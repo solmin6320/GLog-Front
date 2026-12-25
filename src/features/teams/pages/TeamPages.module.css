@@ -171,8 +171,10 @@
   color: var(--ink);
   text-decoration: none;
 }
-.nameLink:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .nameLink:hover {
+    text-decoration: underline;
+  }
 }
 .meMark {
   font-size: var(--fs-xs);

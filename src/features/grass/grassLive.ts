@@ -3,10 +3,12 @@
  *
  * - 화면의 잔디 조회 여럿을 **묶음 하나**로 센다: 하나라도 grassRefreshing이면 모두 함께 다시 묻고, 횟수도 함께 센다(43-5)
  * - 다시 조회는 답을 받고 2초 뒤, 그 뒤 3초마다, 최대 5번. 앞 답이 오기 전에 다음을 묻지 않는다. 다 쓰면 말없이 그친다
+ * - 빈도 제한(429 · RATE_LIMITED)을 받으면 남은 횟수를 쓰지 않고 바로 그친다. 그 밖의 실패는 한 번으로 세고 잇는다(43-15)
  * - 탭이 숨거나 연결이 끊기면 멈췄다가, 돌아오면 앱 전체 조회(2분 10초)의 규칙을 따른다. 거기서 묻지 않으면(5초 안) 남은 횟수로 잇는다
  * - [새로고침] 중에는 그친다. 성공하면 거기서 끝, 실패하면 남은 횟수로 잇는다(43-6)
  */
 import type { ApolloClient } from '@apollo/client';
+import { normalizeError } from '@/shared/api/errors';
 import { asksGrassRefreshing, grassAnswers } from '@/shared/api/grassAnswers';
 
 export const GRASS_RECHECK_FIRST_MS = 2_000;
@@ -21,22 +23,26 @@ export const grassManualRefresh = {
   end: (ok: boolean) => manualListeners.forEach((l) => l.end(ok)),
 };
 
+/** 한 번 물은 결과. all = 모두 답을 받음, some = 하나라도 실패, limited = 하나라도 빈도 제한에 막힘 */
+export type GrassFetch = 'all' | 'some' | 'limited';
+
 /**
  * 지금 화면에 열린 조회 가운데 `grassRefreshing`을 고른 것만 서버에서 새로 받는다(판정 이력 · 공지 · 팀 현황판은 빠진다, 43-3).
  * 조회의 refetch가 아니라 client.query로 받아 캐시에만 쓴다 — 화면의 loading · error가 바뀌지 않아 뼈대로 돌아가거나
- * 오류 화면이 뜨지 않고, 스크롤 · 초점 · 고른 날이 그대로다. 실패는 삼키고(지금 값을 둔다) 모두 답을 받았는지만 돌려준다.
+ * 오류 화면이 뜨지 않고, 스크롤 · 초점 · 고른 날이 그대로다. 실패는 삼키고(지금 값을 둔다) 결과만 돌려준다.
  */
-export async function fetchLiveGrass(client: ApolloClient): Promise<boolean> {
+export async function fetchLiveGrass(client: ApolloClient): Promise<GrassFetch> {
   const queries = [...client.getObservableQueries('active')].filter((oq) => asksGrassRefreshing(oq.query));
-  const answered = await Promise.all(
+  const failures = await Promise.all(
     queries.map((oq) =>
       client.query({ query: oq.query, variables: oq.variables, fetchPolicy: 'network-only' }).then(
-        () => true,
-        () => false,
+        () => null,
+        (err: unknown) => normalizeError(err).code,
       ),
     ),
   );
-  return answered.every(Boolean);
+  if (failures.includes('RATE_LIMITED')) return 'limited';
+  return failures.every((code) => code === null) ? 'all' : 'some';
 }
 
 export type GrassLive = {
@@ -47,7 +53,7 @@ export type GrassLive = {
   stop(): void;
 };
 
-export function createGrassLive({ fetchAll, answered }: { fetchAll: () => Promise<boolean>; answered: () => void }): GrassLive {
+export function createGrassLive({ fetchAll, answered }: { fetchAll: () => Promise<GrassFetch>; answered: () => void }): GrassLive {
   /** 남은 다시 조회 횟수 */
   let left = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -66,24 +72,27 @@ export function createGrassLive({ fetchAll, answered }: { fetchAll: () => Promis
     timer = setTimeout(() => void recheck(), ms);
   };
   /**
-   * 모두 새로 받는다. true · false = 묶음의 답, null = 모름 — 하나라도 실패했고 나머지는 false다.
-   * 실패한 조회는 아직 옛 값일 수 있어 다 받은 것(false)으로 보지 않는다(43-5 '다음 번에 함께 다시 묻는다')
+   * 모두 새로 받는다. more = 서버가 아직 받는 중(true가 있다), stop = 이 차례를 그친다(다 받았거나 빈도 제한에 막힘),
+   * unknown = 하나라도 실패했고 나머지는 false다.
+   * 실패한 조회는 아직 옛 값일 수 있어 다 받은 것으로 보지 않는다(43-5 '다음 번에 함께 다시 묻는다')
    */
-  const ask = async (): Promise<boolean | null> => {
+  const ask = async (): Promise<'more' | 'stop' | 'unknown'> => {
     const got: boolean[] = [];
     collecting = got;
-    const all = await fetchAll();
+    const result = await fetchAll();
     collecting = null;
-    if (got.some(Boolean)) return true;
-    return all && got.length > 0 ? false : null;
+    // 막힌 때에 저절로 더 물으면 회원이 직접 누른 일이 밀린다 — 다른 조회가 true여도 그친다 (PM 결정 2026-12-25)
+    if (result === 'limited') return 'stop';
+    if (got.some(Boolean)) return 'more';
+    return result === 'all' && got.length > 0 ? 'stop' : 'unknown';
   };
   const recheck = async () => {
     timer = undefined;
     if (collecting || !canAsk()) return;
     left -= 1;
-    const refreshing = await ask();
+    const next = await ask();
     answered();
-    if (refreshing === false) left = 0;
+    if (next === 'stop') left = 0;
     schedule(GRASS_RECHECK_NEXT_MS);
   };
 
@@ -139,7 +148,7 @@ export function createGrassLive({ fetchAll, answered }: { fetchAll: () => Promis
       entry = 'done';
       clearTimeout(timer);
       timer = undefined;
-      left = (await ask()) ? GRASS_RECHECK_MAX : 0;
+      left = (await ask()) === 'more' ? GRASS_RECHECK_MAX : 0;
       schedule(GRASS_RECHECK_FIRST_MS);
     },
     takeEntryUpdate() {

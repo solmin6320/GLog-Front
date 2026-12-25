@@ -377,7 +377,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (reason === 'suspended') return moveToSuspended();
       if (auto && !leaving.current && (now || fields.filled('short'))) return setHold({ reason, quiet: true });
       if (reason === 'other') void moveToOtherAccount();
-      else moveToLogin(!signedOut || now !== null);
+      // 다른 탭에서 로그아웃한 것은 말하지 않는다. 짧은 입력칸에 쓴 것이 사라지면 까닭을 말한다(43-14 ①)
+      else moveToLogin(!signedOut || now !== null || fields.filled('short'));
     },
     [fields, isWriting, moveToLogin, moveToOtherAccount, moveToSuspended, setHold, toast],
   );

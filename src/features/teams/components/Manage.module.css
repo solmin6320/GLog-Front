@@ -47,8 +47,10 @@
   color: var(--ink);
   text-decoration: none;
 }
-.memberName:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .memberName:hover {
+    text-decoration: underline;
+  }
 }
 .rowActions {
   display: inline-flex;
@@ -70,8 +72,10 @@
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.contentTitle:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .contentTitle:hover {
+    text-decoration: underline;
+  }
 }
 .commentEditor {
   margin-top: 10px;
