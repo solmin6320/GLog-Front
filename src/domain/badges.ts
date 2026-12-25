@@ -22,10 +22,14 @@ export type BadgeArgs =
 
 const spec = (tone: BadgeTone, icon: BadgeIcon | null, label: string): BadgeSpec => ({ tone, icon, label });
 
-/** EXCLUDED 사유별 라벨 — 판정 · 진행 중 공용 */
-function excluded(skipReason: string | null | undefined): BadgeSpec {
+/**
+ * EXCLUDED 사유별 라벨 — 판정 · 진행 중 공용.
+ * '이용 정지'는 본인(주간 활동 · 지난 판정)과 관리자에게만 쓴다. 남도 보는 프로필 · 팀 현황판은 '제외' (흐름문구 40-7 · 40-8)
+ */
+function excluded(skipReason: string | null | undefined, showSuspended: boolean): BadgeSpec {
   if (skipReason === 'FIRST_WEEK') return spec('mute', 'minus', '첫 참가');
   if (skipReason === 'NO_TEAM') return spec('mute', 'minus', '팀 없음');
+  if (skipReason === 'SUSPENDED' && showSuspended) return spec('mute', 'minus', '이용 정지');
   return spec('mute', 'minus', '제외');
 }
 
@@ -38,7 +42,7 @@ function judgment(a: Extract<BadgeArgs, { kind: 'judgment' }>): BadgeSpec | null
     case 'EXEMPT':
       return spec('info', 'half', '면제');
     case 'EXCLUDED':
-      return excluded(a.skipReason);
+      return excluded(a.skipReason, a.context !== 'profile');
     case 'HOLD':
       // M-05: 회원에게는 '보류' 대신 '확인 중'
       return a.context === 'admin' ? spec('warn', 'clock', '보류') : spec('mute', 'clock', '확인 중');
@@ -56,7 +60,7 @@ function live(a: Extract<BadgeArgs, { kind: 'live' }>): BadgeSpec | null {
     case 'EXEMPT':
       return spec('info', 'half', '면제');
     case 'EXCLUDED':
-      return excluded(a.skipReason);
+      return excluded(a.skipReason, false);
     default:
       return null;
   }
@@ -81,8 +85,8 @@ export function toBadge(a: BadgeArgs): BadgeSpec | null {
       return null;
     case 'penalty':
       return spec('solid', 'alert', '벌칙 대상');
-    // 관리자 면제 관리의 말: 대기 · 승인함 · 거절함 (화면정의서 450, [요청 상태] 필터와 같음 — 사용자 결정 2026-12-10).
-    // 팀 화면 TM-08 ⑤는 보는 사람이 달라 '대기 중 · 승인됨 · 거절됨'(화면정의서 359)으로 teams/lib.ts가 라벨만 바꿔 쓴다
+    // 관리자 면제 관리의 말: 대기 · 승인함 · 거절함 (화면정의서 AD-01 면제 관리, [요청 상태] 필터와 같음 — 사용자 결정 2026-12-10).
+    // 팀 화면은 보는 사람이 달라 '대기 중 · 승인됨 · 거절됨'(화면정의서 TM-08 ⑤)으로 teams/lib.ts가 라벨만 바꿔 쓴다
     case 'exemptionRequest':
       if (a.status === 'PENDING') return spec('mute', 'clock', '대기');
       if (a.status === 'APPROVED') return spec('ok', 'check', '승인함');

@@ -86,7 +86,11 @@ describe('NT-02 공지 상세', () => {
     expect(body.textContent).toContain('\n\n통과 조건\n');
     expect(screen.queryByText(/댓글/)).not.toBeInTheDocument();
     expect(screen.queryByText('한동관', { selector: 'main *' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '공지 목록으로' })).toHaveAttribute('href', '/notices');
+    // 37-9 K5: 테두리 sm 버튼 모양
+    const back = screen.getByRole('link', { name: '공지 목록으로' });
+    expect(back).toHaveAttribute('href', '/notices');
+    expect(back).toHaveClass('btn', 'outline', 'sm');
+    expect(back).not.toHaveAttribute('aria-label');
   });
 
   it('경로 표시: 홈 › 공지 › 공지 목록 › {공지 제목} — 굵은 "지금 위치"는 마지막 칸 하나', async () => {

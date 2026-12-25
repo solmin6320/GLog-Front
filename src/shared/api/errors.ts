@@ -13,6 +13,7 @@ export type ErrorCode =
   | 'NOT_FOUND'
   | 'POST_DELETED'
   | 'LOGIN_CODE_INVALID'
+  | 'LOGIN_STORAGE_BLOCKED'
   | 'VALIDATION_FAILED'
   | 'INVITE_CODE_NOT_FOUND'
   | 'ALREADY_TEAM_MEMBER'
@@ -61,6 +62,8 @@ const CATEGORY: Record<ErrorCode, ErrorCategory> = {
   TEAM_GONE: 'notFound',
   VALIDATION_FAILED: 'validation',
   LOGIN_CODE_INVALID: 'validation',
+  /** 서버 코드가 아니다 — 브라우저 저장소가 막혀 로그인을 시작할 수 없음(session/loginStart.ts) */
+  LOGIN_STORAGE_BLOCKED: 'validation',
   INVITE_CODE_NOT_FOUND: 'validation',
   ALREADY_TEAM_MEMBER: 'validation',
   INVITATION_DUPLICATE: 'validation',

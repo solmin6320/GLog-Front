@@ -93,6 +93,16 @@ describe('Apollo 링크', () => {
     expect(expired).not.toHaveBeenCalled();
   });
 
+  it("이전 토큰으로 보낸 요청의 늦은 ACCOUNT_SUSPENDED는 'status-changed'가 아니다", async () => {
+    tokenStore.set('old');
+    const { client } = setup(() => {
+      tokenStore.set('new'); // 응답이 오기 전에 다른 계정으로 로그인
+      return gqlErrorResponse('ACCOUNT_SUSPENDED', { classification: 'FORBIDDEN' });
+    });
+    await client.query({ query: Ping }).catch(() => undefined);
+    expect(statusChanged).not.toHaveBeenCalled();
+  });
+
   it('응답이 없으면 NETWORK, 사건은 없다', async () => {
     tokenStore.set('t1');
     const { client } = setup(networkFailure);

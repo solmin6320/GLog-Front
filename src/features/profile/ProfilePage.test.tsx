@@ -5,6 +5,7 @@ import { backend } from '@/test/backend';
 import { installHome, myTeam } from '@/test/fixtures/home';
 import { grassShort, installProfiles, profileHeldWeek, profiles, profileWeek, type ProfileFx } from '@/test/fixtures/profile';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
+import { sentences } from '@/test/sentences';
 
 // bridge + 가짜 백엔드 (profile · profile-history · profile-warning.graphqls)
 let all: Record<string, ProfileFx>;
@@ -16,6 +17,7 @@ const renderRoute = (path: string, o: RenderRouteOptions = {}) => renderRouteRaw
 
 // PR-01 프로필 (화면설계서 5-1-9 · 목업 W-14). 회원 id: 한동관 1 · 김철수 2 · 박지훈 6
 
+const GITHUB_SYNC = '사진과 이름은 GitHub에서 바꾸고 다시 로그인하면 반영돼요.';
 const DOUBLE_COUNT = '경고 1개에 여러 팀이 함께 붙을 수 있어서, 팀별 합계는 누적 경고 수와 다를 수 있어요.';
 
 function rowsOf(table: HTMLElement): string[] {
@@ -51,6 +53,9 @@ describe('PR-01 프로필', () => {
     expect(edit).toHaveAttribute('href', 'https://github.com/settings/profile');
     expect(edit).toHaveAttribute('target', '_blank');
     expect(screen.queryByRole('link', { name: '프로필 수정' })).not.toBeInTheDocument();
+    // 1-2: 버튼 줄 아래 안내 한 줄
+    const sync = screen.getByText(GITHUB_SYNC);
+    expect(edit.compareDocumentPosition(sync) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('link', { name: '관리자 메뉴' })).toHaveAttribute('href', '/admin');
     expect(screen.getAllByRole('term').map((t) => t.textContent)).toEqual(['게시글', '댓글']);
     expect(screen.getAllByRole('definition').map((d) => d.textContent)).toEqual(['12', '34']);
@@ -86,6 +91,14 @@ describe('PR-01 프로필', () => {
     expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
   });
 
+  it.each(['/profile/me', '/profile/2'])('M14: 사유 없는 제외 주(이용 정지)는 "제외" — "첫 참가"도 "정지"도 쓰지 않는다 (%s, 흐름문구 40-7)', async (path) => {
+    for (const id of ['1', '2']) all[id]!.history = [profileWeek('2026-09-21', 'PASS', 4, 1), profileWeek('2026-09-14', 'EXCLUDED', null, null)];
+    renderRoute(path);
+    const table = await screen.findByRole('table', { name: '주간 판정 이력' });
+    await waitFor(() => expect(rowsOf(table)).toEqual(['9/21 ~ 9/274일1개통과', '9/14 ~ 9/20——제외']));
+    expect(screen.queryByText(/정지/)).not.toBeInTheDocument();
+  });
+
   // 흐름문구 20-9 R4 · R13, 시각규격 10-5 V5(잴 수 있는 것): 서버 IN_PROGRESS · onHold true = 저장된 보류 주
   it('R4 F-R1: 지난 보류 주는 "확인 중" · "—" · "—" + 표 아래 holdNote, "진행 중"은 이번 주 첫 줄 하나뿐', async () => {
     const me = all['1']!;
@@ -108,7 +121,7 @@ describe('PR-01 프로필', () => {
     const warning = screen.getByRole('region', { name: '경고' });
     expect(held).toHaveAttribute('data-tone', 'mute');
     expect(within(warning).getByText('확인 중')).toHaveAttribute('data-tone', 'mute');
-    expect(screen.getByText('확인 중인 주는 잔디를 불러오지 못해 판정을 미뤘어요. 다시 판정하면 결과가 나와요.')).toBeInTheDocument();
+    expect(screen.getByText(sentences('확인 중인 주는 잔디를 불러오지 못해 판정을 미뤘어요. 다시 판정하면 결과가 나와요.'))).toBeInTheDocument();
   });
 
   it("T12 인증일 '—' 미달 주가 있으면 확인 중 각주 다음에 주간 활동과 같은 각주 (흐름문구 25-5 W8)", async () => {
@@ -118,7 +131,7 @@ describe('PR-01 프로필', () => {
     renderRoute('/profile/me');
     const table = await screen.findByRole('table', { name: '주간 판정 이력' });
     await waitFor(() => expect(rowsOf(table)).toContain('9/7 ~ 9/13——미달'));
-    const w8 = screen.getByText(W8);
+    const w8 = screen.getByText(sentences(W8));
     expect(w8.previousElementSibling).toHaveTextContent('확인 중인 주는 잔디를 불러오지 못해 판정을 미뤘어요. 다시 판정하면 결과가 나와요.');
   });
 
@@ -152,10 +165,11 @@ describe('PR-01 프로필', () => {
     renderRoute('/profile/6', { as: 'plain' });
     expect(await screen.findByRole('heading', { level: 1, name: '박지훈' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /GitHub에서 바꾸기/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(GITHUB_SYNC)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '관리자 메뉴' })).not.toBeInTheDocument();
     const warning = screen.getByRole('region', { name: '경고' });
     expect(within(warning).getByText('벌칙 대상')).toBeInTheDocument();
-    expect(within(warning).getByText('벌칙을 이행해야 경고가 사라져요. 지금은 차감되지 않아요.')).toBeInTheDocument();
+    expect(within(warning).getByText(sentences('벌칙을 이행해야 경고가 사라져요. 지금은 차감되지 않아요.'))).toBeInTheDocument();
     const byTeam = within(warning).getByRole('list', { name: '팀별 경고' });
     expect(within(byTeam).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['비공개 팀3회', '사이드 프로젝트 A팀2회']);
     // 박지훈의 소속 팀은 비공개 팀뿐 → 목록이 비어 있다 (EX-PR01-02)
@@ -216,7 +230,7 @@ describe('PR-01 프로필', () => {
     renderRoute('/profile/me');
     const warning = await screen.findByRole('region', { name: '경고' });
     expect(within(warning).getByText('확인 중')).toBeInTheDocument();
-    expect(within(warning).getByText('판정을 확인하는 중이에요. 확인이 끝나면 경고 수를 보여 드려요.')).toBeInTheDocument();
+    expect(within(warning).getByText(sentences('판정을 확인하는 중이에요. 확인이 끝나면 경고 수를 보여 드려요.'))).toBeInTheDocument();
     expect(within(warning).queryByText(/0\s*\/\s*3/)).not.toBeInTheDocument();
     expect(within(warning).queryByText('받은 경고가 없어요. 잘하고 있어요.')).not.toBeInTheDocument();
   });
@@ -235,5 +249,32 @@ describe('PR-01 프로필', () => {
     renderRoute('/profile/5', { as: 'noteam' });
     expect(await screen.findByText('아직 판정 기록이 없어요.')).toBeInTheDocument();
     expect(screen.queryByRole('table', { name: '주간 판정 이력' })).not.toBeInTheDocument();
+  });
+});
+
+// 시각규격 8절 C-8 — 높이는 실제 Chrome으로 잰다. 여기서는 어떤 구역의 자리를 두는지와 읽기 · 키보드에서 빠지는지를 본다
+describe('프로필 뼈대 (C-8)', () => {
+  const skeleton = async () => {
+    // 프로필 조회만 답을 주지 않는다
+    backend.on('profile', () => new Promise(() => undefined));
+    // 안쪽 표 · 그래프 뼈대에도 같은 글자가 있지만 읽기에서 숨겼다 — 읽히는 것은 이것 하나다
+    return within(await screen.findByRole('main')).findByRole('status');
+  };
+  const text = (el: HTMLElement) => el.textContent ?? '';
+
+  it('내 프로필: 활동 수 · 구역 제목 · 활동 내역 카드 · 버튼 줄의 자리가 있고, 누르거나 읽을 수 있는 것은 없다', async () => {
+    renderRoute('/profile/me');
+    const sk = await skeleton();
+    for (const part of ['게시글', 'GitHub 잔디', '새로고침', '활동 내역', '경고', '주간 판정 이력', 'GitHub에서 바꾸기', '관리자 메뉴', GITHUB_SYNC]) expect(text(sk)).toContain(part);
+    expect(within(sk).queryAllByRole('button')).toHaveLength(0);
+    expect(within(sk).queryAllByRole('link')).toHaveLength(0);
+    expect(within(sk).queryAllByRole('heading')).toHaveLength(0);
+  });
+
+  it('남의 프로필: 본인에게만 있는 버튼 줄 · 안내 · [새로고침]의 자리는 두지 않는다', async () => {
+    renderRoute('/profile/2');
+    const sk = await skeleton();
+    for (const part of ['게시글', 'GitHub 잔디', '활동 내역', '경고', '주간 판정 이력']) expect(text(sk)).toContain(part);
+    for (const part of ['새로고침', 'GitHub에서 바꾸기', '관리자 메뉴', '로그아웃', GITHUB_SYNC]) expect(text(sk)).not.toContain(part);
   });
 });

@@ -39,7 +39,15 @@ export const RESULT_OPTIONS: { value: AdminResultParam; label: string }[] = [
 ];
 
 /** 정정으로 만들 수 있는 결과 3종 (기능명세서 7장 — '제외' 없음, Q-05) */
-export const CORRECTABLE: readonly CorrectableJudgmentStatus[] = ['PASS', 'FAIL', 'EXEMPT'];
+const CORRECTABLE: readonly CorrectableJudgmentStatus[] = ['PASS', 'FAIL', 'EXEMPT'];
+
+/**
+ * 지금 결과에서 고를 수 있는 정정 결과. 같은 결과는 빼고, 제외(첫 참가 · 팀 없음 · 이용 정지)는 면제로만 바꾼다 —
+ * 그 밖은 서버가 JUDGMENT_NOT_CORRECTABLE로 거절한다 (화면설계서 ②-0 정정 가드 · EX-AD01-03, 흐름문구 40-7)
+ */
+export function correctableTo(status: JudgmentRow['judgment']['status']): readonly CorrectableJudgmentStatus[] {
+  return status === 'EXCLUDED' ? ['EXEMPT'] : CORRECTABLE.filter((s) => s !== status);
+}
 
 export const CORRECT_TO_LABEL: Record<CorrectableJudgmentStatus, string> = {
   PASS: '통과로 정정',

@@ -44,6 +44,16 @@ export function liveProgressSentences(live: LiveInput | null): readonly string[]
   }
 }
 
+/**
+ * 잔디를 몰라 이번 주 결론을 낼 수 없는가 (흐름문구 42-2 P-U1 = A, PM 판단 2026-12-22). 홈 · 주간 활동이 함께 쓴다(동일성 ①).
+ * 인증일이 null이면 며칠 남았는지 알 수 없다 — 남은 날 수(verifiedDaysNeeded)는 null을 0일로 본 값이라 문장에 쓰지 않고, 배너만 까닭을 말한다.
+ * 면제 주 · 판정 제외 주의 결론 규칙은 그대로다(false)
+ */
+export function isConclusionUnknown(week: { verifiedDays?: number | null; live?: { status: string } | null }): boolean {
+  const status = week.live?.status;
+  return week.verifiedDays == null && (status === 'NOT_YET' || status === 'CONDITION_MET');
+}
+
 /** E-41 "다음 차감까지 n주 남았어요." — 서버가 null을 주면(벌칙 대상 · 경고 0) 숨긴다 */
 /** 경고 0회 문장 — 홈 · 내 경고 · 프로필이 같은 문장을 쓴다 (동일성 ①, design-b flow-copy 12절 C12 6c50b72) */
 export const NO_WARNING_TEXT = '받은 경고가 없어요. 잘하고 있어요.';
@@ -56,9 +66,10 @@ export function deductionText(weeksUntilDeduction: number | null | undefined): s
 /**
  * 인증일 · 기록글이 비어 있는 미달 주의 각주 (흐름문구 25-5 W8). 주간 활동 지난 판정 · 프로필 주간 판정 이력이 같은 문장을 쓴다(동일성 ①).
  * 내 경고 이력은 칸 이름('사유')에 맞춘 문장이다(activity/copy.ts WARNINGS_COPY.failUnloadedNote, 사용자 결정 2026-12-12).
- * 원인(아이디 변경 · 재로그인 안 함)은 쓰지 않는다 — 사용자 탓 금지. 관리자 표 문장은 admin/dashboard/model.ts COPY.failUnloadedNote
+ * 원인(아이디 변경 · 재로그인 안 함)은 쓰지 않는다 — 사용자 탓 금지. 관리자 표 문장은 admin/dashboard/model.ts COPY.failUnloadedNote.
+ * 문장마다 하나씩 — 문장 단위 줄바꿈 (시각규격 16-6)
  */
-export const FAIL_UNLOADED_NOTE = "인증일이 '—'인 미달 주는 잔디를 끝내 불러오지 못한 주예요. 잘못된 결과라면 관리자에게 문의해 주세요.";
+export const FAIL_UNLOADED_NOTE = ["인증일이 '—'인 미달 주는 잔디를 끝내 불러오지 못한 주예요.", '잘못된 결과라면 관리자에게 문의해 주세요.'] as const;
 
 /**
  * 각주를 붙일 행인가: 미달 · 인증일 null · 정정 없음 (흐름문구 25-5).
@@ -100,7 +111,7 @@ function weekBefore(weekStart: string): string {
 /**
  * 이어진 같은 제외 · 면제 주를 한 행으로 묶는다 (QA 2026-12-05 2-2, 사용자 결정 Q5 = A · flow-copy 2-2).
  * 조건(모두 참): 주차가 끊기지 않음 · 같은 결과 글자(배지 이름) · 인증일 · 기록글 둘 다 null · 정정 없음.
- * 같은 '면제'는 사유(면제 기간 · 개인 면제 · 기한 지남 LOOKUP_EXPIRED)가 달라도 한 행이다. 제외는 사유마다 글자가 달라(첫 참가 · 팀 없음 · 제외) 나뉜다 (흐름문구 25-4).
+ * 같은 '면제'는 사유(면제 기간 · 개인 면제 · 기한 지남 LOOKUP_EXPIRED)가 달라도 한 행이다. 제외는 사유마다 글자가 달라(첫 참가 · 팀 없음 · 이용 정지 · 제외) 나뉜다 (흐름문구 25-4).
  * 통과 · 미달 · 확인 중은 주마다 값 · 의미가 달라 묶지 않는다. rows는 서버 순서(최신 주 먼저)라고 본다.
  * 페이지를 더 불러와 이어 붙인 목록에 다시 쓰면, 다음 쪽 첫 행이 앞 묶음과 이어질 때 함께 묶인다.
  */

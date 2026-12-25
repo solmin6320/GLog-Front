@@ -74,10 +74,10 @@ describe('useAction', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it('UNAUTHENTICATED는 토스트하지 않는다 (세션이 E-03을 한 번 띄운다)', async () => {
+  it.each(['UNAUTHENTICATED', 'ACCOUNT_SUSPENDED'] as const)('%s는 토스트하지 않는다 (세션이 처리한다)', async (code) => {
     const { result } = renderHook(() =>
       useAction(async () => {
-        throw appError('UNAUTHENTICATED');
+        throw appError(code);
       }),
     );
     await act(async () => {

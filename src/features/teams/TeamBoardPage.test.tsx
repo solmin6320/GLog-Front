@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { backend, backendError } from '@/test/backend';
 import { findTeam, serveTeams, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
 import { renderRoute } from '@/test/render';
+import { sentences } from '@/test/sentences';
 
-const NOTE = '오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
+const NOTE = '팀원의 오늘 GitHub 기여는 조금 늦게 보일 수 있어요. 기록글은 바로 반영돼요.';
 
 let world: TeamWorld;
 
@@ -64,7 +65,7 @@ describe('TM-05 팀 현황판', () => {
     expect(screen.queryByText('벌칙 대상')).not.toBeInTheDocument();
     expect(screen.getByText(/경고는 이 팀에서 받은 것만 세요/)).toBeInTheDocument();
     // H-01 T7: 표 아래 첫 줄은 반영 안내, 다음 줄이 경고 문장
-    expect(screen.getByText(NOTE).nextElementSibling).toHaveTextContent(/^경고는 이 팀에서 받은 것만 세요/);
+    expect(screen.getByText(sentences(NOTE)).nextElementSibling).toHaveTextContent(/^경고는 이 팀에서 받은 것만 세요/);
   });
 
   // 흐름문구 20-9 R6 · 시각규격 10-5 V1(잴 수 있는 것): 판정 보류가 남은 팀원(서버 warningCount null)
@@ -83,10 +84,10 @@ describe('TM-05 팀 현황판', () => {
     expect(within(chulsoo).getByText('확인 중')).toHaveAttribute('data-tone', 'mute');
     expect(screen.queryByText('벌칙 대상')).not.toBeInTheDocument();
     // V1: 새 줄 · 새 문단이 아니라 지금 경고 문단 하나에 덧붙인다
-    expect(screen.getByText(NOTE).nextElementSibling).toHaveTextContent(
+    expect(screen.getByText(sentences(NOTE)).nextElementSibling).toHaveTextContent(
       '경고는 이 팀에서 받은 것만 세요. “아직”은 주가 끝나지 않아 만회할 수 있다는 뜻이에요. 경고 “확인 중”은 판정 확인이 끝나면 숫자로 보여 드려요.',
     );
-    expect(screen.getByText(NOTE).nextElementSibling?.nextElementSibling ?? null).toBeNull();
+    expect(screen.getByText(sentences(NOTE)).nextElementSibling?.nextElementSibling ?? null).toBeNull();
   });
 
   it('R6: 경고 null 행이 없으면 "확인 중" 안내 문장이 없다', async () => {
@@ -158,7 +159,7 @@ describe('TM-05 팀 현황판', () => {
     expect(router.state.location.pathname).toBe('/teams/1');
   });
 
-  // Q-18: 관리자는 소속과 상관없이 모든 팀 현황판을 본다 (흐름문구 25-2 ④, 화면정의서 131). 일반 비소속은 위 403 그대로
+  // Q-18: 관리자는 소속과 상관없이 모든 팀 현황판을 본다 (흐름문구 25-2 ④, 화면정의서 3-1). 일반 비소속은 위 403 그대로
   it('T4 팀원이 아닌 관리자의 TM-05: 경로 "홈 › 팀 › {팀 이름}" · 이름 · 공개 배지 · 소개, 글쓰기 · 팀장 메뉴 · 나가기 없음, "나" 없음', async () => {
     findTeam(world, '3')!.description = '프론트 · 백엔드가 함께 만드는 웹 프로젝트';
     renderRoute('/teams/3', { bridge: true });
@@ -225,7 +226,7 @@ describe('TM-05 팀 현황판', () => {
     // E-32: 잔디를 못 불러온 팀원은 서버가 인증일 null
     teamA().board!.rows[0]!.verifiedDays = null;
     renderRoute('/teams/1', { bridge: true });
-    expect(await screen.findByText('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.')).toBeInTheDocument();
+    expect(await screen.findByText(sentences('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.'))).toBeInTheDocument();
     const rows = await boardRows();
     expect(rows[0]?.[1]).toBe('—');
   });
@@ -236,7 +237,7 @@ describe('TM-05 팀 현황판', () => {
     expect(await screen.findByText('이번 주 활동이 아직 없어요.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '기록 쓰러 가기' })).toHaveAttribute('href', '/posts/new?type=devlog&team=1');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(screen.getByText(NOTE)).toBeInTheDocument(); // H-01 T7: 빈 상태 카드 아래 같은 자리
+    expect(screen.getByText(sentences(NOTE))).toBeInTheDocument(); // H-01 T7: 빈 상태 카드 아래 같은 자리
   });
 });
 
@@ -263,7 +264,7 @@ describe('TM-08 개인 면제 요청 — 흐름문구 21 T14', () => {
     expect(backend.calls('requestPersonalExemption')).toHaveLength(0);
   });
 
-  it('화면정의서 153: 사유를 비우고 누르면 커서가 사유 칸으로 간다 · 요청 없음', async () => {
+  it('화면정의서 3-3: 사유를 비우고 누르면 커서가 사유 칸으로 간다 · 요청 없음', async () => {
     const { user } = renderRoute('/teams/1/exemption', { bridge: true });
     const target = await screen.findByRole('combobox', { name: /대상/ });
     const firstMember = within(target)
@@ -277,7 +278,7 @@ describe('TM-08 개인 면제 요청 — 흐름문구 21 T14', () => {
     expect(backend.calls('requestPersonalExemption')).toHaveLength(0);
   });
 
-  it('화면정의서 153: 대상과 사유가 모두 비면 안내는 둘 다, 커서는 첫 칸인 대상으로 간다', async () => {
+  it('화면정의서 3-3: 대상과 사유가 모두 비면 안내는 둘 다, 커서는 첫 칸인 대상으로 간다', async () => {
     const { user } = renderRoute('/teams/1/exemption', { bridge: true });
     const target = await screen.findByRole('combobox', { name: /대상/ });
     await user.click(within(target.closest('form') as HTMLFormElement).getByRole('button', { name: '면제 요청하기' }));

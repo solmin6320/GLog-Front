@@ -1,11 +1,14 @@
 /* 목업 .plist .pi */
 .item {
-  position: relative;
+  composes: row from '../../../shared/styles/lift.module.css';
   padding: 18px 2px;
   border-bottom: 1px solid var(--line);
 }
-.item:hover {
-  background: var(--surface-2);
+/* 아래 선은 줄과 함께 움직이므로 떠 있는 동안 숨긴다 */
+@media (hover: hover) {
+  .item:hover {
+    border-bottom-color: transparent;
+  }
 }
 .head {
   display: flex;
@@ -21,6 +24,7 @@
 }
 /* 제목 링크가 카드 전체를 덮는다 (카드 클릭 → BD-03) */
 .link {
+  composes: hit from '../../../shared/styles/lift.module.css';
   color: var(--ink);
 }
 .link::after {
@@ -30,11 +34,6 @@
 }
 .link:focus-visible {
   outline: none;
-}
-.item:has(.link:focus-visible) {
-  outline: 2px solid var(--green);
-  outline-offset: -2px;
-  border-radius: var(--radius);
 }
 .mark {
   background: var(--mark);

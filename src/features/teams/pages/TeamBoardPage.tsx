@@ -1,10 +1,11 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { Link, useNavigate } from 'react-router';
 import type { TeamBoardQueryQuery } from '@/gql/graphql';
-import { GRASS_RELOAD_DAILY, GRASS_TODAY_NOTE } from '@/domain/banner';
+import { GRASS_RELOAD_DAILY, TEAM_GRASS_TODAY_NOTE_SENTENCES } from '@/domain/banner';
 import { useTeamScope } from '@/guards';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock } from '@/session';
+import { Sentences } from '@/features/Sentences';
 import { useAction } from '@/shared/api';
 import { asOfLabel, formatDateTimeMD, formatWeekRange } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
@@ -110,7 +111,8 @@ function WeekBoard({ board, teamId, canWrite }: { board: Board; teamId: string; 
       {grassMissing ? (
         <div className={s.block}>
           <InfoBox tone="warn" icon="alert" role="status">
-            {`잔디를 불러오지 못했어요. ${GRASS_RELOAD_DAILY}`}
+            {/* 홈 · 주간 활동 배너와 같은 곳에서 꺾인다 (동일성 ①) */}
+            <Sentences items={['잔디를 불러오지 못했어요.', GRASS_RELOAD_DAILY]} />
           </InfoBox>
         </div>
       ) : null}
@@ -130,7 +132,9 @@ function WeekBoard({ board, teamId, canWrite }: { board: Board; teamId: string; 
             />
           </Card>
           {/* 빈 상태 카드일 때도 같은 자리 (H-01) */}
-          <Foot>{GRASS_TODAY_NOTE}</Foot>
+          <Foot>
+            <Sentences items={TEAM_GRASS_TODAY_NOTE_SENTENCES} />
+          </Foot>
         </>
       ) : (
         <DataTable
@@ -141,12 +145,12 @@ function WeekBoard({ board, teamId, canWrite }: { board: Board; teamId: string; 
           rowTone={(r) => (r.isViewer ? 'me' : undefined)}
           footer={
             <>
-              <Foot>{GRASS_TODAY_NOTE}</Foot>
+              <Foot>
+                <Sentences items={TEAM_GRASS_TODAY_NOTE_SENTENCES} />
+              </Foot>
               {/* 경고 '확인 중' 행이 있을 때만 같은 문단 끝에 한 문장을 덧붙인다 (흐름문구 20-3, 시각규격 10-5 4항) */}
               <Foot>
-                {`경고는 이 팀에서 받은 것만 세요. “아직”은 주가 끝나지 않아 만회할 수 있다는 뜻이에요.${
-                  warningOnHold ? ` ${TEAM_COPY.warningOnHoldNote}` : ''
-                }`}
+                <Sentences items={warningOnHold ? [...TEAM_COPY.boardNote, TEAM_COPY.warningOnHoldNote] : TEAM_COPY.boardNote} />
               </Foot>
             </>
           }

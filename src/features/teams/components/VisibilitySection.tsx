@@ -1,5 +1,6 @@
 import { useMutation } from '@apollo/client/react';
 import { useTeamScope } from '@/guards';
+import { Sentences } from '@/features/Sentences';
 import { useAction } from '@/shared/api';
 import { Card, SectionHeader, Switch } from '@/shared/ui';
 import { TeamSetVisibilityMutation } from '../api';
@@ -36,7 +37,7 @@ export function VisibilitySection() {
           disabled={change.pending}
           onChange={(v) => void onChange(v)}
           label="공개"
-          description="프로필과 게시글에 팀 이름이 보여요. 끄면 이름만 숨기고 글은 그대로 전체 공개예요."
+          description={<Sentences items={TEAM_COPY.visibilityHint} />}
         />
       </Card>
     </section>

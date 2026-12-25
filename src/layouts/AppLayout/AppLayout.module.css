@@ -71,6 +71,14 @@
   white-space: nowrap;
 }
 
+/* 경로 표시 줄 + 본문. 767 이하에서 옆으로 밀 때 한 판으로 움직인다 (시각규격 24절) */
+.stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 /* 위아래 여백은 PageContainer(.wf-body)가 가진다 */
 .main {
   flex: 1;
@@ -109,6 +117,68 @@
 
   /* 좁은 화면: 이름 숨김(아바타만) — A4 3-4. 숨기는 방법은 위 1279 이하 규칙(잘라 숨기기)을 그대로 쓴다 */
 
+  /* 하단 탭이 여는 다섯 화면만(확대한 동안은 뺀다). 다른 화면의 손가락 동작은 건드리지 않는다. pinch-zoom이 없으면 두 손가락 확대가 막힌다 */
+  .swipeable {
+    touch-action: pan-y pinch-zoom;
+  }
+
+  /* 미는 동안과 손을 뗀 뒤 200ms만 — 쉴 때 transform · will-change가 남으면 판 안의 position: fixed가 판을 기준으로 선다.
+     헤더(z 8) · 하단 탭(z 7) 아래, 드러난 자리(.gutter) 위 */
+  .dragging {
+    position: relative;
+    z-index: 1;
+    background: var(--canvas);
+    box-shadow: 0 0 0 1px var(--line);
+    will-change: transform;
+  }
+  .shell:has(> .dragging) {
+    overflow-x: clip;
+  }
+
+  .settling {
+    transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .entering {
+    animation: tab-in 120ms ease-out both;
+  }
+
+  /* 드러난 자리. top은 useTabSwipe가 판이 보이는 자리로 맞춘다 */
+  .gutter {
+    position: fixed;
+    z-index: 0;
+    inset: 0 0 calc(56px + env(safe-area-inset-bottom));
+    overflow: hidden;
+    background: var(--mute-bg);
+  }
+
+  /* 옆 탭 이름. 가로 자리 · opacity는 useTabSwipe가 드러난 자리 가운데로 맞춘다 */
+  .label {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 96px;
+    margin: -28px 0 0 -48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--ink-2);
+    white-space: nowrap;
+    transition: color 150ms;
+  }
+  .label.ready {
+    color: var(--green);
+  }
+  .label.labelSettling {
+    transition:
+      color 150ms,
+      transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
   /* 아바타 링크도 손가락 권장 크기(44px) */
   .me {
     min-width: var(--tap);
@@ -130,5 +200,22 @@
   }
   .grow {
     display: none;
+  }
+}
+
+@keyframes tab-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 움직임 줄이기: 판이 따라오지 않고 바로 바뀐다 (시각규격 24절 4항) */
+@media (prefers-reduced-motion: reduce) {
+  .settling,
+  .label.labelSettling {
+    transition: none;
+  }
+  .entering {
+    animation: none;
   }
 }

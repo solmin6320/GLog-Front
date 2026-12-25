@@ -8,6 +8,7 @@
   margin-bottom: 28px;
 }
 .kpi {
+  composes: card from '../../../shared/styles/lift.module.css';
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -20,9 +21,6 @@
   color: var(--ink-2);
   text-decoration: none;
   min-width: 0;
-}
-.kpi:hover {
-  border-color: var(--ink-4);
 }
 .kpiValue {
   font-size: var(--fs-xl);
@@ -322,6 +320,7 @@
 .confirmList {
   margin: 0;
   padding-left: 18px;
+  list-style: disc; /* global.css가 목록 점을 지운다 */
   display: flex;
   flex-direction: column;
   gap: 6px;

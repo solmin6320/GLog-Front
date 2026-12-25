@@ -37,6 +37,35 @@
   margin-top: 14px;
 }
 
+/* ② 남의 프로필 대기 줄 — 팀마다 한 줄, [팀에 초대] 줄 아래 (시각규격 22-5) */
+.pends {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+/* [팀에 초대] 없이 @아이디 바로 아래면 .actions와 같은 14 */
+.github + .pends {
+  margin-top: 14px;
+}
+.pend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 32px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+  border-radius: var(--radius-sm);
+}
+/* 버튼이 사라진 뒤 커서를 받는 곳 — 키보드로 왔을 때만 테두리(전역 :focus-visible) */
+.pend:focus:not(:focus-visible),
+.name:focus:not(:focus-visible) {
+  outline: none;
+}
+
 /* ⑥ 활동 수 */
 .counts {
   display: flex;
@@ -117,12 +146,9 @@
 }
 .teamLink {
   composes: tap from '../tapTarget.module.css';
+  composes: chip from '../../shared/styles/lift.module.css';
   display: inline-flex;
   border-radius: var(--radius);
-}
-.teamLink:hover > span {
-  border-color: var(--line-input);
-  color: var(--ink);
 }
 
 /* ---------- PR-02 ---------- */
@@ -225,6 +251,13 @@
     row-gap: 12px;
     margin-top: 18px;
   }
+  /* 줄 높이 32 + ::after 44가 맞닿고 겹치지 않게 (시각규격 22-5) */
+  .pends {
+    gap: 12px;
+  }
+  .github + .pends {
+    margin-top: 18px;
+  }
 }
 
 /* ⑦ 머리 오른쪽 [기준 시각 · 8 · 새로고침] 묶음 — 주간 활동 .headRight와 같은 값 (시각규격 14절 V2).
@@ -232,6 +265,41 @@
 .headRight {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
+  min-width: 224px; /* 가장 긴 기준 시각 + [새로고침](223.1) — 글자 길이에 따라 머리 줄 수가 바뀌지 않게 (16-13) */
+}
+
+/* ---------- 뼈대 (시각규격 8절 C-8) — 받은 뒤 아래가 밀리지 않게 ---------- */
+.hold {
+  visibility: hidden;
+}
+.holdBox {
+  position: relative;
+}
+.holdBar {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+}
+/* 사진 자리는 줄지 않는다 — 줄면 320에서 옆의 버튼이 실제와 다르게 꺾인다 */
+.skAvatar {
+  flex: none;
+}
+/* 잔디: 합계 한 줄 · 달력 · 범례 · 마지막 갱신 — 줄 수가 일정하다. 경고: 0회의 높이. 둘 다 테두리를 넣은 바깥 높이 */
+.skGrass {
+  height: 264.5px;
+}
+.skWarning {
+  height: 134px;
+}
+@media (max-width: 767px) {
+  .skGrass {
+    height: 256.5px;
+  }
+  .skWarning {
+    height: 126px;
+  }
 }

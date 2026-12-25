@@ -39,7 +39,7 @@ const CLASSIFICATION: Record<string, string> = {
 /** 실서버가 함께 보내는 사용자 문구 (GLog-Backend common/exception/ErrorCode.java 그대로) */
 const SERVER_MESSAGES: Record<string, string> = {
   UNAUTHENTICATED: "로그인이 만료됐어요. 다시 로그인해 주세요.",
-  ACCOUNT_SUSPENDED: "이용이 정지된 계정이에요. 동아리 운영진에게 문의해 주세요.",
+  ACCOUNT_SUSPENDED: "이용이 정지된 계정이에요.",
   FORBIDDEN: "이 페이지에 들어올 권한이 없어요.",
   AUTH_CODE_INVALID: "로그인 정보가 만료됐어요. 처음부터 다시 해주세요.",
   TEAM_CODE_NOT_FOUND: "그런 초대코드가 없어요. 다시 확인해 주세요.",
@@ -71,7 +71,7 @@ const SERVER_MESSAGES: Record<string, string> = {
   TITLE_REQUIRED: "제목을 입력해 주세요.",
   SEARCH_TOO_SHORT: "2자 이상 입력해 주세요.",
   SEARCH_TOO_LONG: "검색어는 50자까지 쓸 수 있어요.",
-  SYSTEM_NOTICE_UNDELETABLE: "이 공지는 판정 기준 안내라 삭제할 수 없어요.",
+  SYSTEM_NOTICE_UNDELETABLE: "고정 공지는 삭제할 수 없어요.",
   EXEMPTION_REQUEST_DUPLICATE: "이미 요청한 주간이에요.",
   REJECT_REASON_REQUIRED: "거절 사유를 입력해 주세요.",
   REASON_REQUIRED: "사유를 입력해 주세요.",
@@ -134,6 +134,9 @@ function installDefaults() {
   });
   resolvers.set('myTeams', () => []);
   resolvers.set('receivedTeamInvitations', () => ({ items: [], nextCursor: null }));
+  // 헤더 검색은 모든 회원 화면에 있다 — 열면 자주 쓰는 태그를, 2자 이상 치면 회원을 묻는다
+  resolvers.set('popularTags', () => []);
+  resolvers.set('searchMembers', () => []);
 }
 
 type Backend = {
@@ -145,7 +148,7 @@ type Backend = {
 };
 
 export const backend: Backend = {
-  /** 응답 함수를 지우고 기본값(me · 빈 팀 · 빈 초대)만 남긴다. setup.ts가 테스트마다 부른다 */
+  /** 응답 함수를 지우고 기본값(me · 빈 팀 · 빈 초대 · 빈 태그 · 빈 회원 검색)만 남긴다. setup.ts가 테스트마다 부른다 */
   reset() {
     resolvers = new Map();
     log = [];

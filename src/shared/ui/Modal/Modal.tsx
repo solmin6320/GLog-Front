@@ -13,6 +13,7 @@ let lockCount = 0;
  * 공통 대화상자. body로 포털, role=dialog · aria-modal.
  * 열리면 본문 · 바닥의 첫 포커스 가능한 요소(없으면 닫기 버튼)에 포커스, Tab은 안에서만 돈다,
  * Esc · 바깥 클릭 · 닫기 버튼 → onClose, 닫히면 연 요소로 포커스 복귀, 뒤 화면 스크롤 잠금.
+ * locked: 보내는 동안 닫지 못하게 한다 — 닫기 버튼 disabled, Esc · 바깥 클릭 무시 (시각규격 22-6).
  */
 export function Modal({
   open,
@@ -21,6 +22,7 @@ export function Modal({
   children,
   footer,
   size = 'md',
+  locked = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -28,10 +30,11 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
+  locked?: boolean;
 }) {
   if (!open) return null;
   return (
-    <ModalDialog onClose={onClose} title={title} footer={footer} size={size}>
+    <ModalDialog onClose={onClose} title={title} footer={footer} size={size} locked={locked}>
       {children}
     </ModalDialog>
   );
@@ -43,20 +46,25 @@ function ModalDialog({
   children,
   footer,
   size,
+  locked,
 }: {
   onClose: () => void;
   title: string;
   children: ReactNode;
   footer?: ReactNode;
   size: 'sm' | 'md' | 'lg';
+  locked: boolean;
 }) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const downOnOverlay = useRef(false);
-  const onCloseRef = useRef(onClose);
+  const requestClose = () => {
+    if (!locked) onClose();
+  };
+  const onCloseRef = useRef(requestClose);
   useEffect(() => {
-    onCloseRef.current = onClose;
+    onCloseRef.current = requestClose;
   });
 
   // 첫 포커스 + 닫힐 때 포커스 복귀
@@ -117,7 +125,7 @@ function ModalDialog({
     downOnOverlay.current = e.target === e.currentTarget;
   };
   const onOverlayClick = (e: MouseEvent<HTMLDivElement>) => {
-    if (downOnOverlay.current && e.target === e.currentTarget) onClose();
+    if (downOnOverlay.current && e.target === e.currentTarget) requestClose();
     downOnOverlay.current = false;
   };
 
@@ -136,7 +144,7 @@ function ModalDialog({
           <h2 id={titleId} className={styles.title}>
             {title}
           </h2>
-          <IconButton label="닫기" icon="x" onClick={onClose} />
+          <IconButton label="닫기" icon="x" disabled={locked} onClick={requestClose} />
         </div>
         <div ref={contentRef} className={styles.content}>
           <div className={cx(styles.body, !footer && styles.noFooter)}>{children}</div>

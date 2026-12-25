@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation } from '@apollo/client/react';
 import { useNavigate } from 'react-router';
+import { Sentences } from '@/features/Sentences';
 import { useAction } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
 import { Button, SectionHeader, useConfirm } from '@/shared/ui';
@@ -84,7 +85,9 @@ export function DangerZoneSection({ teamId, alone, asAdmin = false }: { teamId: 
       <div className={m.danger}>
         <div className={m.dangerText}>
           <b className={m.dangerTitle}>팀 삭제</b>
-          <p className={m.dangerBody}>되돌릴 수 없어요. 글은 남지만 팀 이름은 사라져요.</p>
+          <p className={m.dangerBody}>
+            <Sentences items={TEAM_COPY.deleteWarning} />
+          </p>
         </div>
         <Button variant="danger" disabled={remove.pending} loading={remove.pending && via === 'delete'} onClick={() => void onDelete()}>
           팀 삭제

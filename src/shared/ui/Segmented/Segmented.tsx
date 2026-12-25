@@ -43,7 +43,8 @@ export function Segmented<T extends string>({
   };
 
   return (
-    <div className={styles.seg}>
+    // 이 위에서 옆으로 밀면 하단 탭 화면이 넘어가지 않는다 (흐름문구 36-4)
+    <div className={styles.seg} data-no-tab-swipe="">
       <div role="tablist" aria-label={ariaLabel} className={styles.track}>
         {items.map((it, i) => {
           const on = i === selectedIndex;

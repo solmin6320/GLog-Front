@@ -1,0 +1,35 @@
+/* 쓰는 중 안내 상자의 자리 · 초점 (시각규격 29절 1 ~ 3항). 상자 모양은 InfoBox 그대로다 */
+.guard {
+  border-radius: var(--radius);
+  scroll-margin-block: 16px;
+}
+/* 마우스로 [등록]을 눌러 온 때도 보이게 :focus-visible이 아니라 :focus */
+.guard:focus {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.form {
+  margin-top: 18px;
+}
+.edit {
+  margin-top: 8px;
+}
+.comment {
+  margin-top: 10px;
+}
+/* 팀 글 관리: 칸 아래 여백 20 · .editorActions의 -8과 겹쳐 위아래 8 */
+.contents {
+  margin: -12px 0 16px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* 하단 탭(56 + 안전 영역)에 가리지 않게 */
+@media (max-width: 767px) {
+  .guard {
+    scroll-margin-bottom: calc(56px + env(safe-area-inset-bottom) + 16px);
+  }
+}

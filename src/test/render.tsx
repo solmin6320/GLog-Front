@@ -38,6 +38,11 @@ export type RenderRouteOptions = {
   now?: string;
   /** (F18 이전 호환용 — 이제 늘 bridge 전송 → 가짜 백엔드다) */
   bridge?: boolean;
+  /**
+   * setTimeout · setInterval도 가짜로 — 2분 10초마다 저절로 하는 조회처럼 긴 시간을 재는 테스트용.
+   * findBy · waitFor · user-event는 진짜 시간을 기다리므로 쓰지 않는다(fireEvent와 vi.advanceTimersByTimeAsync를 쓴다)
+   */
+  fakeTimers?: boolean;
 };
 
 function signIn(as: PersonaKey | null | undefined) {
@@ -47,8 +52,8 @@ function signIn(as: PersonaKey | null | undefined) {
 }
 
 /** bridge 테스트: Date만 고정한다 (setTimeout 등은 실제 시간 — user-event가 그대로 동작) */
-function freezeDate(now: string) {
-  vi.useFakeTimers({ toFake: ['Date'] });
+function freezeDate(now: string, fakeTimers = false) {
+  vi.useFakeTimers({ toFake: fakeTimers ? ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] : ['Date'] });
   vi.setSystemTime(new Date(now));
 }
 
@@ -56,9 +61,9 @@ function freezeDate(now: string) {
 export function renderRoute(
   path: string,
   o: RenderRouteOptions = {},
-): RenderResult & { user: UserEvent; router: DataRouter } {
+): RenderResult & { user: UserEvent; router: DataRouter; client: ReturnType<typeof createApolloClient> } {
   signIn(o.as);
-  freezeDate(o.now ?? TEST_NOW);
+  freezeDate(o.now ?? TEST_NOW, o.fakeTimers);
 
   const client = createApolloClient({ fetch: bridgeFetch });
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -68,7 +73,7 @@ export function renderRoute(
       <RouterProvider router={router} />
     </AppProviders>,
   );
-  return { ...result, user, router };
+  return { ...result, user, router, client };
 }
 
 /**

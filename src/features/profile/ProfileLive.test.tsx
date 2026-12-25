@@ -1,0 +1,110 @@
+// PR-01 프로필의 저절로 하는 조회 (흐름문구 43-11 G1 · G6 · G10 · G11 · G13)
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { addDays } from '@/shared/lib/kst';
+import { backend } from '@/test/backend';
+import { THIS_WEEK } from '@/test/fixtures/activity';
+import { installHome, myTeam } from '@/test/fixtures/home';
+import { boardFixture, installBoard } from '@/test/fixtures/posts';
+import { installProfiles, profiles, profileWeek, type ProfileFx } from '@/test/fixtures/profile';
+import { count, NEW, NEW_AT, OLD, open, pass, pings, quiet, region, S, settle, spoken, SPOKEN, startVisible, toasts, watchSkeleton } from '@/test/grassLive';
+
+let all: Record<string, ProfileFx>;
+beforeEach(() => {
+  startVisible();
+  installHome();
+  all = installProfiles(profiles());
+});
+
+describe('내 프로필 · 남의 프로필', () => {
+  const HISTORY = '주간 판정 이력';
+  const profileReady = (asOf = OLD) =>
+    settle(() => {
+      expect(within(region('GitHub 잔디')).getByText(asOf)).toBeInTheDocument();
+      expect(screen.getByRole('table', { name: HISTORY })).toBeInTheDocument();
+      expect(within(region(/활동 내역$/)).getByRole('group', { name: '달별 활동' })).toBeInTheDocument();
+    });
+  /** ProfileQuery와 ProfileHistoryQuery는 백엔드에서 같은 profile이다 — 이력 조회는 after를 늘 보낸다 */
+  function countProfile() {
+    const n = { profile: 0, history: 0 };
+    const install = installProfiles(all);
+    const spy = vi.spyOn(globalThis, 'fetch');
+    const read = () => {
+      n.profile = 0;
+      n.history = 0;
+      for (const [, init] of spy.mock.calls) {
+        const q = String((init as RequestInit | undefined)?.body ?? '');
+        if (q.includes('judgmentHistory')) n.history += 1;
+        else if (q.includes('profile(memberId')) n.profile += 1;
+      }
+      return { ...n };
+    };
+    return { read, install };
+  }
+
+  it('G6: 내 프로필 — 판정 이력을 [더 보기]로 편 채 2분 10초. 잔디 두 조회만 다시 나가고 줄 수가 그대로다', async () => {
+    all['1']!.history = [profileWeek(THIS_WEEK, 'IN_PROGRESS', 2, 1), ...Array.from({ length: 25 }, (_, i) => profileWeek(addDays('2026-09-21', -7 * i), 'PASS', 3, 1))];
+    const { read } = countProfile();
+    open('/profile/me');
+    await profileReady();
+    const rows = () => within(screen.getByRole('table', { name: HISTORY })).getAllByRole('row').length;
+    fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+    await settle(() => expect(rows()).toBe(27));
+    await quiet();
+    const before = read();
+    const skeleton = watchSkeleton();
+    all['1']!.grass = { ...all['1']!.grass!, fetchedAt: NEW_AT };
+    await pass(131 * S);
+    await profileReady(NEW);
+    expect(read()).toEqual({ profile: before.profile + 1, history: before.history });
+    expect(count('myActivityLog')).toBe(2);
+    expect(rows()).toBe(27);
+    expect(skeleton()).toBe(false);
+    expect(toasts()).toEqual([]);
+  });
+
+  it('G1 · G10: 내 프로필 — true면 2초 뒤 새 값, 한 번 읽는다', async () => {
+    all['1']!.grassRefreshing = true;
+    open('/profile/me');
+    await profileReady();
+    all['1'] = Object.assign(all['1']!, { grassRefreshing: false, grass: { ...all['1']!.grass!, fetchedAt: NEW_AT } });
+    await pass(2 * S);
+    await profileReady(NEW);
+    expect(spoken()).toEqual([SPOKEN]);
+  });
+
+  it('G11: 남의 프로필은 저절로 다시 나가지 않고 가벼운 조회만 돈다', async () => {
+    const { read } = countProfile();
+    open('/profile/2');
+    await profileReady();
+    await quiet();
+    const before = { ...read(), pings: pings() };
+    await pass(131 * S);
+    expect({ ...read(), pings: pings() }).toEqual({ ...before, pings: before.pings + 1 });
+    expect(count('memberActivityLog')).toBe(1);
+  });
+
+  it('G13: 게시판에 4분 있다가 프로필로 — 서버로 나가고 새 값이 보인다. 가진 값이 있어 뼈대가 없다', async () => {
+    const { read } = countProfile();
+    installBoard(boardFixture());
+    backend.on('myTeams', [myTeam()]);
+    const { router } = open('/profile/me');
+    await profileReady();
+    await quiet();
+    await act(() => router.navigate('/posts'));
+    await settle(() => expect(screen.getByRole('list', { name: '트러블슈팅 글 목록' })).toBeInTheDocument());
+    await quiet();
+    const before = { ...read(), pings: pings() };
+    // 게시판에 있는 동안 — 가벼운 조회(2분 10초에 한 번)가 서버의 잔디를 새로 받게 한다
+    await pass(240 * S);
+    expect({ ...read(), pings: pings() }).toEqual({ ...before, pings: before.pings + 1 });
+    all['1']!.grass = { ...all['1']!.grass!, fetchedAt: NEW_AT };
+
+    const skeleton = watchSkeleton();
+    await act(() => router.navigate('/profile/me'));
+    await profileReady(NEW);
+    expect(read().profile).toBe(before.profile + 1);
+    expect(skeleton()).toBe(false);
+    // 들어왔을 때 이미 새 값이면 읽지 않는다 (43-7)
+    expect(spoken()).toEqual([]);
+  });
+});

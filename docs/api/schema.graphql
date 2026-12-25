@@ -96,8 +96,9 @@ enum JudgmentStatus {
 
 """
 DB weekly_judgment.skip_reason (1-6).
-EXCLUDED ↔ NO_TEAM · FIRST_WEEK / EXEMPT ↔ EXEMPTION_PERIOD · PERSONAL_EXEMPTION · LOOKUP_EXPIRED (DB 1-6 대응표, 고정)
+EXCLUDED ↔ NO_TEAM · FIRST_WEEK · SUSPENDED / EXEMPT ↔ EXEMPTION_PERIOD · PERSONAL_EXEMPTION · LOOKUP_EXPIRED (DB 1-6 대응표, 고정)
 화면: FIRST_WEEK = "첫 참가"(AC-01 ⑤ · 목업 W-06 배지), NO_TEAM = "제외".
+SUSPENDED = 본인 · 관리자 "이용 정지", 프로필 · 팀 현황판 "제외"(흐름문구 40-7).
 EXEMPT는 사유와 상관없이 '면제' 하나로 보인다(회원 · 프로필 · 관리자 모두, 흐름문구 25-4)
 """
 enum SkipReason {
@@ -107,6 +108,8 @@ enum SkipReason {
   PERSONAL_EXEMPTION
   "잔디 조회 한도(62일)를 넘어 판정할 수 없게 된 보류 주를 면제로 확정 (서버가 오래 멈췄던 경우, 백엔드 #110 · Q-15)"
   LOOKUP_EXPIRED
+  "그 주에 하루라도 이용 정지 상태였음 (제외, 백엔드 #127). 이번 주는 배너 SUSPENDED_WEEK로 안다(#129)"
+  SUSPENDED
 }
 
 "DB weekly_judgment.hold_reason (1-6). IDENTITY_MISMATCH는 재시도로 풀리지 않는다(E-08)"
@@ -307,6 +310,22 @@ type Member {
 
   "PR-01 ⑫ 공개 팀만. 비공개 팀은 항목째 뺀다(기능명세서 2장, PR-01 비고)"
   publicTeams: [Team!]!
+
+  """
+  PR-01 ② [팀에 초대] · [초대 취소] (흐름문구 29-3 · 29-12). 보는 사람(나)의 팀마다 이 회원을 초대할 수 있는지, 내 팀 순서.
+  내 프로필이면 null. 이미 팀원인 팀 · 추방 1년 안이라 내가 초대할 수 없는 팀은 빠진다
+  """
+  inviteOptions: [ProfileInviteOption!]
+}
+
+type ProfileInviteOption {
+  teamId: ID!
+  "비공개 팀도 실제 이름(나는 그 팀 팀원이다)"
+  teamName: String!
+  "그 팀이 이 회원에게 보낸 대기 중인 초대가 있다(누가 보냈든)"
+  invited: Boolean!
+  "그 대기 중인 초대를 내가 보냈으면 그 초대 id, 아니면 null"
+  myInvitationId: ID
 }
 
 """
@@ -323,6 +342,10 @@ type Me {
   hasTeam: Boolean!
   "CM-01 ⑤ · TM-01 ③ · 드로어 '받은 초대' 배지(목업 W-03)"
   pendingInvitationCount: Int!
+  "AU-03 정지된 시각. 정지 중일 때만 있다(흐름문구 40-5)"
+  suspendedAt: DateTime
+  "AU-03 관리자가 적은 정지 사유. 정지 중일 때만 있다. 사용자가 쓴 글이라 글자로만 그린다"
+  suspendReason: String
 }
 
 """
@@ -355,6 +378,8 @@ type GrassCalendar {
   status: GrassFetchStatus!
   "갱신 기준 시각. 화면에 '오늘 오전 6시 기준'으로 표기(5-2-6). 한 번도 성공 못 했으면 null"
   updatedAt: DateTime
+  "내 잔디를 서버가 뒤에서 새로 받는 중 (WeekActivity.grassRefreshing과 같다). 남의 프로필은 늘 false"
+  grassRefreshing: Boolean!
   "최근 12개월(마지막 날 기준 365일) (PR-01 ⑦). 백엔드가 여러 해(전체 이력 캐시)를 줘도 bridge가 365일로 자른다. from보다 앞 날짜는 들어 있지 않다 → 달력은 '잔디 못 불러옴' 칸"
   days: [GrassDay!]!
   "받은 잔디가 덮는 첫 날(백엔드 ProfileGrass.from과 365일 구간 시작 중 늦은 날). 본인 화면 바로 채움 직후에는 지난 주 월요일이라 1년보다 짧다. 잔디가 없으면 null (QA 2026-12-05 1-4 '짧은 범위')"
@@ -388,7 +413,7 @@ type DayActivity {
 "이번 주 진행 상태 (판정 전) (제안)"
 type LiveWeekState {
   status: LiveWeekStatus!
-  "EXCLUDED → FIRST_WEEK(E-36) / EXEMPT → EXEMPTION_PERIOD · PERSONAL_EXEMPTION(E-46)"
+  "EXCLUDED → FIRST_WEEK(E-36) · SUSPENDED(이용 정지가 있던 주) / EXEMPT → EXEMPTION_PERIOD · PERSONAL_EXEMPTION(E-46)"
   skipReason: SkipReason
   "통과까지 남은 인증일 수 'n일 더 인증하면 통과!'(CM-01 ③). 프론트 계산도 가능하지만 앱과 규칙을 한 곳에 둔다"
   verifiedDaysNeeded: Int!
@@ -414,6 +439,8 @@ type WeekActivity {
   judgment: WeeklyJudgment
   grassStatus: GrassFetchStatus!
   grassUpdatedAt: DateTime
+  "내 잔디를 서버가 뒤에서 새로 받는 중이라 이 답이 옛 값일 수 있다 → 저절로 다시 묻는다(흐름문구 43-4)"
+  grassRefreshing: Boolean!
   "E-39 (CM-01 ⑥ 배너 우선순위 E-39 → E-32 → E-36 → E-46 은 프론트가 적용)"
   privateContributionSuspected: Boolean!
 }
@@ -422,24 +449,26 @@ type WeekActivity {
 enum ActivityPeriod {
   "이번 주 월~일 (7일)"
   THIS_WEEK
-  "이번 달 1일~말일 (28~31일)"
-  THIS_MONTH
+  "올해 1월 1일~오늘. 달별 합계(months)로 받는다 (흐름문구 28-15)"
+  THIS_YEAR
 }
 
 """
-활동 내역 그래프 (CM-01 ⑥ · PR-01, 흐름문구 28절 · 시각규격 16-5). 날마다 GitHub 기여 · 인정 기록글 · 댓글 수.
-합계는 서버가 주지 않는다 — 화면이 days를 더한다(아는 날만, 28-7).
+활동 내역 그래프 (CM-01 ⑥ · PR-01, 흐름문구 28절 · 28-15 · 시각규격 16-5 · 16-12). [일주일]은 날마다, [올해]는 달마다 GitHub 기여 · 인정 기록글 · 댓글 수.
+기간 합계는 서버가 주지 않는다 — 화면이 days · months를 더한다(아는 것만, 28-7).
 """
 type ActivityLog {
   period: ActivityPeriod!
-  "기간 첫날 (월요일 또는 1일)"
+  "기간 첫날 (월요일 또는 1월 1일)"
   from: Date!
-  "기간 마지막 날 (일요일 또는 말일). 오늘보다 뒤일 수 있다"
+  "기간 마지막 날 (일요일 또는 오늘). 이번 주는 오늘보다 뒤일 수 있다"
   to: Date!
   "서버 KST 오늘. 화면은 이 날 뒤를 '아직 오지 않은 날'로 그린다(브라우저 시계로 정하지 않는다)"
   today: Date!
-  "from~to 모든 날, 날짜 오름차순. 오늘 뒤 날도 넣는다"
+  "from~to 모든 날, 날짜 오름차순. 오늘 뒤 날도 넣는다. THIS_YEAR면 빈 목록"
   days: [ActivityLogDay!]!
+  "1월~이번 달, 오름차순. THIS_WEEK면 빈 목록"
+  months: [ActivityLogMonth!]!
   """
   잔디 상태. OK · FAILED(E-32, 잔디 캐시 없음) · IDENTITY_MISMATCH(E-08).
   남의 활동 내역은 아이디 변경 사정을 드러내지 않고 FAILED로 보인다(흐름문구 28-7 · 1-4)
@@ -449,6 +478,8 @@ type ActivityLog {
   contributionsHidden: Boolean!
   "잔디 갱신 기준 시각. 캐시가 없으면 null"
   grassUpdatedAt: DateTime
+  "내 잔디를 서버가 뒤에서 새로 받는 중 (WeekActivity.grassRefreshing과 같다). 남의 것은 늘 false"
+  grassRefreshing: Boolean!
 }
 
 type ActivityLogDay {
@@ -458,6 +489,20 @@ type ActivityLogDay {
   "그날 최초 저장된 인정 기록글 수 (지운 글 제외). 오늘 뒤는 0"
   recordCount: Int!
   "그날(KST) 쓴 댓글 수 (지운 댓글 · 지운 글에 달렸던 댓글 제외). 오늘 뒤는 0"
+  commentCount: Int!
+}
+
+"올해의 한 달 합계. 이번 달은 오늘까지 (흐름문구 28-15)"
+type ActivityLogMonth {
+  "'yyyy-MM' (KST)"
+  month: String!
+  "잔디 캐시에 있는 날의 기여 합. 아는 날이 하나도 없으면 null('잔디 못 불러옴'). GitHub 가입 전 날은 0으로 센다"
+  contributionCount: Int
+  "그 달에서 오늘까지 중 잔디 캐시에 없는 날 수(오늘 포함). 화면은 아직 받지 않은 오늘을 빼고 알린다(28-15 ③)"
+  unknownDays: Int!
+  "인정 기록글 수. 세는 규칙은 ActivityLogDay와 같다"
+  recordCount: Int!
+  "댓글 수. 세는 규칙은 ActivityLogDay와 같다"
   commentCount: Int!
 }
 
@@ -476,8 +521,6 @@ type WeeklyJudgment {
   corrected: Boolean!
   "확정 시각. AD-01 ⑦ '9/28 07:00 실행'"
   judgedAt: DateTime
-  "그 주 미달로 받은 경고가 지금 살아 있으면 true → PR-01 '미달 (경고)' (추측)"
-  hasActiveWarning: Boolean!
 }
 
 type WeeklyJudgmentConnection {
@@ -645,7 +688,7 @@ type ReceivedInvitation {
 type SentInvitation {
   id: ID!
   invitee: Member!
-  "초대를 보낸 사람(팀장 또는 관리자, Q-20). 내가 보내지 않은 초대에만 '{닉네임} 님이 보냄'(흐름문구 25-3 ②)"
+  "초대를 보낸 사람(팀원 · 팀장 또는 관리자, Q-20 · 흐름문구 29-3 ⑤). 내가 보내지 않은 초대에만 '{닉네임} 님이 보냄'(흐름문구 25-3 ②)"
   invitedBy: Member!
   createdAt: DateTime!
 }
@@ -1164,6 +1207,11 @@ type Query {
   # --- 프로필 (PR-01) ------------------------------------------------
   "없는 회원 → null(E-53)"
   member(id: ID!): Member
+  """
+  헤더 회원 검색 (흐름문구 29절, 백엔드 #122). 활성 회원만, 닉네임 · 아이디 부분 일치(대소문자 무시).
+  query는 앞뒤 빈 칸과 맨 앞 '@' 하나를 지운 뒤 2~50자. 순서는 서버가 정한다(정확히 같음 → 앞부분 → 그 밖, 같으면 아이디순)
+  """
+  searchMembers(query: String!, first: Int = 5): [Member!]!
 
   # --- 게시판 (BD-01 · BD-03 · BD-04, 헤더 검색) ----------------------
   "최신순 고정(BD-01 비고 제안). 20개씩(BD-01 ⑪ 제안) [Q-06]"
@@ -1240,8 +1288,11 @@ type Query {
 
 type Mutation {
   # --- 인증 (AU-02 · AU-03) -------------------------------------------
-  "비로그인 허용. 코드 재사용 · 만료 → LOGIN_CODE_INVALID(E-05 · E-06)"
-  exchangeLoginCode(code: String!): AuthPayload!
+  """
+  비로그인 허용. 코드 재사용 · 만료 · codeVerifier가 맞지 않음 → LOGIN_CODE_INVALID(E-05 · E-06).
+  codeVerifier는 로그인 시작 때 보낸 code_challenge의 원래 값(PKCE S256, 기능명세서 1장 '토큰 교환')
+  """
+  exchangeLoginCode(code: String!, codeVerifier: String): AuthPayload!
   "무상태 JWT라 서버 처리는 없다 (제안). 클라이언트가 토큰 폐기 + 캐시 초기화"
   logout: Boolean!
 
@@ -1250,9 +1301,13 @@ type Mutation {
   createTeam(input: CreateTeamInput!): CreateTeamPayload!
   "TM-03. E-10 · E-11 · E-12(차단 사유 · 남은 기간 미노출)"
   joinTeamByInviteCode(code: String!): Team!
-  "TM-06 ②. 가입 회원만(E-15), 이미 팀원(E-16), 추방자 재초대 허용(E-13)"
-  inviteMember(teamId: ID!, githubLogin: String!): SentInvitation!
-  "TM-06 ③ [취소]. DB에 철회 상태값이 없어 행 삭제로 해석 (추측)"
+  """
+  TM-06 ②(githubLogin) · PR-01 [팀에 초대](memberId). 둘 중 하나만 준다. 그 팀 팀원 · 팀장 · 관리자.
+  가입 회원만(E-15), 이미 팀원(E-16). 추방 1년 안 회원은 팀장 · 관리자만(팀원은 FORBIDDEN).
+  회원당 1분 10번 · 하루 50번, 넘으면 RATE_LIMITED(retryAfterSeconds)
+  """
+  inviteMember(teamId: ID!, githubLogin: String, memberId: ID): SentInvitation!
+  "TM-06 ③ [취소] · PR-01 [초대 취소]. 팀장 · 관리자 · 보낸 본인. 이미 끝난 초대는 NOT_FOUND"
   cancelInvitation(invitationId: ID!): ID!
   "TM-04 ②③. E-17 · E-18"
   respondInvitation(invitationId: ID!, accept: Boolean!): RespondInvitationPayload!

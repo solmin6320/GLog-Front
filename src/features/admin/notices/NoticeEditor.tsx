@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { useBlocker, useNavigate } from 'react-router';
 import { MSG } from '@/domain/messages';
+import { LEAVE_COPY } from '@/domain/writeHold';
+import { noticePlainText, useWriteGuard, useWriterContext, WriteGuardBox } from '@/features/writing';
 import { DEFAULT_PAGE_SIZE, useAction } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
 import { trimBlank, validateRequiredText } from '@/shared/lib/validators';
@@ -64,14 +66,15 @@ function NoticeForm({ id, isSystem = false, initial }: { id?: string; isSystem?:
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [dirty]);
 
+  const context = useWriterContext();
   const [createNotice] = useMutation(AdminNoticesCreate);
   const [updateNotice] = useMutation(AdminNoticesUpdate);
   // 목록이 에디터 뒤에서 내려가 있으므로 문서 + 변수로 직접 다시 받아 둔다 → 돌아가면 바로 새 목록
   const refetchList = { refetchQueries: [{ query: AdminNoticesQuery, variables: { first: DEFAULT_PAGE_SIZE } }], awaitRefetchQueries: true };
   const save = useAction(
     async (input: Values) => {
-      if (id) await updateNotice({ variables: { id, input }, ...refetchList });
-      else await createNotice({ variables: { input }, ...refetchList });
+      if (id) await updateNotice({ variables: { id, input }, ...refetchList, context });
+      else await createNotice({ variables: { input }, ...refetchList, context });
       return true;
     },
     {
@@ -84,12 +87,16 @@ function NoticeForm({ id, isSystem = false, initial }: { id?: string; isSystem?:
     },
   );
 
+  const text = noticePlainText(values);
+  const guard = useWriteGuard({ text, written: dirty && text !== '', saving: save.pending });
+
   const set = <K extends keyof Values>(key: K, v: Values[K]) => {
     setValues((prev) => ({ ...prev, [key]: v }));
     if (key === 'title' || key === 'content') setErrors((prev) => ({ ...prev, [key]: null }));
   };
 
   const submit = async () => {
+    if (guard.intercept() || save.pending) return;
     const next = { title: validateTitle(values.title), content: validateContent(values.content) };
     setErrors(next);
     if (next.title) return titleRef.current?.focus();
@@ -145,11 +152,12 @@ function NoticeForm({ id, isSystem = false, initial }: { id?: string; isSystem?:
             description="고정하면 공지 목록 맨 위에 보여요."
           />
         </div>
+        <WriteGuardBox guard={guard} at="form" leaveCopy={LEAVE_COPY.notice} />
         <div className={s.formFooter}>
           <Button variant="outline" onClick={() => navigate(paths.adminNotices())}>
             취소
           </Button>
-          <Button type="submit" loading={save.pending}>
+          <Button id={guard.saveId} type="submit" aria-disabled={guard.blocked} loading={save.pending}>
             저장
           </Button>
         </div>
@@ -158,20 +166,28 @@ function NoticeForm({ id, isSystem = false, initial }: { id?: string; isSystem?:
       <Modal
         open={blocker.state === 'blocked'}
         onClose={() => blocker.reset?.()}
-        title="쓰던 공지가 사라져요. 나갈까요?"
+        title={LEAVE_COPY.notice.title}
         size="sm"
         footer={
           <>
             <Button variant="outline" onClick={() => blocker.reset?.()}>
-              계속 쓰기
+              {LEAVE_COPY.stay}
             </Button>
-            <Button variant="danger" onClick={() => blocker.proceed?.()}>
-              나가기
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (!guard.isHolding()) return blocker.proceed?.();
+                // 가려던 화면이 아니라 로그인 화면 · 홈 · 정지 안내로 간다 (흐름문구 43-14 ③)
+                blocker.reset?.();
+                guard.leave();
+              }}
+            >
+              {LEAVE_COPY.leave}
             </Button>
           </>
         }
       >
-        저장하지 않은 내용은 남지 않아요.
+        {LEAVE_COPY.notice.body}
       </Modal>
     </Card>
   );

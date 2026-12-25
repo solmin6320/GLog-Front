@@ -106,8 +106,8 @@ describe('BD-01 게시판 목록', () => {
   it('ACC-HS-07 · ACC-BD01-04 헤더 검색 Enter → q가 채워진 BD-01 · 탭별 건수 3 / 1 · 결과 요약 · <mark> 강조', async () => {
     const { user, router } = open('/posts');
     await list();
-    await user.click(screen.getAllByRole('button', { name: '글 검색' })[0]!);
-    await user.type(screen.getByRole('combobox', { name: '글 검색' }), 'Redis{Enter}');
+    await user.click(screen.getAllByRole('button', { name: '글 · 회원 검색' })[0]!);
+    await user.type(screen.getByRole('combobox', { name: '글 · 회원 검색' }), 'Redis{Enter}');
     await waitFor(() => expect(search(router)).toEqual({ type: 'troubleshooting', q: 'Redis' }));
     expect(router.state.location.pathname).toBe('/posts');
     await waitFor(() => expect(searchbox()).toHaveValue('Redis'));
@@ -119,14 +119,31 @@ describe('BD-01 게시판 목록', () => {
     expect(titles(ul)).toEqual(['Redis TTL이 적용되지 않던 문제', 'Upstash Redis 명령 수가 갑자기 늘어난 이유', '헬스체크에서 캐시 서버를 뺀 이유']);
     expect(within(ul).getAllByText('Redis', { selector: 'mark' })).toHaveLength(2);
     expect(backend.calls('posts').some((c) => c.args.type === 'DEVLOG' && c.args.q === 'Redis')).toBe(true);
-    expect(screen.getByRole('link', { name: '필터 해제' })).toHaveAttribute('href', '/posts?type=troubleshooting');
+    // 흐름문구 37-9 K3 · 시각규격 23절 L2: 칩 줄 안의 테두리 xs 버튼 모양 링크
+    const reset = within(tagGroup()).getByRole('link', { name: '필터 해제' });
+    expect(reset).toHaveAttribute('href', '/posts?type=troubleshooting');
+    expect(reset).toHaveClass('btn', 'outline', 'xs');
+    expect(reset).not.toHaveAttribute('aria-label');
+    expect(reset.parentElement).toBe(tagGroup());
+  });
+
+  it('흐름문구 39-12 T7 · 26절 WV4 게시판이 이미 받은 태그는 헤더 추천이 새로 부르지 않고, 두 곳의 순서가 같다', async () => {
+    const { user } = open('/posts');
+    await list();
+    await waitFor(() => expect(backend.calls('popularTags').map((c) => c.args.type)).toEqual(['TROUBLESHOOTING', 'DEVLOG']));
+    const boardTags = within(tagGroup()).getAllByRole('link', { name: /^#/ }).map((a) => a.textContent);
+    await user.click(screen.getAllByRole('button', { name: '글 · 회원 검색' })[0]!);
+    const group = await screen.findByRole('group', { name: '트러블슈팅에서 자주 쓰는 태그' });
+    expect(within(group).getAllByRole('option').map((o) => o.textContent)).toEqual(boardTags.slice(0, 3));
+    expect(screen.getByRole('group', { name: '개발일지에서 자주 쓰는 태그' })).toBeInTheDocument();
+    expect(backend.calls('popularTags')).toHaveLength(2);
   });
 
   it('ACC-HS-08 헤더 검색 태그 줄 → ?tag=redis 목록(정리한 값) · 걸린 태그는 ✕로 푼다', async () => {
     const { user, router } = open('/posts');
     await list();
-    await user.click(screen.getAllByRole('button', { name: '글 검색' })[0]!);
-    await user.type(screen.getByRole('combobox', { name: '글 검색' }), 'Redis');
+    await user.click(screen.getAllByRole('button', { name: '글 · 회원 검색' })[0]!);
+    await user.type(screen.getByRole('combobox', { name: '글 · 회원 검색' }), 'Redis');
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     await waitFor(() => expect(search(router)).toEqual({ tag: 'redis' }));
     const ul = await list();
@@ -188,7 +205,7 @@ describe('BD-01 게시판 목록', () => {
     expect(searchbox()).toHaveValue('');
   });
 
-  it('ACC-BD01-08 · ACC-BD01-09 검색 결과 0건 → 안내 + [필터 해제] · 다른 탭에 있으면 링크', async () => {
+  it('ACC-BD01-08 · ACC-BD01-09 검색 결과 0건 → 안내 + [필터 해제]', async () => {
     open('/posts?tag=없는태그');
     expect(await screen.findByText('검색 결과가 없어요.')).toBeInTheDocument();
     expect(screen.getByText('다른 말로 찾아보세요.')).toBeInTheDocument();
@@ -196,13 +213,22 @@ describe('BD-01 게시판 목록', () => {
     expect(resets.every((a) => a.getAttribute('href') === '/posts?type=troubleshooting')).toBe(true);
   });
 
-  it('검색 결과가 다른 탭에만 있으면 "개발일지에 n건 있어요" 링크', async () => {
+  it('37-9 K4: 검색 결과가 다른 탭에만 있으면 글자 "개발일지에 n건 있어요." + [개발일지에서 보기] [필터 해제]', async () => {
     open(`/posts?q=${encodeURIComponent('스키마 초안')}`);
     await screen.findByText('검색 결과가 없어요.');
-    expect(await screen.findByRole('link', { name: '개발일지에 1건 있어요' })).toHaveAttribute(
-      'href',
-      `/posts?type=devlog&q=${encodeURIComponent('스키마 초안').replace(/%20/g, '+')}`,
-    );
+    const go = await screen.findByRole('link', { name: '개발일지에서 보기' });
+    expect(go).toHaveAttribute('href', `/posts?type=devlog&q=${encodeURIComponent('스키마 초안').replace(/%20/g, '+')}`);
+    expect(screen.getByText('개발일지에 1건 있어요.').closest('a')).toBeNull();
+    expect(screen.queryByRole('link', { name: /1건 있어요/ })).not.toBeInTheDocument();
+    // 결과가 있는 탭이 앞, 둘 다 테두리 md
+    const actions = within(go.parentElement!).getAllByRole('link');
+    expect(actions.map((a) => a.textContent)).toEqual(['개발일지에서 보기', '필터 해제']);
+    for (const a of actions) {
+      expect(a).toHaveClass('btn', 'outline');
+      expect(a).not.toHaveClass('xs');
+      expect(a).not.toHaveClass('sm');
+    }
+    expect(screen.getByRole('main').querySelector('.lnk')).toBeNull(); // K9
   });
 
   it('ACC-BD01-08 글이 하나도 없으면 "아직 글이 없어요" — 글쓰기 버튼은 헤더 하나만(본문에 중복 없음)', async () => {

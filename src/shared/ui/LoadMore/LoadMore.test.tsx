@@ -13,7 +13,7 @@ describe('LoadMore', () => {
   it('불러오는 중엔 버튼을 막고 라벨은 그대로', () => {
     render(<LoadMore hasMore loading onLoadMore={() => {}} />);
     const btn = screen.getByRole('button', { name: '더 보기' });
-    expect(btn).toBeDisabled();
+    expect(btn).toHaveAttribute('aria-disabled', 'true');
     expect(btn).toHaveAttribute('aria-busy', 'true');
   });
 

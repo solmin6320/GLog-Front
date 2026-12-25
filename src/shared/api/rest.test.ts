@@ -45,6 +45,17 @@ describe('uploadProfileImage (REST 1개)', () => {
     expect(expired).toHaveBeenCalledTimes(status === 401 ? 1 : 0);
   });
 
+  it("403 ACCOUNT_SUSPENDED(보안 필터 모양) → 'status-changed' 한 번", async () => {
+    const statusChanged = vi.fn();
+    const offStatus = sessionEvents.on('status-changed', statusChanged);
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ errors: [{ message: 'x', extensions: { classification: 'FORBIDDEN', code: 'ACCOUNT_SUSPENDED' } }] }), { status: 403 }),
+    );
+    await expect(uploadProfileImage(file())).rejects.toEqual({ code: 'ACCOUNT_SUSPENDED', category: 'status' });
+    offStatus();
+    expect(statusChanged).toHaveBeenCalledTimes(1);
+  });
+
   it('연결 실패 → NETWORK', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     await expect(uploadProfileImage(file())).rejects.toEqual({ code: 'NETWORK', category: 'network' });

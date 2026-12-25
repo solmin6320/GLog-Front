@@ -5,12 +5,13 @@ import { currentWeek, judgmentHistory, weeklyActivity } from '@/test/fixtures/ac
 import { installHome, installTeamLost } from '@/test/fixtures/home';
 import { TEAM_LOST_COPY, teamLostLines } from '@/features/teams/lib';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
+import { sentences } from '@/test/sentences';
 
 // bridge + 가짜 백엔드 (judgment.graphqls myWeeklyActivity · myJudgmentHistory)
 beforeEach(() => installHome());
 const renderRoute = (path: string, o: RenderRouteOptions = {}) => renderRouteRaw(path, { ...o, bridge: true });
 
-const NOTE = '오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요. 기록글은 바로 반영돼요.';
+const NOTE = '오늘 GitHub 기여는 보통 몇 분이면 보여요. GitHub에서 늦을 때도 있어요. 기록글은 바로 반영돼요.';
 
 // AC-01 주간 활동 (화면설계서 5-1-21 · 목업 W-06). 기준 시각: 2026-10-01(목) 10:00 KST · 이번 주 9/28 ~ 10/4
 
@@ -46,7 +47,7 @@ describe('AC-01 주간 활동', () => {
     expect(within(days).getByText('진행 중')).toBeInTheDocument();
     expect(within(days).getByText('오늘 오전 6시 기준')).toBeInTheDocument();
     expect(
-      within(days).getByText('잔디와 기록글이 둘 다 있어도 인증일은 1일로만 세요. 하루에 여러 번 활동해도 인증일은 하루예요.'),
+      within(days).getByText(sentences('잔디와 기록글이 둘 다 있어도 인증일은 1일로만 세요. 하루에 여러 번 활동해도 인증일은 하루예요.')),
     ).toBeInTheDocument();
     expect(screen.getByText('9월 28일 ~ 10월 4일')).toBeInTheDocument();
   });
@@ -61,13 +62,13 @@ describe('AC-01 주간 활동', () => {
 
     const days = screen.getByRole('region', { name: '날짜별 인증' });
     // Foot 첫 줄 — 다음 줄이 지금 계산 안내
-    expect(within(days).getByText(NOTE).nextElementSibling).toHaveTextContent(/^잔디와 기록글이 둘 다 있어도/);
+    expect(within(days).getByText(sentences(NOTE)).nextElementSibling).toHaveTextContent(/^잔디와 기록글이 둘 다 있어도/);
   });
 
   it('H-01 T5: 지난 주 · 이번 주 잔디 못 불러옴(FAILED)이면 반영 안내가 없다', async () => {
     const { unmount } = renderRoute('/weekly?week=2026-09-21');
     await screen.findByRole('table', { name: '날짜별 인증' });
-    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+    expect(screen.queryByText(sentences(NOTE))).not.toBeInTheDocument();
     unmount();
 
     backend.on(
@@ -75,8 +76,11 @@ describe('AC-01 주간 활동', () => {
       weeklyActivity(currentWeek({ banner: 'GRASS_NOT_LOADED', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null })),
     );
     renderRoute('/weekly');
-    expect(await screen.findByText('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.')).toBeInTheDocument();
-    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+    // 배너는 홈과 같이 문장마다 .sent — 같은 문장이 두 화면에서 같은 곳에서 꺾인다 (시각규격 16-6 · 21절, 동일성 ①)
+    const banner = (await screen.findByText('매일 아침 다시 불러와요.')).closest('.banner')!;
+    expect(Array.from(banner.querySelectorAll('.sent')).map((x) => x.textContent)).toEqual(['잔디를 불러오지 못했어요.', '매일 아침 다시 불러와요.']);
+    expect(banner).toHaveTextContent('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.');
+    expect(screen.queryByText(sentences(NOTE))).not.toBeInTheDocument();
   });
 
   it('④ 이번 주 판정: 2/3일 · 1/1개 ✓ + 미달 문구 재사용 + "월요일 오전 판정에서 확정돼요."', async () => {
@@ -85,6 +89,28 @@ describe('AC-01 주간 활동', () => {
     expect(card).toHaveTextContent(/인증일 3일 이상\s*2\s*\/\s*3일/);
     expect(card).toHaveTextContent(/기록글 1개 이상\s*채웠어요\s*1\s*\/\s*1개/);
     expect(within(card).getByText('아직 통과 전이에요. 1일 더 인증하면 통과!')).toBeInTheDocument();
+    expect(within(card).getByText('월요일 오전 판정에서 확정돼요.')).toBeInTheDocument();
+  });
+
+  // 흐름문구 42-3 (P-U1 = A, PM 판단 2026-12-22) — 홈도 같다(HomePage.test)
+  it.each([0, 1])('42 L1: 잔디를 모르는 이번 주 — ④ 결론 · "월요일 오전 판정에서…" 없음, 배너와 "—"는 있다 (기록글 %i개)', async (recordCount) => {
+    backend.on(
+      'myWeeklyActivity',
+      weeklyActivity(currentWeek({ banner: 'GRASS_NOT_LOADED', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null, recordCount })),
+    );
+    renderRoute('/weekly');
+    const card = await screen.findByRole('region', { name: '이번 주 판정' });
+    expect(card).toHaveTextContent(/인증일 3일 이상\s*—/);
+    expect(card.querySelectorAll('.message, .subMessage')).toHaveLength(0);
+    expect(screen.queryByText(/아직 통과 전이에요|더 인증|월요일 오전 판정에서 확정돼요/)).not.toBeInTheDocument();
+    expect(screen.getByText('잔디를 불러오지 못했어요.')).toBeInTheDocument();
+  });
+
+  it('42 L3: 잔디가 정상인 0일은 지금처럼 결론을 쓴다', async () => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ verifiedDays: 0, recordCount: 0 })));
+    renderRoute('/weekly');
+    const card = await screen.findByRole('region', { name: '이번 주 판정' });
+    expect(card).toHaveTextContent('아직 통과 전이에요. 3일 더 인증하고 기록글 1개를 쓰면 통과!');
     expect(within(card).getByText('월요일 오전 판정에서 확정돼요.')).toBeInTheDocument();
   });
 
@@ -106,11 +132,49 @@ describe('AC-01 주간 활동', () => {
     expect(screen.queryByText('이번 주는 면제 주간이에요.')).not.toBeInTheDocument();
   });
 
+  // 흐름문구 40-7 · 40-13 M15 — 홈과 같은 글자 · 같은 차례(동일성 ①)
+  it.each([true, false, null])('M15: 이용 정지가 있던 주 — 배너 하나 · ④ 결론 없음 · 숫자 그대로 (passExpected %s)', async (passExpected) => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'SUSPENDED_WEEK', passExpected })));
+    renderRoute('/weekly');
+    const card = await screen.findByRole('region', { name: '이번 주 판정' });
+    expect(screen.getByText('이번 주는 이용 정지가 있던 주라 인증하지 않아도 괜찮아요.')).toBeInTheDocument();
+    expect(document.querySelectorAll('.banner')).toHaveLength(1);
+    expect(screen.queryByText(/이번 주는 통과 예정|이번 주 조건을 채웠어요|아직 통과 전이에요|이번 주는 면제|월요일 오전 판정에서 확정돼요/)).not.toBeInTheDocument();
+    expect(card).toHaveTextContent(/인증일 3일 이상\s*2\s*\/\s*3일/);
+    expect(within(screen.getByRole('table', { name: '날짜별 인증' })).getAllByRole('row')).toHaveLength(8);
+  });
+
+  it('M15-2: 이용 정지 주 + 잔디 못 불러옴 → 정지 배너만', async () => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'SUSPENDED_WEEK', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null })));
+    renderRoute('/weekly');
+    expect(await screen.findByText('이번 주는 이용 정지가 있던 주라 인증하지 않아도 괜찮아요.')).toBeInTheDocument();
+    expect(screen.queryByText(/잔디를 불러오지 못했어요/)).not.toBeInTheDocument();
+  });
+
+  it('M15-4: 이용 정지 주 + 이번 주 내내 팀 없음 → 팀 없음 안내만, 정지 배너 없음', async () => {
+    backend.on('myTeams', []).on('myWeeklyActivity', weeklyActivity(currentWeek({ inTeam: false, banner: 'SUSPENDED_WEEK', passExpected: null })));
+    renderRoute('/weekly', { as: 'noteam' });
+    const card = await screen.findByRole('region', { name: '이번 주 판정' });
+    expect(within(card).getByText('팀과 함께 잔디를 심어 보세요')).toBeInTheDocument();
+    expect(screen.queryByText(/이용 정지/)).not.toBeInTheDocument();
+  });
+
+  it('M14: 지난 판정 — 이어진 이용 정지 주는 "이용 정지" 한 행, 인증일 · 기록글 "—"', async () => {
+    const suspended = (weekStart: string) => ({ weekStart, weekEnd: weekStart, status: 'EXCLUDED', skipReason: 'SUSPENDED', holdReason: null, verifiedDays: null, recordCount: null, corrected: false });
+    backend.on('myJudgmentHistory', judgmentHistory([suspended('2026-09-21'), suspended('2026-09-14')] as never));
+    renderRoute('/weekly');
+    const rows = within(await screen.findByRole('table', { name: '지난 판정' })).getAllByRole('row');
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toHaveTextContent('9/14 ~ 9/27 (2주)');
+    expect(within(rows[1]!).getAllByText('—')).toHaveLength(2);
+    expect(within(rows[1]!).getByText('이용 정지')).toBeInTheDocument();
+  });
+
   it('1-5: 잔디를 못 받은 지난 주 — 주 안내 · "못 불러옴" · 기록글 없는 날 인증일 "—" · "활동 없음"을 쓰지 않는다', async () => {
     renderRoute('/weekly?week=2026-09-07');
     const table = await screen.findByRole('table', { name: '날짜별 인증' });
     const days = screen.getByRole('region', { name: '날짜별 인증' });
-    expect(within(days).getByText('이 주의 잔디를 불러오지 못했어요. 기록글만 보여 드려요.')).toBeInTheDocument();
+    expect(within(days).getByText(sentences('이 주의 잔디를 불러오지 못했어요. 기록글만 보여 드려요.'))).toBeInTheDocument();
 
     const mon = rowOf(table, '9/7 월');
     expect(mon).toHaveTextContent('못 불러옴');
@@ -126,7 +190,7 @@ describe('AC-01 주간 활동', () => {
   it('1-5: 잔디를 받은 주에는 주 안내가 없다', async () => {
     renderRoute('/weekly?week=2026-09-21');
     await screen.findByRole('table', { name: '날짜별 인증' });
-    expect(screen.queryByText('이 주의 잔디를 불러오지 못했어요. 기록글만 보여 드려요.')).not.toBeInTheDocument();
+    expect(screen.queryByText(sentences('이 주의 잔디를 불러오지 못했어요. 기록글만 보여 드려요.'))).not.toBeInTheDocument();
   });
 
   it('2-2 · Q5: 이어진 같은 제외 주는 한 행 "8/24 ~ 9/20 (4주)", 통과 주는 그대로 한 행', async () => {
@@ -178,9 +242,7 @@ describe('AC-01 주간 활동', () => {
       renderRoute('/weekly');
       await screen.findByRole('table', { name: '지난 판정' });
       const section = screen.getByRole('heading', { name: '지난 판정' }).closest('section') as HTMLElement;
-      const notes = within(section)
-        .getAllByText(/./, { selector: 'p' })
-        .map((p) => p.textContent);
+      const notes = Array.from(section.querySelectorAll('p')).map((p) => p.textContent);
       const hold = notes.findIndex((t) => t?.startsWith('확인 중인 주는'));
       const w8 = notes.indexOf(W8);
       expect(hold).toBeGreaterThanOrEqual(0);
@@ -192,7 +254,7 @@ describe('AC-01 주간 활동', () => {
       backend.on('myJudgmentHistory', judgmentHistory([week('2026-09-21', 'FAIL', { verifiedDays: 1, recordCount: 0 }), week('2026-09-14', 'FAIL', { corrected: true })] as never));
       renderRoute('/weekly');
       await screen.findByRole('table', { name: '지난 판정' });
-      expect(screen.queryByText(W8)).not.toBeInTheDocument();
+      expect(screen.queryByText(sentences(W8))).not.toBeInTheDocument();
     });
   });
 
@@ -233,7 +295,7 @@ describe('AC-01 주간 활동', () => {
       '8/31 ~ 9/63일2개통과',
       '8/24 ~ 8/30——첫 참가',
     ]);
-    expect(screen.getByText('확정된 판정은 글을 지워도 바뀌지 않아요. 관리자 정정으로만 바꿀 수 있어요.')).toBeInTheDocument();
+    expect(screen.getByText(sentences('확정된 판정은 글을 지워도 바뀌지 않아요. 관리자 정정으로만 바꿀 수 있어요.'))).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
   });
 
@@ -279,19 +341,22 @@ describe('AC-01 주간 활동', () => {
     renderRoute('/weekly', { as: 'noteam' });
     const card = await screen.findByRole('region', { name: '이번 주 판정' });
     expect(within(card).getByText('팀과 함께 잔디를 심어 보세요')).toBeInTheDocument();
-    // 2-1 · 흐름문구 32-3 T1 · T2 (U-C1 = A): 홈 ⑨와 글자까지 같은 세 줄(팀 → 첫 주 → 기록글 + [기록글 쓰기]) · [팀 만들기] [팀 참가]
+    // 2-1 · 흐름문구 32-3 T1 · T2 (U-C1 = A): 홈 ⑨와 글자까지 같은 세 줄(팀 → 첫 주 → 바닥 줄 기록글) · [팀 만들기] [팀 참가] · [기록글 쓰기](37-4 L1)
     // 제목 · 본문이 홈 ⑨(HomePage.test T5)와 글자까지 같다(32-3 T1)
     expect(Array.from(card.querySelectorAll('p')).map((p) => p.textContent)).toEqual([
       '팀과 함께 잔디를 심어 보세요',
       '팀에 들어가면 팀원과 서로의 이번 주 활동을 볼 수 있어요.',
       '처음 팀에 들어간 주는 판정하지 않아요.',
-      '기록글은 지금도 쓸 수 있어요. 기록글 쓰기',
+      '기록글은 지금도 쓸 수 있어요.',
     ]);
-    expect(within(card).getByRole('link', { name: '기록글 쓰기' })).toHaveAttribute('href', '/posts/new?type=devlog');
+    const write = within(card).getByRole('link', { name: '기록글 쓰기' });
+    expect(write).toHaveAttribute('href', '/posts/new?type=devlog');
+    expect(write).toHaveClass('btn', 'outline', 'xs');
+    expect(card.querySelector('p a')).toBeNull();
     expect(within(card).getByRole('link', { name: '팀 만들기' })).toHaveAttribute('href', '/teams/new');
     expect(within(card).getByRole('link', { name: '팀 참가' })).toHaveAttribute('href', '/teams/join');
-    // [팀 만들기] 채운 초록 → [팀 참가] 테두리 (글자 링크 [기록글 쓰기] 뒤). 채움 시각규격 10-8 §1-1, 순서 흐름문구 26-8
-    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['기록글 쓰기', '팀 만들기', '팀 참가']);
+    // [팀 만들기] 채운 초록 → [팀 참가] 테두리 → 바닥 줄 [기록글 쓰기]. 채움 시각규격 10-8 §1-1, 순서 흐름문구 26-8
+    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['팀 만들기', '팀 참가', '기록글 쓰기']);
     expect(within(card).getByRole('link', { name: '팀 만들기' })).toHaveClass('primary');
     expect(within(card).getByRole('link', { name: '팀 참가' })).toHaveClass('outline');
     expect(within(card).queryByText(/인증하면 통과/)).not.toBeInTheDocument();
@@ -331,6 +396,17 @@ describe('AC-01 주간 활동', () => {
     expect(within(card).getByText('다음 주에도 팀이 없으면 판정하지 않아요.')).toBeInTheDocument();
     expect(within(card).queryByText('팀에 다시 참가하면 그 주부터 판정해요.')).not.toBeInTheDocument();
     expect(within(card).getByRole('link', { name: '팀 참가' })).toBeInTheDocument();
+  });
+
+  it('M15-3: 이용 정지가 있던 주에 마지막 팀을 잃음 — 본문 1 · 3을 빼고 본문 2 · 버튼만 (홈과 같음)', async () => {
+    installTeamLost(currentWeek({ banner: 'SUSPENDED_WEEK' }));
+    renderRoute('/weekly', { as: 'noteam' });
+    const card = await screen.findByRole('region', { name: '이번 주 판정' });
+    expect(within(card).getByText('지금 소속된 팀이 없어요')).toBeInTheDocument();
+    expect(within(card).queryByText('이번 주는 팀에 있었던 주라 월요일에 판정해요.')).not.toBeInTheDocument();
+    expect(within(card).getByText('다음 주에도 팀이 없으면 판정하지 않아요.')).toBeInTheDocument();
+    expect(within(card).queryByText('팀에 다시 참가하면 그 주부터 판정해요.')).not.toBeInTheDocument();
+    expect(within(card).getAllByRole('link').map((a) => a.textContent)).toEqual(['팀 만들기', '팀 참가']);
   });
 
   it('Q-04 T10 동일성 ①: 홈 카드와 주간 활동 조각이 같은 상수(TEAM_LOST_COPY)에서 온다 — 같은 live면 같은 줄', async () => {

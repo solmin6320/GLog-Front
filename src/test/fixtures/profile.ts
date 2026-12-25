@@ -15,6 +15,8 @@ export type ProfileWeek = {
   result: 'PASS' | 'FAIL' | 'EXEMPT' | 'EXCLUDED' | 'IN_PROGRESS';
   verifiedDays: number | null;
   recordCount: number | null;
+  /** 제외 주의 사유 — 첫 참가만 FIRST_WEEK, 이용 정지 주는 null */
+  skipReason: 'FIRST_WEEK' | null;
   onHold: boolean;
 };
 export type ProfileFx = {
@@ -27,18 +29,24 @@ export type ProfileFx = {
   grass: { from: string; to: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
   /** 백엔드 ProfileGrassStatus. 없으면 grass 유무로 OK · NOT_LOADED */
   grassStatus?: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
+  /** 내 잔디를 뒤에서 새로 받는 중 (백엔드 #135). 없으면 false */
+  grassRefreshing?: boolean;
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
   teams: { id: string; name: string }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
   history: ProfileWeek[];
+  /** 보는 사람의 팀마다 초대 상태 (흐름문구 29-3 ①). 없으면 빈 목록, 내 프로필이면 서버가 null */
+  inviteOptions?: InviteOptionFx[];
 };
+export type InviteOptionFx = { teamId: string; teamName: string; invited: boolean; myInvitationId: string | null };
 
-const week = (weekStart: string, result: ProfileWeek['result'], verifiedDays: number | null, recordCount: number | null): ProfileWeek => ({
+const week = (weekStart: string, result: ProfileWeek['result'], verifiedDays: number | null, recordCount: number | null, skipReason: ProfileWeek['skipReason'] = null): ProfileWeek => ({
   weekStart,
   weekEnd: addDays(weekStart, 6),
   result,
   verifiedDays,
   recordCount,
+  skipReason,
   onHold: false,
 });
 
@@ -80,7 +88,7 @@ export function profiles(): Record<string, ProfileFx> {
         week('2026-09-14', 'FAIL', 1, 0),
         week('2026-09-07', 'EXEMPT', null, null),
         week('2026-08-31', 'PASS', 3, 2),
-        week('2026-08-24', 'EXCLUDED', null, null),
+        week('2026-08-24', 'EXCLUDED', null, null, 'FIRST_WEEK'),
       ],
     },
     '2': {
@@ -134,7 +142,9 @@ export function installProfiles(all: Record<string, ProfileFx> = profiles()) {
     return {
       ...rest,
       grassStatus: p.grassStatus ?? (p.grass ? 'OK' : 'NOT_LOADED'),
+      grassRefreshing: p.grassRefreshing ?? false,
       isMine: ctx.viewer?.id === p.id,
+      inviteOptions: ctx.viewer?.id === p.id ? null : (p.inviteOptions ?? []),
       judgmentHistory: { items: after ? page : [...progress, ...page], nextCursor: after + 20 < done.length ? String(after + 20) : null },
     };
   });

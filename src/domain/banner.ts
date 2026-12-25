@@ -1,13 +1,14 @@
 /**
  * CM-01 ⑥ 상태 배너 — 동시에 여러 조건이 참이어도 1개만 (요구사항 5-3 · A2 2-4 · ACC-HOME-05).
  * 재료(서버 값): WeekActivity.privateContributionSuspected · grassStatus · live.skipReason/status.
- * 우선순위 E-39 → E-32(· E-08) → E-36 → E-46 만 프론트가 적용한다.
+ * 우선순위 이용 정지 주 → E-39 → E-32(· E-08) → E-36 → E-46 만 프론트가 적용한다 (이용 정지 주는 흐름문구 40-7, 2026-12-22).
  *
  * | 순위 | 예외 | 조건 | key |
- * | 1 | E-39 비공개 기여 꺼짐 | privateContributionSuspected | privateContribution (+ [설정 방법] → 잔디 인정 규칙 공지) |
- * | 2 | E-32 잔디 미조회 / E-08 아이디 변경 | grassStatus FAILED / IDENTITY_MISMATCH | grassFailed / grassIdentity |
- * | 3 | E-36 생애 첫 참가 주 | skipReason FIRST_WEEK | firstWeek |
- * | 4 | E-46 면제 주간 | liveStatus EXEMPT 또는 skipReason EXEMPTION_PERIOD · PERSONAL_EXEMPTION | exempt |
+ * | 1 | 이용 정지가 있던 주 (판정 제외) | skipReason SUSPENDED | suspendedWeek |
+ * | 2 | E-39 비공개 기여 꺼짐 | privateContributionSuspected | privateContribution (+ [설정 방법] → 잔디 인정 규칙 공지) |
+ * | 3 | E-32 잔디 미조회 / E-08 아이디 변경 | grassStatus FAILED / IDENTITY_MISMATCH | grassFailed / grassIdentity |
+ * | 4 | E-36 생애 첫 참가 주 | skipReason FIRST_WEEK | firstWeek |
+ * | 5 | E-46 면제 주간 | liveStatus EXEMPT 또는 skipReason EXEMPTION_PERIOD · PERSONAL_EXEMPTION | exempt |
  *
  * 벌칙 대상(E-40)은 배너가 아니라 ④ 경고 카드 하단 문구다(ACC-HOME-06). 그래서 'penalty'는 고르지 않는다.
  */
@@ -28,7 +29,7 @@ export type HomeBannerInput = {
 
 export type HomeBanner = {
   /** 'penalty'는 계약서 호환용 — pickHomeBanner는 돌려주지 않는다 */
-  key: 'penalty' | 'grassFailed' | 'grassIdentity' | 'firstWeek' | 'exempt' | 'privateContribution';
+  key: 'penalty' | 'suspendedWeek' | 'grassFailed' | 'grassIdentity' | 'firstWeek' | 'exempt' | 'privateContribution';
   tone: 'red' | 'warn' | 'blue' | 'mute';
   text: string;
 };
@@ -43,17 +44,26 @@ export const GRASS_RELOAD_DAILY = '매일 아침 다시 불러와요.';
 export const GRASS_REFRESH_HINT = '새로고침을 누르면 다시 불러와요.';
 
 /**
- * 오늘 기여의 반영 시점 안내 (H-01). 자동 갱신(1시간) · [새로고침]으로 보통 더 일찍 보이므로 '늦어도'를 붙였다(D2 = A, 흐름문구 27-8).
- * 홈 CM-01 ③ 아래 · 주간 활동 AC-01 표 아래 · 팀 현황판 TM-05 표 아래가 이 상수 하나를 쓴다(동일성 ①).
- * 시각은 기준 시각("오늘 오전 6시 기준")이 이미 말하므로 '아침'으로만 쓴다. 자동 갱신 주기도 글자로 두지 않는다(M-15).
+ * 오늘 기여의 반영 시점 안내 — **내 잔디**용 (H-01, 사용자 결정 2026-12-23, 흐름문구 43-8).
+ * 홈 CM-01 ② · 팀 없는 홈 활동 내역 · 주간 활동 AC-01 표 아래가 이 상수 하나를 쓴다(동일성 ①).
+ * 첫 문장만 따로 쓰지 않는다 — 이용이 몰리거나 GitHub이 늦으면 더 걸린다. 간격 · 시간을 숫자로 쓰지 않는다(M-15).
  */
-export const GRASS_TODAY_NOTE_SENTENCES = ['오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요.', '기록글은 바로 반영돼요.'] as const;
+export const GRASS_TODAY_NOTE_SENTENCES = [
+  '오늘 GitHub 기여는 보통 몇 분이면 보여요.',
+  'GitHub에서 늦을 때도 있어요.',
+  '기록글은 바로 반영돼요.',
+] as const;
 export const GRASS_TODAY_NOTE = GRASS_TODAY_NOTE_SENTENCES.join(' ');
+
+/** 팀 현황판 TM-05용 — 남의 잔디는 1시간 기준이고 보는 동안 저절로 바뀌지 않아 '몇 분'이 맞지 않는다 (PM 판단 2026-12-23, 43-8) */
+export const TEAM_GRASS_TODAY_NOTE_SENTENCES = ['팀원의 오늘 GitHub 기여는 조금 늦게 보일 수 있어요.', '기록글은 바로 반영돼요.'] as const;
 
 /** E-32 첫 문장 — 다음 갱신 안내(GRASS_REFRESH_HINT · GRASS_RELOAD_DAILY)가 뒤에 붙는다 */
 const GRASS_FAILED_LEAD = '잔디를 불러오지 못했어요.';
 
 export const BANNER_TEXT = {
+  /** 이번 주에 하루라도 정지였고 지금은 풀린 회원 (흐름문구 40-7) — 첫 주 배너와 같은 꼴 · 같은 색. 홈 · 주간 활동이 함께 쓴다(동일성 ①) */
+  suspendedWeek: '이번 주는 이용 정지가 있던 주라 인증하지 않아도 괜찮아요.',
   privateContribution: 'GitHub에서 비공개 기여 표시를 켜야 잔디가 반영돼요.', // E-39
   grassFailed: `${GRASS_FAILED_LEAD} ${GRASS_REFRESH_HINT}`, // E-32 홈 (D1 = A)
   /** E-32 — [새로고침]이 없는 화면(주간 활동 AC-01) */
@@ -67,6 +77,8 @@ export const BANNER_TEXT = {
 const EXEMPT_REASONS = new Set(['EXEMPTION_PERIOD', 'PERSONAL_EXEMPTION']);
 
 export function pickHomeBanner(i: HomeBannerInput): HomeBanner | null {
+  // 판정하지 않는 주라 잔디 안내보다 먼저 알린다 (흐름문구 40-7)
+  if (i.skipReason === 'SUSPENDED') return { key: 'suspendedWeek', tone: 'blue', text: BANNER_TEXT.suspendedWeek };
   if (i.privateContributionSuspected) {
     return { key: 'privateContribution', tone: 'warn', text: BANNER_TEXT.privateContribution };
   }

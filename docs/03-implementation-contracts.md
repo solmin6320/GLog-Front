@@ -3,6 +3,7 @@
 > v1.0 · 2026-10-02 · 3단계(구현) 공용 계약
 > 병렬로 일하는 에이전트가 서로의 코드를 기다리지 않고 짤 수 있게, **모듈마다 export 이름과 시그니처를 고정**한다.
 > 이 문서와 다르게 만들어야 하면 바꾸지 말고 보고서에 적는다. 팀장이 통합 때 고친다.
+> **화면 · 문구 · 기능 · 데이터의 기준은 공용 명세(`D:\GLog-specs`, 로컬 연결 `docs/명세서/`) 하나다.** 이 문서와 다르면 공용 명세가 맞고, export 이름과 시그니처가 다르면 코드가 맞다.
 
 공통 규칙
 
@@ -201,21 +202,21 @@ export function usePagedList<TData, TVars extends OperationVariables, TNode>(
 // shared/api/useAction.ts — 뮤테이션 공통 처리
 export function useAction<A extends unknown[], R>(fn: (...a: A) => Promise<R>, o?: { success?: string | ((r: R) => string); errorOverrides?: Partial<Record<ErrorCode, string>>; onError?: (e: AppError) => boolean | void }):
   { run: (...a: A) => Promise<R | undefined>; pending: boolean; error: AppError | null; reset(): void };
-//   실패: onError가 true를 돌려주면 처리 끝(인라인 표시 등), 아니면 messageFor로 토스트. UNAUTHENTICATED는 링크가 처리하므로 토스트 안 함.
+//   실패: onError가 true를 돌려주면 처리 끝(인라인 표시 등), 아니면 messageFor로 토스트. UNAUTHENTICATED · ACCOUNT_SUSPENDED는 세션이 처리하므로 토스트 안 함.
 
 // shared/api/rest.ts — 유일한 fetch
 export async function uploadProfileImage(file: File): Promise<{ profileImageUrl: string }>; // 실패 시 AppError throw
 
 // session/
 export type SessionStatus = 'LOADING' | 'ANONYMOUS' | 'SUSPENDED' | 'ACTIVE'; // 가입은 바로 ACTIVE (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제)
-export type Viewer = { id: string; memberId: string; nickname: string; githubLogin: string; profileImageUrl: string | null; role: 'MEMBER' | 'ADMIN'; hasTeam: boolean; pendingInvitationCount: number };
+export type Viewer = { id: string; memberId: string; nickname: string; githubLogin: string; profileImageUrl: string | null; role: 'MEMBER' | 'ADMIN'; hasTeam: boolean; pendingInvitationCount: number; suspendedAt: string | null; suspendReason: string | null };
 export type Clock = { now: string; today: string; currentWeekStart: string; currentWeekEnd: string };
 export type Session = {
   status: SessionStatus; viewer: Viewer | null; clock: Clock | null;
   refresh(): Promise<SessionStatus>;                 // me 재조회 ('status-changed' 사건 뒤)
   completeLogin(code: string): Promise<SessionStatus>; // 같은 code는 1회만 교환 (StrictMode)
   signOut(): Promise<void>;
-  loginUrl(persona?: string): string;                // real: `${apiOrigin}/oauth2/authorization/github`, mock: `/auth/callback?code=mock-${persona ?? 'member'}`
+  beginLogin(): Promise<string>;                     // 시작 주소(?code_challenge=). 로그인을 끝낼 수 없는 브라우저면 reject
 };
 export function SessionProvider(p: { children: ReactNode }): JSX.Element; // ToastProvider · ApolloProvider 안쪽에 둔다
 export function useSession(): Session;
@@ -229,9 +230,9 @@ export function useIsAdmin(): boolean;
 ```graphql
 query SessionQuery {
   clock { now currentWeekStart currentWeekEnd }
-  me { id status role hasTeam pendingInvitationCount member { id nickname githubLogin profileImageUrl } }
+  me { id status role hasTeam pendingInvitationCount suspendedAt suspendReason member { id nickname githubLogin profileImageUrl } }
 }
-mutation SessionExchangeLoginCode($code: String!) { exchangeLoginCode(code: $code) { status accessToken expiresAt } }
+mutation SessionExchangeLoginCode($code: String!, $codeVerifier: String) { exchangeLoginCode(code: $code, codeVerifier: $codeVerifier) { status accessToken expiresAt } }
 mutation SessionLogout { logout }
 ```
 
@@ -261,32 +262,9 @@ export default function TeamBoardPage() { return <Placeholder id="TM-05" title="
 
 `Placeholder`는 `@/features/errors/components/Placeholder` (셸 담당).
 
-## 5. `@/mocks` (목 담당)
+## 5. `@/mocks` — (목은 지움, 2026-10-31)
 
-```ts
-// mocks/control.ts
-export type PersonaKey = 'member' | 'plain' | 'noteam' | 'penalty' | 'suspended'; // 지금은 src/test/personas.ts
-export const MOCK_PERSONAS: { key: PersonaKey; label: string; memberId: string }[];
-export function mockTokenFor(p: PersonaKey): string;          // 'mock.<memberId>'
-export type MockControl = { failure: 'none' | 'network' | 'server' | 'slow'; failOnce: string | null; now: string; grass: 'auto' | 'ok' | 'failed' | 'identity'; latency: number };
-export function getMockControl(): MockControl;
-export function setMockControl(p: Partial<MockControl>): void; // localStorage 'glog.mock'
-export function resetMockDb(): void;                           // 시드로 되돌림 (테스트 beforeEach)
-// mocks/browser.ts
-export async function startMockWorker(): Promise<void>;        // onUnhandledRequest: 'bypass'
-// mocks/node.ts
-export const server: SetupServerApi;
-// mocks/handlers.ts
-export const handlers: RequestHandler[];
-// mocks/errors.ts
-export function gqlError(code: ErrorCode, opts?: { field?: string; message?: string }): GraphQLError; // extensions { code, classification, field }
-// mocks/DevToolbar.tsx
-export default function DevToolbar(): JSX.Element;
-// mocks/resolvers/<area>.ts — 각 파일은 `export const <area>Resolvers: Resolvers` ({ Query?, Mutation?, 타입별 필드 })
-//   area: auth · common · activity · teams · posts · notices · profile · admin
-```
-
-로그인 코드 형식: `mock-<PersonaKey>` (그 외 → `LOGIN_CODE_INVALID`). 같은 코드 재사용도 허용(새로고침 대비)하되 **잘못된 코드만** 실패.
+지금 `src/mocks/`에는 `bridge/`만 있다. 화면 연산을 백엔드 GraphQL로 바꾸는 곳이고, 목록은 `src/mocks/bridge/operations.ts`의 `BRIDGED`다. 옛 목 인터페이스는 2026-12-23에 지웠다. git 이력(`b0c43bd`)에 있다.
 
 ## 6. 테스트 하네스 (테스트 담당)
 

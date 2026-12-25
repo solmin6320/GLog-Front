@@ -156,9 +156,13 @@ describe('TM-03 팀 참가', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '웹 프로젝트 B팀' })).toBeInTheDocument();
   });
 
-  it('④ 받은 초대 보기 → TM-04', async () => {
+  it('④ 37-9 K6: 묻는 문장 + 테두리 sm 버튼 모양 [받은 초대 보기] → TM-04', async () => {
     renderRoute('/teams/join', { as: 'noteam', bridge: true });
-    expect(await screen.findByRole('link', { name: '받은 초대 보기' })).toHaveAttribute('href', '/teams/invitations');
+    const link = await screen.findByRole('link', { name: '받은 초대 보기' });
+    expect(link).toHaveAttribute('href', '/teams/invitations');
+    expect(link).toHaveClass('btn', 'outline', 'sm');
+    expect(link).not.toHaveAttribute('aria-label');
+    expect(link.previousElementSibling).toHaveTextContent(/^초대코드 대신 아이디로 초대받았나요\?$/);
   });
 });
 
@@ -227,7 +231,7 @@ describe('TM-04 받은 초대', () => {
     await user.click(await screen.findByRole('button', { name: '클라우드 인프라 스터디 초대 거절' }));
     const pressed = screen.getByRole('button', { name: '클라우드 인프라 스터디 초대 거절' });
     await waitFor(() => expect(pressed).toHaveAttribute('aria-busy', 'true'));
-    expect(pressed).toBeDisabled();
+    expect(pressed).toHaveAttribute('aria-disabled', 'true');
     for (const name of ['클라우드 인프라 스터디 초대 수락', '웹 프로젝트 B팀 초대 수락', '웹 프로젝트 B팀 초대 거절']) {
       const other = screen.getByRole('button', { name });
       expect(other).toBeDisabled();

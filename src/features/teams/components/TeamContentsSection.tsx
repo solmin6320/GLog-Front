@@ -3,6 +3,8 @@ import { useApolloClient, useMutation } from '@apollo/client/react';
 import { Link } from 'react-router';
 import type { TeamManagedContentsQueryQuery } from '@/gql/graphql';
 import { MSG } from '@/domain/messages';
+import { LEAVE_COPY } from '@/domain/writeHold';
+import { useWriteGuard, useWriterContext, WriteGuardBox } from '@/features/writing';
 import { appError, useAction, usePagedList } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
 import { useIsAdmin } from '@/session';
@@ -31,9 +33,8 @@ const validateComment = validateRequiredText('댓글', LIMITS.comment);
 /** 댓글 한 줄 — [수정]을 누르면 그 자리에서 고친다 (ACC-TM06-09). 목록에는 본문 앞부분만 있어 전체 본문을 먼저 받는다 */
 function CommentRow({ node }: { node: ContentNode }) {
   const client = useApolloClient();
-  const [draft, setDraft] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [updateComment] = useMutation(TeamUpdateCommentMutation);
+  /** 고치는 중인 댓글의 처음 본문. null이면 닫혀 있다 */
+  const [editing, setEditing] = useState<string | null>(null);
 
   const open = useAction(async () => {
     const res = await client.query({ query: TeamCommentForEditQuery, variables: { postId: node.postId }, fetchPolicy: 'network-only' });
@@ -42,37 +43,17 @@ function CommentRow({ node }: { node: ContentNode }) {
     if (!comment || !comment.viewerCanEdit) throw appError('NOT_FOUND');
     return comment.content;
   });
-  const save = useAction(
-    (content: string) =>
-      updateComment({ variables: { id: node.targetId, content }, refetchQueries: ['TeamManagedContentsQuery'], awaitRefetchQueries: true }),
-    { success: MSG.saved, rateLimit: 'updateComment' },
-  );
 
   const startEdit = async () => {
     const content = await open.run();
-    if (content !== undefined) {
-      setError(null);
-      setDraft(content);
-    }
-  };
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (draft === null || save.pending) return;
-    const invalid = validateComment(draft);
-    if (invalid) {
-      setError(invalid);
-      return;
-    }
-    const res = await save.run(trimBlank(draft));
-    if (res !== undefined) setDraft(null);
+    if (content !== undefined) setEditing(content);
   };
 
   return (
     <RowItem
       alignTop
       right={
-        draft === null ? (
+        editing === null ? (
           <Button
             variant="outline"
             size="xs"
@@ -91,33 +72,69 @@ function CommentRow({ node }: { node: ContentNode }) {
           {node.title}
         </Link>
         <div className={m.mutedXs}>{node.author.nickname}</div>
-        {draft !== null ? (
-          <form className={m.commentEditor} onSubmit={(e) => void submit(e)} noValidate>
-            <TextArea
-              label="댓글 수정"
-              value={draft}
-              rows={3}
-              maxLength={LIMITS.comment}
-              counter
-              autoFocus
-              error={error}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                if (error) setError(null);
-              }}
-            />
-            <div className={m.editorActions}>
-              <Button variant="outline" size="sm" disabled={save.pending} onClick={() => setDraft(null)}>
-                취소
-              </Button>
-              <Button type="submit" size="sm" loading={save.pending}>
-                저장
-              </Button>
-            </div>
-          </form>
+        {editing !== null ? (
+          <CommentEditor id={node.targetId} initial={editing} onClose={() => setEditing(null)} />
         ) : null}
       </div>
     </RowItem>
+  );
+}
+
+/** 댓글 고치는 칸 — [취소] · 저장이 끝나면 통째로 사라진다. 쓰는 중에 로그인이 풀리거나 정지되면 버튼 줄 위에 안내 상자(흐름문구 43-14) */
+function CommentEditor({ id, initial, onClose }: { id: string; initial: string; onClose: () => void }) {
+  const [draft, setDraft] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const context = useWriterContext();
+  const [updateComment] = useMutation(TeamUpdateCommentMutation);
+  const save = useAction(
+    (content: string) =>
+      updateComment({
+        variables: { id, content },
+        refetchQueries: ['TeamManagedContentsQuery'],
+        awaitRefetchQueries: true,
+        context,
+      }),
+    { success: MSG.saved, rateLimit: 'updateComment' },
+  );
+  const text = trimBlank(draft);
+  const guard = useWriteGuard({ text, written: text !== '' && text !== initial, saving: save.pending });
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (guard.intercept() || save.pending) return;
+    const invalid = validateComment(draft);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+    if ((await save.run(text)) !== undefined) onClose();
+  };
+
+  return (
+    <form className={m.commentEditor} onSubmit={(e) => void submit(e)} noValidate>
+      <TextArea
+        label="댓글 수정"
+        value={draft}
+        rows={3}
+        maxLength={LIMITS.comment}
+        counter
+        autoFocus
+        error={error}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          if (error) setError(null);
+        }}
+      />
+      <WriteGuardBox guard={guard} at="contents" leaveCopy={LEAVE_COPY.comment} />
+      <div className={m.editorActions}>
+        <Button variant="outline" size="sm" disabled={save.pending} onClick={onClose}>
+          취소
+        </Button>
+        <Button id={guard.saveId} type="submit" size="sm" aria-disabled={guard.blocked} loading={save.pending}>
+          저장
+        </Button>
+      </div>
+    </form>
   );
 }
 

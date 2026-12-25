@@ -18,7 +18,7 @@ function clock() {
   return { __typename: 'ServerClock', now, currentWeekStart: start, currentWeekEnd: addDays(start, 6) };
 }
 
-type BackendMe = { id: string; githubLogin: string; nickname: string; profileImageUrl: string | null; status: 'ACTIVE' | 'SUSPENDED'; role: 'MEMBER' | 'ADMIN' };
+type BackendMe = { id: string; githubLogin: string; nickname: string; profileImageUrl: string | null; status: 'ACTIVE' | 'SUSPENDED'; role: 'MEMBER' | 'ADMIN'; suspendedAt?: string | null; suspendReason?: string | null };
 
 function toMe(me: BackendMe, hasTeam: boolean, pendingInvitationCount: number) {
   return {
@@ -28,6 +28,9 @@ function toMe(me: BackendMe, hasTeam: boolean, pendingInvitationCount: number) {
     role: me.role,
     hasTeam,
     pendingInvitationCount,
+    // 정지 시각은 받은 그대로 넘긴다(오프셋 없는 KST, parseServerDateTime이 읽는다)
+    suspendedAt: me.suspendedAt ?? null,
+    suspendReason: me.suspendReason ?? null,
     member: { __typename: 'Member', id: me.id, nickname: me.nickname, githubLogin: me.githubLogin, profileImageUrl: me.profileImageUrl },
   };
 }
@@ -36,7 +39,7 @@ function toMe(me: BackendMe, hasTeam: boolean, pendingInvitationCount: number) {
 
 const sessionQuery: Op = async (_v, auth) => {
   if (!auth) return { clock: clock(), me: null };
-  const { me } = await ask<{ me: BackendMe }>(`{ me { id githubLogin nickname profileImageUrl status role } }`, {}, auth);
+  const { me } = await ask<{ me: BackendMe }>(`{ me { id githubLogin nickname profileImageUrl status role suspendedAt suspendReason } }`, {}, auth);
   if (me.status !== 'ACTIVE') return { clock: clock(), me: toMe(me, false, 0) };
   const extra = await ask<{ myTeams: { id: string }[]; receivedTeamInvitations: { items: { id: string }[] } }>(
     `{ myTeams { id } receivedTeamInvitations { items { id } } }`,
@@ -46,10 +49,17 @@ const sessionQuery: Op = async (_v, auth) => {
   return { clock: clock(), me: toMe(me, extra.myTeams.length > 0, extra.receivedTeamInvitations.items.length) };
 };
 
-const exchangeLoginCode: Op = async ({ code }, auth) => {
+/** 저절로 하는 가벼운 조회 — 누구인지 · 상태만 (흐름문구 43-4). 정지 회원에게도 정상으로 온다(status SUSPENDED) */
+const sessionPingQuery: Op = async (_v, auth) => {
+  if (!auth) return { clock: clock(), me: null };
+  const { me } = await ask<{ me: Pick<BackendMe, 'id' | 'status'> }>(`{ me { id status } }`, {}, auth);
+  return { clock: clock(), me: { __typename: 'Me', id: me.id, status: me.status } };
+};
+
+const exchangeLoginCode: Op = async ({ code, codeVerifier }, auth) => {
   const r = await callBackend<{ exchangeAuthCode: { accessToken: string; expiresIn: number; me: BackendMe } }>(
-    `mutation($code: String!) { exchangeAuthCode(code: $code) { accessToken expiresIn me { id githubLogin nickname profileImageUrl status role } } }`,
-    { code },
+    `mutation($code: String!, $codeVerifier: String) { exchangeAuthCode(code: $code, codeVerifier: $codeVerifier) { accessToken expiresIn me { id githubLogin nickname profileImageUrl status role } } }`,
+    { code, codeVerifier: codeVerifier ?? null },
     auth,
   );
   // 만료 · 재사용 코드: 서버 AUTH_CODE_INVALID = 화면 계약 LOGIN_CODE_INVALID(E-05 · E-06). 이름만 다르다 (src/test/backend.ts:47 ErrorCode)
@@ -100,12 +110,15 @@ type BackendWeek = {
   passExpected: boolean | null;
   grassAvailable: boolean;
   grassFetchedAt: string | null;
-  banner: 'CONTRIBUTIONS_HIDDEN' | 'GRASS_NOT_LOADED' | 'FIRST_WEEK' | 'EXEMPTION_WEEK' | null;
+  /** 뒤에서 새로 받는 중이라 옛 값일 수 있다 (백엔드 #135, 흐름문구 43-1 F2) */
+  grassRefreshing: boolean;
+  /** 서버가 위에서부터 하나만 준다. SUSPENDED_WEEK = 이번 주에 하루라도 이용 정지(판정 제외 SUSPENDED와 같은 기준, 백엔드 #129) */
+  banner: 'SUSPENDED_WEEK' | 'CONTRIBUTIONS_HIDDEN' | 'GRASS_NOT_LOADED' | 'FIRST_WEEK' | 'EXEMPTION_WEEK' | null;
   judgment: BackendJudgment | null;
 };
 
 const WEEK_FIELDS = `weekStart weekEnd currentWeek inTeam verifiedDays recordCount requiredVerifiedDays requiredRecordCount
-  passExpected grassAvailable grassFetchedAt banner
+  passExpected grassAvailable grassFetchedAt grassRefreshing banner
   days { date hasGrass grassCount hasRecord recordCount }
   judgment { status skipReason holdReason verifiedDays recordCount corrected judgedAt }`;
 
@@ -134,6 +147,8 @@ function toWeek(w: BackendWeek) {
     // 이번 주 inTeam = 그 주에 하루라도 소속 (myTeams와 다를 수 있다). false = 판정 대상 아님 → NO_TEAM.
     // true면 지금 팀이 없어도 아래 규칙대로 판정 상태를 만든다 — 화면이 세션 hasTeam과 함께 봐서 '팀 잃음'(Q-04 B)을 가른다
     if (!w.inTeam) live = { status: 'EXCLUDED', skipReason: 'NO_TEAM' };
+    // 제외 · 면제 주는 배너로만 가른다 — passExpected는 이 주에도 참 · 거짓이 그대로 온다 (흐름문구 40-7)
+    else if (w.banner === 'SUSPENDED_WEEK') live = { status: 'EXCLUDED', skipReason: 'SUSPENDED' };
     else if (w.banner === 'FIRST_WEEK') live = { status: 'EXCLUDED', skipReason: 'FIRST_WEEK' };
     else if (w.banner === 'EXEMPTION_WEEK') live = { status: 'EXEMPT', skipReason: 'EXEMPTION_PERIOD' };
     else live = { status: w.passExpected ? 'CONDITION_MET' : 'NOT_YET', skipReason: null };
@@ -167,6 +182,7 @@ function toWeek(w: BackendWeek) {
       : null,
     grassStatus: w.grassAvailable ? 'OK' : 'FAILED',
     grassUpdatedAt: w.grassFetchedAt,
+    grassRefreshing: w.grassRefreshing,
     privateContributionSuspected: w.banner === 'CONTRIBUTIONS_HIDDEN',
   };
 }
@@ -226,6 +242,7 @@ const homeQuery: Op = async (_v, auth) => {
   ]);
   const rule = notices.find((n) => n.isSystem);
   return {
+    clock: clock(),
     myWeek,
     myWarnings: { __typename: 'MyWarnings', state, history: [] },
     grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null,
@@ -246,7 +263,7 @@ const homeNoticesQuery: Op = async (_v, auth) => {
 const weeklyQuery: Op = async ({ weekStart }, auth) => {
   const [myWeek, notices] = await Promise.all([loadWeek(weekStart, auth), loadNotices(auth)]);
   const rule = notices.find((n) => n.isSystem);
-  return { myWeek, grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null };
+  return { clock: clock(), myWeek, grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null };
 };
 
 const weeklyHistoryQuery: Op = async ({ memberId, after }, auth) => {
@@ -566,11 +583,15 @@ type BackendProfile = {
   postCount: number;
   commentCount: number;
   grass: { from: string; to: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
+  /** 내 잔디를 뒤에서 새로 받는 중. 남의 프로필은 늘 false (백엔드 #135) */
+  grassRefreshing: boolean;
   /** 백엔드 ProfileGrassStatus. 화면은 IDENTITY_MISMATCH(E-08)만 따로 본다 — 나머지는 grass 유무로 OK · FAILED */
   grassStatus?: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
   teams: { id: string; name: string }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
+  /** 내 프로필이면 null (profile.graphqls inviteOptions) */
+  inviteOptions?: { teamId: string; teamName: string; invited: boolean; myInvitationId: string | null }[] | null;
 };
 
 /** GitHub처럼 그 사람의 최댓값 대비 4단계 (0은 0단계) */
@@ -602,10 +623,11 @@ const profileQuery: Op = async ({ id }, auth) => {
       `query($id: ID!) { profile(memberId: $id) {
         id nickname githubLogin profileImageUrl postCount commentCount
         grass { from to fetchedAt days { date count } }
-        grassStatus
+        grassStatus grassRefreshing
         warning { onHold warningCount penaltyTarget }
         teams { id name }
-        teamWarnings { onHold teams { name count } } } }`,
+        teamWarnings { onHold teams { name count } }
+        inviteOptions { teamId teamName invited myInvitationId } } }`,
       { id },
       auth,
     ),
@@ -616,6 +638,7 @@ const profileQuery: Op = async ({ id }, auth) => {
   const rule = notices.find((n) => n.isSystem);
   const year = p.grass ? lastYearGrass(p.grass) : null;
   return {
+    clock: clock(),
     member: {
       __typename: 'Member',
       id: p.id,
@@ -630,6 +653,7 @@ const profileQuery: Op = async ({ id }, auth) => {
         // CONTRIBUTIONS_HIDDEN(E-39)은 아직 잇지 않았다(privateContributionSuspected false 그대로)
         status: p.grassStatus === 'IDENTITY_MISMATCH' ? 'IDENTITY_MISMATCH' : p.grass ? 'OK' : 'FAILED',
         updatedAt: p.grass?.fetchedAt ?? null,
+        grassRefreshing: p.grassRefreshing,
         from: year?.from ?? null,
         // 배포 서버에는 총합 필드가 없어 날짜별 기여 수를 더한다 — 달력과 같은 최근 365일만
         totalContributions: (year?.days ?? []).reduce((sum, g) => sum + g.count, 0),
@@ -656,9 +680,22 @@ const profileQuery: Op = async ({ id }, auth) => {
         name: t.name,
         viewerRole: v.leaderTeamIds.has(t.id) ? 'LEADER' : v.teamIds.has(t.id) ? 'MEMBER' : null,
       })),
+      inviteOptions: p.inviteOptions?.map((o) => ({ __typename: 'ProfileInviteOption', ...o })) ?? null,
     },
     grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null,
   };
+};
+
+/* ---------------- 헤더 회원 검색 (흐름문구 29절 · 백엔드 #122) ---------------- */
+
+/** 순서 · 대상(활성 회원만)은 서버가 정한다 — 받은 그대로 넘긴다 */
+const headerMemberSearchQuery: Op = async ({ query, first }, auth) => {
+  const { searchMembers } = await ask<{ searchMembers: { id: string; nickname: string; githubLogin: string; profileImageUrl: string | null }[] }>(
+    `query($query: String!, $first: Int) { searchMembers(query: $query, first: $first) { id nickname githubLogin profileImageUrl } }`,
+    { query, first: first ?? 5 },
+    auth,
+  );
+  return { searchMembers: searchMembers.map((m) => ({ __typename: 'Member', ...m })) };
 };
 
 /* ---------------- 잔디 [새로고침] (흐름문구 27절 · 백엔드 #115 · #117) ---------------- */
@@ -676,19 +713,25 @@ const refreshMyGrass: Op = async (_v, auth) => {
   return { refreshMyGrass: { __typename: 'GrassRefreshResult', fetchedAt: r.fetchedAt, nextAvailableAt: r.nextAvailableAt } };
 };
 
-/* ---------------- 활동 내역 (흐름문구 28절 · 백엔드 #125) ---------------- */
+/* ---------------- 활동 내역 (흐름문구 28절 · 28-15 · 백엔드 #125 · #133) ---------------- */
 
 type BackendActivityLog = {
-  period: 'THIS_WEEK' | 'THIS_MONTH';
+  period: 'THIS_WEEK' | 'THIS_YEAR';
   from: string;
   to: string;
   today: string;
+  /** THIS_YEAR면 빈 목록 */
   days: { date: string; contributionCount: number | null; recordCount: number; commentCount: number }[];
+  /** THIS_WEEK면 빈 목록 */
+  months: { month: string; contributionCount: number | null; unknownDays: number; recordCount: number; commentCount: number }[];
   grassStatus: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
   contributionsHidden: boolean;
   grassFetchedAt: string | null;
+  /** 내 것만 묻는다 — 남의 것은 늘 false라 고르지 않는다 (백엔드 #135) */
+  grassRefreshing?: boolean;
 };
-const ACTIVITY_LOG_FIELDS = 'period from to today days { date contributionCount recordCount commentCount } grassStatus contributionsHidden grassFetchedAt';
+const ACTIVITY_LOG_FIELDS =
+  'period from to today days { date contributionCount recordCount commentCount } months { month contributionCount unknownDays recordCount commentCount } grassStatus contributionsHidden grassFetchedAt';
 
 /**
  * 백엔드 ActivityLog → 화면 계약 ActivityLog.
@@ -706,19 +749,21 @@ function toActivityLog(a: BackendActivityLog, own: boolean) {
     to: a.to,
     today: a.today,
     days: a.days.map((d) => ({ __typename: 'ActivityLogDay', ...d })),
+    months: a.months.map((m) => ({ __typename: 'ActivityLogMonth', ...m })),
     grassStatus,
     contributionsHidden: a.contributionsHidden,
     grassUpdatedAt: a.grassFetchedAt,
+    grassRefreshing: a.grassRefreshing ?? false,
   };
 }
 
 const myActivityLogQuery: Op = async ({ period }, auth) => {
   const { myActivityLog } = await ask<{ myActivityLog: BackendActivityLog }>(
-    `query($period: ActivityPeriod!) { myActivityLog(period: $period) { ${ACTIVITY_LOG_FIELDS} } }`,
+    `query($period: ActivityPeriod!) { myActivityLog(period: $period) { ${ACTIVITY_LOG_FIELDS} grassRefreshing } }`,
     { period },
     auth,
   );
-  return { myActivityLog: toActivityLog(myActivityLog, true) };
+  return { clock: clock(), myActivityLog: toActivityLog(myActivityLog, true) };
 };
 
 const memberActivityLogQuery: Op = async ({ memberId, period }, auth) => {
@@ -730,8 +775,17 @@ const memberActivityLogQuery: Op = async ({ memberId, period }, auth) => {
   return { memberActivityLog: toActivityLog(memberActivityLog, false) };
 };
 
-type BackendProfileWeek = { weekStart: string; weekEnd: string; result: string; verifiedDays: number | null; recordCount: number | null; onHold: boolean };
-const PROFILE_WEEK = 'weekStart weekEnd result verifiedDays recordCount onHold';
+type BackendProfileWeek = {
+  weekStart: string;
+  weekEnd: string;
+  result: string;
+  verifiedDays: number | null;
+  recordCount: number | null;
+  /** 첫 참가 주만 FIRST_WEEK. 이용 정지로 제외된 주 · 면제 주는 사유 없이 null (profile-history.graphqls) */
+  skipReason: string | null;
+  onHold: boolean;
+};
+const PROFILE_WEEK = 'weekStart weekEnd result verifiedDays recordCount skipReason onHold';
 
 const profileHistoryQuery: Op = async ({ id, after }, auth) => {
   const { profile } = await ask<{ profile: { judgmentHistory: { items: BackendProfileWeek[]; nextCursor: string | null } } }>(
@@ -771,10 +825,10 @@ const profileHistoryQuery: Op = async ({ id, after }, auth) => {
           weekStart: r.weekStart,
           // 여기 남은 IN_PROGRESS는 보류 주뿐이다 → 화면 계약 HOLD. 인증일 · 기록글은 서버 값(null) 그대로
           status: r.result === 'IN_PROGRESS' ? 'HOLD' : r.result,
-          skipReason: r.result === 'EXCLUDED' ? 'FIRST_WEEK' : r.result === 'EXEMPT' ? 'EXEMPTION_PERIOD' : null,
+          // 서버 값 그대로 — 사유가 null인 제외 주는 '제외'로 보인다. 화면이 추측해 채우지 않는다 (흐름문구 40-7)
+          skipReason: r.skipReason,
           verifiedDays: r.verifiedDays,
           recordCount: r.recordCount,
-          hasActiveWarning: r.result === 'FAIL',
         })),
         pageInfo: pageInfo(profile.judgmentHistory.nextCursor),
       },
@@ -1015,7 +1069,7 @@ type BackendSentInvitation = {
   invitedBy: { id: string; nickname: string };
 };
 const SENT_INVITATION_FIELDS = 'id createdAt invitee { id nickname githubLogin } invitedBy { id nickname }';
-/** 보낸 초대. invitedBy = 실제로 보낸 팀장 또는 관리자 (Q-20, 흐름문구 25-3 ②) */
+/** 보낸 초대. invitedBy = 실제로 보낸 팀원 · 팀장 또는 관리자 (Q-20, 흐름문구 25-3 ② · 29-3 ⑤) */
 const toSentInvitation = (i: BackendSentInvitation) => ({
   __typename: 'SentInvitation',
   id: i.id,
@@ -1091,6 +1145,16 @@ const teamInviteMember: Op = async ({ teamId, githubLogin }, auth) => {
   const d = await askTeam<{ inviteToTeam: BackendSentInvitation }>(
     `mutation($teamId: ID!, $login: String!) { inviteToTeam(teamId: $teamId, githubLogin: $login) { ${SENT_INVITATION_FIELDS} } }`,
     { teamId, login: githubLogin },
+    auth,
+  );
+  return { inviteMember: toSentInvitation(d.inviteToTeam) };
+};
+
+/** 프로필 [팀에 초대] — 아이디는 그사이 바뀔 수 있어 회원 id로 보낸다 (흐름문구 29-5 · 29-12 B2) */
+const profileInviteToTeam: Op = async ({ teamId, memberId }, auth) => {
+  const d = await askTeam<{ inviteToTeam: BackendSentInvitation }>(
+    `mutation($teamId: ID!, $memberId: ID!) { inviteToTeam(teamId: $teamId, memberId: $memberId) { ${SENT_INVITATION_FIELDS} } }`,
+    { teamId, memberId },
     auth,
   );
   return { inviteMember: toSentInvitation(d.inviteToTeam) };
@@ -1753,6 +1817,7 @@ const warningsQuery: Op = async (_v, auth) => {
 
 export const BRIDGED: Record<string, Op> = {
   SessionQuery: sessionQuery,
+  SessionPingQuery: sessionPingQuery,
   SessionExchangeLoginCode: exchangeLoginCode,
   SessionLogout: logout,
   HomeQuery: homeQuery,
@@ -1802,6 +1867,8 @@ export const BRIDGED: Record<string, Op> = {
   PostDeleteComment: commentDelete,
   ProfileQuery: profileQuery,
   ProfileHistoryQuery: profileHistoryQuery,
+  HeaderMemberSearchQuery: headerMemberSearchQuery,
+  ProfileInviteToTeam: profileInviteToTeam,
   GrassRefresh: refreshMyGrass,
   ActivityLogQuery: myActivityLogQuery,
   MemberActivityLogQuery: memberActivityLogQuery,

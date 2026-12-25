@@ -1,0 +1,115 @@
+/*
+ * 눌리는 카드 · 줄 · 칩의 올림 — 떠오름 + 그림자만 (시각규격 25절 8항, 사용자 결정 2026-12-22). 색은 바뀌지 않는다.
+ * 올림은 마우스가 있는 기기만, 누름은 모든 기기, 키보드 초점은 초록 링만(떠오르지 않음).
+ * 쓰는 쪽: `.teamCard { composes: card from '<상대 경로>/shared/styles/lift.module.css'; }`
+ * ::before는 이 파일이 쓴다. 줄은 ::after도 쓴다 — 아래 자리, 초점이 있으면 링(칩의 ::after는 tapTarget.module.css의 누름 44 자리).
+ */
+.card,
+.row,
+.chip {
+  position: relative;
+  transition: transform 150ms, box-shadow 150ms;
+  -webkit-tap-highlight-color: transparent;
+}
+.row {
+  isolation: isolate;
+}
+/* 줄이 떠오를 때의 흰 판. 옆으로 나가는 폭은 쓰는 쪽이 --lift-x로 정한다 */
+.row::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(-1 * var(--lift-x, 12px));
+  z-index: -1;
+  border-radius: var(--radius);
+  background-color: var(--surface);
+  box-shadow: var(--shadow-lift);
+  opacity: 0;
+  transition: opacity 150ms;
+}
+@media (hover: hover) {
+  .card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lift);
+    z-index: 1;
+  }
+  .row:hover {
+    transform: translateY(-2px);
+    z-index: 1;
+  }
+  .row:hover::before {
+    opacity: 1;
+  }
+  .chip:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-lift-sm);
+  }
+  /* 떠오른 만큼 비는 아래 자리를 메워 아래 끝에서 떨리지 않게 */
+  .card:hover::before,
+  .chip:hover::before,
+  .row:hover::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 4px;
+  }
+}
+/* 줄의 키보드 초점 — 링을 흰 판 자리에 그린다. 반드시 올림 뒤에.
+   초점이 있는 줄은 마우스를 올려도 떠오르지 않는다: ::after를 링이 쓰므로 아래 자리를 메울 것이 없다 */
+a.row:focus-visible,
+.row:has(.hit:focus-visible) {
+  outline: none;
+  transform: none;
+}
+a.row:focus-visible::after,
+.row:has(.hit:focus-visible)::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(-1 * var(--lift-x, 12px));
+  height: auto;
+  border-radius: var(--radius);
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+  pointer-events: none;
+}
+/* 누름 — 제자리로 내려오고 어두워진다. 반드시 올림 뒤에.
+   줄 전체를 덮는 링크가 따로 있으면 그 링크에 .hit */
+a.card:active,
+.card:has(.hit:active),
+a.row:active,
+.row:has(.hit:active),
+a.chip:active {
+  transform: none;
+  box-shadow: none;
+  transition-duration: 0s;
+}
+a.card:active::before,
+.card:has(.hit:active)::before,
+a.chip:active::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  height: auto;
+  border-radius: inherit;
+  background: var(--press-veil);
+  pointer-events: none;
+}
+a.row:active::before,
+.row:has(.hit:active)::before {
+  opacity: 1;
+  box-shadow: none;
+  background-image: linear-gradient(var(--press-veil), var(--press-veil));
+  transition-duration: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .row,
+  .chip {
+    transform: none !important;
+  }
+}
+/* 줄 · 카드 전체를 덮는 링크의 표시. 모양은 없다 */
+.hit {
+  -webkit-tap-highlight-color: transparent;
+}

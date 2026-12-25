@@ -7,7 +7,7 @@ import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { DEFAULT_PAGE_SIZE, usePagedList } from '@/shared/api';
 import { parsePostsSearch, paths, postTypeToEnum, type PostTypeParam } from '@/shared/lib/paths';
 import { NOT_RECORD_TIP } from '../postText';
-import { EmptyState, LinkButton, LoadMore, PageContainer, PageTitle, QueryBoundary, Segmented, TextLink } from '@/shared/ui';
+import { EmptyState, LinkButton, LoadMore, PageContainer, PageTitle, QueryBoundary, Segmented } from '@/shared/ui';
 import { PostListQuery, PostTagsQuery, PostTypeCountsQuery } from '../api';
 import { BoardSearch } from '../components/BoardSearch';
 import { PostListItem, PostListSkeleton } from '../components/PostListItem';
@@ -93,20 +93,22 @@ export default function PostListPage() {
       title="검색 결과가 없어요."
       body={
         <>
-          다른 말로 찾아보세요.
-          {otherCount > 0 ? (
-            <span className={s.otherTab}>
-              <TextLink to={paths.posts({ type: other, q, tag })}>
-                {typeLabel(other)}에 {otherCount}건 있어요
-              </TextLink>
-            </span>
-          ) : null}
+          <span className={s.sentence}>다른 말로 찾아보세요.</span>
+          {otherCount > 0 ? <span className={s.sentence}>{`${typeLabel(other)}에 ${otherCount}건 있어요.`}</span> : null}
         </>
       }
       action={
-        <LinkButton to={paths.posts({ type })} variant="outline">
-          필터 해제
-        </LinkButton>
+        // 결과가 있는 탭을 앞에 (흐름문구 37-4 L3)
+        <>
+          {otherCount > 0 ? (
+            <LinkButton to={paths.posts({ type: other, q, tag })} variant="outline">
+              {`${typeLabel(other)}에서 보기`}
+            </LinkButton>
+          ) : null}
+          <LinkButton to={paths.posts({ type })} variant="outline">
+            필터 해제
+          </LinkButton>
+        </>
       }
     />
   ) : (

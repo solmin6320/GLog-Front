@@ -121,7 +121,7 @@ describe('AD-01 ②-3 ⑥ 면제 기간 등록', () => {
     expect(within(select).getByRole('option', { name: '9/28 ~ 10/4 (이번 주)' })).toBeInTheDocument();
   });
 
-  it('사유를 비우면 막히고 커서가 사유 칸으로 간다 · 뮤테이션은 0건이다 (화면정의서 153)', async () => {
+  it('사유를 비우면 막히고 커서가 사유 칸으로 간다 · 뮤테이션은 0건이다 (화면정의서 3-3)', async () => {
     const { user } = renderRoute('/admin/exemptions');
     await ready();
     const dialog = await openRegister(user, '2026-10-05', '');
@@ -359,7 +359,7 @@ describe('AD-01 ②-3 빈 상태', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: '요청 상태' }), 'REJECTED');
     const table = await screen.findByRole('table', { name: '개인 면제 요청' });
     await waitFor(() => expect(within(table).getByText('증빙이 없어요.')).toBeInTheDocument());
-    // 관리자 화면의 배지는 '거절함'(화면정의서 450). 팀 화면 TM-08 ⑤의 '거절됨'과 일부러 다르다
+    // 관리자 화면의 배지는 '거절함'(화면정의서 AD-01 면제 관리). 팀 화면 TM-08 ⑤의 '거절됨'과 일부러 다르다
     expect(within(table).getByText('거절함')).toBeInTheDocument();
     expect(within(table).queryByText('거절됨')).not.toBeInTheDocument();
     expect(within(table).queryByRole('button', { name: /승인|거절/ })).not.toBeInTheDocument();

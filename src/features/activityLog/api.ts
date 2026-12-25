@@ -2,10 +2,16 @@ import { graphql } from '@/gql';
 
 /**
  * 활동 내역 (CM-01 ⑥ · PR-01, 흐름문구 28-7). 홈 · 프로필과 따로 부른다 — 실패해도 카드만 바뀐다(28-4).
+ * grassRefreshing · clock은 저절로 하는 조회용이다(useGrassLive, 흐름문구 43-4 · 43-15). 남의 것에는 넣지 않는다.
  * 기간마다 Apollo 캐시 자리가 따로라(인자 period) 한 번 받은 기간은 다시 고를 때 바로 그린다.
  */
 export const ActivityLogQuery = graphql(`
   query ActivityLogQuery($period: ActivityPeriod!) {
+    clock {
+      now
+      currentWeekStart
+      currentWeekEnd
+    }
     myActivityLog(period: $period) {
       period
       from
@@ -17,9 +23,17 @@ export const ActivityLogQuery = graphql(`
         recordCount
         commentCount
       }
+      months {
+        month
+        contributionCount
+        unknownDays
+        recordCount
+        commentCount
+      }
       grassStatus
       contributionsHidden
       grassUpdatedAt
+      grassRefreshing
     }
   }
 `);
@@ -35,6 +49,13 @@ export const MemberActivityLogQuery = graphql(`
       days {
         date
         contributionCount
+        recordCount
+        commentCount
+      }
+      months {
+        month
+        contributionCount
+        unknownDays
         recordCount
         commentCount
       }

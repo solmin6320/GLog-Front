@@ -64,6 +64,11 @@ export const MSG = {
   saved: '저장했어요.',
   deleted: '삭제했어요.',
   copied: '복사했어요.',
+  copyFailed: '복사하지 못했어요. 직접 골라서 복사해 주세요.',
+  /** AU-03을 열어 둔 사이 정지가 풀려 홈으로 갈 때 (흐름문구 40-5) */
+  suspensionLifted: '이용 정지가 풀렸어요.',
+  /** 읽는 중에 다른 탭에서 계정이 바뀜 (흐름문구 43-15) */
+  accountSwitched: '다른 탭에서 로그인한 계정으로 바꿨어요.',
 };
 
 /* ---------- 쓰기 빈도 제한 RATE_LIMITED (흐름문구 35-2 · 35-3 · 29-12 ③) ---------- */
@@ -101,6 +106,12 @@ export const RATE_LIMIT_COPY: Record<WriteKind, { minute: string; day?: string }
   createChatAttachmentUpload: { minute: '이미지를 너무 자주 올렸어요. 잠시 뒤에 다시 올려 주세요.' },
   inviteToTeam: { minute: '초대를 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.', day: '오늘은 초대를 더 보낼 수 없어요. 내일 다시 보내 주세요.' },
 };
+
+/**
+ * 프로필 팀 고르기 창에서 한 번에 초대할 수 있는 팀 수 (흐름문구 29-13 ③). 서버의 초대 1분 상한(회원당 10번, 팀 수만큼 셈)과 같은 값이라
+ * 11번째부터는 반드시 막힌다 — 서버 설정이 바뀌면 함께 바꾼다
+ */
+export const INVITE_TEAMS_MAX = 10;
 
 /** 표에 없는 쓰기에서 RATE_LIMITED가 올 때 (35-3 마지막 줄). 서버 문구의 '요청'은 쓰지 않는다 */
 const RATE_LIMIT_GENERIC = '너무 자주 시도했어요. 잠시 뒤에 다시 시도해 주세요.';
@@ -145,6 +156,7 @@ const BY_CODE: Record<string, string> = {
   NOT_FOUND: MSG.notFound, // E-53
   POST_DELETED: MSG.deletedPost, // E-31
   LOGIN_CODE_INVALID: '로그인 정보가 만료됐어요. 처음부터 다시 해 주세요.', // E-05 · E-06
+  LOGIN_STORAGE_BLOCKED: '이 브라우저 설정에서는 로그인할 수 없어요. 쿠키와 사이트 데이터 저장을 허용한 뒤 다시 로그인해 주세요.', // AU-02 (PM 결정 2026-12-23)
   VALIDATION_FAILED: '입력한 내용을 다시 확인해 주세요.',
   INVITE_CODE_NOT_FOUND: '그런 초대코드가 없어요. 다시 확인해 주세요.', // E-10
   ALREADY_TEAM_MEMBER: '이미 참가한 팀이에요.', // E-11 (TM-06은 E-16, TM-04는 E-17로 덮는다)
@@ -157,7 +169,7 @@ const BY_CODE: Record<string, string> = {
   TEAM_HAS_ACTIVE_WARNINGS: '경고가 남아 있는 팀은 삭제할 수 없어요. 시스템 관리자에게 요청해 주세요.', // 기능명세서 2장 팀 삭제 (2026-12-09)
   EXEMPTION_DUPLICATE: '이미 요청한 주간이에요.', // E-47
   JUDGMENT_NOT_CORRECTABLE: MSG.server, // 서버 오류 표준형 (A3 7-2)
-  SYSTEM_NOTICE_UNDELETABLE: '이 공지는 판정 기준 안내라 삭제할 수 없어요.', // EX-AD01-02
+  SYSTEM_NOTICE_UNDELETABLE: '고정 공지는 삭제할 수 없어요.', // EX-AD01-02
   PREVIEW_STALE: MSG.previewStale,
   RATE_LIMITED: RATE_LIMIT_GENERIC, // 쓰기 종류는 rateLimitMessage로 고른다(35-3)
   TEAM_REPO_LIMIT_EXCEEDED: TEAM_REPO_LIMIT_COPY.reached, // 35-4

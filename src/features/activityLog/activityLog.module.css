@@ -1,4 +1,4 @@
-/* 활동 내역 카드 — 시각규격 16-5 (V1~V8 · 움직임 · 툴팁 · [자세히]). 새 토큰 · 새 색 · 새 공용 부품 없음 */
+/* 활동 내역 카드 — 시각규격 16-5 · 16-12 ([일주일] [올해] · 움직임 · 툴팁 · [자세히]). 새 토큰 · 새 색 · 새 공용 부품 없음 */
 
 .sent {
   display: inline-block;
@@ -35,9 +35,13 @@
   font-size: var(--fs-xs);
   color: var(--ink-3);
 }
-/* 팀 없음: 기준 시각은 제목 줄 아래 (V7) */
+/* 팀 없음: 기준 시각은 제목 줄 아래 (V7). 아랫줄을 다 쓰되 제목 묶음의 폭은 늘리지 않는다 —
+   글자 길이에 따라 전환 버튼이 다음 줄로 밀리지 않게 (16-13) */
 .asOf {
-  flex-basis: 100%;
+  flex-basis: auto;
+  width: 0;
+  min-width: 100%;
+  white-space: nowrap;
 }
 /* Segmented 바깥 상자 값 그대로(바깥 40 · 칸 32). 칸 · 눌림은 Segmented 클래스 */
 .toggle {
@@ -49,18 +53,16 @@
   border-radius: var(--radius-lg);
 }
 
-/* 그래프 — 줄 3개(줄마다 자기 축) + 날짜 눈금 (V1 · V2 · V4) */
+/* 그래프 — 줄 3개(줄마다 자기 축) + 날짜 눈금 (V1 · V2 · V4). 이름 칸 164 — '13,920회'가 막대에 닿지 않게 (16-12 ②) */
 .act {
-  --labw: 148px;
+  --labw: 164px;
   --ph: 36px;
   position: relative;
 }
-/* 열 간격 — 주 8(767 이하 6) · 달 2 */
-.week {
+/* 열 간격 — 주 8(767 이하 6) · 올해 8(767 이하 4) */
+.week,
+.year {
   --gap: 8px;
-}
-.month {
-  --gap: 2px;
 }
 .grid {
   position: relative;
@@ -91,6 +93,7 @@
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .sw {
   display: inline-block;
@@ -158,9 +161,6 @@
   line-height: 1;
   color: var(--ink-4);
 }
-.month .unknown {
-  font-size: 9px;
-}
 /* 오늘 뒤: 막대 없이 바닥선이 1.5px 점선 (② '남은 날' 점선과 같은 선) */
 .colFuture::after {
   content: '';
@@ -170,9 +170,20 @@
   bottom: -1px;
   border-top: 1.5px dashed var(--future-line);
 }
-.month .colFuture::after {
-  left: -1px;
-  right: -1px;
+/* 올해: 자리는 늘 열두 칸이고 바닥선은 이번 달 칸에서 끝난다 — 오지 않은 달은 그리지 않는다 (16-12 ②) */
+.year .plot {
+  border-bottom-color: transparent;
+}
+.year .col::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: calc(var(--gap) * -1);
+  bottom: -1px;
+  border-top: 1px solid var(--line);
+}
+.year .col:last-child::after {
+  right: 0;
 }
 /* 줄마다 가장 큰 날 값 — 그 막대 위 3, --fs-xs 700 --ink-2 (V3) */
 .peak {
@@ -189,7 +200,7 @@
   white-space: nowrap;
 }
 
-/* 움직임 — 막대가 바닥에서 자란다 420ms, 왼쪽부터 주 40 · 달 10ms 늦게. 숫자는 그 막대 시작 + 360ms에 160ms (16-5) */
+/* 움직임 — 막대가 바닥에서 자란다 540ms, 왼쪽부터 주 50 · 올해 26ms 늦게. 숫자는 그 막대 시작 + 465ms에 160ms (16-5, 사용자 결정 2026-12-25 살짝 느리게) */
 [data-motion='wait'] .bar {
   transform: scaleY(0);
 }
@@ -197,12 +208,12 @@
   opacity: 0;
 }
 [data-motion='play'] .bar {
-  animation: actGrow 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: actGrow 540ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   animation-delay: calc(var(--i) * var(--stag));
 }
 [data-motion='play'] .peak {
   animation: actFade 160ms ease-out both;
-  animation-delay: calc(var(--i) * var(--stag) + 360ms);
+  animation-delay: calc(var(--i) * var(--stag) + 465ms);
 }
 @keyframes actGrow {
   from {
@@ -233,41 +244,22 @@
   }
 }
 
-/* 날짜 눈금 — 주 = 요일 7개, 달 = 1일부터 말일까지 모두.
-   열이 좁으면(.staggered, 실제 폭을 재서 정함) 홀수 날 윗줄 · 짝수 날 아랫줄. 주도 같은 높이를 둬 전환 때 카드가 그대로다 */
+/* 눈금 한 줄 — 주 = 요일 7개, 올해 = 1월 ~ 이번 달. 자리가 좁으면(.short, 실제 폭을 재서 정함) 첫 달만 '월'을 붙인다 */
 .axisRow {
   margin-top: 0 !important;
 }
 .axis {
   padding-top: 6px;
 }
-.staggered {
-  --tick2: 18px; /* 눈금 한 줄(글자 12 + 위아래 3) */
-}
-.staggered .axis {
-  padding-bottom: var(--tick2);
-}
-.staggered.month .tick:nth-child(even) {
-  transform: translateY(var(--tick2));
-}
-/* 두 줄에서는 한 줄 안의 옆 숫자가 이틀 뒤라 열 두 칸(320의 31일 달 16.5px)이 자리다 — 글자 크기는 12 그대로 두고 자간을 조금 좁힌다.
-   오늘 테두리의 좌우 여백은 열 폭(%)을 따라 2 ~ 4px — 넓으면 한 줄일 때와 같은 4. 한 자리 날도 테두리가 숫자를 물지 않게 최소 16 */
-.staggered.month .tick {
-  letter-spacing: -0.04em;
-}
-.staggered.month .tickToday > span {
-  box-sizing: border-box;
-  flex: none;
-  min-width: 16px;
-  padding-inline: clamp(2px, 85% - 3.3px, 4px);
-  text-align: center;
-}
-/* 그래프 자리 폭 · 두 자리 숫자 폭을 재는 견본 (보이지 않음) */
+/* 그래프 자리 폭 · 간격 · '12월' 글자 폭을 재는 견본 (보이지 않음) */
 .probe {
   height: 0;
   padding-left: var(--labw);
   overflow: hidden;
   visibility: hidden;
+}
+.probe > div {
+  column-gap: var(--gap);
 }
 .probe span {
   display: inline-block;
@@ -275,7 +267,7 @@
   font-weight: 700;
 }
 .probe span::before {
-  content: '28';
+  content: '12월';
 }
 .tick {
   display: flex;
@@ -298,6 +290,14 @@
   box-shadow: inset 0 0 0 2px var(--dark);
   color: var(--ink);
   font-weight: 700;
+}
+/* 숫자만 쓰는 폭: flex none — 320의 '1월'이 칸(17.5)보다 넓어도 테두리가 글자를 물지 않게 */
+.year.short .tickToday > span {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 16px;
+  padding-inline: 3px;
+  text-align: center;
 }
 
 /* 열 버튼 — 세 줄 + 눈금을 덮는 투명 버튼. 탭 한 자리(로빙), 포커스는 2px --green 링(간격 1) */
@@ -329,8 +329,8 @@
   background: var(--hover-veil, rgba(23, 32, 27, 0.08));
 }
 
-/* '고른 날' 줄 — 눈금과 바닥 줄 사이. 767 이하와 손가락이 주 입력인 기기에서만 보인다(아래 미디어 조건).
-   줄 높이 44 = 버튼(보이는 32)의 누름 자리. 글자는 늘 두 줄이라 날을 바꿔도 카드 높이가 그대로다 */
+/* '고른 날' · '고른 달' 줄 — 눈금과 바닥 줄 사이. 767 이하와 손가락이 주 입력인 기기에서만 보인다(아래 미디어 조건).
+   줄 높이 44 = 버튼(보이는 32)의 누름 자리. 글자는 늘 두 줄이라 고른 것을 바꿔도 카드 높이가 그대로다 */
 .dayRow {
   display: none;
   position: relative;
@@ -370,7 +370,7 @@
   font-variant-numeric: tabular-nums;
 }
 .dayText b,
-.dayText span {
+.dayText > span {
   display: block;
 }
 .dayText b {
@@ -412,6 +412,12 @@
 /* 댓글 견본: 어두운 바탕에서 --ink-3은 보이지 않아 밝힌 값 (7.71 : 1, 이 자리 한 곳) */
 .tip .swC {
   background: #aab3ae;
+}
+/* 일부 날만 모르는 달 — 기여 글자 왼쪽 끝(견본 10 + 사이 6)에 맞춘 작은 줄 (16-12 ⑨ V-Y1) */
+.tip .tipPart {
+  margin-top: -2px;
+  padding-left: 16px;
+  color: #aab3ae;
 }
 .tip::after {
   content: '';
@@ -460,11 +466,11 @@
   flex: none;
 }
 
-/* 뼈대 — 정상과 같은 높이: 그래프 198(줄 3 × 54 + 사이 6 × 2 + 눈금 24) + 눈금 둘째 줄 + '고른 날' 줄, 그 아래 바닥 줄은 실제 글자로 (V8) */
+/* 뼈대 — 정상과 같은 높이: 그래프 198(줄 3 × 54 + 사이 6 × 2 + 눈금 24) + 고른 줄, 그 아래 바닥 줄은 실제 글자로 (V8) */
 .skeleton {
   --graph: 198px;
   position: relative;
-  padding-top: calc(var(--graph) + var(--tick2, 0px) + var(--day, 0px));
+  padding-top: calc(var(--graph) + var(--day, 0px));
 }
 .footHold {
   visibility: hidden;
@@ -473,8 +479,8 @@
 .holdWeek {
   width: 64px;
 }
-.holdMonth {
-  width: 24px;
+.holdYear {
+  width: 88px;
 }
 .holdAsOf {
   flex-basis: 100%;
@@ -526,7 +532,18 @@
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
-/* 오늘 행 '오늘' 작은 표시 (1.5px --dark 테두리) */
+/* 일부 날만 모르는 달: 숫자 아래 작은 줄 */
+.dtab .part {
+  display: block;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--ink-3);
+  white-space: normal;
+}
+.dtab .part span {
+  white-space: nowrap;
+}
+/* 오늘 행 '오늘' · 이번 달 행 '오늘까지' 작은 표시 (1.5px --dark 테두리) */
 .todayBadge {
   display: inline-block;
   margin-left: 4px;
@@ -546,7 +563,7 @@
   .dayRow {
     display: flex;
   }
-  /* 고른 열의 띠 — 말풍선이 닫힌 뒤에도 '고른 날' 줄이 어느 열인지 보인다 */
+  /* 고른 열의 띠 — 말풍선이 닫힌 뒤에도 고른 줄이 어느 열인지 보인다 */
   .hitPicked {
     background: var(--hover-veil, rgba(23, 32, 27, 0.08));
   }
@@ -579,6 +596,9 @@
   .week {
     --gap: 6px;
   }
+  .year {
+    --gap: 4px;
+  }
   /* 전환 버튼 칸 · [자세히] 누름 44는 Segmented · Button xs ::after가 맡는다 */
   .dtab th,
   .dtab td {
@@ -593,7 +613,7 @@
   }
 }
 
-/* 전환 버튼은 주 · 달 모두 늘 다음 줄 — 기간 글자 길이에 따라 버튼 자리 · 카드 높이가 바뀌지 않게 (V7) */
+/* 전환 버튼은 주 · 올해 모두 늘 다음 줄 — 기간 글자 길이에 따라 버튼 자리 · 카드 높이가 바뀌지 않게 (V7) */
 @media (max-width: 429px) {
   .titleGroup {
     flex-basis: 100%;
@@ -602,8 +622,12 @@
 
 @media (max-width: 359px) {
   /* '잔디 못 불러옴 · 기록글 없음 · 댓글 없음'이 두 버튼 사이 한 줄에 들어가게 — 글자 크기는 12 그대로 */
-  .dayText span {
+  .dayText > span {
     letter-spacing: -0.04em;
+  }
+  /* '기여 2,310회 · 기록글 24개 · 댓글 128개'도 들어가게 가운뎃점 양옆만 좁힌다 — 낱말 사이는 그대로 (16-12 ③) */
+  .dayText .dot {
+    word-spacing: -0.15em;
   }
   .dtab th,
   .dtab td {

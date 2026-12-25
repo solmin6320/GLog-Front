@@ -72,6 +72,7 @@ export function currentWeek(o: Partial<Record<string, unknown>> = {}) {
     passExpected: false,
     grassAvailable: true,
     grassFetchedAt: GRASS_FETCHED_AT,
+    grassRefreshing: false,
     banner: null,
     judgment: null,
     ...o,
@@ -93,6 +94,7 @@ function pastWeek(weekStart: string, marks: [boolean, boolean][], j: Judgment) {
     passExpected: null,
     grassAvailable: true,
     grassFetchedAt: null,
+    grassRefreshing: false,
     banner: null,
     judgment: j,
   };
@@ -136,6 +138,7 @@ export const WEEK_0907_NO_GRASS = {
   passExpected: null,
   grassAvailable: false,
   grassFetchedAt: null,
+  grassRefreshing: false,
   banner: null,
   judgment: null,
 };

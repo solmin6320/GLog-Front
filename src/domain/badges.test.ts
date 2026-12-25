@@ -13,6 +13,11 @@ const cases: [string, BadgeArgs, BadgeSpec | null][] = [
   ['EXEMPT LOOKUP_EXPIRED admin', { kind: 'judgment', status: 'EXEMPT', skipReason: 'LOOKUP_EXPIRED', context: 'admin' }, { tone: 'info', icon: 'half', label: '면제' }],
   ['EXCLUDED FIRST_WEEK', { kind: 'judgment', status: 'EXCLUDED', skipReason: 'FIRST_WEEK', context: 'member' }, { tone: 'mute', icon: 'minus', label: '첫 참가' }],
   ['EXCLUDED NO_TEAM', { kind: 'judgment', status: 'EXCLUDED', skipReason: 'NO_TEAM', context: 'profile' }, { tone: 'mute', icon: 'minus', label: '팀 없음' }],
+  // 흐름문구 40-7: 본인 · 관리자 '이용 정지', 남도 보는 프로필 · 팀 현황판은 '제외'
+  ['EXCLUDED SUSPENDED member', { kind: 'judgment', status: 'EXCLUDED', skipReason: 'SUSPENDED', context: 'member' }, { tone: 'mute', icon: 'minus', label: '이용 정지' }],
+  ['EXCLUDED SUSPENDED admin', { kind: 'judgment', status: 'EXCLUDED', skipReason: 'SUSPENDED', context: 'admin' }, { tone: 'mute', icon: 'minus', label: '이용 정지' }],
+  ['EXCLUDED SUSPENDED profile', { kind: 'judgment', status: 'EXCLUDED', skipReason: 'SUSPENDED', context: 'profile' }, { tone: 'mute', icon: 'minus', label: '제외' }],
+  ['live EXCLUDED SUSPENDED', { kind: 'live', status: 'EXCLUDED', skipReason: 'SUSPENDED' }, { tone: 'mute', icon: 'minus', label: '제외' }],
   ['EXCLUDED other', { kind: 'judgment', status: 'EXCLUDED', skipReason: null, context: 'admin' }, { tone: 'mute', icon: 'minus', label: '제외' }],
   ['HOLD admin', { kind: 'judgment', status: 'HOLD', context: 'admin' }, { tone: 'warn', icon: 'clock', label: '보류' }],
   ['HOLD member', { kind: 'judgment', status: 'HOLD', context: 'member' }, { tone: 'mute', icon: 'clock', label: '확인 중' }],

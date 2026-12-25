@@ -7,10 +7,11 @@
  * | FETCH_FAILED | error '… 10분 뒤에 다시 눌러 주세요.' | 없음 (B3) |
  * | IDENTITY_MISMATCH | error E-08 문구 — 바로 | grassStatus를 담은 조회 (기다리지 않는다) |
  * | NETWORK · INTERNAL 등 | error 공통 문구(messageFor) | 없음 |
- * | UNAUTHENTICATED | 없음 — 링크 · 세션이 처리 (useAction과 같다) | 없음 |
+ * | UNAUTHENTICATED · ACCOUNT_SUSPENDED | 없음 — 링크 · 세션이 처리 (useAction과 같다) | 없음 |
  *
  * 다시 조회: 지금 열린 화면(활성 조회)만 바로 다시 부른다. 열려 있지 않은 화면은 기본 fetchPolicy
  * 'cache-and-network'(shared/api/client.ts)라 다음에 열 때 서버에서 새 값을 받는다.
+ * 저절로 하는 다시 조회(grassLive)는 누른 동안 그치고, 성공하면 끝 · 실패하면 남은 횟수로 잇는다(43-6).
  */
 import { useCallback, useRef, useState } from 'react';
 import { useApolloClient, useMutation } from '@apollo/client/react';
@@ -20,6 +21,7 @@ import { messageFor } from '@/domain/messages';
 import { normalizeError } from '@/shared/api';
 import { useToast } from '@/shared/ui';
 import { GRASS_QUERY_NAMES, GrassRefreshMutation } from './api';
+import { grassManualRefresh } from './grassLive';
 
 /** 열린 화면 중 내 잔디 · grassStatus를 담은 조회만 다시 부른다 (27-7). 'active' 전부가 아니라 이름으로 거른다 */
 export function refetchGrassQueries(client: ApolloClient): Promise<unknown> {
@@ -41,8 +43,11 @@ export function useGrassRefresh(): { run: () => Promise<void>; pending: boolean 
     if (busy.current) return;
     busy.current = true;
     setPending(true);
+    grassManualRefresh.begin();
+    let done = false;
     try {
       await mutate();
+      done = true;
       // 다시 조회가 실패해도 성공 토스트는 띄운다 — 서버는 새 값을 가졌다. 그 조회의 오류는 그 화면이 처리한다(27-3)
       await refetchGrassQueries(client).catch(() => undefined);
       toast.success(GRASS_REFRESH_COPY.success);
@@ -62,11 +67,13 @@ export function useGrassRefresh(): { run: () => Promise<void>; pending: boolean 
           void refetchGrassQueries(client).catch(() => undefined);
           break;
         case 'UNAUTHENTICATED':
+        case 'ACCOUNT_SUSPENDED':
           break;
         default:
           toast.error(messageFor(e));
       }
     } finally {
+      grassManualRefresh.end(done);
       busy.current = false;
       setPending(false);
     }

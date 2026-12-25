@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANNER_TEXT, bannerSentences, GRASS_TODAY_NOTE, GRASS_TODAY_NOTE_SENTENCES, pickHomeBanner, type HomeBannerInput } from './banner';
+import { BANNER_TEXT, bannerSentences, GRASS_TODAY_NOTE, GRASS_TODAY_NOTE_SENTENCES, pickHomeBanner, TEAM_GRASS_TODAY_NOTE_SENTENCES, type HomeBannerInput } from './banner';
 
 const base: HomeBannerInput = { isPenaltyTarget: false, grassStatus: 'OK', skipReason: null, liveStatus: 'NOT_YET', privateContributionSuspected: false };
 
@@ -51,6 +51,15 @@ describe('pickHomeBanner (CM-01 ⑥, ACC-HOME-05)', () => {
     expect(pickHomeBanner({ ...base, liveStatus: 'EXEMPT' })?.key).toBe('exempt');
   });
 
+  // 흐름문구 40-7 (2026-12-22): 이용 정지 주만 맨 앞에 더하고 나머지 차례는 그대로
+  it('이용 정지가 있던 주는 E-39 · E-32 · E-08보다 먼저 — 첫 주와 같은 색', () => {
+    const expected = { key: 'suspendedWeek', tone: 'blue', text: '이번 주는 이용 정지가 있던 주라 인증하지 않아도 괜찮아요.' };
+    const suspended: HomeBannerInput = { ...base, skipReason: 'SUSPENDED', liveStatus: 'EXCLUDED' };
+    expect(pickHomeBanner(suspended)).toEqual(expected);
+    expect(pickHomeBanner({ ...suspended, privateContributionSuspected: true })).toEqual(expected);
+    for (const grassStatus of ['FAILED', 'IDENTITY_MISMATCH']) expect(pickHomeBanner({ ...suspended, grassStatus })).toEqual(expected);
+  });
+
   it('팀 없음(NO_TEAM) · 벌칙 대상은 배너가 아니다 (E-40은 ④ 카드 몫)', () => {
     expect(pickHomeBanner({ ...base, skipReason: 'NO_TEAM', liveStatus: 'EXCLUDED' })).toBeNull();
     expect(pickHomeBanner({ ...base, isPenaltyTarget: true })).toBeNull();
@@ -58,18 +67,19 @@ describe('pickHomeBanner (CM-01 ⑥, ACC-HOME-05)', () => {
 });
 
 describe('GRASS_TODAY_NOTE (H-01 T8)', () => {
-  it('세 화면(홈 · 주간 활동 · 팀 현황판)이 쓰는 반영 안내 한 문장 — 해요체 · 문장마다 40자 이내', () => {
-    expect(GRASS_TODAY_NOTE).toBe('오늘 GitHub 기여는 늦어도 내일 아침에 반영돼요. 기록글은 바로 반영돼요.');
-    for (const sentence of GRASS_TODAY_NOTE.split('. ')) expect(sentence.length).toBeLessThanOrEqual(40);
+  it('G12: 내 잔디용(홈 · 팀 없는 홈 · 주간 활동)과 팀 현황판용 — 문장마다 40자 이내', () => {
+    expect(GRASS_TODAY_NOTE).toBe('오늘 GitHub 기여는 보통 몇 분이면 보여요. GitHub에서 늦을 때도 있어요. 기록글은 바로 반영돼요.');
+    expect(TEAM_GRASS_TODAY_NOTE_SENTENCES.join(' ')).toBe('팀원의 오늘 GitHub 기여는 조금 늦게 보일 수 있어요. 기록글은 바로 반영돼요.');
+    for (const sentence of [...GRASS_TODAY_NOTE_SENTENCES, ...TEAM_GRASS_TODAY_NOTE_SENTENCES]) expect(sentence.length).toBeLessThanOrEqual(40);
   });
 });
 
 describe('문장 단위 (시각규격 16-6)', () => {
-  it('반영 안내 · E-32는 두 문장, 이으면 원래 글자 · 나머지 배너는 한 문장', () => {
+  it('E-32는 두 문장, 반영 안내는 세 문장, 이으면 원래 글자 · 나머지 배너는 한 문장', () => {
     expect(GRASS_TODAY_NOTE_SENTENCES.join(' ')).toBe(GRASS_TODAY_NOTE);
     expect(bannerSentences({ text: BANNER_TEXT.grassFailed })).toEqual(['잔디를 불러오지 못했어요.', '새로고침을 누르면 다시 불러와요.']);
     expect(bannerSentences({ text: BANNER_TEXT.grassFailedDaily })).toEqual(['잔디를 불러오지 못했어요.', '매일 아침 다시 불러와요.']);
-    for (const text of [BANNER_TEXT.exempt, BANNER_TEXT.firstWeek, BANNER_TEXT.grassIdentity, BANNER_TEXT.privateContribution]) {
+    for (const text of [BANNER_TEXT.suspendedWeek, BANNER_TEXT.exempt, BANNER_TEXT.firstWeek, BANNER_TEXT.grassIdentity, BANNER_TEXT.privateContribution]) {
       expect(bannerSentences({ text })).toEqual([text]);
     }
   });
