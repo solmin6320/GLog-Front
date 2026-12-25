@@ -379,7 +379,7 @@ function GrassNote() {
 }
 
 type Motion = 'wait' | 'play' | 'done' | 'off';
-const STAGGER: Record<ActivityPeriod, number> = { THIS_WEEK: 40, THIS_YEAR: 20 };
+const STAGGER: Record<ActivityPeriod, number> = { THIS_WEEK: 50, THIS_YEAR: 26 };
 
 /** 막대 묶음 한 벌. 기간이 바뀌면 key로 새로 그려 다시 오른다. 같은 기간 값만 바뀌면 그대로(새 높이로 바로) — 16-5 움직임 */
 function useMotion(motion: Motion, view: ActivityView): Motion {
@@ -389,8 +389,8 @@ function useMotion(motion: Motion, view: ActivityView): Motion {
   const period = view.period;
   useEffect(() => {
     if (!playing) return;
-    // 마지막 막대 시작 + 420 · 가장 큰 날 숫자 +360+160 (주 0.76s · 올해 0.74s)
-    const id = setTimeout(() => setDone(true), lastIndex * STAGGER[period] + 560);
+    // 마지막 막대 시작 + 540 · 가장 큰 날 숫자 +465+160 (주 0.93s · 올해 0.91s, 사용자 결정 2026-12-25)
+    const id = setTimeout(() => setDone(true), lastIndex * STAGGER[period] + 665);
     return () => clearTimeout(id);
   }, [playing, lastIndex, period]);
   if (motion === 'off') return 'off';
