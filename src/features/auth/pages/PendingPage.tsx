@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { MSG } from '@/domain/messages';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
@@ -27,7 +27,8 @@ export default function PendingPage() {
 
   useDocumentTitle('이용 정지');
 
-  useEffect(() => {
+  // useEffect면 화면이 보인 뒤에야 듣기 시작한다 — 그 틈에 돌아온 것을 놓치고 다음에 돌아올 때까지 묻지 않는다
+  useLayoutEffect(() => {
     let checking = false;
     const onVisibilityChange = () => {
       if (document.visibilityState !== 'visible' || checking) return;

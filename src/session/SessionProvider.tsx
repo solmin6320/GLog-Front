@@ -521,7 +521,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const autoCheck = useAutoCheckScheduler(state.status === 'ACTIVE' && !holding, ping);
 
   // 보류하는 동안 돌아오면(탭이 다시 보임 · 나란히 둔 창으로 옮겨 옴) 바로 한 번 묻는다. 5초 규칙은 쓰지 않는다(43-14 ④)
-  useEffect(() => {
+  // 상자가 보이는 순간부터 듣는다(useEffect면 그 사이 돌아온 것을 놓친다)
+  useLayoutEffect(() => {
     if (!holding) return;
     let asking = false;
     const onReturn = () => {
