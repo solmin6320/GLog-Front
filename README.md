@@ -90,7 +90,7 @@ flowchart LR
 
 - 주간 판정은 KST 월 00:00 ~ 일 23:59 기준이라 시간대 버그가 치명적입니다. 그래서 테스트를 **UTC · Asia/Seoul · America/Los_Angeles 세 시간대에서 모두** 돌립니다(`npm run test:tz`).
 - 화면 테스트는 실제 라우트 트리와 브리지를 그대로 타고, 네트워크만 **msw/node 가짜 백엔드**가 받습니다. 가짜 응답은 백엔드 스키마(`src/test/backend-schema.graphqls`)로 검증해서, 브리지가 배포 백엔드에 없는 필드를 쓰면 테스트가 먼저 실패합니다.
-- 테스트 파일은 **73개, 테스트 케이스는 700개 이상**입니다. 그중 핵심 시나리오 테스트 160여 개는 이름에 수용 기준 번호(`ACC-*`)를 적어 명세와 연결했습니다.
+- 테스트 파일은 **91개, 테스트 케이스는 1,500개 이상**입니다. 그중 핵심 시나리오 테스트 160여 개는 이름에 수용 기준 번호(`ACC-*`)를 적어 명세와 연결했습니다.
 
 ### 4. 운영 환경에서의 선택
 
@@ -109,7 +109,7 @@ src/
   app/        진입점 · 프로바이더 · 라우터
   layouts/    공통 레이아웃 (헤더 · 드로어 · 관리자 레이아웃)
   guards/     활성 회원 · 관리자 · 팀장 등 라우트 가드
-  features/   화면 영역별 코드 (auth · home · activity · grass · teams · posts · notices · profile · admin · errors)
+  features/   화면 영역별 코드 (auth · home · activity · activityLog · grass · teams · posts · writing · notices · profile · admin · errors)
   session/    세션(me · clock) 컨텍스트
   domain/     웹 · 앱이 같이 쓸 수 있는 순수 TS (배지 · 문구 · 배너 규칙)
   shared/     공통 UI · Apollo · 오류 정규화 · 유틸 · 디자인 토큰
