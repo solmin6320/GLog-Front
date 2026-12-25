@@ -200,7 +200,7 @@
   white-space: nowrap;
 }
 
-/* 움직임 — 막대가 바닥에서 자란다 420ms, 왼쪽부터 주 40 · 올해 20ms 늦게. 숫자는 그 막대 시작 + 360ms에 160ms (16-5) */
+/* 움직임 — 막대가 바닥에서 자란다 540ms, 왼쪽부터 주 50 · 올해 26ms 늦게. 숫자는 그 막대 시작 + 465ms에 160ms (16-5, 사용자 결정 2026-12-25 살짝 느리게) */
 [data-motion='wait'] .bar {
   transform: scaleY(0);
 }
@@ -208,12 +208,12 @@
   opacity: 0;
 }
 [data-motion='play'] .bar {
-  animation: actGrow 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: actGrow 540ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   animation-delay: calc(var(--i) * var(--stag));
 }
 [data-motion='play'] .peak {
   animation: actFade 160ms ease-out both;
-  animation-delay: calc(var(--i) * var(--stag) + 360ms);
+  animation-delay: calc(var(--i) * var(--stag) + 465ms);
 }
 @keyframes actGrow {
   from {
