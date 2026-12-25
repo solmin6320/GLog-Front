@@ -7,8 +7,10 @@
   font-weight: 500;
   cursor: pointer;
 }
-.lnk:hover {
-  color: var(--link-h);
+@media (hover: hover) {
+  .lnk:hover {
+    color: var(--link-h);
+  }
 }
 
 /* 혼자 선 글자 링크: 767 이하에서 모양은 두고 누름 영역만 44 (QA 3-4, design-a visual 5절).

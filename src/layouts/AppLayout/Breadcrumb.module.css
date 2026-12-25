@@ -30,9 +30,11 @@
   color: var(--ink-3);
 }
 
-.link:hover {
-  background: var(--surface-2);
-  color: var(--ink);
+@media (hover: hover) {
+  .link:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
 }
 
 .sep {

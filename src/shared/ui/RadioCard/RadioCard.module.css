@@ -12,8 +12,10 @@
   cursor: pointer;
 }
 /* 끈 줄(흐린 줄 · 결과가 붙은 줄 · 보내는 중)은 올려도 테두리가 그대로다 */
-.card:hover:not(.on):not(:has(.input:disabled)) {
-  border-color: var(--ink-4);
+@media (hover: hover) {
+  .card:hover:not(.on):not(:has(.input:disabled)) {
+    border-color: var(--ink-4);
+  }
 }
 .on {
   border: 2px solid var(--green);

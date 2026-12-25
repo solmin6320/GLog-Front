@@ -58,9 +58,11 @@
   font-weight: 600;
   color: var(--ink);
 }
-.titleLink:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  .titleLink:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .author {
   white-space: nowrap;
