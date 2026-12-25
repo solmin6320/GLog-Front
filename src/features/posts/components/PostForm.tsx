@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@apollo/client/react';
 import { useBlocker, useNavigate } from 'react-router';
+import { LEAVE_COPY } from '@/domain/writeHold';
+import { postPlainText, useWriteGuard, useWriterContext, WriteGuardBox } from '@/features/writing';
 import type { PostSectionKey, PostType } from '@/gql/graphql';
 import { useClock } from '@/session';
 import { useAction } from '@/shared/api';
@@ -74,6 +76,7 @@ function sameContent(a: PostFormValues, b: PostFormValues): boolean {
 
 /**
  * BD-04 글 작성 · 수정 폼 (화면설계서 5-1-7 · W-13). 임시저장은 없다(E-26) — 이탈 확인만 한다.
+ * 쓰는 중에 로그인이 풀리거나 정지되면 화면에 남고 버튼 줄 위에 안내 상자를 보인다(흐름문구 43-14, useWriteGuard).
  * 제목만 진짜 필수. 필수 항목(문제 · 원인 · 해결 / 한 일 · 배운 점)은 기록글 인정용이라 비어도 ⑭ 확인 뒤 저장한다(E-24).
  */
 export function PostForm({
@@ -133,6 +136,7 @@ export function PostForm({
   }, [dirty]);
 
   /* ---------- 저장 ---------- */
+  const context = useWriterContext();
   const [createPost] = useMutation(PostCreate);
   const [updatePost] = useMutation(PostUpdate);
   const save = useAction(
@@ -145,10 +149,10 @@ export function PostForm({
         teamId: v.teamId || null,
       };
       if (mode === 'new') {
-        const r = await createPost({ variables: { input: { type: v.type, ...common } }, update: dropPostLists });
+        const r = await createPost({ variables: { input: { type: v.type, ...common } }, update: dropPostLists, context });
         return r.data?.createPost.id;
       }
-      const r = await updatePost({ variables: { id: postId ?? '', input: common }, update: dropPostLists });
+      const r = await updatePost({ variables: { id: postId ?? '', input: common }, update: dropPostLists, context });
       return r.data?.updatePost.id;
     },
     {
@@ -166,6 +170,13 @@ export function PostForm({
       },
     },
   );
+
+  const text = postPlainText({
+    title: values.title,
+    sections: required.map((k) => ({ label: SECTION_LABEL[k], body: values.sections[k] })),
+    tags: values.tags,
+  });
+  const guard = useWriteGuard({ text, written: dirty && text !== '', saving: save.pending });
 
   const focus = (id: string) => window.setTimeout(() => document.getElementById(id)?.focus(), 0);
 
@@ -186,7 +197,7 @@ export function PostForm({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (save.pending) return;
+    if (guard.intercept() || save.pending) return;
     if (showFirstError(checkAll(values))) return;
 
     const missing = required.find((k) => !isFilled(values.sections[k]));
@@ -198,6 +209,7 @@ export function PostForm({
         cancelLabel: '더 쓰기',
         tone: 'primary',
       });
+      if (guard.intercept()) return; // 확인창을 열어 둔 사이 로그인이 풀렸거나 정지됐다
       if (!go) return focus(fieldId(`section-${missing}`));
     }
     const id = await save.run(values);
@@ -340,11 +352,12 @@ export function PostForm({
           />
         ) : null}
 
+        <WriteGuardBox guard={guard} at="form" leaveCopy={LEAVE_COPY.post} />
         <div className={s.buttons}>
           <Button variant="outline" onClick={cancel}>
             취소
           </Button>
-          <Button type="submit" loading={save.pending}>
+          <Button id={guard.saveId} type="submit" aria-disabled={guard.blocked} loading={save.pending}>
             {mode === 'new' ? '등록' : '수정'}
           </Button>
         </div>
@@ -353,15 +366,23 @@ export function PostForm({
       <Modal
         open={blocker.state === 'blocked'}
         onClose={() => blocker.reset?.()}
-        title="쓰던 글이 사라져요. 나갈까요?"
+        title={LEAVE_COPY.post.title}
         size="sm"
         footer={
           <>
             <Button variant="outline" onClick={() => blocker.reset?.()}>
-              계속 쓰기
+              {LEAVE_COPY.stay}
             </Button>
-            <Button variant="danger" onClick={() => blocker.proceed?.()}>
-              나가기
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (!guard.isHolding()) return blocker.proceed?.();
+                // 가려던 화면이 아니라 로그인 화면 · 홈 · 정지 안내로 간다 (43-14 ③)
+                blocker.reset?.();
+                guard.leave();
+              }}
+            >
+              {LEAVE_COPY.leave}
             </Button>
           </>
         }

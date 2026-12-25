@@ -2,7 +2,7 @@
  * 눌리는 카드 · 줄 · 칩의 올림 — 떠오름 + 그림자만 (시각규격 25절 8항, 사용자 결정 2026-12-22). 색은 바뀌지 않는다.
  * 올림은 마우스가 있는 기기만, 누름은 모든 기기, 키보드 초점은 초록 링만(떠오르지 않음).
  * 쓰는 쪽: `.teamCard { composes: card from '<상대 경로>/shared/styles/lift.module.css'; }`
- * ::before는 이 파일이 쓴다. 줄은 ::after도 쓴다(칩의 ::after는 tapTarget.module.css의 누름 44 자리).
+ * ::before는 이 파일이 쓴다. 줄은 ::after도 쓴다 — 아래 자리, 초점이 있으면 링(칩의 ::after는 tapTarget.module.css의 누름 44 자리).
  */
 .card,
 .row,
@@ -54,6 +54,24 @@
     top: 100%;
     height: 4px;
   }
+}
+/* 줄의 키보드 초점 — 링을 흰 판 자리에 그린다. 반드시 올림 뒤에.
+   초점이 있는 줄은 마우스를 올려도 떠오르지 않는다: ::after를 링이 쓰므로 아래 자리를 메울 것이 없다 */
+a.row:focus-visible,
+.row:has(.hit:focus-visible) {
+  outline: none;
+  transform: none;
+}
+a.row:focus-visible::after,
+.row:has(.hit:focus-visible)::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(-1 * var(--lift-x, 12px));
+  height: auto;
+  border-radius: var(--radius);
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+  pointer-events: none;
 }
 /* 누름 — 제자리로 내려오고 어두워진다. 반드시 올림 뒤에.
    줄 전체를 덮는 링크가 따로 있으면 그 링크에 .hit */

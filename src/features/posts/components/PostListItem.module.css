@@ -35,11 +35,6 @@
 .link:focus-visible {
   outline: none;
 }
-.item:has(.link:focus-visible) {
-  outline: 2px solid var(--green);
-  outline-offset: -2px;
-  border-radius: var(--radius);
-}
 .mark {
   background: var(--mark);
   color: inherit;

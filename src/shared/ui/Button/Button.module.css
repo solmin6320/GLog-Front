@@ -19,12 +19,15 @@
     border-color 0.15s;
 }
 
+/* 올렸을 때(:hover) 모양은 마우스가 있는 기기에서만 — 터치에서는 누른 뒤에도 남는다 */
 .primary {
   background: var(--green);
   color: var(--surface);
 }
-.primary:hover:not(:disabled):not(.busy) {
-  background: var(--green-h);
+@media (hover: hover) {
+  .primary:hover:not(:disabled):not(.busy) {
+    background: var(--green-h);
+  }
 }
 .primary:disabled:not(.busy) {
   background: var(--green-disabled);
@@ -47,8 +50,10 @@
   border-color: var(--line);
   color: var(--ink);
 }
-.outline:hover:not(:disabled):not(.busy) {
-  border-color: var(--ink-4);
+@media (hover: hover) {
+  .outline:hover:not(:disabled):not(.busy) {
+    border-color: var(--ink-4);
+  }
 }
 
 .danger {
@@ -56,8 +61,10 @@
   border-color: var(--red-line);
   color: var(--red);
 }
-.danger:hover:not(:disabled):not(.busy) {
-  background: var(--red-tint);
+@media (hover: hover) {
+  .danger:hover:not(:disabled):not(.busy) {
+    background: var(--red-tint);
+  }
 }
 
 .text {
@@ -65,8 +72,10 @@
   color: var(--ink);
   padding: 0 10px;
 }
-.text:hover:not(:disabled):not(.busy) {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .text:hover:not(:disabled):not(.busy) {
+    background: var(--surface-2);
+  }
 }
 
 .btn:disabled:not(.primary):not(.busy) {

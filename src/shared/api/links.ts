@@ -6,15 +6,18 @@ import { SetContextLink } from '@apollo/client/link/context';
 import { ErrorLink } from '@apollo/client/link/error';
 import { normalizeError } from './errors';
 import { sessionEvents } from './sessionEvents';
-import { sessionIdentity } from './sessionIdentity';
+import { sessionIdentity, type WriterContext } from './sessionIdentity';
 import { tokenStore } from './tokenStore';
 
 /** 이 연산들의 UNAUTHENTICATED는 '만료'가 아니다 — 교환은 토큰 없이 부르고, 로그아웃은 실패해도 진행한다 */
 const NOT_EXPIRY_OPERATIONS = new Set(['SessionExchangeLoginCode', 'SessionLogout', 'SessionPingQuery']);
 /** 세션 조회 자신은 계정 상태의 출처라 'status-changed'를 내지 않는다 (재조회 → 같은 오류 → 재조회 고리 방지) */
 const NOT_STATUS_OPERATIONS = new Set(['SessionQuery', 'SessionExchangeLoginCode', 'SessionLogout', 'SessionPingQuery']);
-/** 세션이 회원을 확인하는 데 쓰는 연산 — 붙잡지 않고 저장소의 토큰으로 보낸다 (붙잡으면 확인이 자기를 기다린다) */
-const SESSION_OPERATIONS = new Set(['SessionQuery', 'SessionPingQuery', 'SessionExchangeLoginCode', 'SessionLogout']);
+/**
+ * 붙잡지 않고 저장소의 토큰으로 보내는 연산. 세션이 회원을 확인하는 조회(SessionQuery · SessionPingQuery)는 물을 토큰을 context로 준다
+ * (SessionTokenContext). 화면이 다시 부르는 SessionQuery는 여느 요청처럼 확인을 거친다 — 다른 회원의 me가 캐시에 섞이지 않게
+ */
+const UNVERIFIED_OPERATIONS = new Set(['SessionExchangeLoginCode', 'SessionLogout']);
 
 /** 세션이 '이 토큰이 누구 것인가'를 물을 때 context에 싣는 값 — 저장소가 그사이 바뀌어도 물은 토큰의 답을 받는다 */
 export type SessionTokenContext = { sessionToken: string | null };
@@ -23,13 +26,13 @@ export const bearer = (token: string) => `Bearer ${token}`;
 
 export function createAuthLink(): ApolloLink {
   return new SetContextLink(async (prev, operation) => {
-    const given = (prev as Partial<SessionTokenContext>).sessionToken;
+    const { sessionToken: given, writer } = prev as Partial<SessionTokenContext & WriterContext>;
     const token =
       given !== undefined
         ? given
-        : SESSION_OPERATIONS.has(operation.operationName ?? '')
+        : UNVERIFIED_OPERATIONS.has(operation.operationName ?? '')
           ? tokenStore.get()
-          : await sessionIdentity.tokenForRequest();
+          : await sessionIdentity.tokenForRequest(writer);
     if (!token) return {};
     return { headers: { ...(prev.headers as Record<string, string> | undefined), authorization: bearer(token) } };
   });

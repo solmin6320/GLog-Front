@@ -23,10 +23,11 @@ export const PERSONAS: Record<PersonaKey, TestPersona> = {
   suspended: { key: 'suspended', id: '11', nickname: '오정지', githubLogin: 'suspended-user', profileImageUrl: null, status: 'SUSPENDED', role: 'MEMBER' },
 };
 
-export const testTokenFor = (key: PersonaKey) => `test.${key}`;
+/** round를 주면 같은 회원의 다른 토큰(다시 로그인해 새로 받은 것) */
+export const testTokenFor = (key: PersonaKey, round?: number) => (round ? `test.${key}.${round}` : `test.${key}`);
 
 export function personaByToken(authorization: string | null): TestPersona | null {
-  const m = /^Bearer test\.(\w+)$/.exec(authorization ?? '');
+  const m = /^Bearer test\.(\w+)(?:\.\d+)?$/.exec(authorization ?? '');
   return m && m[1] && m[1] in PERSONAS ? PERSONAS[m[1] as PersonaKey] : null;
 }
 

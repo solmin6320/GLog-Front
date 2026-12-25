@@ -7,6 +7,7 @@ import { act, render, screen } from '@testing-library/react';
 import { parse } from 'graphql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApolloClient } from '@/shared/api/client';
+import { writeAs } from '@/shared/api/sessionIdentity';
 import { fakeFetch, gqlErrorResponse, jsonResponse, networkFailure } from '@/shared/api/fakeFetch.testutil';
 import { tokenStore } from '@/shared/api/tokenStore';
 import { AUTO_CHECK_INTERVAL_MS, useAutoCheck, useAutoCheckReplacement } from './autoCheck';
@@ -38,13 +39,18 @@ function setup({ token = 'a1', replace }: { token?: string | null; replace?: () 
     /** 만료된 토큰 */
     dead: new Set<string>(),
     pingFails: false,
+    /** 이 약속이 끝날 때까지 답을 붙잡는다. 답의 내용은 물은 때 정해진다 */
+    gate: null as Promise<void> | null,
     calls: [] as { op: string; auth: string | null }[],
   };
   const clock = () => ({ __typename: 'ServerClock', now: new Date().toISOString(), currentWeekStart: '2026-09-28', currentWeekEnd: '2026-10-04' });
   const fetch = fakeFetch(({ operationName: op, headers }) => {
     const auth = headers.get('authorization');
     srv.calls.push({ op, auth });
-    if (auth && srv.dead.has(auth.replace('Bearer ', ''))) return gqlErrorResponse('UNAUTHENTICATED', {}, { clock: clock(), me: null });
+    if (auth && srv.dead.has(auth.replace('Bearer ', ''))) {
+      const expired = gqlErrorResponse('UNAUTHENTICATED', {}, { clock: clock(), me: null });
+      return srv.gate ? srv.gate.then(() => expired) : expired;
+    }
     const id = memberOf(auth);
     const status = id ? srv.status[id] : undefined;
     if (op === 'SessionPingQuery') {
@@ -223,6 +229,22 @@ describe('저절로 하는 조회', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  it('묻는 사이 다른 탭이 새로 로그인하면, 옛 토큰의 만료 답으로 새 로그인을 지우지 않는다', async () => {
+    const { srv } = setup();
+    await wait(0);
+    srv.dead.add('a1');
+    let release = () => undefined as void;
+    srv.gate = new Promise((r) => (release = r));
+    await wait(130 * S);
+    tokenStore.set('a2');
+    release();
+    await wait(1);
+    expect(srv.calls.filter((c) => c.op === 'SessionPingQuery').map((c) => c.auth)).toEqual(['Bearer a1', 'Bearer a2']);
+    expect(tokenStore.get()).toBe('a2');
+    expect(shown()).toContain('ACTIVE 회원1');
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('G22: 다른 탭에서 다른 회원으로 로그인 → 캐시를 비우고 새 회원으로, 안내 토스트 한 번', async () => {
     const { client } = setup();
     await wait(0);
@@ -280,6 +302,22 @@ describe('다른 회원의 토큰으로는 아무것도 보내지 않는다', ()
     expect(srv.calls.filter((c) => c.op === 'Save').map((c) => c.auth)).toEqual(['Bearer a2', 'Bearer a2']);
     expect(srv.calls.filter((c) => c.op === 'SessionPingQuery')).toHaveLength(1);
     expect(shown()).toContain('ACTIVE 회원1 0');
+  });
+
+  it('쓴 회원을 실은 저장은 이 탭의 회원이 바뀐 뒤에 보내지 않는다 — 지금 회원의 토큰이 확인된 것이어도', async () => {
+    const { srv, client } = setup();
+    await ready();
+    tokenStore.set('b1');
+    await act(async () => {
+      await client.mutate({ mutation: Save }).catch(() => undefined);
+    });
+    await vi.waitFor(() => expect(shown()).toContain('ACTIVE 회원2'));
+    await act(async () => {
+      await expect(client.mutate({ mutation: Save, context: writeAs('1') })).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    });
+    expect(srv.calls.filter((c) => c.op === 'Save')).toEqual([]);
+    await act(async () => void (await client.mutate({ mutation: Save, context: writeAs('2') })));
+    expect(srv.calls.filter((c) => c.op === 'Save').map((c) => c.auth)).toEqual(['Bearer b1']);
   });
 
   it('확인하는 사이 저장소가 또 다른 회원으로 바뀌어도, 확인한 토큰으로만 보낸다', async () => {

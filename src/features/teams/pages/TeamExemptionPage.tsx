@@ -3,11 +3,11 @@ import { useMutation, useQuery } from '@apollo/client/react';
 import type { TeamExemptionQueryQuery } from '@/gql/graphql';
 import { useTeamScope } from '@/guards';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
-import { useClock, useViewer } from '@/session';
+import { useClock, useViewer, useWriteField } from '@/session';
 import { useAction } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
 import { addDays } from '@/shared/lib/kst';
-import { LIMITS, trimBlank, validateReason } from '@/shared/lib/validators';
+import { isBlankText, LIMITS, trimBlank, validateReason } from '@/shared/lib/validators';
 import {
   Button,
   Card,
@@ -49,6 +49,7 @@ function RequestForm({ team }: { team: ExemptionTeam }) {
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const reasonRef = useRef<HTMLTextAreaElement>(null);
+  useWriteField('short', !isBlankText(reason));
 
   // ① 이 팀 팀원 + 본인 (팀장도 팀원 목록에 있다)
   const memberOptions = [

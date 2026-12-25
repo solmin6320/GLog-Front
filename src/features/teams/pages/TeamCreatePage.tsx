@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@apollo/client/react';
 import type { CreateTeamInput } from '@/gql/graphql';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
+import { useWriteField } from '@/session';
 import { useAction } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
-import { LIMITS, trimBlank, validateOptionalText, validateTeamName } from '@/shared/lib/validators';
+import { isBlankText, LIMITS, trimBlank, validateOptionalText, validateTeamName } from '@/shared/lib/validators';
 import { Button, Card, LinkButton, PageContainer, PageTitle, RadioCard, SectionHeader, TextArea, TextField } from '@/shared/ui';
 import { REFRESH_SESSION, TeamCreateMutation } from '../api';
 import { forgetMyWeek } from '../hooks';
@@ -23,6 +24,7 @@ function CreateForm({ onCreated }: { onCreated: (c: Created) => void }) {
   const [nameError, setNameError] = useState<string | null>(null);
   const [descriptionError, setDescriptionError] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  useWriteField('short', !isBlankText(name) || !isBlankText(description));
 
   const [createTeam] = useMutation(TeamCreateMutation);
   const create = useAction(

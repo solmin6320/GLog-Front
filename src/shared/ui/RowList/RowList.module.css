@@ -42,9 +42,6 @@
   color: inherit;
   border-radius: var(--radius);
 }
-.link:focus-visible {
-  outline-offset: -2px;
-}
 
 @media (max-width: 767px) {
   .inner {
