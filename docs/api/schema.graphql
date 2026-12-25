@@ -515,8 +515,6 @@ type WeeklyJudgment {
   corrected: Boolean!
   "확정 시각. AD-01 ⑦ '9/28 07:00 실행'"
   judgedAt: DateTime
-  "그 주 미달로 받은 경고가 지금 살아 있으면 true → PR-01 '미달 (경고)' (추측)"
-  hasActiveWarning: Boolean!
 }
 
 type WeeklyJudgmentConnection {

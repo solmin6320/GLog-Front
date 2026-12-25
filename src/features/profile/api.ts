@@ -73,7 +73,6 @@ export const ProfileHistoryQuery = graphql(`
           skipReason
           verifiedDays
           recordCount
-          hasActiveWarning
         }
         pageInfo {
           hasNextPage

@@ -818,7 +818,6 @@ const profileHistoryQuery: Op = async ({ id, after }, auth) => {
           skipReason: r.skipReason,
           verifiedDays: r.verifiedDays,
           recordCount: r.recordCount,
-          hasActiveWarning: r.result === 'FAIL',
         })),
         pageInfo: pageInfo(profile.judgmentHistory.nextCursor),
       },

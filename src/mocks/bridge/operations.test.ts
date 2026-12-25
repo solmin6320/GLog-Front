@@ -1037,7 +1037,7 @@ describe('프로필 판정 이력 (ProfileHistoryQuery · F-R1)', () => {
       ['2026-09-14', 'HOLD'],
       ['2026-09-07', 'FAIL'],
     ]);
-    expect(m.judgmentHistory.nodes[1]).toMatchObject({ status: 'HOLD', skipReason: null, verifiedDays: null, recordCount: null, hasActiveWarning: false });
+    expect(m.judgmentHistory.nodes[1]).toMatchObject({ status: 'HOLD', skipReason: null, verifiedDays: null, recordCount: null });
   });
 
   it('R2: 이번 주 행 없이 지난 보류 주가 맨 위면 currentWeek null, 그 주는 HOLD(진행 중이 아님)', async () => {
