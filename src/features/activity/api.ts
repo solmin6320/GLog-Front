@@ -2,10 +2,16 @@ import { graphql } from '@/gql';
 
 /**
  * AC-01 내 주간 활동 (화면설계서 5-1-21). 주차는 항상 월요일 날짜로 보낸다(이번 주도 명시).
+ * grassRefreshing · clock은 저절로 하는 조회용이다(useGrassLive, 흐름문구 43-4 · 43-15) — 월요일이 되면 clock이 이번 주를 옮긴다.
  * 지난 주는 판정 때 저장한 값이라 grassCount · grassLevel · recordCount가 null이다(DayActivity 설명).
  */
 export const WeeklyQuery = graphql(`
   query WeeklyQuery($weekStart: Date) {
+    clock {
+      now
+      currentWeekStart
+      currentWeekEnd
+    }
     myWeek(weekStart: $weekStart) {
       weekStart
       isCurrentWeek
@@ -35,6 +41,7 @@ export const WeeklyQuery = graphql(`
       }
       grassStatus
       grassUpdatedAt
+      grassRefreshing
       privateContributionSuspected
     }
     grassRuleNotice {

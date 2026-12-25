@@ -110,13 +110,15 @@ type BackendWeek = {
   passExpected: boolean | null;
   grassAvailable: boolean;
   grassFetchedAt: string | null;
+  /** 뒤에서 새로 받는 중이라 옛 값일 수 있다 (백엔드 #135, 흐름문구 43-1 F2) */
+  grassRefreshing: boolean;
   /** 서버가 위에서부터 하나만 준다. SUSPENDED_WEEK = 이번 주에 하루라도 이용 정지(판정 제외 SUSPENDED와 같은 기준, 백엔드 #129) */
   banner: 'SUSPENDED_WEEK' | 'CONTRIBUTIONS_HIDDEN' | 'GRASS_NOT_LOADED' | 'FIRST_WEEK' | 'EXEMPTION_WEEK' | null;
   judgment: BackendJudgment | null;
 };
 
 const WEEK_FIELDS = `weekStart weekEnd currentWeek inTeam verifiedDays recordCount requiredVerifiedDays requiredRecordCount
-  passExpected grassAvailable grassFetchedAt banner
+  passExpected grassAvailable grassFetchedAt grassRefreshing banner
   days { date hasGrass grassCount hasRecord recordCount }
   judgment { status skipReason holdReason verifiedDays recordCount corrected judgedAt }`;
 
@@ -180,6 +182,7 @@ function toWeek(w: BackendWeek) {
       : null,
     grassStatus: w.grassAvailable ? 'OK' : 'FAILED',
     grassUpdatedAt: w.grassFetchedAt,
+    grassRefreshing: w.grassRefreshing,
     privateContributionSuspected: w.banner === 'CONTRIBUTIONS_HIDDEN',
   };
 }
@@ -239,6 +242,7 @@ const homeQuery: Op = async (_v, auth) => {
   ]);
   const rule = notices.find((n) => n.isSystem);
   return {
+    clock: clock(),
     myWeek,
     myWarnings: { __typename: 'MyWarnings', state, history: [] },
     grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null,
@@ -259,7 +263,7 @@ const homeNoticesQuery: Op = async (_v, auth) => {
 const weeklyQuery: Op = async ({ weekStart }, auth) => {
   const [myWeek, notices] = await Promise.all([loadWeek(weekStart, auth), loadNotices(auth)]);
   const rule = notices.find((n) => n.isSystem);
-  return { myWeek, grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null };
+  return { clock: clock(), myWeek, grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null };
 };
 
 const weeklyHistoryQuery: Op = async ({ memberId, after }, auth) => {
@@ -579,6 +583,8 @@ type BackendProfile = {
   postCount: number;
   commentCount: number;
   grass: { from: string; to: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
+  /** 내 잔디를 뒤에서 새로 받는 중. 남의 프로필은 늘 false (백엔드 #135) */
+  grassRefreshing: boolean;
   /** 백엔드 ProfileGrassStatus. 화면은 IDENTITY_MISMATCH(E-08)만 따로 본다 — 나머지는 grass 유무로 OK · FAILED */
   grassStatus?: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
@@ -617,7 +623,7 @@ const profileQuery: Op = async ({ id }, auth) => {
       `query($id: ID!) { profile(memberId: $id) {
         id nickname githubLogin profileImageUrl postCount commentCount
         grass { from to fetchedAt days { date count } }
-        grassStatus
+        grassStatus grassRefreshing
         warning { onHold warningCount penaltyTarget }
         teams { id name }
         teamWarnings { onHold teams { name count } }
@@ -632,6 +638,7 @@ const profileQuery: Op = async ({ id }, auth) => {
   const rule = notices.find((n) => n.isSystem);
   const year = p.grass ? lastYearGrass(p.grass) : null;
   return {
+    clock: clock(),
     member: {
       __typename: 'Member',
       id: p.id,
@@ -646,6 +653,7 @@ const profileQuery: Op = async ({ id }, auth) => {
         // CONTRIBUTIONS_HIDDEN(E-39)은 아직 잇지 않았다(privateContributionSuspected false 그대로)
         status: p.grassStatus === 'IDENTITY_MISMATCH' ? 'IDENTITY_MISMATCH' : p.grass ? 'OK' : 'FAILED',
         updatedAt: p.grass?.fetchedAt ?? null,
+        grassRefreshing: p.grassRefreshing,
         from: year?.from ?? null,
         // 배포 서버에는 총합 필드가 없어 날짜별 기여 수를 더한다 — 달력과 같은 최근 365일만
         totalContributions: (year?.days ?? []).reduce((sum, g) => sum + g.count, 0),
@@ -719,6 +727,8 @@ type BackendActivityLog = {
   grassStatus: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
   contributionsHidden: boolean;
   grassFetchedAt: string | null;
+  /** 내 것만 묻는다 — 남의 것은 늘 false라 고르지 않는다 (백엔드 #135) */
+  grassRefreshing?: boolean;
 };
 const ACTIVITY_LOG_FIELDS =
   'period from to today days { date contributionCount recordCount commentCount } months { month contributionCount unknownDays recordCount commentCount } grassStatus contributionsHidden grassFetchedAt';
@@ -743,16 +753,17 @@ function toActivityLog(a: BackendActivityLog, own: boolean) {
     grassStatus,
     contributionsHidden: a.contributionsHidden,
     grassUpdatedAt: a.grassFetchedAt,
+    grassRefreshing: a.grassRefreshing ?? false,
   };
 }
 
 const myActivityLogQuery: Op = async ({ period }, auth) => {
   const { myActivityLog } = await ask<{ myActivityLog: BackendActivityLog }>(
-    `query($period: ActivityPeriod!) { myActivityLog(period: $period) { ${ACTIVITY_LOG_FIELDS} } }`,
+    `query($period: ActivityPeriod!) { myActivityLog(period: $period) { ${ACTIVITY_LOG_FIELDS} grassRefreshing } }`,
     { period },
     auth,
   );
-  return { myActivityLog: toActivityLog(myActivityLog, true) };
+  return { clock: clock(), myActivityLog: toActivityLog(myActivityLog, true) };
 };
 
 const memberActivityLogQuery: Op = async ({ memberId, period }, auth) => {

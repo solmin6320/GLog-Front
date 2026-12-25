@@ -45,7 +45,8 @@ import seg from '@/shared/ui/Segmented/Segmented.module.css';
 import { ActivityLogQuery, MemberActivityLogQuery } from './api';
 import s from './activityLog.module.css';
 
-type Log = ActivityLogQueryQuery['myActivityLog'];
+/** 내 것 · 남의 것이 같이 쓰는 값. grassRefreshing은 내 것에만 있고 카드가 그리지 않는다 */
+type Log = Omit<ActivityLogQueryQuery['myActivityLog'], 'grassRefreshing'>;
 
 /** 버튼 차례는 짧은 기간부터. 처음 눌려 있는 것은 [올해] (사용자 결정 2026-12-22) */
 const PERIODS: readonly ActivityPeriod[] = ['THIS_WEEK', 'THIS_YEAR'];
@@ -131,11 +132,14 @@ export function ActivityCard({
   memberId,
   standalone = false,
   ruleNoticeId = null,
+  onAsOf,
   className,
 }: {
   memberId?: string;
   standalone?: boolean;
   ruleNoticeId?: string | null;
+  /** standalone 카드에 보이는 기준 시각 글자가 바뀔 때 — 화면이 useGrassLive에 넘긴다(흐름문구 43-7) */
+  onAsOf?: (asOf: string | null) => void;
   className?: string;
 }) {
   const [period, setPeriod] = useState<ActivityPeriod>(FIRST_PERIOD);
@@ -262,7 +266,7 @@ export function ActivityCard({
               {copy.title}
             </h2>
             {log ? <span className={s.range}>{periodRangeText(log)}</span> : null}
-            {standalone && log ? <AsOf updatedAt={log.grassUpdatedAt} /> : null}
+            {standalone && log ? <AsOf updatedAt={log.grassUpdatedAt} onChange={onAsOf} /> : null}
             {/* 받는 동안 기간 · 기준 시각의 자리만 — 받은 뒤 전환 버튼 줄이 밀리지 않게 (16-5 V8 '정상과 같은 높이') */}
             {!log && !q.error ? (
               <>
@@ -302,9 +306,10 @@ export function ActivityCard({
 }
 
 /** C 홈의 기준 시각 — ②와 같은 꼴 '오늘 오전 0시 21분 기준' (28-2) */
-function AsOf({ updatedAt }: { updatedAt: string | null }) {
+function AsOf({ updatedAt, onChange }: { updatedAt: string | null; onChange?: (asOf: string | null) => void }) {
   const clock = useClock();
   const text = asOfLabel(updatedAt, clock.now);
+  useEffect(() => onChange?.(text), [onChange, text]);
   return text ? <span className={s.asOf}>{text}</span> : null;
 }
 

@@ -1,10 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { pickHomeBanner } from '@/domain/banner';
 import type { HomeQueryQuery } from '@/gql/graphql';
+import { useGrassLive } from '@/features/grass/useGrassLive';
 import { isNoTeamWeek } from '@/features/teams/lib';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
-import { useViewer } from '@/session';
+import { useClock, useViewer } from '@/session';
+import { asOfLabel } from '@/shared/lib/format';
 import { PageContainer, PageTitle, QueryBoundary } from '@/shared/ui';
 import { ActivityCard } from '@/features/activityLog/ActivityCard';
 import { HomeNoticesQuery, HomeQuery } from '../api';
@@ -28,6 +30,7 @@ import s from '../home.module.css';
  * 팀 미소속(5-2-7): ① · ⑨ 팀 참가 유도(가로 카드) · ⑤ · ⑦⑧ — 판정 · 경고 카드는 그리지 않는다.
  * ⑥ 활동 내역 카드(16-5 · 흐름문구 28절)는 위 묶음(· 팀 잃음 카드) 아래 24 · 공지 위 40. 팀 없음(C)은 안내 카드 · 초대 아래 24에
  * 기준 시각 · 반영 안내를 품고(standalone) 둔다. 따로 불러 실패해도 카드만 바뀐다(28-4).
+ * 보고 있는 동안 HomeQuery · ActivityLogQuery를 저절로 함께 다시 받는다(흐름문구 43-4 · 43-5). 공지 · 받은 초대는 빠진다.
  * 숫자는 모두 서버 값이다. 프론트는 배너 1개 고르기 · 문구 고르기만 한다.
  *
  * Q-04 (디자인_흐름문구 19-2): 이번 주 판정 대상(myWeek.live가 NO_TEAM이 아님) × 지금 소속(세션 hasTeam)
@@ -40,6 +43,7 @@ import s from '../home.module.css';
 export default function HomePage() {
   useDocumentTitle('홈');
   const viewer = useViewer();
+  const clock = useClock();
   const main = useQuery(HomeQuery);
   // 공지가 실패해도 화면 전체를 비우지 않는다 → 따로 · errorPolicy 'all'
   const notices = useQuery(HomeNoticesQuery, { errorPolicy: 'all' });
@@ -64,6 +68,14 @@ export default function HomePage() {
     return () => clearTimeout(id);
   }, [stale, refetchMain]);
 
+  const teamless = !viewer.hasTeam && main.data !== undefined && isNoTeamWeek(main.data.myWeek.live);
+  // 화면에 보이는 기준 시각 — ② 카드 머리, 팀 없는 홈(C)은 활동 내역 카드가 알려 준다
+  const [cardAsOf, setCardAsOf] = useState<string | null>(null);
+  const { announcement } = useGrassLive({
+    enabled: true,
+    asOf: teamless ? cardAsOf : asOfLabel(main.data?.myWeek.grassUpdatedAt, clock.now),
+  });
+
   const greeting = HOME_COPY.greeting(viewer.nickname);
   const greetingTeamless = HOME_COPY.greetingTeamless(viewer.nickname);
   return (
@@ -77,13 +89,13 @@ export default function HomePage() {
         onRetry={() => void main.refetch().catch(() => undefined)}
       >
         {(data) =>
-          !viewer.hasTeam && isNoTeamWeek(data.myWeek.live) ? (
+          teamless ? (
             // C (myWeek · myWarnings는 받고 쓰지 않는다)
             <>
               <PageTitle title={greetingTeamless} />
               <TeamlessCard />
               <InvitationNotice count={viewer.pendingInvitationCount} />
-              <ActivityCard standalone ruleNoticeId={data.grassRuleNotice?.id ?? null} className={s.activity} />
+              <ActivityCard standalone ruleNoticeId={data.grassRuleNotice?.id ?? null} onAsOf={setCardAsOf} className={s.activity} />
               <NoticePreview {...noticeProps} />
             </>
           ) : (
@@ -97,6 +109,10 @@ export default function HomePage() {
           )
         }
       </QueryBoundary>
+      {/* 저절로 새로 받은 값은 들어온 뒤 첫 번만 읽는다 (흐름문구 43-7) */}
+      <p className="visually-hidden" aria-live="polite">
+        {announcement}
+      </p>
     </PageContainer>
   );
 }
