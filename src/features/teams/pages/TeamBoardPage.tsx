@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { Link, useNavigate } from 'react-router';
 import type { TeamBoardQueryQuery } from '@/gql/graphql';
-import { GRASS_RELOAD_DAILY, GRASS_TODAY_NOTE_SENTENCES } from '@/domain/banner';
+import { GRASS_RELOAD_DAILY, TEAM_GRASS_TODAY_NOTE_SENTENCES } from '@/domain/banner';
 import { useTeamScope } from '@/guards';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock } from '@/session';
@@ -133,7 +133,7 @@ function WeekBoard({ board, teamId, canWrite }: { board: Board; teamId: string; 
           </Card>
           {/* 빈 상태 카드일 때도 같은 자리 (H-01) */}
           <Foot>
-            <Sentences items={GRASS_TODAY_NOTE_SENTENCES} />
+            <Sentences items={TEAM_GRASS_TODAY_NOTE_SENTENCES} />
           </Foot>
         </>
       ) : (
@@ -146,7 +146,7 @@ function WeekBoard({ board, teamId, canWrite }: { board: Board; teamId: string; 
           footer={
             <>
               <Foot>
-                <Sentences items={GRASS_TODAY_NOTE_SENTENCES} />
+                <Sentences items={TEAM_GRASS_TODAY_NOTE_SENTENCES} />
               </Foot>
               {/* 경고 '확인 중' 행이 있을 때만 같은 문단 끝에 한 문장을 덧붙인다 (흐름문구 20-3, 시각규격 10-5 4항) */}
               <Foot>

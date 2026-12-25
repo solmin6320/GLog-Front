@@ -1,5 +1,5 @@
 import { Navigate } from 'react-router';
-import { SessionErrorState } from '@/guards';
+import { SessionErrorState, useAccountSwitchHome } from '@/guards';
 import { BootShell } from '@/layouts/BootShell';
 import { AppLayout } from '@/layouts/AppLayout';
 import { BareLayout } from '@/layouts/BareLayout';
@@ -16,6 +16,7 @@ import { paths } from '@/shared/lib/paths';
  */
 export function UnknownRouteLayout() {
   const { status } = useSession();
+  const goHome = useAccountSwitchHome();
   switch (status) {
     case 'LOADING':
       // 세션 확인 중: index.html 정적 뼈대와 같은 로고 바를 바로 그린다 (QA 2-3)
@@ -24,7 +25,7 @@ export function UnknownRouteLayout() {
       // 시작 조회가 연결 · 서버 오류로 실패: 로그인 화면이 아니라 오류 화면 + [다시 시도] (QA 결함 1)
       return <SessionErrorState />;
     case 'ACTIVE':
-      return <AppLayout />;
+      return goHome ?? <AppLayout />;
     case 'ANONYMOUS':
       return <BareLayout />;
     case 'SUSPENDED':

@@ -11,6 +11,7 @@ import { restUrl } from '@/shared/config/env';
 import { appError, normalizeError } from './errors';
 import { bearer } from './links';
 import { sessionEvents } from './sessionEvents';
+import { sessionIdentity } from './sessionIdentity';
 import { tokenStore } from './tokenStore';
 
 export const PROFILE_IMAGE_PATH = '/api/members/me/profile-image';
@@ -23,7 +24,8 @@ function codeOf(json: unknown): unknown {
 }
 
 export async function uploadProfileImage(file: File): Promise<{ profileImageUrl: string }> {
-  const token = tokenStore.get();
+  // 다른 탭이 토큰을 바꿨으면 회원을 확인한 뒤에 보낸다 — 남의 계정에 사진이 올라가지 않게
+  const token = await sessionIdentity.tokenForRequest();
   const body = new FormData();
   body.append('file', file);
 

@@ -231,7 +231,7 @@ describe('TM-04 받은 초대', () => {
     await user.click(await screen.findByRole('button', { name: '클라우드 인프라 스터디 초대 거절' }));
     const pressed = screen.getByRole('button', { name: '클라우드 인프라 스터디 초대 거절' });
     await waitFor(() => expect(pressed).toHaveAttribute('aria-busy', 'true'));
-    expect(pressed).toBeDisabled();
+    expect(pressed).toHaveAttribute('aria-disabled', 'true');
     for (const name of ['클라우드 인프라 스터디 초대 수락', '웹 프로젝트 B팀 초대 수락', '웹 프로젝트 B팀 초대 거절']) {
       const other = screen.getByRole('button', { name });
       expect(other).toBeDisabled();

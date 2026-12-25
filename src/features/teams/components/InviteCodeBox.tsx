@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
+import { useCopyText } from '@/shared/lib/useCopyText';
 import { Button, Hint } from '@/shared/ui';
-import { useCopyText } from '../hooks';
 import s from './InviteCodeBox.module.css';
 
 /** 초대코드 + [복사] + 안내 한 줄 (TM-02 ⑤ · TM-06 ①). 복사하면 토스트 "복사했어요." */

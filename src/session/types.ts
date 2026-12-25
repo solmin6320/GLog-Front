@@ -42,6 +42,8 @@ export type Session = {
   clock: Clock | null;
   /** status가 'ERROR'일 때만 값이 있다. 그 밖에는 null */
   failure: SessionFailure | null;
+  /** 다른 탭에서 다른 회원으로 로그인해 이 탭의 회원이 바뀐 횟수. 늘어나면 가드가 홈으로 보낸다(흐름문구 43-15) */
+  accountSwitches: number;
   /**
    * me 재조회 (계정 상태가 바뀌었다는 사건 뒤 · ERROR 화면의 [다시 시도]). 연결 · 서버 실패면 AppError로 reject하고 status는 그대로 둔다
    * (ERROR면 failure만 이번 실패의 분류로 바꾼다)

@@ -13,7 +13,8 @@
   flex: none;
 }
 .body {
-  flex: 1 1 200px;
+  /* 26 = 아이콘 16 + 사이 10. 안쪽이 226보다 좁아도 아이콘과 글이 한 줄에 선다 (시각규격 29절 3항) */
+  flex: 1 1 min(200px, calc(100% - 26px));
   min-width: 0;
   text-wrap: balance; /* 시각규격 21절 */
 }
