@@ -336,8 +336,7 @@ const HISTORY_COLUMNS: Column<HistoryRow>[] = [
 
 /** 결과 배지 — 미달은 그 주 경고가 지금 살아 있든 아니든 "미달"(흐름문구 C2, 사용자 결정 2026-12-08), 보류는 "확인 중"(M-05) */
 function judgmentBadge(j: HistoryNode) {
-  const context = j.status === 'FAIL' && !j.hasActiveWarning ? 'member' : 'profile';
-  return <StatusBadge kind="judgment" status={j.status} skipReason={j.skipReason} context={context} />;
+  return <StatusBadge kind="judgment" status={j.status} skipReason={j.skipReason} context="profile" />;
 }
 
 /** ⑩ 주간 판정 이력(첫 줄 '진행 중') + ⑪ [더 보기] 8주씩 */
