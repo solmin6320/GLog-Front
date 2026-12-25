@@ -170,7 +170,11 @@ describe('저절로 하는 조회', () => {
   it('대신하는 화면이 있으면 그 조회가 돌고 가벼운 조회는 0번. 화면을 떠나면 마지막 답부터 이어서 센다', async () => {
     const run = vi.fn(() => Promise.resolve());
     const { pings, ref, setReplaced } = setup({ replace: run });
-    await wait(130 * S);
+    await wait(0); // 간격은 로그인 확인의 답부터 센다 — 답을 먼저 받는다
+    expect(shown()).toContain('ACTIVE 회원1');
+    await wait(129 * S);
+    expect(run).not.toHaveBeenCalled();
+    await wait(1 * S);
     expect(run).toHaveBeenCalledTimes(1);
     await wait(60 * S);
     act(() => ref.answered()); // 화면이 다른 길로 답을 받음
@@ -226,6 +230,10 @@ describe('저절로 하는 조회', () => {
     client.writeQuery({ query: Secret, data: { member: { __typename: 'Member', id: '9', nickname: '앞 회원이 보던 값' } } });
     tokenStore.set('b1');
     await wait(130 * S);
+    // 캐시를 비우는 다음 틱(가짜 시계로 1ms 뒤)까지는 앞 회원도 새 회원도 보이지 않는다
+    expect(shown()).toContain('LOADING - 1');
+    expect(toast.info).not.toHaveBeenCalled();
+    await wait(1);
     expect(shown()).toContain('ACTIVE 회원2 1');
     expect(client.readQuery({ query: Secret })).toBeNull();
     expect(toast.info).toHaveBeenCalledTimes(1);

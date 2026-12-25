@@ -24,18 +24,19 @@ export const grassManualRefresh = {
 /**
  * 지금 화면에 열린 조회 가운데 `grassRefreshing`을 고른 것만 서버에서 새로 받는다(판정 이력 · 공지 · 팀 현황판은 빠진다, 43-3).
  * 조회의 refetch가 아니라 client.query로 받아 캐시에만 쓴다 — 화면의 loading · error가 바뀌지 않아 뼈대로 돌아가거나
- * 오류 화면이 뜨지 않고, 스크롤 · 초점 · 고른 날이 그대로다. 실패는 삼킨다(지금 값을 둔다).
+ * 오류 화면이 뜨지 않고, 스크롤 · 초점 · 고른 날이 그대로다. 실패는 삼키고(지금 값을 둔다) 모두 답을 받았는지만 돌려준다.
  */
-export async function fetchLiveGrass(client: ApolloClient): Promise<void> {
+export async function fetchLiveGrass(client: ApolloClient): Promise<boolean> {
   const queries = [...client.getObservableQueries('active')].filter((oq) => asksGrassRefreshing(oq.query));
-  await Promise.all(
+  const answered = await Promise.all(
     queries.map((oq) =>
       client.query({ query: oq.query, variables: oq.variables, fetchPolicy: 'network-only' }).then(
-        () => undefined,
-        () => undefined,
+        () => true,
+        () => false,
       ),
     ),
   );
+  return answered.every(Boolean);
 }
 
 export type GrassLive = {
@@ -46,7 +47,7 @@ export type GrassLive = {
   stop(): void;
 };
 
-export function createGrassLive({ fetchAll, answered }: { fetchAll: () => Promise<void>; answered: () => void }): GrassLive {
+export function createGrassLive({ fetchAll, answered }: { fetchAll: () => Promise<boolean>; answered: () => void }): GrassLive {
   /** 남은 다시 조회 횟수 */
   let left = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -64,13 +65,17 @@ export function createGrassLive({ fetchAll, answered }: { fetchAll: () => Promis
     if (left <= 0 || !canAsk()) return;
     timer = setTimeout(() => void recheck(), ms);
   };
-  /** 모두 새로 받는다. true · false = 묶음의 답, null = 하나도 못 받음 */
+  /**
+   * 모두 새로 받는다. true · false = 묶음의 답, null = 모름 — 하나라도 실패했고 나머지는 false다.
+   * 실패한 조회는 아직 옛 값일 수 있어 다 받은 것(false)으로 보지 않는다(43-5 '다음 번에 함께 다시 묻는다')
+   */
   const ask = async (): Promise<boolean | null> => {
     const got: boolean[] = [];
     collecting = got;
-    await fetchAll();
+    const all = await fetchAll();
     collecting = null;
-    return got.length > 0 ? got.some(Boolean) : null;
+    if (got.some(Boolean)) return true;
+    return all && got.length > 0 ? false : null;
   };
   const recheck = async () => {
     timer = undefined;

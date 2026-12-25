@@ -20,6 +20,8 @@ const setVisible = (v: boolean) => {
   document.dispatchEvent(new Event('visibilitychange'));
 };
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+/** 캐시에 쓴 값은 Apollo가 다음 틱(ObservableQuery.scheduleNotify의 setTimeout 0 — 가짜 시계로 1ms)에 화면으로 보낸다 */
+const paint = () => wait(1);
 
 function setup(o: { week: (n: number) => Answer; log?: (n: number) => Answer; enabled?: boolean }) {
   const calls: string[] = [];
@@ -100,6 +102,8 @@ describe('useGrassLive', () => {
     await wait(1999);
     expect(count('Week')).toBe(1);
     await wait(1);
+    expect(count('Week')).toBe(2);
+    await paint();
     expect(text('week')).toBe(NEW);
     expect(text('live')).toBe('잔디를 새로 불러왔어요. 오늘 오후 3시 12분 기준이에요.');
     expect(loadingSeen.slice(seen)).not.toContain(true);
@@ -113,6 +117,7 @@ describe('useGrassLive', () => {
     expect(count('Week')).toBe(1);
     await wait(1 * S);
     expect(count('Week')).toBe(2);
+    await paint();
     expect(text('week')).toBe(NEW);
     expect(text('live')).toBe('');
     expect(ping).not.toHaveBeenCalled();
@@ -143,7 +148,18 @@ describe('useGrassLive', () => {
     expect(text('week')).toBe(OLD);
     expect(text('error')).toBe('');
     await wait(3 * S);
+    expect(count('Week')).toBe(3);
+    await paint();
     expect(text('week')).toBe(NEW);
+  });
+
+  it('43-5: 한쪽이 실패하고 다른 쪽이 false면 다 받은 것이 아니다 — 남은 횟수로 함께 다시 묻고, 계속 실패해도 5번에서 그친다', async () => {
+    const { count } = setup({ week: (n) => (n === 1 ? { value: OLD, refreshing: true } : 'fail'), log: () => ({ value: '합계', refreshing: false }) });
+    await wait(60 * S);
+    expect(count('Week')).toBe(6);
+    expect(count('Log')).toBe(6);
+    expect(text('week')).toBe(OLD);
+    expect(text('error')).toBe('');
   });
 
   it('G5: 한쪽만 true여도 둘 다 함께 다시 묻고, 합쳐 5번을 넘지 않는다. 이력은 다시 묻지 않는다', async () => {

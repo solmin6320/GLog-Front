@@ -1,8 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
-import { BootShell } from '@/layouts/BootShell';
+import { useState, type ReactNode } from 'react';
 import { useSession } from '@/session';
-import { paths } from '@/shared/lib/paths';
+import { GoHome } from './GoHome';
 
 /**
  * 다른 탭에서 다른 회원으로 로그인했으면 홈으로 (흐름문구 43-15). 가드가 ACTIVE에서 본문 대신 그린다(없으면 null).
@@ -13,14 +11,4 @@ export function useAccountSwitchHome(): ReactNode | null {
   const { accountSwitches } = useSession();
   const [arrived, setArrived] = useState(accountSwitches);
   return arrived === accountSwitches ? null : <GoHome onArrive={() => setArrived(accountSwitches)} />;
-}
-
-function GoHome({ onArrive }: { onArrive: () => void }) {
-  const navigate = useNavigate();
-  useEffect(() => {
-    void Promise.resolve(navigate(paths.home(), { replace: true })).then(onArrive);
-    // 놓인 뒤 한 번만
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return <BootShell />;
 }
