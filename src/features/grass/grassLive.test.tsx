@@ -4,7 +4,7 @@ import { act, render, screen } from '@testing-library/react';
 import { parse } from 'graphql';
 import { AutoCheckContext, useAutoCheckScheduler } from '@/session/autoCheck';
 import { createApolloClient } from '@/shared/api/client';
-import { fakeFetch, jsonResponse, networkFailure } from '@/shared/api/fakeFetch.testutil';
+import { fakeFetch, gqlErrorResponse, jsonResponse, networkFailure } from '@/shared/api/fakeFetch.testutil';
 import { grassManualRefresh } from './grassLive';
 import { useGrassLive } from './useGrassLive';
 
@@ -13,7 +13,9 @@ const Week = parse('query Week { myWeek { asOf grassRefreshing } }');
 const Log = parse('query Log($period: String!) { myLog(period: $period) { total grassRefreshing } }');
 const History = parse('query History { history }');
 
-type Answer = { value: string; refreshing: boolean } | 'fail';
+/** 실패 넷: 연결 끊김 · 서버 오류 · 앞단의 429(본문에 코드 없음) · 서버의 RATE_LIMITED(200) */
+type Failure = 'fail' | 'server' | '429' | 'RATE_LIMITED';
+type Answer = { value: string; refreshing: boolean } | Failure;
 let visibility: DocumentVisibilityState = 'visible';
 const setVisible = (v: boolean) => {
   visibility = v ? 'visible' : 'hidden';
@@ -33,6 +35,9 @@ function setup(o: { week: (n: number) => Answer; log?: (n: number) => Answer; en
     if (op === 'History') return jsonResponse({ data: { history: `이력${n}` } });
     const a = op === 'Week' ? o.week(n) : (o.log ?? (() => ({ value: '합계', refreshing: false })))(n);
     if (a === 'fail') return networkFailure();
+    if (a === 'server') return new Response('', { status: 502 });
+    if (a === '429') return new Response('', { status: 429 });
+    if (a === 'RATE_LIMITED') return gqlErrorResponse('RATE_LIMITED', { retryAfterSeconds: 30 });
     return jsonResponse({
       data:
         op === 'Week'
@@ -160,6 +165,39 @@ describe('useGrassLive', () => {
     expect(count('Log')).toBe(6);
     expect(text('week')).toBe(OLD);
     expect(text('error')).toBe('');
+  });
+
+  it.each(['429', 'RATE_LIMITED'] as const)('다시 조회가 %s를 받으면 남은 횟수를 쓰지 않고 그친다. 2분 10초 조회는 그대로 돌고, 말하지 않는다', async (limited) => {
+    const { count } = setup({ week: (n) => (n === 2 ? limited : { value: OLD, refreshing: true }), log: () => ({ value: '합계', refreshing: true }) });
+    await wait(0);
+    await wait(2 * S);
+    expect(count('Week')).toBe(2);
+    await wait(129 * S);
+    expect(count('Week')).toBe(2); // 다른 조회(활동 내역)가 true여도 잇지 않는다
+    expect(count('Log')).toBe(2);
+    expect(text('week')).toBe(OLD);
+    expect(text('error')).toBe('');
+    expect(text('live')).toBe('');
+    await wait(1 * S);
+    expect(count('Week')).toBe(3);
+    await wait(60 * S); // 막힌 것이 풀렸으면 다시 5번을 센다
+    expect(count('Week')).toBe(8);
+  });
+
+  it('2분 10초 조회가 429를 받아도 다시 조회를 시작하지 않는다', async () => {
+    const { count } = setup({ week: (n) => (n === 2 ? '429' : { value: OLD, refreshing: false }), log: (n) => ({ value: '합계', refreshing: n === 2 }) });
+    await wait(130 * S);
+    expect(count('Week')).toBe(2);
+    await wait(129 * S);
+    expect(count('Week')).toBe(2);
+    await wait(1 * S);
+    expect(count('Week')).toBe(3);
+  });
+
+  it('서버 오류는 지금처럼 한 번으로 세고 남은 횟수로 잇는다', async () => {
+    const { count } = setup({ week: (n) => (n === 1 ? { value: OLD, refreshing: true } : 'server') });
+    await wait(60 * S);
+    expect(count('Week')).toBe(6);
   });
 
   it('G5: 한쪽만 true여도 둘 다 함께 다시 묻고, 합쳐 5번을 넘지 않는다. 이력은 다시 묻지 않는다', async () => {
