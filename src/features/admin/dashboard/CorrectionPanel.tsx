@@ -3,6 +3,7 @@ import { skipToken, useApolloClient, useMutation, useQuery } from '@apollo/clien
 import { toBadge } from '@/domain/badges';
 import { MSG } from '@/domain/messages';
 import type { CorrectableJudgmentStatus, CorrectJudgmentInput } from '@/gql/graphql';
+import { useWriteField } from '@/session';
 import { normalizeError, useAction } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
 import { isBlankText, trimBlank } from '@/shared/lib/validators';
@@ -78,6 +79,7 @@ function CorrectionForm({ row, onClose, onCorrected }: { row: JudgmentRow; onClo
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
+  useWriteField('short', !isBlankText(reason));
 
   const j = row.judgment;
   const newStatus = choice === 'CURRENT' ? null : choice;

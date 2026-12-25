@@ -1,4 +1,5 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
+import { sessionEvents } from '@/shared/api/sessionEvents';
 import { backend, backendError } from '@/test/backend';
 import { boardFixture, installBoard, serveBoardMutations } from '@/test/fixtures/posts';
 import { PERSONAS } from '@/test/personas';
@@ -63,23 +64,45 @@ describe('쓰는 중에 정지됐을 때', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
-  it.each(['ok', 'fails'] as const)('글쓰기에 쓴 것이 있어도 묻지 않고 간다, 토스트는 없다 (me 재조회 %s)', async (me) => {
-    const { user, router } = renderRoute('/posts/new?type=devlog', { as: 'plain' });
+  const write = async () => {
+    const r = renderRoute('/posts/new?type=devlog', { as: 'plain' });
     await screen.findByRole('heading', { level: 1, name: '글쓰기' });
-    for (const name of [/^제목/, /^한 일/, /^배운 점/]) await user.type(screen.getByRole('textbox', { name }), '쓰던 글');
+    for (const name of [/^제목/, /^한 일/, /^배운 점/]) await r.user.type(screen.getByRole('textbox', { name }), '쓰던 글');
+    return r;
+  };
+
+  // 흐름문구 43-14 — 전에는 묻지 않고 /pending으로 가서 쓰던 글이 사라졌다
+  it.each(['ok', 'fails'] as const)('글쓰기에 쓴 것이 있으면 남는다. [정지 안내 보기] → [나가기] → 정지 안내 (me 재조회 %s)', async (me) => {
+    const { user, router } = await write();
     suspendNow(me);
     await user.click(screen.getByRole('button', { name: '등록' }));
+    const box = await screen.findByRole('group', { name: /^이용이 정지된 계정이에요/ });
+    expect(router.state.location.pathname).toBe('/posts/new');
+    expect(screen.getByRole('textbox', { name: /^한 일/ })).toHaveValue('쓰던 글');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(backend.calls('createPost')).toHaveLength(1);
+
+    await user.click(within(box).getByRole('button', { name: '정지 안내 보기' }));
+    await user.click(await screen.findByRole('button', { name: '나가기' }));
     await suspendedScreen();
     expect(router.state.location.pathname).toBe('/pending');
-    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('@chulsoo-kim')).toBeInTheDocument();
     if (me === 'ok') expect(screen.getByText('2026.10.01 09:30부터 정지됐어요.')).toBeInTheDocument();
     else {
       expect(screen.queryByText('정지 사유')).toBeNull();
       expect(screen.queryByText(/정지됐어요/)).toBeNull();
     }
+  });
+
+  it('쓴 것이 없는 글쓰기는 묻지 않고 /pending. 토스트는 없다', async () => {
+    const { router } = renderRoute('/posts/new?type=devlog', { as: 'plain' });
+    await screen.findByRole('heading', { level: 1, name: '글쓰기' });
+    suspendNow('ok');
+    await act(async () => sessionEvents.emit('status-changed'));
+    await suspendedScreen();
+    expect(router.state.location.pathname).toBe('/pending');
+    expect(screen.queryByRole('dialog')).toBeNull();
     // 늦게 뜨는 토스트까지 본다
-    await waitFor(() => expect(backend.calls('createPost')).toHaveLength(1));
     await act(() => new Promise((r) => setTimeout(r, 100)));
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });

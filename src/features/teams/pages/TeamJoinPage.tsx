@@ -3,9 +3,10 @@ import { useMutation } from '@apollo/client/react';
 import { useNavigate } from 'react-router';
 import { messageFor } from '@/domain/messages';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
+import { useWriteField } from '@/session';
 import { useAction } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
-import { LIMITS, normalizeInviteCode, validateInviteCode } from '@/shared/lib/validators';
+import { isBlankText, LIMITS, normalizeInviteCode, validateInviteCode } from '@/shared/lib/validators';
 import { Button, Card, LinkButton, PageContainer, PageTitle, TextField } from '@/shared/ui';
 import { REFRESH_SESSION, TeamJoinMutation } from '../api';
 import { forgetMyWeek } from '../hooks';
@@ -24,6 +25,7 @@ export default function TeamJoinPage() {
   const [code, setCode] = useState('');
   const [error, setError] = useState<InlineError | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  useWriteField('short', !isBlankText(code));
 
   const [joinTeam] = useMutation(TeamJoinMutation);
   const join = useAction(

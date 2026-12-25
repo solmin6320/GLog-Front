@@ -1,10 +1,10 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { MSG } from '@/domain/messages';
-import { useClock } from '@/session';
+import { useClock, useWriteField } from '@/session';
 import { useAction } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
-import { trimBlank, validateRequiredText } from '@/shared/lib/validators';
+import { isBlankText, trimBlank, validateRequiredText } from '@/shared/lib/validators';
 import { Button, InfoBox, Modal, Select, Skeleton, TextArea } from '@/shared/ui';
 import {
   AdminExemptionsCreatePeriod,
@@ -35,6 +35,7 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
   const [reason, setReason] = useState(period?.reason ?? '');
   const [errors, setErrors] = useState<Errors>({});
   const reasonRef = useRef<HTMLTextAreaElement>(null);
+  useWriteField('short', !isBlankText(reason));
   /** null이면 입력 단계, 값이 있으면 미리보기 단계 */
   const [preview, setPreview] = useState<PeriodPreview | null>(null);
   const [stale, setStale] = useState(false);

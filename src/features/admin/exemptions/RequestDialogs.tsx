@@ -1,9 +1,10 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { MSG } from '@/domain/messages';
+import { useWriteField } from '@/session';
 import { useAction } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
-import { trimBlank, validateRequiredText } from '@/shared/lib/validators';
+import { isBlankText, trimBlank, validateRequiredText } from '@/shared/lib/validators';
 import { Button, InfoBox, Modal, TextArea } from '@/shared/ui';
 import { AdminExemptionsApprovalPreviewQuery, AdminExemptionsApprove, AdminExemptionsReject } from './api';
 import { ApprovalImpact } from './ImpactSummary';
@@ -113,6 +114,7 @@ export function RejectDialog({ request, onClose }: { request: RequestRow; onClos
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
+  useWriteField('short', !isBlankText(reason));
 
   const [reject] = useMutation(AdminExemptionsReject);
   const action = useAction(

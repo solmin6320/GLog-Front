@@ -2,6 +2,8 @@ import { useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useMutation } from '@apollo/client/react';
 import { Link } from 'react-router';
 import { MSG } from '@/domain/messages';
+import { LEAVE_COPY } from '@/domain/writeHold';
+import { useWriteGuard, useWriterContext, WriteGuardBox } from '@/features/writing';
 import type { PostDetailQueryQuery } from '@/gql/graphql';
 import { useAction } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib/format';
@@ -19,6 +21,7 @@ const refetchDetail = () => ({ refetchQueries: [PostDetailQuery], awaitRefetchQu
 
 /**
  * BD-03 ⑨~⑫ 댓글 (1단계, 등록순). 작성자 [수정][삭제] · 팀장 [수정] · 관리자 [삭제] — 서버 플래그(viewerCan*)대로.
+ * 쓰는 중에 로그인이 풀리거나 정지되면 쓴 칸마다 안내 상자를 보인다(흐름문구 43-14, useWriteGuard).
  */
 export function Comments({
   postId,
@@ -63,20 +66,11 @@ function CommentItem({ comment, onPostGone }: { comment: CommentNode; onPostGone
   const profilePath = useProfilePath();
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(comment.content);
-  const [updateComment] = useMutation(PostUpdateComment);
   const [deleteComment] = useMutation(PostDeleteComment);
   const onError = (e: { code: string }) => {
     if (e.code === 'POST_DELETED') onPostGone();
     return false;
   };
-  const save = useAction(
-    async (content: string) => {
-      await updateComment({ variables: { id: comment.id, content } });
-      return true as const;
-    },
-    { success: '댓글을 수정했어요.', onError, rateLimit: 'updateComment' },
-  );
   const remove = useAction(
     async () => {
       await deleteComment({ variables: { id: comment.id }, ...refetchDetail() });
@@ -85,26 +79,6 @@ function CommentItem({ comment, onPostGone }: { comment: CommentNode; onPostGone
     { success: MSG.deleted, onError, rateLimit: 'deleteComment' },
   );
 
-  const startEdit = () => {
-    setDraft(comment.content);
-    setEditing(true);
-  };
-  const submitEdit = async (e: FormEvent) => {
-    e.preventDefault();
-    const text = trimBlank(draft);
-    if (!text || save.pending) return;
-    if (text === comment.content) {
-      setEditing(false);
-      return;
-    }
-    if (await save.run(text)) setEditing(false);
-  };
-  const onEditKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      setEditing(false);
-    }
-  };
   const onDelete = async () => {
     const ok = await confirm({ title: '댓글을 삭제할까요?', body: '삭제한 댓글은 되돌릴 수 없어요.', confirmLabel: '삭제', tone: 'danger' });
     if (ok) await remove.run();
@@ -126,7 +100,7 @@ function CommentItem({ comment, onPostGone }: { comment: CommentNode; onPostGone
           {!editing && (comment.viewerCanEdit || comment.viewerCanDelete) ? (
             <span className={s.actions}>
               {comment.viewerCanEdit ? (
-                <button type="button" className={s.action} onClick={startEdit} aria-label={`${name} 댓글 수정`}>
+                <button type="button" className={s.action} onClick={() => setEditing(true)} aria-label={`${name} 댓글 수정`}>
                   수정
                 </button>
               ) : null}
@@ -145,26 +119,7 @@ function CommentItem({ comment, onPostGone }: { comment: CommentNode; onPostGone
           ) : null}
         </div>
         {editing ? (
-          <form className={s.editForm} onSubmit={(e) => void submitEdit(e)}>
-            <textarea
-              className={s.editInput}
-              aria-label="댓글 수정"
-              value={draft}
-              maxLength={LIMITS.comment}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={onEditKey}
-              rows={3}
-              autoFocus
-            />
-            <div className={s.editButtons}>
-              <Button variant="text" size="sm" onClick={() => setEditing(false)}>
-                취소
-              </Button>
-              <Button type="submit" size="sm" disabled={isBlankText(draft)} loading={save.pending}>
-                저장
-              </Button>
-            </div>
-          </form>
+          <CommentEditForm comment={comment} onPostGone={onPostGone} onClose={() => setEditing(false)} />
         ) : (
           <p className={s.content}>{comment.content}</p>
         )}
@@ -173,14 +128,74 @@ function CommentItem({ comment, onPostGone }: { comment: CommentNode; onPostGone
   );
 }
 
+/** 댓글 수정 칸 — [취소] · Esc · 저장이 끝나면 통째로 사라진다(쓰던 칸이 없어진 것을 세션이 안다) */
+function CommentEditForm({ comment, onPostGone, onClose }: { comment: CommentNode; onPostGone: () => void; onClose: () => void }) {
+  const [draft, setDraft] = useState(comment.content);
+  const context = useWriterContext();
+  const [updateComment] = useMutation(PostUpdateComment);
+  const save = useAction(
+    async (content: string) => {
+      await updateComment({ variables: { id: comment.id, content }, context });
+      return true as const;
+    },
+    {
+      success: '댓글을 수정했어요.',
+      rateLimit: 'updateComment',
+      onError: (e) => {
+        if (e.code === 'POST_DELETED') onPostGone();
+        return false;
+      },
+    },
+  );
+  const text = trimBlank(draft);
+  const guard = useWriteGuard({ text, written: text !== '' && text !== comment.content, saving: save.pending });
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (guard.intercept() || !text || save.pending) return;
+    if (text === comment.content) return onClose();
+    if (await save.run(text)) onClose();
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+    }
+  };
+  return (
+    <form className={s.editForm} onSubmit={(e) => void submit(e)}>
+      <textarea
+        className={s.editInput}
+        aria-label="댓글 수정"
+        value={draft}
+        maxLength={LIMITS.comment}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={onKeyDown}
+        rows={3}
+        autoFocus
+      />
+      <WriteGuardBox guard={guard} at="edit" leaveCopy={LEAVE_COPY.comment} />
+      <div className={s.editButtons}>
+        <Button variant="text" size="sm" onClick={onClose}>
+          취소
+        </Button>
+        <Button id={guard.saveId} type="submit" size="sm" disabled={isBlankText(draft)} aria-disabled={guard.blocked} loading={save.pending}>
+          저장
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /** ⑫ 댓글 입력 — 1~500자, 비면 [등록] 비활성(EX-BD03-01). 등록하면 칸을 비우고 목록 맨 아래에 붙는다 */
 function CommentForm({ postId, onPostGone }: { postId: string; onPostGone: () => void }) {
   const inputId = useId();
   const [value, setValue] = useState('');
+  const context = useWriterContext();
   const [addComment] = useMutation(PostAddComment);
   const add = useAction(
     async (content: string) => {
-      await addComment({ variables: { postId, content }, ...refetchDetail() });
+      await addComment({ variables: { postId, content }, ...refetchDetail(), context });
       return true as const;
     },
     {
@@ -191,29 +206,41 @@ function CommentForm({ postId, onPostGone }: { postId: string; onPostGone: () =>
       },
     },
   );
+  const text = trimBlank(value);
+  const guard = useWriteGuard({ text, written: text !== '', saving: add.pending });
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const text = trimBlank(value);
-    if (!text || add.pending) return;
+    if (guard.intercept() || !text || add.pending) return;
     if (await add.run(text)) setValue('');
   };
   return (
-    <form className={s.form} onSubmit={(e) => void submit(e)}>
-      <label htmlFor={inputId} className="visually-hidden">
-        댓글
-      </label>
-      <input
-        id={inputId}
-        className={s.input}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder="댓글을 입력하세요"
-        maxLength={LIMITS.comment}
-        autoComplete="off"
-      />
-      <Button type="submit" disabled={isBlankText(value)} loading={add.pending} className={s.submit}>
-        등록
-      </Button>
-    </form>
+    <>
+      <form className={s.form} onSubmit={(e) => void submit(e)}>
+        <label htmlFor={inputId} className="visually-hidden">
+          댓글
+        </label>
+        <input
+          id={inputId}
+          className={s.input}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="댓글을 입력하세요"
+          maxLength={LIMITS.comment}
+          autoComplete="off"
+        />
+        <Button
+          id={guard.saveId}
+          type="submit"
+          disabled={isBlankText(value)}
+          aria-disabled={guard.blocked}
+          loading={add.pending}
+          className={s.submit}
+        >
+          등록
+        </Button>
+      </form>
+      {/* 입력 줄 아래 — 위에 두면 치던 칸이 상자 높이만큼 밀린다 (시각규격 29절 2항) */}
+      <WriteGuardBox guard={guard} at="comment" leaveCopy={LEAVE_COPY.comment} />
+    </>
   );
 }

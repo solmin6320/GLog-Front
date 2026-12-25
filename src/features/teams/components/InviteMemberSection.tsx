@@ -2,8 +2,9 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useApolloClient, useMutation } from '@apollo/client/react';
 import type { TeamManageQueryQuery } from '@/gql/graphql';
 import { messageFor } from '@/domain/messages';
+import { useWriteField } from '@/session';
 import { useAction } from '@/shared/api';
-import { normalizeGithubLogin, VALIDATION_MSG, validateGithubLogin } from '@/shared/lib/validators';
+import { isBlankText, normalizeGithubLogin, VALIDATION_MSG, validateGithubLogin } from '@/shared/lib/validators';
 import { Button, RowItem, RowList, SectionHeader, TextField } from '@/shared/ui';
 import { TeamInviteMemberMutation } from '../api';
 import { useCancelInvitation } from '../hooks';
@@ -23,6 +24,7 @@ export function InviteMemberSection({ teamId, pending, viewerMemberId }: { teamI
   const [login, setLogin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  useWriteField('short', !isBlankText(login));
 
   const [inviteMember] = useMutation(TeamInviteMemberMutation);
 
