@@ -439,6 +439,33 @@ describe('댓글', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
   });
 
+  it.each(['새 댓글', '댓글 수정'])('%s: 글자를 다 지우고 [로그인]으로 다녀오면 커서가 꺼진 버튼 대신 글 칸으로 간다', async (which) => {
+    const { user } = await openComments();
+    if (which === '새 댓글') await user.type(field('댓글'), '새 댓글');
+    else await edit(user, ' 고침');
+    await expire();
+    const guard = await box(BOX.expired);
+    const input = field(which === '새 댓글' ? '댓글' : '댓글 수정');
+    await user.clear(input);
+    act(() => within(guard).getByRole('link', { name: /^로그인/ }).focus());
+    signInElsewhere('plain');
+    await comeBack();
+    expect(anyBox()).toHaveLength(0);
+    expect(button(which === '새 댓글' ? '등록' : '저장')).toBeDisabled();
+    expect(input).toHaveFocus();
+  });
+
+  it('댓글에 글자가 있으면 다시 로그인하고 돌아왔을 때 커서가 [등록]으로 간다', async () => {
+    const { user } = await openComments();
+    await user.type(field('댓글'), '새 댓글');
+    await expire();
+    const guard = await box(BOX.expired);
+    act(() => within(guard).getByRole('link', { name: /^로그인/ }).focus());
+    signInElsewhere('plain');
+    await comeBack();
+    expect(button('등록')).toHaveFocus();
+  });
+
   it('G24 · G30: 정지 → [글 복사]는 내용만, [정지 안내 보기] → "쓰던 댓글이 사라져요. 나갈까요?"', async () => {
     const { user, router } = await openComments();
     await user.type(field('댓글'), '새 댓글');
