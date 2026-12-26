@@ -179,7 +179,9 @@ function RecentPosts({ posts }: { posts: RecentPost[] }) {
                 </>
               }
             >
-              <CategoryChip>{postTypeLabel(p.type)}</CategoryChip>
+              <span className={s.kind}>
+                <CategoryChip>{postTypeLabel(p.type)}</CategoryChip>
+              </span>
               <span className={s.postTitle}>{p.title}</span>
             </RowItem>
           ))}

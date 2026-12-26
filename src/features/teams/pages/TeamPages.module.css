@@ -230,6 +230,14 @@
 }
 
 /* 현황판 제목 오른쪽: 이 팀으로 글쓰기 + 팀장 메뉴 / 팀 나가기 */
+/* 이 팀의 기록글: 칩 자리를 가장 긴 '트러블슈팅'(다섯 자) 폭으로 — 제목 시작선이 줄마다 같다. 한글 한 자 0.9em + 칩 옆 안쪽 · 테두리 18 */
+.kind {
+  flex: none;
+  display: inline-flex;
+  min-width: calc(4.5em + 18px);
+  font-size: var(--fs-xs);
+}
+
 .titleActions {
   display: flex;
   flex-wrap: wrap;
