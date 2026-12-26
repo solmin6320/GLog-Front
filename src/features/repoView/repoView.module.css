@@ -24,8 +24,7 @@
 .name svg { margin-left: 5px; vertical-align: -1px; color: var(--ink-3); }
 .link { composes: hit from '../../shared/styles/lift.module.css'; color: inherit; }
 .link::after { content: ''; position: absolute; inset: 0; }
-.link:focus-visible { outline: none; }
-.link:focus-visible::after { outline: 2px solid var(--green); outline-offset: -2px; }
+.link:focus-visible { outline: none; }   /* 초점 링은 줄이 그린다(lift.module.css) */
 .row:first-child .link::after { border-top-left-radius: 11px; border-top-right-radius: 11px; }
 .row:last-child .link::after { border-bottom-left-radius: 11px; border-bottom-right-radius: 11px; }
 .size { flex: none; font-size: var(--fs-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -141,7 +140,7 @@
   .gutter { position: static; padding: 12px 6px 12px 8px; }
   .source { padding: 12px; }
   .image { padding: 12px; }
-  .md summary { padding: 7px 0; }
+  .md summary { padding: 8px 0; }
 }
 /* 가로로 미는 상자가 있는 화면: 상자 끝에서 더 밀어도 뒤로 가지 않게. 상자가 아니라 html에 준다(28절 7항) */
 html:has(.code, .md [data-scroll]) { overscroll-behavior-x: contain; }
