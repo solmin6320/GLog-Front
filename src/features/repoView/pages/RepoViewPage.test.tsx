@@ -50,7 +50,7 @@ describe('주소 (RV2 · RV20)', () => {
     const { router } = renderRoute('/profile/me/repos/moim/tree/src?x=1#y');
     await waitFor(() => expect(path(router)).toBe('/profile/1/repos/moim/tree/src'));
     expect(router.state.historyAction).toBe('REPLACE');
-    expect(backend.calls('repositoryView')[0]?.args).toEqual({ memberId: '1', name: 'moim' });
+    await waitFor(() => expect(backend.calls('repositoryView')[0]?.args).toEqual({ memberId: '1', name: 'moim' }));
   });
 
   it.each(['tree', 'blob/'])('/%s만 있으면 첫 화면', async (kind) => {

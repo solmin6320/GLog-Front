@@ -49,7 +49,7 @@ const MARKDOWN_CONFIG = {
 const CODE_CONFIG = { ALLOWED_TAGS: ['span'], ALLOWED_ATTR: ['class'], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false } satisfies Config;
 
 /** highlight.js가 만드는 이름만. 우리 화면의 클래스는 들어올 수 없다 */
-const CODE_CLASS = /^(?:hljs-[a-z_-]+|language-[a-z]+|[a-z]+_{1,2})(?: (?:hljs-[a-z_-]+|[a-z]+_{1,2}))*$/;
+const CODE_CLASS = /^hljs-[a-z_-]+(?: (?:hljs-[a-z_-]+|[a-z]+_{1,2}))*$/;
 
 const VALUE_RULES: Record<string, (value: string, el: Element) => boolean> = {
   class: (v) => CODE_CLASS.test(v),
