@@ -215,7 +215,7 @@ enum AdminJudgmentFilter {
   HOLD
 }
 
-"글 + 댓글 혼합 목록의 행 종류 (AD-01 ②-5, TM-06 ⑧)"
+"글 + 댓글 혼합 목록의 행 종류 (AD-01 ②-5). TM-06 ⑧은 늘 POST"
 enum ContentKind {
   POST
   COMMENT
@@ -689,7 +689,7 @@ type Team {
   members: [TeamMembership!]!
   "TM-06 ③ 보낸 초대(대기 중). 팀장 · 관리자"
   pendingInvitations: [SentInvitation!]!
-  "TM-06 ⑧ 팀 글 · 댓글 관리. 팀장만. 삭제 버튼 없음(수정만)"
+  "TM-06 ⑧ 팀 글 관리. 글만(댓글 없음), 팀장만. 삭제 버튼 없음(수정만)"
   managedContents(first: Int = 20, after: String): ContentRowConnection!
   """
   TM-08 ⑤ 개인 면제 요청 목록. 팀장만.
@@ -867,7 +867,7 @@ type TagCount {
 }
 
 """
-글 · 댓글 혼합 목록의 한 줄 (AD-01 ②-5 ⑥, TM-06 ⑧) (제안)
+글 · 댓글 혼합 목록의 한 줄 (AD-01 ②-5 ⑥). TM-06 ⑧도 이 모양을 쓰지만 글만 온다 (제안)
 글과 댓글이 같은 목록에 섞이므로 정규화하지 않도록 id 필드를 두지 않는다(targetId 사용).
 팀 열은 두지 않는다(AD-01 ②-5 비고: 비공개 팀 이름 유출 경로 차단).
 """

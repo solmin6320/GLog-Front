@@ -1,9 +1,9 @@
 /**
  * 팀 영역 가짜 백엔드 응답 (F18). 응답은 백엔드 스키마 모양(team.graphqls · team-board.graphqls · team-post.graphqls)이다.
  * `serveTeams(world)`가 조회 필드(myTeams · team · teamBoard · teamMembers · teamInviteCode · sentTeamInvitations ·
- * teamPosts · teamComments · receivedTeamInvitations · adminTeams)를 등록하고, 응답은 늘 world를 그때그때 읽는다.
+ * teamPosts · receivedTeamInvitations · adminTeams)를 등록하고, 응답은 늘 world를 그때그때 읽는다.
  * 권한은 배포 백엔드(#110, d3fcdc1)와 같다: 시스템 관리자는 소속과 상관없이 team · teamBoard · teamMembers · teamInviteCode ·
- * sentTeamInvitations를 쓰고, 팀 글 관리(teamPosts · teamComments)에는 관리자 예외가 없다.
+ * sentTeamInvitations를 쓰고, 팀 글 관리(teamPosts)에는 관리자 예외가 없다.
  * 뮤테이션은 테스트가 직접 `backend.on(...)`으로 등록하고, 그 안에서 world를 바꿔 다시 조회한 결과를 정한다.
  *
  *   const world = teamWorld();
@@ -40,7 +40,6 @@ export type BoardPostFx = { id: string; type: 'TROUBLESHOOTING' | 'DEVLOG'; titl
 /** invitedById = 보낸 사람(팀장 또는 관리자). 없으면 그 팀의 지금 팀장 (서버가 예전 초대를 채우는 방식) */
 export type SentFx = { id: string; inviteeId: string; createdAt: string; invitedById?: string };
 export type TeamPostFx = { id: string; type: 'TROUBLESHOOTING' | 'DEVLOG'; title: string; authorId: string; createdAt: string };
-export type TeamCommentFx = { id: string; postId: string; content: string; authorId: string; createdAt: string };
 
 export type TeamFx = {
   id: string;
@@ -60,7 +59,6 @@ export type TeamFx = {
   board?: { grassFetchedAt: string | null; rows: BoardRowFx[]; recentPosts: BoardPostFx[] };
   sent?: SentFx[];
   posts?: TeamPostFx[];
-  comments?: TeamCommentFx[];
   /** 만든 시각 (adminTeams). 없으면 2026-09-01 */
   createdAt?: string;
 };
@@ -106,10 +104,6 @@ export function teamA(): TeamFx {
     posts: [
       { id: postId(1), type: 'DEVLOG', title: '배포 파이프라인 정리', authorId: '2', createdAt: '2026-10-01T08:30:00+09:00' },
       { id: postId(3), type: 'TROUBLESHOOTING', title: 'Redis TTL이 적용되지 않던 문제', authorId: '1', createdAt: '2026-09-29T22:15:00+09:00' },
-    ],
-    comments: [
-      { id: '31', postId: postId(1), content: '파이프라인 캐시도 같이 정리하면 좋겠어요', authorId: '3', createdAt: '2026-10-01T09:00:00+09:00' },
-      { id: '32', postId: postId(3), content: 'TTL 단위가 초였군요', authorId: '2', createdAt: '2026-09-30T10:00:00+09:00' },
     ],
   };
 }
@@ -254,10 +248,6 @@ export function serveTeams(w: TeamWorld) {
     // 팀 글 관리는 그 팀 팀장만, 관리자도 예외 없다 (team-post.graphqls)
     .on('teamPosts', ({ teamId }, ctx) => ({
       items: (leaderTeam(w, teamId, ctx, false).posts ?? []).map((p) => ({ ...p, author: person(p.authorId) })),
-      nextCursor: null,
-    }))
-    .on('teamComments', ({ teamId }, ctx) => ({
-      items: (leaderTeam(w, teamId, ctx, false).comments ?? []).map((c) => ({ ...c, author: person(c.authorId) })),
       nextCursor: null,
     }))
     .on('receivedTeamInvitations', (_a, ctx) => ({

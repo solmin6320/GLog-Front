@@ -76,14 +76,9 @@
     text-decoration: underline;
   }
 }
-.commentEditor {
-  margin-top: 10px;
-}
-.editorActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: -8px;
+/* 칩 자리 폭 — TM-05 '이 팀의 기록글'과 같은 시작선 */
+.kind {
+  composes: kind from '../pages/TeamPages.module.css';
 }
 
 /* ⑦ 팀 삭제 · 나가기 — 같은 모양 상자 둘, 위험 정도는 색으로 (시각규격 17절 6항) */

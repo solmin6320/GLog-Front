@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { backend, backendError, rateLimited, type BackendCtx } from '@/test/backend';
-import { comment, post } from '@/test/fixtures/posts';
 import { findTeam, leaveTeamAs, PEOPLE, postId, sentInvitation, serveTeams, teamAs, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
 import { installJudgments, judgmentWorld } from '@/test/fixtures/admin';
 import { renderRoute } from '@/test/render';
@@ -51,29 +50,10 @@ function serveManageMutations() {
     .on('leaveTeam', ({ teamId }, ctx) => leaveTeamAs(world, teamId, ctx));
 }
 
-/** 팀장이 남의 댓글을 고치는 흐름: 원문은 post(id).comments, 저장은 updateComment */
-function serveCommentEdit() {
-  const comments = { '31': comment(31, postId(1), '3', '2026-10-01 09:00', '파이프라인 캐시도 같이 정리하면 좋겠어요') };
-  backend
-    .on('post', ({ id }) => ({
-      ...post({ id: String(id), type: 'DEVLOG', title: '배포 파이프라인 정리', author: '2', team: '1', at: '2026-10-01 08:30', tags: [], body: ['한 일', '배운 점'], commentCount: 1 }),
-      comments: { items: Object.values(comments).filter((c) => c.postId === String(id)), nextCursor: null },
-    }))
-    .on('updateComment', ({ id, content }) => {
-      const c = comments[String(id) as '31'];
-      c.content = String(content);
-      // 화면 목록은 teamComments로 다시 읽는다
-      const fx = teamOf('1').comments?.find((x) => x.id === String(id));
-      if (fx) fx.content = String(content);
-      return { ...c, updatedAt: '2026-10-01T10:00:00' };
-    });
-}
-
 beforeEach(() => {
   world = teamWorld();
   serveTeams(world);
   serveManageMutations();
-  serveCommentEdit();
 });
 
 const sectionOf = (name: string) => screen.getByRole('heading', { name }).closest('section') as HTMLElement;
@@ -237,10 +217,10 @@ describe('TM-06 팀 관리', () => {
 
   it('ACC-TM06-09 팀 글 관리: 행마다 [수정]만 · 삭제 버튼 없음 · 안내 · 글 [수정] → 글 수정 화면', async () => {
     renderRoute('/teams/1/manage', { bridge: true });
-    const list = await screen.findByRole('list', { name: '팀 글과 댓글' });
+    const list = await screen.findByRole('list', { name: '팀 글' });
     const rows = within(list).getAllByRole('listitem');
     expect(rows.length).toBeGreaterThan(0);
-    // 글 행은 [수정]이 링크(BD-04로 이동), 댓글 행은 버튼(그 자리 편집)이다
+    // [수정]은 링크(BD-04로 이동)다
     for (const row of rows) {
       const controls = [...within(row).queryAllByRole('button'), ...within(row).queryAllByRole('link')];
       expect(controls.some((el) => /^수정/.test(el.textContent ?? ''))).toBe(true);
@@ -253,32 +233,33 @@ describe('TM-06 팀 관리', () => {
     expect(postEdit?.getAttribute('href')).toMatch(/^\/posts\/[0-9a-f]{24}\/edit$/);
   });
 
-  it('ACC-TM06-09 댓글 [수정] → 그 자리에서 편집 · 저장하면 목록이 바뀐다', async () => {
-    const { user } = renderRoute('/teams/1/manage', { bridge: true });
-    const list = await screen.findByRole('list', { name: '팀 글과 댓글' });
-    const editButtons = await within(list).findAllByRole('button', { name: /^수정: 댓글/ });
-    await user.click(editButtons[0] as HTMLElement);
-    const editor = await screen.findByRole('textbox', { name: '댓글 수정' });
-    expect((editor as HTMLTextAreaElement).value.length).toBeGreaterThan(0);
-    await user.clear(editor);
-    await user.type(editor, '팀장이 고친 댓글이에요');
-    await user.click(screen.getByRole('button', { name: '저장' }));
-    expect(await screen.findByText('저장했어요.')).toBeInTheDocument();
-    expect(await within(list).findByText('팀장이 고친 댓글이에요')).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: '댓글 수정' })).not.toBeInTheDocument();
+  it('팀 글 관리에는 글만 — 댓글은 묻지도 않는다. 칩은 글 종류', async () => {
+    renderRoute('/teams/1/manage', { bridge: true });
+    const list = await screen.findByRole('list', { name: '팀 글' });
+    expect(within(list).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      '개발일지배포 파이프라인 정리김철수수정',
+      '트러블슈팅Redis TTL이 적용되지 않던 문제한동관수정',
+    ]);
+    expect(within(list).queryByRole('button')).not.toBeInTheDocument();
+    expect(backend.calls('teamPosts')).toHaveLength(1);
+    expect(backend.calls('teamComments')).toHaveLength(0);
   });
 
-  it.each(['[취소]', '[저장]'])('팀 글 관리의 댓글 수정 칸을 %s로 닫으면 커서가 누른 [수정]으로 돌아간다', async (how) => {
+  it('팀 글이 한 쪽을 넘으면 [더 보기]로 다음 쪽이 이어 붙고, 마지막 쪽에서 사라진다', async () => {
+    const author = { id: '2', nickname: '김철수' };
+    backend.on('teamPosts', ({ after }) =>
+      after
+        ? { items: [{ id: postId(41), type: 'TROUBLESHOOTING', title: '둘째 쪽 글', author, createdAt: '2026-09-01T10:00:00+09:00' }], nextCursor: null }
+        : { items: [{ id: postId(40), type: 'DEVLOG', title: '첫 쪽 글', author, createdAt: '2026-09-02T10:00:00+09:00' }], nextCursor: 'p2' },
+    );
     const { user } = renderRoute('/teams/1/manage', { bridge: true });
-    const list = await screen.findByRole('list', { name: '팀 글과 댓글' });
-    const row = (await within(list).findAllByRole('button', { name: /^수정: 댓글/ }))[0]!.closest('li') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: /^수정: 댓글/ }));
-    const editor = await screen.findByRole('textbox', { name: '댓글 수정' });
-    expect(editor).toHaveFocus();
-    if (how === '[저장]') await user.type(editor, '!');
-    await user.click(screen.getByRole('button', { name: how.slice(1, -1) }));
-    await waitFor(() => expect(screen.queryByRole('textbox', { name: '댓글 수정' })).not.toBeInTheDocument());
-    expect(within(row).getByRole('button', { name: /^수정: 댓글/ })).toHaveFocus();
+    const list = await screen.findByRole('list', { name: '팀 글' });
+    expect(within(list).queryByText('둘째 쪽 글')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
+    expect(await within(list).findByText('둘째 쪽 글')).toBeInTheDocument();
+    expect(within(list).getByText('첫 쪽 글')).toBeInTheDocument();
+    expect(backend.calls('teamPosts').map((c) => c.args.after ?? null)).toEqual([null, 'p2']);
+    expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
   });
 
   it('ACC-TM06-10 [팀 삭제] → 확인 문구 → /teams + 토스트, 글은 남는다', async () => {
@@ -665,22 +646,5 @@ describe('TM-06 쓰기 빈도 제한 RATE_LIMITED (흐름문구 35-2 · 29-12 �
     expect(input).not.toHaveAttribute('aria-invalid', 'true');
     expect(screen.queryByText('GitHub 아이디 형식이 아니에요.')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: '초대' })).toBeEnabled());
-  });
-
-  it('R8 팀 글 관리 댓글 [저장] → 안내 "댓글을 너무 자주 수정했어요. …", 수정 칸이 열린 채 글자 그대로', async () => {
-    backend.on('updateComment', () => {
-      throw rateLimited(10);
-    });
-    const { user } = renderRoute('/teams/1/manage', { bridge: true });
-    const list = await screen.findByRole('list', { name: '팀 글과 댓글' });
-    const editButtons = await within(list).findAllByRole('button', { name: /^수정: 댓글/ });
-    await user.click(editButtons[0] as HTMLElement);
-    const editor = await screen.findByRole('textbox', { name: '댓글 수정' });
-    await user.clear(editor);
-    await user.type(editor, '막혀도 남는 댓글');
-    await user.click(screen.getByRole('button', { name: '저장' }));
-    expect(await toastTone('댓글을 너무 자주 수정했어요. 잠시 뒤에 다시 수정해 주세요.')).toBe('info');
-    expect(screen.getByRole('textbox', { name: '댓글 수정' })).toHaveValue('막혀도 남는 댓글');
-    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeEnabled());
   });
 });

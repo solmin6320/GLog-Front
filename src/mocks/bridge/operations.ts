@@ -1167,42 +1167,32 @@ const teamManageQuery: Op = async ({ id }, auth) => {
   };
 };
 
-/** 팀 글 · 댓글을 한 목록으로 (최신순). 서버가 따로 주므로 첫 쪽끼리 합친다 */
-const teamManagedContentsQuery: Op = async ({ id }, auth) => {
-  const [posts, comments] = await Promise.all([
-    askTeam<{ teamPosts: { items: { id: string; type: string; title: string; createdAt: string; author: { id: string; nickname: string } }[]; nextCursor: string | null } }>(
-      `query($id: ID!) { teamPosts(teamId: $id) { items { id type title createdAt author { id nickname } } nextCursor } }`,
-      { id },
-      auth,
-    ),
-    askTeam<{ teamComments: { items: { id: string; postId: string; content: string; createdAt: string; author: { id: string; nickname: string } }[]; nextCursor: string | null } }>(
-      `query($id: ID!) { teamComments(teamId: $id) { items { id postId content createdAt author { id nickname } } nextCursor } }`,
-      { id },
-      auth,
-    ),
-  ]);
-  const typeOf = new Map(posts.teamPosts.items.map((p) => [p.id, p.type]));
-  const rows = [
-    ...posts.teamPosts.items.map((p) => ({ kind: 'POST', targetId: p.id, postId: p.id, postType: p.type, title: p.title, createdAt: p.createdAt, author: p.author })),
-    ...comments.teamComments.items.map((c) => ({
-      kind: 'COMMENT',
-      targetId: c.id,
-      postId: c.postId,
-      postType: typeOf.get(c.postId) ?? 'DEVLOG',
-      title: c.content.length > 40 ? `${c.content.slice(0, 40)}…` : c.content,
-      createdAt: c.createdAt,
-      author: c.author,
-    })),
-  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+/** 팀 글 관리 — 글만 (최신순은 서버가 정한다) */
+const teamManagedContentsQuery: Op = async ({ id, after }, auth) => {
+  const d = await askTeam<{ teamPosts: { items: { id: string; type: string; title: string; createdAt: string; author: { id: string; nickname: string } }[]; nextCursor: string | null } }>(
+    `query($id: ID!, $a: String) { teamPosts(teamId: $id, after: $a) { items { id type title createdAt author { id nickname } } nextCursor } }`,
+    { id, a: after ?? null },
+    auth,
+  );
+  const { items, nextCursor } = d.teamPosts;
   return {
     team: {
       __typename: 'Team',
       id,
       managedContents: {
         __typename: 'ContentRowConnection',
-        nodes: rows.map((r) => ({ __typename: 'ContentRow', ...r, author: { __typename: 'Member', ...r.author } })),
-        pageInfo: pageInfo(null),
-        totalCount: rows.length,
+        nodes: items.map((p) => ({
+          __typename: 'ContentRow',
+          kind: 'POST',
+          targetId: p.id,
+          postId: p.id,
+          postType: p.type,
+          title: p.title,
+          createdAt: p.createdAt,
+          author: { __typename: 'Member', ...p.author },
+        })),
+        pageInfo: pageInfo(nextCursor),
+        totalCount: knownTotal(items, nextCursor, after),
       },
     },
   };
@@ -1284,14 +1274,6 @@ const teamDelete: Op = async ({ teamId }, auth) => {
 const teamLeave: Op = async ({ teamId }, auth) => {
   await askTeam(`mutation($t: ID!) { leaveTeam(teamId: $t) }`, { t: teamId }, auth);
   return { leaveTeam: teamId };
-};
-
-/** 팀장이 남의 댓글을 고칠 때 원문 */
-const teamCommentForEditQuery: Op = async ({ postId }, auth) => {
-  const r = await lookupPost(postId, auth);
-  const post = r.post as { __typename: string; id: string; comments?: { nodes: { id: string; content: string; viewerCanEdit: boolean }[] } } | null;
-  if (!post || post.__typename !== 'Post') return { post };
-  return { post: { __typename: 'Post', id: post.id, comments: { __typename: 'CommentConnection', nodes: post.comments?.nodes ?? [] } } };
 };
 
 type BackendExemption = {
@@ -1987,8 +1969,6 @@ export const BRIDGED: Record<string, Op> = {
   TeamSetVisibility: teamSetVisibility,
   TeamDelete: teamDelete,
   TeamLeave: teamLeave,
-  TeamCommentForEditQuery: teamCommentForEditQuery,
-  TeamUpdateComment: commentWrite('update'),
   TeamExemptionQuery: teamExemptionQuery,
   TeamRequestExemption: teamRequestExemption,
   TeamScopeQuery: teamScopeQuery,

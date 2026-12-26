@@ -273,6 +273,20 @@ describe('BD-03 글 상세', () => {
     ]);
   });
 
+  it('그 글 팀의 팀장은 남의 댓글을 여기서 고친다 — [수정]만, [삭제]는 본인 댓글에만', async () => {
+    demoteMemberToLeaderOnly();
+    const { user } = renderRouteB(postPath('redisTtl'));
+    await title('Redis TTL이 적용되지 않던 문제');
+    expect(screen.queryByRole('button', { name: '김철수 댓글 삭제' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: '김철수 댓글 수정' }));
+    const box = screen.getByRole('textbox', { name: '댓글 수정' });
+    await user.clear(box);
+    await user.type(box, '팀장이 고친 댓글');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(await within(commentList()).findByText('팀장이 고친 댓글')).toBeInTheDocument();
+    expect(backend.calls('updateComment').map((c) => c.args.content)).toEqual(['팀장이 고친 댓글']);
+  });
+
   it('댓글 삭제: 확인 → 목록에서 빠지고 "댓글 2" · "삭제했어요."', async () => {
     const { user } = renderRouteB(postPath('redisTtl'));
     await title('Redis TTL이 적용되지 않던 문제');

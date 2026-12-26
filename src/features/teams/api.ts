@@ -210,8 +210,6 @@ export const TeamManagedContentsQuery = graphql(`
       id
       managedContents(first: $first, after: $after) {
         nodes {
-          kind
-          targetId
           postId
           postType
           title
@@ -309,34 +307,6 @@ export const TeamSetVisibilityMutation = graphql(`
 export const TeamDeleteMutation = graphql(`
   mutation TeamDelete($teamId: ID!) {
     deleteTeam(teamId: $teamId)
-  }
-`);
-
-/** TM-06 ⑧ 댓글 인라인 수정 — 목록 줄에는 본문 앞부분만 있어 고치기 전에 전체 본문을 받는다 */
-export const TeamCommentForEditQuery = graphql(`
-  query TeamCommentForEditQuery($postId: ID!) {
-    post(id: $postId) {
-      ... on Post {
-        id
-        comments(first: 100) {
-          nodes {
-            id
-            content
-            viewerCanEdit
-          }
-        }
-      }
-    }
-  }
-`);
-
-export const TeamUpdateCommentMutation = graphql(`
-  mutation TeamUpdateComment($id: ID!, $content: String!) {
-    updateComment(id: $id, content: $content) {
-      id
-      content
-      updatedAt
-    }
   }
 `);
 
