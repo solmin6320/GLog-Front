@@ -250,6 +250,11 @@
 @media (max-width: 767px) {
   .titleActions {
     justify-content: flex-start;
+    column-gap: 8px;
+  }
+  /* 375에서 [팀 나가기]가 팀장 메뉴 옆에 들어가게 사이를 8로 좁힌다 */
+  .leaderMenu {
+    gap: 8px;
   }
 }
 
