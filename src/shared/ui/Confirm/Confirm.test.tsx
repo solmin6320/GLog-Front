@@ -57,6 +57,34 @@ describe('useConfirm', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('describeBody를 켠 창만 본문을 설명으로 읽는다 — 켜지 않은 창은 전처럼 제목만', async () => {
+    function Two() {
+      const confirm = useConfirm();
+      const body = (
+        <>
+          <p>첫 문장이에요.</p>
+          <p>둘째 문장이에요.</p>
+        </>
+      );
+      return (
+        <>
+          <button onClick={() => void confirm({ title: '켠 창', body, describeBody: true })}>켠 창 열기</button>
+          <button onClick={() => void confirm({ title: '그냥 창', body })}>그냥 창 열기</button>
+        </>
+      );
+    }
+    render(
+      <ConfirmProvider>
+        <Two />
+      </ConfirmProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: '켠 창 열기' }));
+    expect(screen.getByRole('dialog', { name: '켠 창' })).toHaveAccessibleDescription('첫 문장이에요. 둘째 문장이에요.');
+    await userEvent.click(screen.getByRole('button', { name: '취소' }));
+    await userEvent.click(screen.getByRole('button', { name: '그냥 창 열기' }));
+    expect(screen.getByRole('dialog', { name: '그냥 창' })).not.toHaveAttribute('aria-describedby');
+  });
+
   it('Provider 밖에서 쓰면 오류', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => render(<Asker />)).toThrow();

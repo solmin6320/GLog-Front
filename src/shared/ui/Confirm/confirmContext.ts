@@ -1,7 +1,15 @@
 import type { ReactNode } from 'react';
 import { createContext, useContext } from 'react';
 
-export type ConfirmOptions = { title: string; body?: ReactNode; confirmLabel?: string; cancelLabel?: string; tone?: 'danger' | 'primary' };
+export type ConfirmOptions = {
+  title: string;
+  body?: ReactNode;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  tone?: 'danger' | 'primary';
+  /** 열릴 때 본문 전체를 설명으로 읽는다 (Modal describeBody) */
+  describeBody?: boolean;
+};
 
 export type ConfirmFn = (o: ConfirmOptions) => Promise<boolean>;
 
