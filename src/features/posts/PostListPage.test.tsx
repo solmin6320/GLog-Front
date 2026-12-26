@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach } from 'vitest';
-import { backend, backendError } from '@/test/backend';
+import { backend, backendError, rateLimited } from '@/test/backend';
 import { boardFixture, installBoard, POST_ID, type BoardFixture } from '@/test/fixtures/posts';
 import { renderRoute, type RenderRouteOptions } from '@/test/render';
 
@@ -329,6 +329,19 @@ describe('BD-01 ④ 자주 쓰는 태그 — 두 탭 미리 받기 · 처음 받
     expect(within(ul).getAllByRole('listitem')).toHaveLength(20);
     expect(tagLinks()[0]).toBe('#spring');
     expect(skRow()).toBeNull();
+  });
+
+  // 서버: 검색어가 있는 posts는 회원당 1분 60번 (백엔드 #146). 걸리면 그 응답의 data 전체가 null이다
+  it('검색 제한에 걸리면 조금 뒤에 다시 시도하라고 하고, 풀린 뒤 [다시 시도]로 결과가 나온다', async () => {
+    backend.on('posts', () => {
+      throw rateLimited(30);
+    });
+    const { user } = open('/posts?type=troubleshooting&q=Redis');
+    expect(await screen.findByRole('heading', { name: '잠시 문제가 생겼어요.' })).toBeInTheDocument();
+    expect(screen.getByText('조금 뒤에 다시 시도해 주세요.')).toBeInTheDocument();
+    installBoard(board);
+    await user.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(titles(await list())).toContain('Redis TTL이 적용되지 않던 문제');
   });
 
   it('T-V2: 지금 탭 태그가 실패하면 목록은 기다리지 않고 나타나고 줄은 없다', async () => {

@@ -620,6 +620,7 @@ export type AdminMemberItem = {
   id: string;
   githubLogin: string;
   nickname: string;
+  profileImageUrl: string | null;
   status: 'ACTIVE' | 'SUSPENDED';
   role: 'MEMBER' | 'ADMIN';
   createdAt: string;
@@ -631,6 +632,7 @@ export const memberItem = (who: { id: string; nickname: string; githubLogin: str
   id: who.id,
   nickname: who.nickname,
   githubLogin: who.githubLogin,
+  profileImageUrl: null,
   status: 'ACTIVE',
   role: 'MEMBER',
   createdAt,

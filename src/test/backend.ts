@@ -17,13 +17,14 @@ import schemaSource from './backend-schema.graphqls?raw';
 const schema = buildSchema(schemaSource);
 
 /**
- * 백엔드의 조회 복잡도 한도 (GraphQlLimitConfig). 필드 하나가 1, repositoryView만 10이다. 넘으면 실서버는 QUERY_TOO_COMPLEX로 요청 전체를 거절한다.
+ * 백엔드의 조회 복잡도 한도 (GraphQlLimitConfig). 필드 하나가 1, repositoryView · posts · popularTags는 10이다. 넘으면 실서버는 QUERY_TOO_COMPLEX로 요청 전체를 거절한다.
  * 브리지는 조각(fragment)을 쓰지 않으므로 적힌 필드를 세면 된다
  */
 const MAX_COMPLEXITY = 50;
+const HEAVY_FIELDS = new Set(['repositoryView', 'posts', 'popularTags']);
 export function complexityOf(doc: DocumentNode): number {
   let n = 0;
-  visit(doc, { [Kind.FIELD]: (f) => void (n += f.name.value === 'repositoryView' ? 10 : 1) });
+  visit(doc, { [Kind.FIELD]: (f) => void (n += HEAVY_FIELDS.has(f.name.value) ? 10 : 1) });
   return n;
 }
 

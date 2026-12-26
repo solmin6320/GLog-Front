@@ -1120,7 +1120,6 @@ type DeletedWarningConnection {
 type AdminMemberRow {
   "Member.id와 같은 값 — 정지 · 해제 · 관리자 지정의 답이 목록의 같은 줄을 바로 바꾼다(흐름문구 40-4)"
   id: ID!
-  "서버가 사진(profileImageUrl)은 주지 않는다"
   member: Member!
   status: MemberStatus!
   role: MemberRole!

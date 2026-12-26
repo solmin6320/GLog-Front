@@ -1792,18 +1792,18 @@ type BackendAdminMember = {
   id: string;
   githubLogin: string;
   nickname: string;
+  profileImageUrl: string | null;
   status: 'ACTIVE' | 'SUSPENDED';
   role: 'MEMBER' | 'ADMIN';
   createdAt: string;
   suspendedAt: string | null;
   suspendReason: string | null;
 };
-const ADMIN_MEMBER_FIELDS = 'id githubLogin nickname status role createdAt suspendedAt suspendReason';
-const toAdminMember = ({ nickname, githubLogin, ...m }: BackendAdminMember) => ({
+const ADMIN_MEMBER_FIELDS = 'id githubLogin nickname profileImageUrl status role createdAt suspendedAt suspendReason';
+const toAdminMember = ({ nickname, githubLogin, profileImageUrl, ...m }: BackendAdminMember) => ({
   __typename: 'AdminMemberRow',
   ...m,
-  // 서버가 사진을 주지 않는다. null로 채우면 캐시의 같은 회원 사진이 지워지므로 싣지 않는다(화면도 묻지 않는다)
-  member: { __typename: 'Member', id: m.id, nickname, githubLogin },
+  member: { __typename: 'Member', id: m.id, nickname, githubLogin, profileImageUrl },
 });
 
 /** 검색어의 '@'는 서버가 뗀다. status가 없으면 모든 상태 */
