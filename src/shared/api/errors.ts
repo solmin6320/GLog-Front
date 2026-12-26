@@ -28,6 +28,7 @@ export type ErrorCode =
   | 'JUDGMENT_NOT_CORRECTABLE'
   | 'SYSTEM_NOTICE_UNDELETABLE'
   | 'PREVIEW_STALE'
+  | 'CONFLICT'
   | 'RECALC_BUSY'
   | 'GRASS_REFRESH_TOO_SOON'
   | 'GRASS_FETCH_FAILED'
@@ -75,6 +76,8 @@ const CATEGORY: Record<ErrorCode, ErrorCategory> = {
   JUDGMENT_NOT_CORRECTABLE: 'validation',
   SYSTEM_NOTICE_UNDELETABLE: 'validation',
   PREVIEW_STALE: 'conflict',
+  /** 409 · classification BAD_REQUEST — 그새 회원의 상태 · 역할이 바뀜(AD-01 회원 관리, 흐름문구 40-4). 입력 오류가 아니다 */
+  CONFLICT: 'conflict',
   RECALC_BUSY: 'server',
   /** 429 — 잔디 [새로고침] 간격 · 판정 보호 · 서버 전체 상한. 회원 탓이 아닌 규칙 안내(흐름문구 27-3) */
   GRASS_REFRESH_TOO_SOON: 'conflict',

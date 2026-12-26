@@ -51,6 +51,7 @@ export function createTypePolicies(): TypePolicies {
         exemptionPeriods: nodesConnection(['first']),
         personalExemptionRequests: nodesConnection(['status', 'first']),
         adminTeams: nodesConnection(['first']),
+        adminMembers: nodesConnection(['status', 'search', 'first']),
       },
     },
     // inviteOptions: 초대 · 취소 뒤 다시 받은 목록으로 통째로 바꾼다(줄 수가 달라진다)
