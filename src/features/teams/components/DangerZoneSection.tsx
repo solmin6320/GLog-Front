@@ -119,7 +119,7 @@ export function DangerZoneSection({
               </p>
             </div>
             {successor ? (
-              <Button variant="outline" disabled={busy} loading={leaving.pending} onClick={() => void onLeave()}>
+              <Button variant="danger" disabled={busy} loading={leaving.pending} onClick={() => void onLeave()}>
                 팀 나가기
               </Button>
             ) : null}

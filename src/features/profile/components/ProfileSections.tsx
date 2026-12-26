@@ -115,7 +115,7 @@ function OwnActions({ isAdmin }: { isAdmin: boolean }) {
         ) : null}
         {/* 로그아웃은 여기 한 곳 — 헤더 · 드로어에서는 뺐다 (되돌릴 수 없는 동작이라 자주 쓰는 메뉴와 떨어뜨린다) */}
         <Button
-          variant="outline"
+          variant="danger"
           size="sm"
           icon="logout"
           loading={signingOut}

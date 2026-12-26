@@ -229,7 +229,7 @@ function TitleActions({ teamId, isLeader, refresh }: { teamId: string; isLeader:
       </LinkButton>
       {isLeader ? <LeaderMenu teamId={teamId} /> : null}
       {canLeave ? (
-        <Button variant="outline" loading={pending} onClick={() => void onLeave()}>
+        <Button variant="danger" loading={pending} onClick={() => void onLeave()}>
           팀 나가기
         </Button>
       ) : null}

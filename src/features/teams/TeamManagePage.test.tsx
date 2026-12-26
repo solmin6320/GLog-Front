@@ -321,6 +321,7 @@ describe('TM-06 ⑦ 팀 삭제 · 나가기', () => {
     expect(
       within(leave).getByText(sentences('나가면 가장 먼저 들어온 김철수님이 팀장이 돼요. 다른 팀원에게 넘기려면 팀원 목록에서 [팀장 넘기기]를 눌러 주세요.')),
     ).toBeInTheDocument();
+    expect(within(leave).getByRole('button', { name: '팀 나가기' })).toHaveClass('danger');
     expect(leave).not.toHaveClass('zoneOff');
     expect(screen.queryByText(/팀장을 넘긴 뒤에 나갈 수 있어요|나가고 삭제/)).not.toBeInTheDocument();
   });
