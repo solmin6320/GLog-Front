@@ -10,6 +10,13 @@ import { SafeHtml } from './SafeHtml';
 import { ArticleSkeleton } from './Skeletons';
 import s from '../repoView.module.css';
 
+/**
+ * 원문이 이보다 크면 변환하지 않고 글자 그대로 보인다. 글자 수가 아니라 받은 바이트 수로 센다(파일 크기 판정과 같다).
+ * 변환은 작업자가 하지만 정리하고 화면에 넣는 일은 화면이 멈춘 채 한다 — PC에서 256KB는 1.4초까지, 100KB도 4배 느린 기기에서는 1초를 넘는다.
+ * README는 100KB에서 잘려 오므로 걸리지 않는다
+ */
+export const MARKDOWN_MAX_BYTES = 128 * 1024;
+
 /** README와 마크다운 파일 (흐름문구 41-10). 변환하지 못하면 쓴 글자 그대로 보인다 */
 export function Markdown({ docKey, text, context, fileName }: { docKey: string; text: string; context: LinkContext; fileName: string }) {
   // 결과에는 링크 주소가 들어 있으므로 주소를 정하는 값도 열쇠다 — 기본 브랜치를 모르고 만든 결과를 안 뒤에 다시 쓰지 않는다

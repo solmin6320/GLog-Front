@@ -10,7 +10,7 @@ import { useGithub } from '../lib/useGithub';
 import { Code } from './Code';
 import { EntryList } from './EntryList';
 import { Failure, GithubButton, Gone } from './Failure';
-import { Markdown, PlainText } from './Markdown';
+import { Markdown, MARKDOWN_MAX_BYTES, PlainText } from './Markdown';
 import { ArticleSkeleton, CodeSkeleton, FolderSkeleton, ImageSkeleton } from './Skeletons';
 import s from '../repoView.module.css';
 
@@ -154,7 +154,7 @@ function TextFile({ knownSize, view, ...props }: InsideProps & { name: string; k
         <Code key={docKey} docKey={docKey} text={file.text} language={view.language} fileName={name} />
       ) : (
         <Card>
-          {view.kind === 'markdown' ? (
+          {view.kind === 'markdown' && file.size <= MARKDOWN_MAX_BYTES ? (
             <Markdown key={docKey} docKey={docKey} text={file.text} context={{ ...context, dir: path.slice(0, -1) }} fileName={name} />
           ) : (
             <PlainText text={file.text} />

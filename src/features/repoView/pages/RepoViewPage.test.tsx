@@ -379,6 +379,27 @@ describe('폴더 · 파일 (RV8 ~ RV18 · RV22)', () => {
     expect(github.count()).toBe(0);
   });
 
+  it.each([
+    ['딱 128KB', 131_072, 'a', true],
+    ['1바이트 넘음', 131_073, 'a', false],
+    ['글자 수는 적어도 바이트가 넘음', 131_073, '가', false],
+  ])('마크다운 원문 128KB(바이트) — %s', async (_, bytes, letter, drawn) => {
+    const head = '# 머리\n\n';
+    const room = bytes - new TextEncoder().encode(head).length;
+    const each = new TextEncoder().encode(letter).length;
+    const text = head + letter.repeat(Math.floor(room / each)) + 'a'.repeat(room % each);
+    expect(new TextEncoder().encode(text)).toHaveLength(bytes);
+    install(view(), { raw: { [raw('docs/long.md')]: () => new HttpResponse(text) } });
+    renderRoute(`${HOME}/blob/docs/long.md`);
+    if (drawn) {
+      expect(await heading('머리', 3)).toBeInTheDocument();
+      expect(document.querySelector('pre.plainText')).toBeNull();
+    } else {
+      await waitFor(() => expect(document.querySelector('pre.plainText')?.textContent).toBe(text));
+      expect(screen.queryByRole('heading', { name: '머리' })).toBeNull();
+    }
+  });
+
   it('RV14: 빈 파일은 받지 않는다. NUL이 든 파일은 못 본다', async () => {
     const github = install(view({ entries: [file('.keep', 0)] }), { raw: { [raw('x')]: () => new HttpResponse('a\0b') } });
     const { router } = renderRoute(`${HOME}/blob/.keep`);
