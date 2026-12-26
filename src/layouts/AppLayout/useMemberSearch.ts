@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
 import type { HeaderMemberSearchQueryQuery } from '@/gql/graphql';
-import { codePointLength } from '@/shared/lib/inputText';
-import { SEARCH_MIN } from '@/shared/lib/paths';
-import { trimBlank } from '@/shared/lib/validators';
+import { memberTermOf } from '@/shared/lib/paths';
 import { HeaderMemberSearchQuery } from './api';
 
 export type FoundMember = HeaderMemberSearchQueryQuery['searchMembers'][number];
@@ -20,16 +18,6 @@ export type MemberSearch = {
 export const MEMBER_SEARCH_DELAY_MS = 300;
 
 const NO_MEMBERS: readonly FoundMember[] = [];
-
-/**
- * 회원 검색어 — 앞뒤 빈 칸과 맨 앞 '@' 하나를 뗀 값. 2자가 안 되면 빈 문자열(묻지 않는다).
- * 글자 수는 서버(MemberSearchService)처럼 코드포인트로 센다. 이모지 하나를 2자로 보내면 INVALID_INPUT이 된다
- */
-export function memberTermOf(value: string): string {
-  const trimmed = trimBlank(value);
-  const term = trimmed.startsWith('@') ? trimBlank(trimmed.slice(1)) : trimmed;
-  return codePointLength(term) >= SEARCH_MIN ? term : '';
-}
 
 /** 서버도 맨 앞 '@' 하나를 뗀다 — 떼고도 '@'로 시작하는 검색어(예: '@@ab')는 하나를 되붙여 같은 글자를 찾게 한다 */
 const toQuery = (term: string) => (term.startsWith('@') ? `@${term}` : term);

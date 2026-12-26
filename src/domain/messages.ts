@@ -148,6 +148,15 @@ export const TEAM_REPO_LIMIT_COPY = {
   countLabel: (n: number): string => `연결한 레포 ${n}개, 최대 ${TEAM_REPO_LINK_LIMIT}개`,
 };
 
+/* ---------- 회원 관리 오류 (흐름문구 40-4) ---------- */
+
+/** 정지의 CONFLICT는 까닭이 넷이고 서버가 가르지 않아 '이미 정지된'이라고 쓰지 않는다 */
+export const MEMBER_ADMIN_ERRORS = {
+  suspend: { CONFLICT: '지금은 정지할 수 없는 회원이에요. 바뀐 목록을 확인해 주세요.', NOT_FOUND: '찾을 수 없는 회원이에요.' },
+  unsuspend: { CONFLICT: '이미 정지가 풀린 회원이에요.', NOT_FOUND: '찾을 수 없는 회원이에요.' },
+  promote: { CONFLICT: '지금은 관리자로 지정할 수 없는 회원이에요. 바뀐 목록을 확인해 주세요.', NOT_FOUND: '찾을 수 없는 회원이에요.' },
+} as const;
+
 /** 코드별 기본 문구 (A3 7-2). 화면마다 다른 문구는 overrides로 덮는다 (예: ALREADY_TEAM_MEMBER의 E-16 · E-17) */
 const BY_CODE: Record<string, string> = {
   UNAUTHENTICATED: MSG.expired, // E-03

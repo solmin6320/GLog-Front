@@ -46,6 +46,8 @@ const cases: [string, BadgeArgs, BadgeSpec | null][] = [
   ['MEMBER', { kind: 'teamRole', role: 'MEMBER' }, null],
   ['public', { kind: 'visibility', isPublic: true }, { tone: 'line', icon: null, label: '공개' }],
   ['private', { kind: 'visibility', isPublic: false }, { tone: 'line', icon: 'lock', label: '비공개' }],
+  ['member SUSPENDED', { kind: 'memberStatus', status: 'SUSPENDED' }, { tone: 'bad', icon: 'lock', label: '이용 정지' }],
+  ['member ACTIVE', { kind: 'memberStatus', status: 'ACTIVE' }, null],
   ['record count', { kind: 'record', count: 2 }, { tone: 'mute', icon: 'file', label: '기록글 2개' }],
   ['record no count', { kind: 'record' }, { tone: 'mute', icon: 'file', label: '기록글' }],
   ['notRecord', { kind: 'notRecord' }, { tone: 'mute', icon: null, label: '인증 미포함' }],

@@ -361,10 +361,10 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 | ~~PR-02~~ | (없앰 — QA 2026-12-05 1-3. `/profile/edit` → `/profile/me`) | — | — |
 | AD 대시보드 | `features/admin/pages/AdminDashboardPage.tsx` | `adminDashboardSummary` · `adminJudgmentWeek` · `heldJudgments` · `judgmentCorrectionPreview` | `correctJudgment` · `rerunHeldJudgments` |
 | AD 경고 · 벌칙 | `features/admin/pages/AdminWarningsPage.tsx` | `penaltyTargets` · `deletedWarnings` · `restoreWarningPreview` | `fulfillPenalty` · `restoreWarning` |
-| ~~AD 회원 · 관리자 권한~~ | (숨김 — `/admin/members`는 404 (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제)) | — | — |
 | AD 면제 | `features/admin/pages/AdminExemptionsPage.tsx` | `exemptionPeriods` · `exemptionPeriodPreview` · `personalExemptionRequests` · `personalExemptionApprovalPreview` | 면제 5종 |
 | AD 공지 | `features/admin/pages/AdminNoticesPage.tsx` | `notices` | 공지 4종 |
 | AD 게시물 | `features/admin/pages/AdminPostsPage.tsx` | `adminContents` | `deletePost` · `deleteComment` |
+| AD 회원 관리 | `features/admin/pages/AdminMembersPage.tsx` | `adminMembers` | `suspendMember` · `unsuspendMember` · `promoteMemberToAdmin` |
 
 각 화면의 구성요소 번호(①②…) · 상태는 화면정의서, 예외 · 입력 규칙은 화면설계서 5장, 문구는 흐름문구, 크기 · 색은 시각규격을 따른다(모두 공용 명세). 커밋과 PR 설명에 문서 이름과 절 번호를 적는다.
 
