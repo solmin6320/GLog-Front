@@ -7,7 +7,6 @@ import { Breadcrumb } from './Breadcrumb';
 import { Drawer } from './Drawer';
 import { Header } from './Header';
 import { useTabSwipe } from './useTabSwipe';
-import { MAIN_ID, SkipLink } from '../SkipLink';
 import s from './AppLayout.module.css';
 
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
@@ -34,7 +33,6 @@ export function AppLayout() {
 
   return (
     <div className={s.shell}>
-      <SkipLink inert={drawerOpen} />
       <Header drawerOpen={drawerOpen} onOpenDrawer={openDrawer} />
       <Drawer open={drawerOpen} onClose={closeDrawer} />
       {moving ? (
@@ -57,7 +55,7 @@ export function AppLayout() {
         <div inert={drawerOpen}>
           <Breadcrumb />
         </div>
-        <main id={MAIN_ID} tabIndex={-1} className={s.main} inert={drawerOpen}>
+        <main className={s.main} inert={drawerOpen}>
           <Outlet />
         </main>
       </div>
