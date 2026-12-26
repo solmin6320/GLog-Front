@@ -2,7 +2,7 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import { useParams } from 'react-router';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock, useIsAdmin, useViewer } from '@/session';
-import { usePagedList } from '@/shared/api';
+import { normalizeError, usePagedList } from '@/shared/api';
 import { asOfLabel } from '@/shared/lib/format';
 import { isBigintId } from '@/shared/lib/ids';
 import { FullState, PageContainer, QueryBoundary } from '@/shared/ui';
@@ -24,7 +24,7 @@ import s from '../profile.module.css';
 
 /**
  * PR-01 프로필 (화면설계서 5-1-9, 목업 W-14) — `/profile/me` · `/profile/:userId` 공용.
- * userId 형식이 틀리면 부르지 않고 404, 없는 회원(null)도 404(E-53). 내 id면 본인 화면.
+ * userId 형식이 틀리면 부르지 않고 404, 없는 회원(null)도 404(E-53, 보조 문장은 흐름문구 40-8). 내 id면 본인 화면.
  * 내 프로필은 보고 있는 동안 ProfileQuery · ActivityLogQuery를 저절로 함께 다시 받는다(흐름문구 43-4 · 43-5). 판정 이력은 빠진다.
  * 타인이어도 ⑥~⑫는 그대로 보인다(확정 · 5-1-9). 비공개 팀 표기는 서버가 가려서 준다.
  */
@@ -56,10 +56,11 @@ export default function ProfilePage() {
     asOf: isOwn ? asOfLabel(member?.grassCalendar.updatedAt, clock.now) : null,
   });
 
-  if (!valid) {
+  const missing = !member && !stale && !q.loading && (q.error ? normalizeError(q.error).code === 'NOT_FOUND' : true);
+  if (!valid || missing) {
     return (
       <PageContainer>
-        <FullState kind="notFound" />
+        <FullState kind="notFound" body={PROFILE_COPY.notFoundBody} />
       </PageContainer>
     );
   }

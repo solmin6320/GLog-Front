@@ -1715,6 +1715,63 @@ const adminPostsQuery: Op = async ({ filter, search, after }, auth) => {
   };
 };
 
+/* ---------------- 회원 관리 (기능명세서 9장 '회원 관리', 흐름문구 40-3 · 40-4) ---------------- */
+
+type BackendAdminMember = {
+  id: string;
+  githubLogin: string;
+  nickname: string;
+  status: 'ACTIVE' | 'SUSPENDED';
+  role: 'MEMBER' | 'ADMIN';
+  createdAt: string;
+  suspendedAt: string | null;
+  suspendReason: string | null;
+};
+const ADMIN_MEMBER_FIELDS = 'id githubLogin nickname status role createdAt suspendedAt suspendReason';
+const toAdminMember = ({ nickname, githubLogin, ...m }: BackendAdminMember) => ({
+  __typename: 'AdminMemberRow',
+  ...m,
+  // 서버가 사진을 주지 않는다. null로 채우면 캐시의 같은 회원 사진이 지워지므로 싣지 않는다(화면도 묻지 않는다)
+  member: { __typename: 'Member', id: m.id, nickname, githubLogin },
+});
+
+/** 검색어의 '@'는 서버가 뗀다. status가 없으면 모든 상태 */
+const adminMembersQuery: Op = async ({ status, search, after }, auth) => {
+  const d = await ask<{ adminMembers: { items: BackendAdminMember[]; nextCursor: string | null } }>(
+    `query($q: String, $s: MemberStatus, $a: String) { adminMembers(query: $q, status: $s, after: $a) { items { ${ADMIN_MEMBER_FIELDS} } nextCursor } }`,
+    { q: search || null, s: status ?? null, a: after ?? null },
+    auth,
+  );
+  const p = d.adminMembers;
+  return { adminMembers: { __typename: 'AdminMemberConnection', nodes: p.items.map(toAdminMember), pageInfo: cursorPage(p.nextCursor) } };
+};
+
+const suspendMember: Op = async ({ memberId, reason }, auth) => {
+  try {
+    const d = await ask<{ suspendMember: BackendAdminMember }>(
+      `mutation($id: ID!, $r: String!) { suspendMember(memberId: $id, reason: $r) { ${ADMIN_MEMBER_FIELDS} } }`,
+      { id: memberId, r: reason },
+      auth,
+    );
+    return { suspendMember: toAdminMember(d.suspendMember) };
+  } catch (e) {
+    // 빈 사유(REASON_REQUIRED) = 화면 계약의 사유 칸 오류. 긴 사유(INVALID_INPUT)와 문구가 달라 칸 이름으로 가른다
+    if (e instanceof BridgeError) {
+      throw new BridgeError(
+        e.errors.map((x) => (x.extensions?.code === 'REASON_REQUIRED' ? { ...x, extensions: { ...x.extensions, code: 'VALIDATION_FAILED', field: 'reason' } } : x)),
+      );
+    }
+    throw e;
+  }
+};
+
+const memberAction =
+  (field: 'unsuspendMember' | 'promoteMemberToAdmin'): Op =>
+  async ({ memberId }, auth) => {
+    const d = await ask<Record<string, BackendAdminMember>>(`mutation($id: ID!) { ${field}(memberId: $id) { ${ADMIN_MEMBER_FIELDS} } }`, { id: memberId }, auth);
+    return { [field]: toAdminMember(d[field]!) };
+  };
+
 /* ---------------- 공지 · 내 경고 ---------------- */
 
 const NOTICE_FIELDS = 'id title content isPinned isSystem createdAt updatedAt';
@@ -1899,6 +1956,10 @@ export const BRIDGED: Record<string, Op> = {
   AdminPostsQuery: adminPostsQuery,
   AdminPostsDeletePost: postDelete,
   AdminPostsDeleteComment: commentDelete,
+  AdminMembersQuery: adminMembersQuery,
+  AdminMembersSuspend: suspendMember,
+  AdminMembersUnsuspend: memberAction('unsuspendMember'),
+  AdminMembersPromote: memberAction('promoteMemberToAdmin'),
 };
 
 export const isBridged = (operationName: string | null | undefined): operationName is string =>

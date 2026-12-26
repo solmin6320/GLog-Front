@@ -83,8 +83,10 @@ describe('M9-2 헤더 · 드로어 읽기 이름', () => {
     expect(link('받은 초대')).toHaveAccessibleDescription('받은 초대 2건');
     expect(link('면제 관리')).toHaveAccessibleDescription('대기 면제 요청 2건');
     for (const name of ['받은 초대', '경고 복구 · 벌칙', '면제 관리']) expect(link(name)).not.toHaveAttribute('aria-label');
-    // 회원 · 관리자 권한 탭은 숨겼다 (사용자 결정 2026-12-12: 가입 승인제 흔적 삭제)
+    // 옛 '회원 · 관리자 권한'은 없고(사용자 결정 2026-12-12) '회원 관리'가 배지 없이 있다 (흐름문구 40-3)
     expect(within(drawer).queryByRole('link', { name: '회원 · 관리자 권한' })).toBeNull();
+    expect(link('회원 관리')).toHaveAttribute('href', '/admin/members');
+    expect(link('회원 관리')).not.toHaveAttribute('aria-describedby');
     expect(link('공지 관리')).not.toHaveAttribute('aria-describedby');
   });
 

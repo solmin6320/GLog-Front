@@ -18,12 +18,13 @@ const backendUrl = (): string => (import.meta.env.PROD ? `${env.bridgeOrigin}/gr
 
 /**
  * extensions: 잔디 [새로고침] 거부(GRASS_REFRESH_TOO_SOON)는 retryAfterSeconds · reason,
- * 쓰기 빈도 제한(RATE_LIMITED)은 retryAfterSeconds를 더 싣는다 — 브리지는 그대로 넘긴다
+ * 쓰기 빈도 제한(RATE_LIMITED)은 retryAfterSeconds를 더 싣는다 — 브리지는 그대로 넘긴다.
+ * field는 서버가 주지 않는다 — 브리지가 코드 하나를 칸 오류(VALIDATION_FAILED)로 바꿀 때 채운다(회원 정지 사유)
  */
 export type GqlError = {
   message: string;
   path?: unknown;
-  extensions?: { code?: string; classification?: string; retryAfterSeconds?: number; reason?: string };
+  extensions?: { code?: string; classification?: string; field?: string; retryAfterSeconds?: number; reason?: string };
 };
 export type GqlResult<T> = { data: T | null; errors?: GqlError[] };
 

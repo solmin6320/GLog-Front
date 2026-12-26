@@ -215,16 +215,6 @@ enum AdminJudgmentFilter {
   HOLD
 }
 
-"""
-AD-01 ②-2 회원 목록 필터. 화면은 숨겼다(사용자 결정 2026-12-12) — 전체 회원 명단 · 정지를 다시 설계할 때 고친다
-"""
-enum AdminMemberFilter {
-  "정지된 회원"
-  SUSPENDED
-  "활성 회원 전체. 관리자 승격 대상 목록"
-  ACTIVE
-}
-
 "글 + 댓글 혼합 목록의 행 종류 (AD-01 ②-5, TM-06 ⑧)"
 enum ContentKind {
   POST
@@ -1039,19 +1029,26 @@ type DeletedWarningConnection {
   totalCount: Int
 }
 
-"AD-01 ②-2 회원 행(화면 숨김, 2026-12-12). status는 이 타입에서만 노출"
+"AD-01 회원 관리 행 (기능명세서 9장 '회원 관리', 흐름문구 40-3). status · role은 이 타입에서만 노출"
 type AdminMemberRow {
+  "Member.id와 같은 값 — 정지 · 해제 · 관리자 지정의 답이 목록의 같은 줄을 바로 바꾼다(흐름문구 40-4)"
+  id: ID!
+  "서버가 사진(profileImageUrl)은 주지 않는다"
   member: Member!
   status: MemberStatus!
   role: MemberRole!
   "가입 = 첫 로그인 시각(DB member.created_at)"
-  appliedAt: DateTime!
+  createdAt: DateTime!
+  "정지된 시각. 정지 중일 때만 있다"
+  suspendedAt: DateTime
+  "관리자가 적은 정지 사유. 정지 중일 때만 있다. 사용자가 쓴 글이라 글자로만 그린다"
+  suspendReason: String
 }
 
+"서버가 전체 회원 수를 주지 않아 totalCount가 없다 — 화면에도 수를 보이지 않는다(흐름문구 40-3)"
 type AdminMemberConnection {
   nodes: [AdminMemberRow!]!
   pageInfo: PageInfo!
-  totalCount: Int!
 }
 
 "보류 재실행 결과 → 토스트 '{n}명 처리했어요.'(E-35)"
@@ -1249,9 +1246,12 @@ type Query {
   deletedWarnings(first: Int = 20, after: String): DeletedWarningConnection!
   "AD-01 ②-1 ⑧ (인수인계 5-1 명칭). E-42 · E-43 · E-59"
   restoreWarningPreview(warningId: ID!): RecalcPreview!
-  "AD-01 ②-2 (화면 숨김, 2026-12-12 — 화면이 부르지 않는다)"
+  """
+  AD-01 회원 관리 (흐름문구 40-3). 전체 회원, 가입 최신순 20개씩. status를 생략하면 모든 상태.
+  search: 닉네임 · GitHub 아이디. 앞뒤 빈 칸과 맨 앞 '@' 하나를 뗀 뒤 2~50자(비었으면 전체)
+  """
   adminMembers(
-    filter: AdminMemberFilter = ACTIVE
+    status: MemberStatus
     search: String
     first: Int = 20
     after: String
@@ -1368,13 +1368,17 @@ type Mutation {
   "AD-01 ②-1 ⑧"
   restoreWarning(warningId: ID!, expectedBasis: String): RecalcPayload!
 
-  # --- 관리자: 회원 · 관리자 승격 · 정지 (화면 숨김, 2026-12-12 — 화면이 부르지 않는다) ---
-  "활성 일반 회원의 이용을 정지한다. 로그인과 기존 토큰이 막힌다. 관리자·본인은 불가"
-  suspendMember(memberId: ID!): AdminMemberRow!
-  "정지를 풀어 활성으로"
+  # --- 관리자: 회원 관리 (AD-01, 기능명세서 9장 '회원 관리', 흐름문구 40-4) ---
+  # 세 쓰기 공통 오류: CONFLICT(그새 상태 · 역할이 바뀜) · NOT_FOUND(없는 회원) → 창을 닫고 목록을 다시 받는다
+  """
+  활성 일반 회원의 이용을 정지한다. 관리자가 풀 때까지 이어진다. reason은 앞뒤 빈 칸을 뺀 뒤 1~500자.
+  오류: VALIDATION_FAILED(field가 reason이면 빈 사유, 없으면 500자 초과). CONFLICT는 관리자 자신 · 다른 관리자 · 이미 정지
+  """
+  suspendMember(memberId: ID!, reason: String!): AdminMemberRow!
+  "정지를 푼다. 정지된 회원이 아니면 CONFLICT. 넘어간 팀장 자리는 되돌리지 않는다"
   unsuspendMember(memberId: ID!): AdminMemberRow!
-  "활성 일반 회원을 관리자로 올린다. 현재 관리자만 할 수 있다"
-  promoteToAdmin(memberId: ID!): AdminMemberRow!
+  "활성 일반 회원을 관리자로 지정한다. 이미 관리자 · 정지된 회원은 CONFLICT. 해제(강등)는 없다"
+  promoteMemberToAdmin(memberId: ID!): AdminMemberRow!
 
   # --- 관리자: 면제 ---------------------------------------------------
   "과거 주간이면 exemptionPeriodPreview를 먼저 거친다(AD-01 ②-3 ⑥, E-45)"

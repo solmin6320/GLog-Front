@@ -391,6 +391,24 @@ describe('TM-06 팀장이 아닌 관리자 (한동관 · B팀 비소속)', () =>
     expect(within(members[1] as HTMLElement).getByRole('button', { name: '팀장 넘기기: 강민호' })).toBeInTheDocument();
   });
 
+  it('흐름문구 40-13 M18: [팀장 넘기기] TEAM_MEMBER_NOT_FOUND → 토스트 + 팀원 목록 다시 받기, 화면은 그대로', async () => {
+    const { user, router } = renderRoute('/teams/3/manage', { bridge: true });
+    await user.click(await screen.findByRole('button', { name: '팀장 넘기기: 박지훈' }));
+    const dialog = await screen.findByRole('dialog', { name: '박지훈님에게 팀장을 넘길까요?' });
+    backend.on('transferTeamLeadership', () => {
+      // 그새 팀에서 나갔다
+      const t = teamOf('3');
+      t.memberIds = t.memberIds.filter((id) => id !== '6');
+      throw backendError('TEAM_MEMBER_NOT_FOUND');
+    });
+    await user.click(within(dialog).getByRole('button', { name: '팀장 넘기기' }));
+
+    expect(await toastTone('지금은 팀장을 넘길 수 없는 회원이에요.')).toBe('error');
+    await waitFor(() => expect(screen.queryByRole('button', { name: '팀장 넘기기: 박지훈' })).not.toBeInTheDocument());
+    expect(screen.getByRole('list', { name: '팀원' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/teams/3/manage');
+  });
+
   it('T7 [팀 삭제] → /admin (전체 팀에 그 팀이 없다). 팀장이 하면 /teams (ACC-TM06-10)', async () => {
     installJudgments(judgmentWorld());
     serveTeams(world);

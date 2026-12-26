@@ -7,6 +7,8 @@ import { NO_WARNING_TEXT } from '@/domain/weekly';
 export const PROFILE_COPY = {
   myTitle: '내 프로필',
   title: '프로필',
+  /** 없는 회원과 이용이 정지된 회원에게 같은 문장 — 정지를 드러내지 않는다 (흐름문구 40-8) */
+  notFoundBody: '없는 회원이거나 지금은 볼 수 없는 회원이에요.',
   /** ④ 본인만. 이름 · 사진은 GitHub 계정 값 — GitHub 설정으로 (사용자 결정 2026-12-05) */
   editOnGithub: 'GitHub에서 바꾸기',
   editOnGithubUrl: 'https://github.com/settings/profile',

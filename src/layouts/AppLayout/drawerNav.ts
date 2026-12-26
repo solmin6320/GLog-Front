@@ -22,7 +22,8 @@ export type DrawerItemKey =
   | 'adminWarnings'
   | 'adminExemptions'
   | 'adminNotices'
-  | 'adminPosts';
+  | 'adminPosts'
+  | 'adminMembers';
 
 /** 배지 숫자의 출처. invitations = viewer.pendingInvitationCount, 나머지 = adminDashboardSummary */
 export type DrawerBadgeKey = 'invitations' | 'penaltyTargets' | 'pendingExemptions';
@@ -106,6 +107,7 @@ export const DRAWER_GROUPS: readonly DrawerGroup[] = [
       { key: 'adminExemptions', label: '면제 관리', to: paths.adminExemptions(), badge: 'pendingExemptions' },
       { key: 'adminNotices', label: '공지 관리', to: paths.adminNotices() },
       { key: 'adminPosts', label: '게시물 관리', to: paths.adminPosts() },
+      { key: 'adminMembers', label: '회원 관리', to: paths.adminMembers() },
     ],
   },
 ];
@@ -123,6 +125,7 @@ const ADMIN_TABS: Record<string, DrawerItemKey> = {
   exemptions: 'adminExemptions',
   notices: 'adminNotices',
   posts: 'adminPosts',
+  members: 'adminMembers',
 };
 
 /**

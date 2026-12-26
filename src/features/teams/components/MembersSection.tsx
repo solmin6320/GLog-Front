@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation } from '@apollo/client/react';
+import { useApolloClient, useMutation } from '@apollo/client/react';
 import { Link, useNavigate } from 'react-router';
 import type { TeamManageQueryQuery } from '@/gql/graphql';
 import { useTeamScope } from '@/guards';
@@ -36,6 +36,7 @@ export function MembersSection({
   const navigate = useNavigate();
   const scope = useTeamScope();
   const isAdmin = useIsAdmin();
+  const client = useApolloClient();
 
   const [kickMember] = useMutation(TeamKickMemberMutation);
   const [transferLeadership] = useMutation(TeamTransferLeadershipMutation);
@@ -48,7 +49,15 @@ export function MembersSection({
         // 관리자는 이 화면에 남는다 — 팀원 목록을 다시 받아 팀장 표시를 옮긴다
         ...(asAdmin ? { refetchQueries: ['TeamManageQuery'], awaitRefetchQueries: true } : {}),
       }),
-    { success: TEAM_COPY.transferred },
+    {
+      success: TEAM_COPY.transferred,
+      // 그새 나갔거나 이용이 정지된 팀원 — 어느 쪽인지 말하지 않고 팀원 목록만 다시 받는다 (흐름문구 40-8)
+      errorOverrides: { TEAM_MEMBER_NOT_FOUND: TEAM_COPY.transferUnavailable },
+      onError: (e) => {
+        if (e.code === 'TEAM_MEMBER_NOT_FOUND') void client.refetchQueries({ include: ['TeamManageQuery'] }).catch(() => undefined);
+        return false;
+      },
+    },
   );
   const busy = kick.pending || transfer.pending;
   // 확인창에서 확정한 행 · 동작에만 로딩 표시 (나머지는 busy로 disabled)

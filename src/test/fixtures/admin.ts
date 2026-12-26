@@ -613,3 +613,74 @@ export function installExemptions(ew: ExemptionWorld = exemptionWorld()) {
   summarySource.pendingExemptions = () => ew.requests.filter((r) => r.status === 'PENDING').length;
   return ew;
 }
+
+/* ---------------- 회원 관리 (adminMembers) ---------------- */
+
+export type AdminMemberItem = {
+  id: string;
+  githubLogin: string;
+  nickname: string;
+  status: 'ACTIVE' | 'SUSPENDED';
+  role: 'MEMBER' | 'ADMIN';
+  createdAt: string;
+  suspendedAt: string | null;
+  suspendReason: string | null;
+};
+
+export const memberItem = (who: { id: string; nickname: string; githubLogin: string }, createdAt: string, more: Partial<AdminMemberItem> = {}): AdminMemberItem => ({
+  id: who.id,
+  nickname: who.nickname,
+  githubLogin: who.githubLogin,
+  status: 'ACTIVE',
+  role: 'MEMBER',
+  createdAt,
+  suspendedAt: null,
+  suspendReason: null,
+  ...more,
+});
+
+/** 서버 MemberAdminService와 같은 규칙의 작은 저장소. 받은 순서가 가입 최신순이고 20개씩 준다. suspendedAt은 정지한 시각 */
+export function installAdminMembers(members: AdminMemberItem[], suspendedAt = '2026-10-01T10:00:00+09:00') {
+  const find = (id: unknown) => {
+    const m = members.find((x) => x.id === String(id));
+    if (!m) throw backendError('NOT_FOUND');
+    return m;
+  };
+  backend
+    .on(
+      'adminMembers',
+      adminOnly<{ query?: string | null; status?: string | null; after?: string | null }>(({ query, status, after }) => {
+        const term = (query ?? '').trim().replace(/^@/, '').trim().toLowerCase();
+        if (term && [...term].length < 2) throw backendError('INVALID_INPUT');
+        const hit = members.filter((m) => (!status || m.status === status) && (!term || m.nickname.toLowerCase().includes(term) || m.githubLogin.toLowerCase().includes(term)));
+        const from = after ? Number(after) : 0;
+        return { items: hit.slice(from, from + 20).map((m) => ({ ...m })), nextCursor: hit.length > from + 20 ? String(from + 20) : null };
+      }),
+    )
+    .on(
+      'suspendMember',
+      adminOnly<{ memberId: string; reason: string }>(({ memberId, reason }) => {
+        if (!reason.trim()) throw backendError('REASON_REQUIRED');
+        if ([...reason.trim()].length > 500) throw backendError('INVALID_INPUT');
+        const m = find(memberId);
+        if (m.role === 'ADMIN' || m.status === 'SUSPENDED') throw backendError('CONFLICT');
+        return { ...Object.assign(m, { status: 'SUSPENDED', suspendedAt, suspendReason: reason.trim() }) };
+      }),
+    )
+    .on(
+      'unsuspendMember',
+      adminOnly<{ memberId: string }>(({ memberId }) => {
+        const m = find(memberId);
+        if (m.status !== 'SUSPENDED') throw backendError('CONFLICT');
+        return { ...Object.assign(m, { status: 'ACTIVE', suspendedAt: null, suspendReason: null }) };
+      }),
+    )
+    .on(
+      'promoteMemberToAdmin',
+      adminOnly<{ memberId: string }>(({ memberId }) => {
+        const m = find(memberId);
+        if (m.role === 'ADMIN' || m.status === 'SUSPENDED') throw backendError('CONFLICT');
+        return { ...Object.assign(m, { role: 'ADMIN' }) };
+      }),
+    );
+}

@@ -211,6 +211,10 @@ describe('PR-01 프로필', () => {
     bad.unmount();
     renderRoute('/profile/999');
     expect(await screen.findByRole('heading', { name: '찾는 내용이 없어요.' })).toBeInTheDocument();
+    // 흐름문구 40-8 · 40-13 M16: 정지된 회원도 같은 문장 — 정지를 드러내지 않는다
+    expect(screen.getByText('없는 회원이거나 지금은 볼 수 없는 회원이에요.')).toBeInTheDocument();
+    expect(screen.queryByText('삭제됐을 수 있어요.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '뒤로' })).toBeInTheDocument();
   });
 
   it('E-32 본인: 잔디 캐시가 없으면(grass: null) ⑦ 빈 상태 "새로고침을 누르면 다시 불러와요." — 빈 상태 안 버튼 없이 머리의 [새로고침] 하나 (D1 = A)', async () => {

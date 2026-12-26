@@ -1,0 +1,224 @@
+/* AD-01 회원 관리 — 게시물 관리와 같은 머리 · 툴바 · 표 (시각규격 27절 2 · 3 · 6항) */
+.head {
+  margin-bottom: 18px;
+}
+.title {
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+/* 줄이 빠져 갈 버튼이 없을 때 커서가 오는 자리 — 누르는 것이 아니라 테두리를 그리지 않는다 (판정 정정 제목과 같다) */
+.title:focus {
+  outline: none;
+}
+/* 검색 오류가 칸 아래에 떠도 상태 칸이 내려가지 않는다 */
+.toolbar {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-bottom: 14px;
+}
+.search {
+  flex: 1 1 260px;
+  max-width: 420px;
+  min-width: 0;
+}
+.search input[type='search'] {
+  height: 40px;
+  font-size: var(--fs-sm);
+}
+.filter {
+  flex: 0 0 auto;
+  width: 132px;
+}
+
+/* 회원 칸 */
+.member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.who {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.nameLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.name {
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* 누름 영역은 링크에만 — 정지 회원의 닉네임(글자)이 아래 @아이디의 누름을 가리지 않게 */
+.nameLink {
+  composes: name;
+  composes: tap from '../../tapTarget.module.css';
+}
+.login {
+  composes: tap from '../../tapTarget.module.css';
+  position: relative;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: 100%;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.login > span {
+  min-width: 0;
+}
+.login svg {
+  flex: none;
+  margin-bottom: 4px;
+}
+@media (hover: hover) {
+  .nameLink:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .login:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+
+/* 상태 칸 */
+.active {
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.susp {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.since {
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.reason {
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* 처리 칸 */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+@media (min-width: 768px) {
+  .table td:nth-child(3) {
+    width: 38%;
+  }
+  .actions {
+    flex-wrap: nowrap;
+  }
+}
+@media (min-width: 768px) and (max-width: 959px) {
+  .table td:nth-child(3) {
+    width: 30%;
+  }
+}
+@media (max-width: 767px) {
+  .search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .search input[type='search'] {
+    height: var(--tap);
+    font-size: var(--fs-lg);
+  }
+  .filter {
+    width: 100%;
+  }
+  /* 두 줄이 가까워 누름 44를 닉네임은 위로, 아이디는 아래로만 늘린다 — 겹치지 않고 맞닿는다 */
+  a.nameLink::after {
+    top: auto;
+    bottom: -2px;
+    transform: translateX(-50%);
+  }
+  a.login::after {
+    top: -2px;
+    transform: translateX(-50%);
+  }
+  .actions {
+    justify-content: flex-start;
+    gap: 6px 8px;
+  }
+  /* 관리자 줄: 빈 '처리' 줄을 두지 않는다. DataTable의 grid보다 세야 한다 */
+  .table tr td[data-label]:last-child:not(:has(button)) {
+    display: none;
+  }
+  /* 상태 값이 여러 줄이면 머리글을 배지와 같은 줄에 맞춘다 */
+  .table tr:has(.susp) td:nth-child(3) {
+    align-items: start;
+  }
+  .table tr:has(.susp) td:nth-child(3)::before {
+    line-height: 24px;
+  }
+}
+
+/* 창 — global.css가 목록 점을 지우므로 다시 켠다 */
+.facts {
+  list-style: disc;
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.form {
+  margin-top: 18px;
+}
+/* 정지된 회원의 안내 화면(AU-03)이 보여 주는 사유와 같은 글자 */
+.box {
+  margin-top: 16px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+}
+.boxLabel {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.boxText {
+  margin-top: 4px;
+  font-size: var(--fs-md);
+  line-height: 1.6;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
