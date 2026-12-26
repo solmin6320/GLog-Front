@@ -116,6 +116,8 @@ describe('BD-03 글 상세', () => {
   it('ACC-BD03-06 없는 id · 형식이 틀린 id → "찾는 내용이 없어요." · "삭제됐을 수 있어요." + [뒤로]', async () => {
     renderRouteB('/posts/000000000000000000000000');
     expect(await title('찾는 내용이 없어요.')).toBeInTheDocument();
+    // 흐름문구 40-13 M16: 프로필만 문장이 다르고 글 상세는 그대로다
+    expect(screen.getByText('삭제됐을 수 있어요.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '뒤로' })).toBeInTheDocument();
     // R1: 404 화면이면 탭 제목도 404
     await waitFor(() => expect(document.title).toBe('페이지를 찾을 수 없음 · 잔디로그'));
