@@ -1,4 +1,5 @@
-.select {
+/* 같은 요소에 field.module.css의 .inp가 함께 붙는다. 우선순위가 같으면 들른 화면에 따라 나중에 온 CSS가 이겨 모양이 깨지므로 태그를 붙여 늘 이기게 한다 */
+select.select {
   appearance: none;
   -webkit-appearance: none;
   padding-right: 40px;
@@ -6,7 +7,7 @@
   text-overflow: ellipsis;
 }
 /* 라벨 없는 필터용 (목업 .sel) */
-.compact {
+select.compact {
   height: 40px;
   font-size: var(--fs-sm);
   color: var(--ink-2);
@@ -27,7 +28,7 @@
 }
 /* 767 이하 누름 영역 44: 입력칸은 보이는 크기를 키운다 (QA 2026-12-08 U3, design-a visual 10-2절) */
 @media (max-width: 767px) {
-  .compact {
+  select.compact {
     height: var(--tap);
   }
 }

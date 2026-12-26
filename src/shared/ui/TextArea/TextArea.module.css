@@ -1,5 +1,6 @@
 /* 목업 .inp.ta */
-.ta {
+/* 같은 요소에 field.module.css의 .inp가 함께 붙는다. 우선순위가 같으면 들른 화면에 따라 나중에 온 CSS가 이겨 모양이 깨지므로 태그를 붙여 늘 이기게 한다 */
+textarea.ta {
   height: auto;
   min-height: 120px;
   padding: 12px 14px;
@@ -7,6 +8,6 @@
   resize: vertical;
 }
 /* 긴 본문 입력 — 글꼴은 다른 입력칸과 같은 Pretendard, 줄 간격만 넓힌다 */
-.long {
+textarea.long {
   line-height: 1.7;
 }
