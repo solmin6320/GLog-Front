@@ -1872,6 +1872,57 @@ const warningsQuery: Op = async (_v, auth) => {
   };
 };
 
+/* ---------------- 레포 보기 (PR-03, 흐름문구 41절) ---------------- */
+
+type BackendRepositoryView = {
+  status: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH';
+  name: string;
+  nameWithOwner: string | null;
+  url: string | null;
+  fetchedAt: string | null;
+  defaultBranch: string | null;
+  commitSha: string | null;
+  entries: { name: string; type: 'FILE' | 'DIRECTORY' | 'SYMLINK' | 'SUBMODULE'; size: number | null }[];
+  entriesTruncated: boolean;
+  readme: { path: string; text: string; truncated: boolean } | null;
+  licenseFileName: string | null;
+};
+
+const repositoryViewQuery: Op = async ({ memberId, name }, auth) => {
+  const { repositoryView: v } = await ask<{ repositoryView: BackendRepositoryView }>(
+    `query($memberId: ID!, $name: String!) { repositoryView(memberId: $memberId, name: $name) {
+      status name nameWithOwner url fetchedAt defaultBranch commitSha entriesTruncated licenseFileName
+      entries { name type size }
+      readme { path text truncated } } }`,
+    { memberId, name },
+    auth,
+  );
+  return {
+    repositoryView: {
+      __typename: 'RepositoryView',
+      ...v,
+      entries: v.entries.map((e) => ({ __typename: 'RepositoryEntry', ...e })),
+      readme: v.readme ? { __typename: 'RepositoryReadme', ...v.readme } : null,
+    },
+  };
+};
+
+/** github를 함께 묻는 까닭: 이 조회가 서버의 빈 프로필 캐시를 뒤에서 채운다 — 아직 못 불러온 레포가 조금 뒤에 풀린다 (41-6) */
+const repositoryAboutQuery: Op = async ({ memberId, name }, auth) => {
+  const { profile: p } = await ask<{ profile: { nickname: string; github: { repositories: { name: string; description: string | null; isFork: boolean }[] } } }>(
+    `query($memberId: ID!) { profile(memberId: $memberId) { nickname github { repositories { name description isFork } } } }`,
+    { memberId },
+    auth,
+  );
+  const repo = p.github.repositories.find((r) => r.name === name);
+  return { repositoryAbout: { __typename: 'RepositoryAbout', nickname: p.nickname, description: repo?.description ?? null, isFork: repo?.isFork ?? null } };
+};
+
+const repositoryCopyrightNoticeQuery: Op = async (_v, auth) => {
+  const { systemNotice: n } = await ask<{ systemNotice: { id: string } | null }>(`{ systemNotice(key: REPO_COPYRIGHT) { id } }`, {}, auth);
+  return { repositoryCopyrightNotice: n ? { __typename: 'Notice', id: n.id } : null };
+};
+
 export const BRIDGED: Record<string, Op> = {
   SessionQuery: sessionQuery,
   SessionPingQuery: sessionPingQuery,
@@ -1960,6 +2011,9 @@ export const BRIDGED: Record<string, Op> = {
   AdminMembersSuspend: suspendMember,
   AdminMembersUnsuspend: memberAction('unsuspendMember'),
   AdminMembersPromote: memberAction('promoteMemberToAdmin'),
+  RepoViewQuery: repositoryViewQuery,
+  RepoAboutQuery: repositoryAboutQuery,
+  RepoCopyrightNoticeQuery: repositoryCopyrightNoticeQuery,
 };
 
 export const isBridged = (operationName: string | null | undefined): operationName is string =>

@@ -23,6 +23,10 @@ const VALUE_OBJECTS = [
   'CategoryWarningCount',
   'TagCount',
   'ProfileInviteOption',
+  'RepositoryView',
+  'RepositoryEntry',
+  'RepositoryReadme',
+  'RepositoryAbout',
 ] as const;
 
 /** id가 없지만 부모 필드 하나에 하나뿐인 집계 — 다른 쿼리가 다른 필드를 골라 와도 합친다 */
