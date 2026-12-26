@@ -418,10 +418,12 @@ const postsArgs = (f: Filter) => ({ type: f.type ?? 'TROUBLESHOOTING', tag: f.ta
 
 const postListQuery: Op = async ({ filter, after }, auth) => {
   const f = filter as Filter;
+  // 건수를 세려고 서버가 그 종류의 글을 모두 읽는다. 화면은 검색 결과 안내에만 쓴다 (부하 측정 2026-12-26)
+  const total = f.query ? 'totalCount' : '';
   const [d, v] = await Promise.all([
-    ask<{ posts: { items: BackendPost[]; nextCursor: string | null; totalCount: number } }>(
+    ask<{ posts: { items: BackendPost[]; nextCursor: string | null; totalCount?: number } }>(
       `query($type: PostType!, $tag: String, $q: String, $after: String) {
-        posts(type: $type, tag: $tag, q: $q, after: $after) { items { ${POST_FIELDS} } nextCursor totalCount } }`,
+        posts(type: $type, tag: $tag, q: $q, after: $after) { items { ${POST_FIELDS} } nextCursor ${total} } }`,
       { ...postsArgs(f), after: after ?? null },
       auth,
     ),
@@ -432,7 +434,7 @@ const postListQuery: Op = async ({ filter, after }, auth) => {
       __typename: 'PostConnection',
       nodes: d.posts.items.map((p) => toPostNode(p, v)),
       pageInfo: pageInfo(d.posts.nextCursor),
-      totalCount: d.posts.totalCount,
+      totalCount: d.posts.totalCount ?? null,
     },
   };
 };

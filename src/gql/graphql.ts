@@ -576,7 +576,7 @@ export type PostListQueryQueryVariables = Exact<{
 }>;
 
 
-export type PostListQueryQuery = { posts: { totalCount: number, nodes: Array<{ id: string, type: PostType, title: string, tags: Array<string>, isRecord: boolean, createdAt: string, commentCount: number, author: { id: string, nickname: string }, publicTeam: { id: string, name: string } | null }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } };
+export type PostListQueryQuery = { posts: { totalCount: number | null, nodes: Array<{ id: string, type: PostType, title: string, tags: Array<string>, isRecord: boolean, createdAt: string, commentCount: number, author: { id: string, nickname: string }, publicTeam: { id: string, name: string } | null }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } };
 
 export type PostTypeCountsQueryQueryVariables = Exact<{
   filter: PostFilter;

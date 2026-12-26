@@ -709,6 +709,17 @@ describe('게시판 목록 (PostListQuery)', () => {
     expect((r.data as { posts: { pageInfo: unknown } }).posts.pageInfo).toEqual({ __typename: 'PageInfo', hasNextPage: false, endCursor: null });
   });
 
+  it('건수는 검색어가 있을 때만 묻는다 — 서버가 글을 모두 읽어 센다 (부하 측정 2026-12-26)', async () => {
+    on('posts', ok({ posts: { items: [], nextCursor: null } }));
+    onMe({ id: '1', role: 'MEMBER' });
+    const plain = await runBridged('PostListQuery', { filter: { type: 'DEVLOG', tag: 'react' } }, AUTH);
+    expect((plain.data as { posts: { totalCount: unknown } }).posts.totalCount).toBeNull();
+    await runBridged('PostListQuery', { filter: { type: 'DEVLOG', query: '훅' } }, AUTH);
+    const [first, second] = callsOf('posts');
+    expect(first!.query).not.toContain('totalCount');
+    expect(second!.query).toContain('totalCount');
+  });
+
   it('글 노드: 섹션 배열 · 권한 · 수정 안 한 글의 updatedAt null', async () => {
     on('posts', ok({ posts: { items: [post(), post({ id: 'p2', authorId: '5', author: { id: '5', nickname: '서연', profileImageUrl: null }, teamId: null, teamName: null, updatedAt: '2026-09-30T11:00:00+09:00' })], nextCursor: null, totalCount: 2 } }));
     // 보는 사람: 일반 회원 1, 팀 3의 팀장

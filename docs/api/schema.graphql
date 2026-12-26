@@ -757,8 +757,8 @@ type Comment {
 type PostConnection {
   nodes: [Post!]!
   pageInfo: PageInfo!
-  "BD-01 ⑬ '검색 결과 n건'(현재 탭 기준)"
-  totalCount: Int!
+  "BD-01 ⑬ '검색 결과 n건'(현재 탭 기준). 검색어가 없으면 화면이 쓰지 않아 묻지 않는다(null)"
+  totalCount: Int
 }
 
 type CommentConnection {
