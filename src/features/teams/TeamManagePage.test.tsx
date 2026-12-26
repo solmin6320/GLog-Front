@@ -278,6 +278,19 @@ describe('TM-06 팀 관리', () => {
     expect(screen.queryByRole('textbox', { name: '댓글 수정' })).not.toBeInTheDocument();
   });
 
+  it.each(['[취소]', '[저장]'])('팀 글 관리의 댓글 수정 칸을 %s로 닫으면 커서가 누른 [수정]으로 돌아간다', async (how) => {
+    const { user } = renderRoute('/teams/1/manage', { bridge: true });
+    const list = await screen.findByRole('list', { name: '팀 글과 댓글' });
+    const row = (await within(list).findAllByRole('button', { name: /^수정: 댓글/ }))[0]!.closest('li') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: /^수정: 댓글/ }));
+    const editor = await screen.findByRole('textbox', { name: '댓글 수정' });
+    expect(editor).toHaveFocus();
+    if (how === '[저장]') await user.type(editor, '!');
+    await user.click(screen.getByRole('button', { name: how.slice(1, -1) }));
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: '댓글 수정' })).not.toBeInTheDocument());
+    expect(within(row).getByRole('button', { name: /^수정: 댓글/ })).toHaveFocus();
+  });
+
   it('ACC-TM06-10 [팀 삭제] → 확인 문구 → /teams + 토스트, 글은 남는다', async () => {
     const { user, router } = renderRoute('/teams/1/manage', { bridge: true });
     const danger = await waitFor(() => sectionOf('팀 나가기 · 삭제'));

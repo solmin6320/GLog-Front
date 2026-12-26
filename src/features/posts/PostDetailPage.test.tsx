@@ -197,6 +197,48 @@ describe('BD-03 글 상세', () => {
     expect(screen.getByText('9/29 15:30 (수정됨)')).toBeInTheDocument();
   });
 
+  describe('댓글 수정 칸을 닫으면 커서가 누른 [수정]으로 돌아간다 (body로 떨어지지 않게)', () => {
+    const editButton = () => screen.getByRole('button', { name: '한동관 댓글 수정' });
+    const openEditor = async () => {
+      const { user } = renderRouteB(postPath('redisTtl'));
+      await title('Redis TTL이 적용되지 않던 문제');
+      await user.click(editButton());
+      expect(screen.getByRole('textbox', { name: '댓글 수정' })).toHaveFocus();
+      return user;
+    };
+
+    it.each(['[취소]', 'Esc', '고친 것 없이 [저장]', '고치고 [저장]'])('%s', async (how) => {
+      const user = await openEditor();
+      if (how === 'Esc') await user.keyboard('{Escape}');
+      else if (how === '[취소]') await user.click(screen.getByRole('button', { name: '취소' }));
+      else {
+        if (how === '고치고 [저장]') await user.type(screen.getByRole('textbox', { name: '댓글 수정' }), '!');
+        await user.click(screen.getByRole('button', { name: '저장' }));
+      }
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: '댓글 수정' })).not.toBeInTheDocument());
+      expect(editButton()).toHaveFocus();
+    });
+
+    it('저장하는 동안 새 댓글 칸으로 옮겨 갔으면 그 커서를 뺏지 않는다', async () => {
+      const user = await openEditor();
+      let answer = () => {};
+      const saved = new Promise<void>((resolve) => (answer = resolve));
+      backend.on('updateComment', async ({ id, content }) => {
+        await saved;
+        const c = Object.values(board.comments).flat().find((x) => x.id === String(id))!;
+        c.content = String(content);
+        return { ...c, updatedAt: '2026-10-01T10:00:00' };
+      });
+      await user.type(screen.getByRole('textbox', { name: '댓글 수정' }), '!');
+      await user.click(screen.getByRole('button', { name: '저장' }));
+      const input = screen.getByRole('textbox', { name: '댓글' });
+      await user.click(input);
+      answer();
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: '댓글 수정' })).not.toBeInTheDocument());
+      expect(input).toHaveFocus();
+    });
+  });
+
   it('흐름문구 21 T13: 보이지 않는 글자(제로폭 · 소프트 하이픈 · NBSP)만 넣은 댓글은 빈 칸 — 쓰기 [등록] · 수정 [저장] 꺼짐', async () => {
     const { user } = renderRouteB(postPath('redisTtl'));
     await title('Redis TTL이 적용되지 않던 문제');

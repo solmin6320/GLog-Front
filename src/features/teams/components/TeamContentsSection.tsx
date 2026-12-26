@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type Ref } from 'react';
 import { useApolloClient, useMutation } from '@apollo/client/react';
 import { Link } from 'react-router';
 import type { TeamManagedContentsQueryQuery } from '@/gql/graphql';
 import { MSG } from '@/domain/messages';
 import { LEAVE_COPY } from '@/domain/writeHold';
+import { useEditFocus } from '@/features/useEditFocus';
 import { useWriteGuard, useWriterContext, WriteGuardBox } from '@/features/writing';
 import { appError, useAction, usePagedList } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
@@ -35,6 +36,11 @@ function CommentRow({ node }: { node: ContentNode }) {
   const client = useApolloClient();
   /** 고치는 중인 댓글의 처음 본문. null이면 닫혀 있다 */
   const [editing, setEditing] = useState<string | null>(null);
+  const { fieldRef, buttonRef, closing } = useEditFocus(editing !== null);
+  const closeEditor = () => {
+    closing();
+    setEditing(null);
+  };
 
   const open = useAction(async () => {
     const res = await client.query({ query: TeamCommentForEditQuery, variables: { postId: node.postId }, fetchPolicy: 'network-only' });
@@ -55,6 +61,7 @@ function CommentRow({ node }: { node: ContentNode }) {
       right={
         editing === null ? (
           <Button
+            ref={buttonRef}
             variant="outline"
             size="xs"
             loading={open.pending}
@@ -73,15 +80,25 @@ function CommentRow({ node }: { node: ContentNode }) {
         </Link>
         <div className={m.mutedXs}>{node.author.nickname}</div>
         {editing !== null ? (
-          <CommentEditor id={node.targetId} initial={editing} onClose={() => setEditing(null)} />
+          <CommentEditor formRef={fieldRef} id={node.targetId} initial={editing} onClose={closeEditor} />
         ) : null}
       </div>
     </RowItem>
   );
 }
 
-/** 댓글 고치는 칸 — [취소] · 저장이 끝나면 통째로 사라진다. 쓰는 중에 로그인이 풀리거나 정지되면 버튼 줄 위에 안내 상자(흐름문구 43-14) */
-function CommentEditor({ id, initial, onClose }: { id: string; initial: string; onClose: () => void }) {
+/** 댓글 고치는 칸 — [취소] · 저장이 끝나면 통째로 사라지고 커서는 [수정]으로 돌아간다. 쓰는 중에 로그인이 풀리거나 정지되면 버튼 줄 위에 안내 상자(흐름문구 43-14) */
+function CommentEditor({
+  formRef,
+  id,
+  initial,
+  onClose,
+}: {
+  formRef: Ref<HTMLFormElement>;
+  id: string;
+  initial: string;
+  onClose: () => void;
+}) {
   const [draft, setDraft] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const context = useWriterContext();
@@ -111,7 +128,7 @@ function CommentEditor({ id, initial, onClose }: { id: string; initial: string; 
   };
 
   return (
-    <form className={m.commentEditor} onSubmit={(e) => void submit(e)} noValidate>
+    <form ref={formRef} className={m.commentEditor} onSubmit={(e) => void submit(e)} noValidate>
       <TextArea
         label="댓글 수정"
         value={draft}

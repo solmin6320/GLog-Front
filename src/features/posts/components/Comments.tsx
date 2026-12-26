@@ -1,8 +1,9 @@
-import { useId, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useId, useState, type FormEvent, type KeyboardEvent, type Ref } from 'react';
 import { useMutation } from '@apollo/client/react';
 import { Link } from 'react-router';
 import { MSG } from '@/domain/messages';
 import { LEAVE_COPY } from '@/domain/writeHold';
+import { useEditFocus } from '@/features/useEditFocus';
 import { useWriteGuard, useWriterContext, WriteGuardBox } from '@/features/writing';
 import type { PostDetailQueryQuery } from '@/gql/graphql';
 import { useAction } from '@/shared/api';
@@ -66,6 +67,11 @@ function CommentItem({ comment, onPostGone }: { comment: CommentNode; onPostGone
   const profilePath = useProfilePath();
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
+  const { fieldRef, buttonRef, closing } = useEditFocus(editing);
+  const closeEditor = () => {
+    closing();
+    setEditing(false);
+  };
   const [deleteComment] = useMutation(PostDeleteComment);
   const onError = (e: { code: string }) => {
     if (e.code === 'POST_DELETED') onPostGone();
@@ -100,7 +106,13 @@ function CommentItem({ comment, onPostGone }: { comment: CommentNode; onPostGone
           {!editing && (comment.viewerCanEdit || comment.viewerCanDelete) ? (
             <span className={s.actions}>
               {comment.viewerCanEdit ? (
-                <button type="button" className={s.action} onClick={() => setEditing(true)} aria-label={`${name} 댓글 수정`}>
+                <button
+                  ref={buttonRef}
+                  type="button"
+                  className={s.action}
+                  onClick={() => setEditing(true)}
+                  aria-label={`${name} 댓글 수정`}
+                >
                   수정
                 </button>
               ) : null}
@@ -119,7 +131,7 @@ function CommentItem({ comment, onPostGone }: { comment: CommentNode; onPostGone
           ) : null}
         </div>
         {editing ? (
-          <CommentEditForm comment={comment} onPostGone={onPostGone} onClose={() => setEditing(false)} />
+          <CommentEditForm formRef={fieldRef} comment={comment} onPostGone={onPostGone} onClose={closeEditor} />
         ) : (
           <p className={s.content}>{comment.content}</p>
         )}
@@ -128,8 +140,18 @@ function CommentItem({ comment, onPostGone }: { comment: CommentNode; onPostGone
   );
 }
 
-/** 댓글 수정 칸 — [취소] · Esc · 저장이 끝나면 통째로 사라진다(쓰던 칸이 없어진 것을 세션이 안다) */
-function CommentEditForm({ comment, onPostGone, onClose }: { comment: CommentNode; onPostGone: () => void; onClose: () => void }) {
+/** 댓글 수정 칸 — [취소] · Esc · 저장이 끝나면 통째로 사라진다(쓰던 칸이 없어진 것을 세션이 안다). 커서는 [수정]으로 돌아간다 */
+function CommentEditForm({
+  formRef,
+  comment,
+  onPostGone,
+  onClose,
+}: {
+  formRef: Ref<HTMLFormElement>;
+  comment: CommentNode;
+  onPostGone: () => void;
+  onClose: () => void;
+}) {
   const [draft, setDraft] = useState(comment.content);
   const context = useWriterContext();
   const [updateComment] = useMutation(PostUpdateComment);
@@ -163,7 +185,7 @@ function CommentEditForm({ comment, onPostGone, onClose }: { comment: CommentNod
     }
   };
   return (
-    <form className={s.editForm} onSubmit={(e) => void submit(e)}>
+    <form ref={formRef} className={s.editForm} onSubmit={(e) => void submit(e)}>
       <textarea
         id={guard.fieldId}
         className={s.editInput}
