@@ -3,7 +3,7 @@
  * URL 값은 소문자(`troubleshooting`), API enum은 대문자(`TROUBLESHOOTING`)다. 변환은 여기서만 한다.
  */
 import { isBigintId } from './ids';
-import { codePointLength, normalizeTag, trimBlank } from './inputText';
+import { codePointLength, normalizeTag, takeCodePoints, trimBlank } from './inputText';
 import { isInputDateInRange, isMonday } from './kst';
 
 export type PostTypeParam = 'troubleshooting' | 'devlog';
@@ -42,10 +42,10 @@ function oneOf<T extends string>(v: string | null, allowed: readonly T[], fallba
 /** `?tag=` 상한 — 서버 태그 필터가 정리한 값을 코드포인트로 세어 이보다 길면 INVALID_INPUT (5-2-8 태그 필터) */
 const TAG_FILTER_MAX = 20;
 
-/** 검색어 정규화: 앞뒤 빈 칸 글자 지우기(5-2-8) + 50자. 2자 미만이면 undefined. */
+/** 검색어 정규화: 앞뒤 빈 칸 글자 지우기(5-2-8) + 50자. 2자 미만이면 undefined. 글자 수는 서버처럼 코드포인트로 센다 */
 export function normalizeSearch(raw: string | null | undefined): string | undefined {
-  const q = trimBlank(raw).slice(0, SEARCH_MAX);
-  return q.length >= SEARCH_MIN ? q : undefined;
+  const q = takeCodePoints(trimBlank(raw), SEARCH_MAX);
+  return codePointLength(q) >= SEARCH_MIN ? q : undefined;
 }
 
 /**
@@ -154,7 +154,7 @@ export function parseAdminPostsSearch(sp: URLSearchParams) {
 
 /** AD-01 회원 관리 (흐름문구 40-3). 모르는 status는 전체. q는 친 그대로('@' 포함) 두고, 서버가 거절할 짧은 검색어는 없는 것으로 본다 */
 export function parseAdminMembersSearch(sp: URLSearchParams) {
-  const q = trimBlank(sp.get('q')).slice(0, SEARCH_MAX);
+  const q = takeCodePoints(trimBlank(sp.get('q')), SEARCH_MAX);
   return {
     status: oneOf<AdminMemberStatusParam>(sp.get('status'), ['all', 'active', 'suspended'], 'all'),
     q: memberTermOf(q) ? q : undefined,

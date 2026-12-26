@@ -29,6 +29,8 @@ describe('validateSearch (E-61 · E-63)', () => {
     expect(validateSearch('R')).toBe('2자 이상 입력해 주세요.');
     expect(validateSearch('  R  ')).toBe('2자 이상 입력해 주세요.');
     expect(validateSearch('레')).toBe('2자 이상 입력해 주세요.');
+    expect(validateSearch('🌱')).toBe('2자 이상 입력해 주세요.'); // 서버는 이모지 하나를 1자로 센다
+    expect(validateSearch('🌱🌱')).toBeNull();
   });
 
   it('5-2-8 · 보이지 않는 글자를 앞뒤에서 지운 뒤 2자 · 50자로 본다(서버 검색어 판정과 같다)', () => {

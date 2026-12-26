@@ -2,6 +2,7 @@
  * 브리지: 화면 연산(프론트 계약) → 백엔드 GraphQL 호출 → 프론트 계약 모양으로 되돌리기.
  * 여기 없는 연산은 목이 그대로 받는다(핸들러가 isBridged로 가른다).
  */
+import { codePointLength, takeCodePoints } from '@/shared/lib/inputText';
 import { addDays, kstDateOf, mondayOf } from '@/shared/lib/kst';
 import { ask, BackendUnreachable, BridgeError, callBackend } from './backend';
 
@@ -1122,7 +1123,7 @@ const teamManagedContentsQuery: Op = async ({ id }, auth) => {
       targetId: c.id,
       postId: c.postId,
       postType: typeOf.get(c.postId) ?? 'DEVLOG',
-      title: c.content.length > 40 ? `${c.content.slice(0, 40)}…` : c.content,
+      title: codePointLength(c.content) > 40 ? `${takeCodePoints(c.content, 40)}…` : c.content,
       createdAt: c.createdAt,
       author: c.author,
     })),

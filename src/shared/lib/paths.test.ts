@@ -93,6 +93,14 @@ describe('normalizeSearch (E-61 · E-63)', () => {
     expect(SEARCH_MAX).toBe(50);
     expect(normalizeSearch('가'.repeat(60))).toBe('가'.repeat(50));
   });
+
+  it('서버처럼 이모지 하나를 1자로 센다 — 하나만 쓰면 묻지 않고, 50자에서 반쪽으로 자르지 않는다', () => {
+    expect(normalizeSearch('🌱')).toBeUndefined();
+    expect(normalizeSearch('🌱🌱')).toBe('🌱🌱');
+    const cut = normalizeSearch(`${'a'.repeat(49)}🌱b`);
+    expect(cut).toBe(`${'a'.repeat(49)}🌱`);
+    expect(parseAdminMembersSearch(new URLSearchParams({ q: `${'a'.repeat(49)}🌱b` })).q).toBe(cut);
+  });
 });
 
 describe('/posts (BD-01 · 헤더 검색)', () => {
