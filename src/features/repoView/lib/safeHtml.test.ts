@@ -16,23 +16,40 @@ function draw(text: string): HTMLElement {
 const ATTRS = new Set(
   'href target rel src alt width height loading decoding referrerpolicy align colspan rowspan start open type checked disabled id class data-h data-ext data-hidden data-scroll'.split(' '),
 );
-/** 무엇을 넣어도 지켜야 하는 것 */
+const VALUES: Record<string, RegExp> = {
+  href: /^(?:#|https?:\/\/|mailto:|\/profile\/9\/repos\/moim)/i,
+  src: /^https:\/\/(?:raw\.githubusercontent\.com|user-images\.githubusercontent\.com|github\.com|img\.shields\.io)\//,
+  id: /^md-/,
+  class: /^hljs-/,
+};
+/** 무엇을 넣어도 지켜야 하는 것. 요소가 수천 개인 글도 보므로 어긴 것을 모아 한 번에 단언한다 */
 function expectSafe(box: HTMLElement) {
   expect(box.querySelector('script, style, iframe, frame, object, embed, form, button, select, textarea, svg, math, link, meta, base, video, audio, template, noscript, h1, h2, marquee')).toBeNull();
+  const bad: string[] = [];
   for (const el of box.querySelectorAll('*')) {
     for (const { name, value } of el.attributes) {
-      expect(ATTRS.has(name), `${el.localName}[${name}]`).toBe(true);
-      if (name === 'href') expect(value).toMatch(/^(?:#|https?:\/\/|mailto:|\/profile\/9\/repos\/moim)/i);
-      if (name === 'src') expect(value).toMatch(/^https:\/\/(?:raw\.githubusercontent\.com|user-images\.githubusercontent\.com|github\.com|img\.shields\.io)\//);
-      if (name === 'id') expect(value).toMatch(/^md-/);
-      if (name === 'class') expect(value).toMatch(/^hljs-/);
+      if (!ATTRS.has(name) || (VALUES[name] && !VALUES[name].test(value))) bad.push(`${el.localName}[${name}="${value}"]`);
     }
-    if (el.localName === 'a' && el.getAttribute('target')) expect(el.getAttribute('rel')).toBe('noopener noreferrer nofollow');
-    if (el.localName === 'input') {
-      expect(el).toHaveAttribute('type', 'checkbox');
-      expect(el).toBeDisabled();
-    }
+    if (el.localName === 'a' && el.getAttribute('target') && el.getAttribute('rel') !== 'noopener noreferrer nofollow') bad.push('a[rel]');
+    if (el.localName === 'input' && (el.getAttribute('type') !== 'checkbox' || !el.hasAttribute('disabled'))) bad.push('input');
   }
+  expect(bad).toEqual([]);
+}
+
+/** 우리 코드가 쓴 시간만 잰다 — 단언하는 시간은 넣지 않는다 */
+function timed() {
+  let ms = 0;
+  return {
+    draw: (text: string) => {
+      const at = performance.now();
+      const html = safeMarkdown(runRender({ kind: 'markdown', text, mark: MARK }), MARK, ctx);
+      ms += performance.now() - at;
+      const box = document.createElement('div');
+      box.innerHTML = html;
+      return box;
+    },
+    ms: () => ms,
+  };
 }
 
 describe('공격 (흐름문구 41-10 HTML, RV19)', () => {
@@ -90,22 +107,22 @@ describe('공격 (흐름문구 41-10 HTML, RV19)', () => {
   });
 
   it('속성이 아주 많은 요소 · 같은 제목이 아주 많은 글도 길이에 비례해 끝난다', () => {
-    const started = performance.now();
+    const clock = timed();
     const many = Array.from({ length: 5000 }, (_, i) => `x${i}=1`).join(' ');
-    const box = draw(`<a href="a.md" ${many} onclick=alert(1)>a</a>\n\n${'# a\n'.repeat(1500)}`);
+    const box = clock.draw(`<a href="a.md" ${many} onclick=alert(1)>a</a>\n\n${'# a\n'.repeat(1500)}`);
     expectSafe(box);
     expect(box.querySelector('a')).toHaveAttribute('href', '/profile/9/repos/moim/blob/a.md');
     expect(box.querySelectorAll('[id]')).toHaveLength(1500);
-    expect(performance.now() - started).toBeLessThan(12_000);
+    expect(clock.ms()).toBeLessThan(12_000);
   });
 
   it('아주 큰 표 · 깊게 겹친 목록 · 인용에서 멈추지 않는다', () => {
-    const started = performance.now();
-    expectSafe(draw(`|a|b|\n|-|-|\n${'|1|2|\n'.repeat(1500)}`));
-    expectSafe(draw(Array.from({ length: 100 }, (_, i) => `${'  '.repeat(i)}- x`).join('\n')));
-    expectSafe(draw(`${'>'.repeat(300)} x`));
-    expectSafe(draw('<div>'.repeat(2000)));
-    expect(performance.now() - started).toBeLessThan(12_000);
+    const clock = timed();
+    expectSafe(clock.draw(`|a|b|\n|-|-|\n${'|1|2|\n'.repeat(1500)}`));
+    expectSafe(clock.draw(Array.from({ length: 100 }, (_, i) => `${'  '.repeat(i)}- x`).join('\n')));
+    expectSafe(clock.draw(`${'>'.repeat(300)} x`));
+    expectSafe(clock.draw('<div>'.repeat(2000)));
+    expect(clock.ms()).toBeLessThan(12_000);
     // 더 깊으면 던진다 — 부르는 쪽(useRendered)이 글자 그대로 보인다
     expect(() => runRender({ kind: 'markdown', text: '>'.repeat(20_000), mark: MARK })).toThrow();
   });
