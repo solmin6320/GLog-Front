@@ -151,7 +151,10 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+/* 폭 0 · 최소 100% — 긴 아이디가 창을 화면 밖으로 밀지 않고 말줄임된다 */
 .nextLeaderLogin {
+  width: 0;
+  min-width: 100%;
   font-size: var(--fs-xs);
   color: var(--ink-3);
   overflow: hidden;
