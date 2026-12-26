@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { backend, backendError } from '@/test/backend';
 import { findTeam, serveTeams, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
+import { PERSONAS } from '@/test/personas';
 import { renderRoute } from '@/test/render';
 import { sentences } from '@/test/sentences';
 
@@ -35,6 +36,17 @@ describe('TM-05 팀 현황판', () => {
   beforeEach(() => {
     world = teamWorld();
     serveTeams(world);
+  });
+
+  it('현황판 응답에는 사진이 없다 — 헤더와 내 행의 사진을 첫 글자로 바꾸지 않는다 (사용자 신고 2026-12-26)', async () => {
+    const photo = 'https://avatars.githubusercontent.com/u/1';
+    const { id, nickname, githubLogin, status, role } = PERSONAS.member;
+    backend.on('me', { id, nickname, githubLogin, status, role, profileImageUrl: photo });
+    renderRoute('/teams/1', { bridge: true });
+    await boardRows();
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: /내 프로필/ }).querySelector('img')).toHaveAttribute('src', photo);
+    const mine = within(screen.getByRole('table', { name: '이번 주 팀원 현황' })).getByRole('row', { name: /한동관/ });
+    expect(mine.querySelector('img')).toHaveAttribute('src', photo);
   });
 
   it('ACC-TM05-03 · 04 · 06 W-09 A팀: 머리 · 갱신 기준 · 5개 칸 · 본인 행 강조 · 이 팀 경고만 · 미달 없음', async () => {
