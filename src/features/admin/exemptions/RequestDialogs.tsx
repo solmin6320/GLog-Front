@@ -162,6 +162,7 @@ export function RejectDialog({ request, onClose }: { request: RequestRow; onClos
       <p className={s.lead}>
         {requestLine(request)} · {formatWeekRange(request.weekStart)}
       </p>
+      {/* 첫 커서는 Modal이 사유 칸에 둔다. autoFocus를 쓰면 Modal이 연 버튼을 기억하기 전에 커서가 옮겨 가 닫을 때 돌아가지 못한다 */}
       <form id={formId} className={s.form} onSubmit={(e) => void submit(e)} noValidate>
         <TextArea
           ref={reasonRef}
@@ -170,7 +171,6 @@ export function RejectDialog({ request, onClose }: { request: RequestRow; onClos
           rows={3}
           maxLength={REJECT_REASON_MAX}
           counter
-          autoFocus
           hint="요청한 팀장에게 이 사유가 그대로 보여요."
           value={reason}
           error={error}

@@ -268,6 +268,26 @@ describe('AD-01 ②-3 ⑦ 개인 면제 요청', () => {
     expect(backend.calls('rejectPersonalExemption')[0]?.args).toEqual({ id: '4', reason: '훈련 일정표를 첨부해 주세요.' });
   });
 
+  it('거절 창을 열면 커서가 사유 칸에 있다', async () => {
+    const { user } = renderRoute('/admin/exemptions');
+    await ready();
+    await user.click(within(rowIn('개인 면제 요청', '한지우 → 조성민')).getByRole('button', { name: '거절: 조성민 9/28 ~ 10/4' }));
+    const dialog = await screen.findByRole('dialog', { name: '면제 요청을 거절할까요?' });
+    expect(within(dialog).getByRole('textbox', { name: '거절 사유' })).toHaveFocus();
+  });
+
+  it.each(['취소', 'Esc'])('거절 창을 %s로 닫으면 커서가 누른 [거절]로 돌아온다', async (how) => {
+    const { user } = renderRoute('/admin/exemptions');
+    await ready();
+    await user.click(within(rowIn('개인 면제 요청', '한지우 → 조성민')).getByRole('button', { name: '거절: 조성민 9/28 ~ 10/4' }));
+    const dialog = await screen.findByRole('dialog', { name: '면제 요청을 거절할까요?' });
+    if (how === 'Esc') await user.keyboard('{Escape}');
+    else await user.click(within(dialog).getByRole('button', { name: '취소' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(within(rowIn('개인 면제 요청', '한지우 → 조성민')).getByRole('button', { name: '거절: 조성민 9/28 ~ 10/4' })).toHaveFocus();
+    expect(mutationsSent()).toEqual([]);
+  });
+
   // 흐름문구 20-9 R12 (20-4-2): 보류가 남은 회원은 경고 수를 비교하지 않는다 — '0회 → 0회'가 아니다
   it('흐름문구 21 T14: 거절 사유에 보이지 않는 글자만 → "거절 사유를 입력해 주세요." · 뮤테이션 0건', async () => {
     const { user } = renderRoute('/admin/exemptions');
