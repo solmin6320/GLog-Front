@@ -9,7 +9,9 @@ import { renderRoute as renderRouteRaw } from '@/test/render';
 import { toasts } from '@/test/grassLive';
 
 let all: Record<string, ProfileFx>;
+let realFetch: typeof fetch;
 beforeEach(() => {
+  realFetch = globalThis.fetch;
   installHome();
   backend.on('myTeams', [myTeam()]);
   all = installProfiles(profiles());
@@ -39,6 +41,14 @@ const profileCalls = (needle: string) =>
     const q = String((init as RequestInit | undefined)?.body ?? '');
     return needle === 'github' ? q.includes('github {') : q.includes('grassCalendar') || (q.includes('profile(memberId') && q.includes('grassStatus'));
   }).length;
+
+/** 이 구역의 조회만 실패하게 한다. 프로필 · 잔디 조회는 그대로 간다 */
+const failGitHub = () =>
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
+    String(init?.body ?? '').includes('github {')
+      ? Promise.resolve(Response.json({ data: null, errors: [{ message: 'x', extensions: { code: 'INTERNAL_ERROR' } }] }))
+      : realFetch(input, init),
+  );
 
 describe('PR-01 GitHub 구역', () => {
   it.each(both)('G1: 맨 아래(소속 팀 다음) h2 GitHub, h3 네 개의 차례, 머리 오른쪽 수 · 기준 시각 (%s)', async (path) => {
@@ -184,10 +194,7 @@ describe('PR-01 GitHub 구역', () => {
   });
 
   it('조회가 실패해도(이 구역만) G8과 같은 글자 — 프로필의 나머지는 그대로다', async () => {
-    const real = globalThis.fetch;
-    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
-      String(init?.body ?? '').includes('github {') ? Promise.resolve(Response.json({ data: null, errors: [{ message: 'x', extensions: { code: 'INTERNAL_ERROR' } }] })) : real(input, init),
-    );
+    failGitHub();
     render(OTHER);
     expect(await section()).toHaveTextContent('GitHub 정보를 불러오지 못했어요.잠시 뒤에 다시 열어 보세요.');
     expect(screen.getByRole('heading', { level: 1, name: '김철수' })).toBeInTheDocument();
@@ -311,6 +318,20 @@ describe('PR-01 GitHub 구역', () => {
       expect(items(el, '전체 레포')).toHaveLength(8);
       expect(el.querySelector('[aria-busy="true"]')).toBeNull();
       expect({ github: profileCalls('github'), profile: profileCalls('profile') }).toEqual({ github: before.github + 1, profile: before.profile + 1 });
+    });
+
+    it('다시 받기만 실패하면 보이던 목록을 그대로 둔다 — 못 불러왔다는 상자나 뼈대로 바꾸지 않는다', async () => {
+      const { user } = render(ME, githubFx({ repositories: reposFx('x', 2) }));
+      const el = await section();
+      expect(items(el, '전체 레포')).toHaveLength(2);
+      const before = profileCalls('github');
+      failGitHub();
+      await press(user);
+      await grassAsOf('오늘 오전 10시 2분 기준');
+      await waitFor(() => expect(toasts()).toEqual(['잔디를 다시 불러왔어요.']));
+      await waitFor(() => expect(profileCalls('github')).toBe(before + 1));
+      expect(items(el, '전체 레포')).toHaveLength(2);
+      expect(screen.queryByText('GitHub 정보를 불러오지 못했어요.')).not.toBeInTheDocument();
     });
 
     it('github가 새 값이면 새 값으로 그린다', async () => {
