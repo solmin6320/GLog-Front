@@ -270,6 +270,12 @@ export const TeamKickMemberMutation = graphql(`
           profileImageUrl
         }
       }
+      nextLeader {
+        id
+        nickname
+        githubLogin
+        profileImageUrl
+      }
     }
   }
 `);
@@ -281,6 +287,12 @@ export const TeamTransferLeadershipMutation = graphql(`
       viewerRole
       inviteCode
       memberCount
+      nextLeader {
+        id
+        nickname
+        githubLogin
+        profileImageUrl
+      }
     }
   }
 `);

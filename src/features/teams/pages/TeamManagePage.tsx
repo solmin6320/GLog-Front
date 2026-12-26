@@ -14,8 +14,8 @@ import m from '../components/Manage.module.css';
 
 /**
  * TM-06 팀 관리 (화면설계서 5-1-16, 목업 W-10). 팀장 또는 관리자 (RequireTeamManager, Q-18).
- * 순서: 초대코드 · 아이디로 초대 · 보낸 초대 · 팀원 · 공개 설정 · 팀 글 관리 · 나가기 · 삭제 (ACC-TM06-02)
- * 팀장이 아닌 관리자(팀원이어도)는 팀 글 관리 · 팀 나가기 안내가 없고 [팀 삭제]만 있다 (흐름문구 25-2 ⑤).
+ * 순서: 초대코드 · 아이디로 초대 · 보낸 초대 · 팀원 · 공개 설정 · 팀 글 관리 · 삭제 · 나가기 (ACC-TM06-02)
+ * 팀장이 아닌 관리자(팀원이어도)는 팀 글 관리 · 팀 나가기가 없고 [팀 삭제]만 있다 (흐름문구 25-2 ⑤).
  */
 export default function TeamManagePage() {
   const { team } = useTeamScope();
@@ -51,7 +51,7 @@ export default function TeamManagePage() {
             <VisibilitySection />
             {/* ⑥ 팀 글 관리는 관리자 예외가 없다 — 섹션째 숨기고 대체 문장도 두지 않는다 (S4, 화면설계서 5-1-16 TM-06 ⑧) */}
             {asAdmin ? null : <TeamContentsSection teamId={team.id} />}
-            <DangerZoneSection teamId={team.id} alone={t.members.length <= 1} asAdmin={asAdmin} />
+            <DangerZoneSection teamId={team.id} alone={t.members.length <= 1} asAdmin={asAdmin} refresh={() => q.refetch()} />
           </>
         )}
       </QueryBoundary>

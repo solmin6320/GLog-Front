@@ -1172,9 +1172,32 @@ describe('백엔드 #110: 관리자 경로 · 초대한 사람 · 기한 지난 
     on('team', ok({ team: backendTeam(o) }));
     const r = await runBridged('TeamScopeQuery', { id: '3' }, AUTH);
     expect(callsOf('team')[0]!.query).toEqual(expect.stringContaining('joinedAt'));
+    expect(callsOf('team')[0]!.query).toEqual(expect.stringContaining('nextLeader { id nickname githubLogin profileImageUrl }'));
     expect(r.data).toEqual({
-      team: { __typename: 'Team', id: '3', name: '웹 프로젝트 B팀', description: '함께 만드는 웹', isPublic: false, viewerRole: role, memberCount: 2 },
+      team: { __typename: 'Team', id: '3', name: '웹 프로젝트 B팀', description: '함께 만드는 웹', isPublic: false, viewerRole: role, memberCount: 2, nextLeader: null },
     });
+  });
+
+  const NEXT = { id: '6', nickname: '박지훈', githubLogin: 'jihoon-park', profileImageUrl: 'https://avatars.githubusercontent.com/u/6?v=4' };
+
+  it('흐름문구 30-11 T8 팀 범위의 nextLeader → TeamPerson(현황판의 Member와 캐시를 나눈다)', async () => {
+    on('team', ok({ team: backendTeam({ isLeader: true, nextLeader: NEXT }) }));
+    const r = await runBridged('TeamScopeQuery', { id: '3' }, AUTH);
+    expect(r.data).toMatchObject({ team: { viewerRole: 'LEADER', nextLeader: { __typename: 'TeamPerson', ...NEXT } } });
+  });
+
+  it('흐름문구 30-11 T8 팀장 leaveTeam 성공 → 나간 팀 id', async () => {
+    on('leaveTeam', ok({ leaveTeam: true }));
+    const r = await runBridged('TeamLeave', { teamId: '3' }, AUTH);
+    expect(callsOf('leaveTeam')[0]!.vars).toEqual({ t: '3' });
+    expect(r.data).toEqual({ leaveTeam: '3' });
+  });
+
+  it('팀장 넘기기 응답에도 새 nextLeader를 싣는다', async () => {
+    on('transferTeamLeadership', ok({ transferTeamLeadership: backendTeam({ isLeader: true, nextLeader: NEXT }) }));
+    on('teamInviteCode', ok({ teamInviteCode: 'WB3N-7KQX' }));
+    const r = await runBridged('TeamTransferLeadership', { teamId: '3', memberId: '1' }, AUTH);
+    expect(r.data).toMatchObject({ transferLeadership: { nextLeader: { __typename: 'TeamPerson', ...NEXT } } });
   });
 
   it('현황판: teamName · teamDescription · teamIsPublic을 Team 머리 값으로', async () => {

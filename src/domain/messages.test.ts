@@ -4,7 +4,7 @@ import { josa, messageFor, MSG, RATE_LIMIT_COPY, rateLimitMessage, TEAM_REPO_LIM
 const ALL_CODES = [
   'UNAUTHENTICATED', 'ACCOUNT_SUSPENDED', 'FORBIDDEN', 'NOT_FOUND', 'POST_DELETED',
   'LOGIN_CODE_INVALID', 'LOGIN_STORAGE_BLOCKED', 'VALIDATION_FAILED', 'INVITE_CODE_NOT_FOUND', 'ALREADY_TEAM_MEMBER', 'TEAM_JOIN_BLOCKED',
-  'INVITEE_NOT_FOUND', 'TEAM_GONE', 'LEADER_MUST_TRANSFER', 'LAST_MEMBER', 'TEAM_HAS_ACTIVE_WARNINGS', 'EXEMPTION_DUPLICATE',
+  'INVITEE_NOT_FOUND', 'TEAM_GONE', 'LAST_MEMBER', 'TEAM_HAS_ACTIVE_WARNINGS', 'EXEMPTION_DUPLICATE',
   'JUDGMENT_NOT_CORRECTABLE', 'SYSTEM_NOTICE_UNDELETABLE', 'PREVIEW_STALE', 'RECALC_BUSY', 'INTERNAL', 'NETWORK',
   'RATE_LIMITED', 'TEAM_REPO_LIMIT_EXCEEDED',
 ];
@@ -74,8 +74,8 @@ describe('MSG', () => {
 });
 
 describe('messageFor', () => {
-  it('25개 코드 모두 문구가 있고 규칙을 지킨다', () => {
-    expect(ALL_CODES).toHaveLength(25);
+  it('24개 코드 모두 문구가 있고 규칙을 지킨다', () => {
+    expect(ALL_CODES).toHaveLength(24);
     for (const code of ALL_CODES) {
       const text = messageFor({ code });
       expect(text, code).toBeTruthy();
@@ -87,6 +87,7 @@ describe('messageFor', () => {
     expect(messageFor({ code: 'LOGIN_CODE_INVALID' })).toBe('로그인 정보가 만료됐어요. 처음부터 다시 해 주세요.');
     expect(messageFor({ code: 'INVITE_CODE_NOT_FOUND' })).toBe('그런 초대코드가 없어요. 다시 확인해 주세요.');
     expect(messageFor({ code: 'TEAM_JOIN_BLOCKED' })).toBe('이 팀에는 참가할 수 없어요. 팀장에게 문의해 주세요.');
+    expect(messageFor({ code: 'LAST_MEMBER' })).toBe('다른 팀원이 없어 나갈 수 없어요. 팀 삭제만 할 수 있어요.');
     expect(messageFor({ code: 'EXEMPTION_DUPLICATE' })).toBe('이미 요청한 주간이에요.');
     expect(messageFor({ code: 'PREVIEW_STALE' })).toBe(MSG.previewStale);
     expect(messageFor({ code: 'NETWORK' })).toBe(MSG.network);

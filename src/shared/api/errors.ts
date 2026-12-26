@@ -21,7 +21,6 @@ export type ErrorCode =
   | 'INVITEE_NOT_FOUND'
   | 'INVITATION_DUPLICATE'
   | 'TEAM_GONE'
-  | 'LEADER_MUST_TRANSFER'
   | 'LAST_MEMBER'
   | 'TEAM_HAS_ACTIVE_WARNINGS'
   | 'EXEMPTION_DUPLICATE'
@@ -69,7 +68,6 @@ const CATEGORY: Record<ErrorCode, ErrorCategory> = {
   INVITE_CODE_NOT_FOUND: 'validation',
   ALREADY_TEAM_MEMBER: 'validation',
   INVITATION_DUPLICATE: 'validation',
-  LEADER_MUST_TRANSFER: 'validation',
   LAST_MEMBER: 'validation',
   /** 409 · classification BAD_REQUEST — 팀장의 deleteTeam만 (기능명세서 2장 팀 삭제, 2026-12-09) */
   TEAM_HAS_ACTIVE_WARNINGS: 'validation',

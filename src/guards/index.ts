@@ -6,4 +6,4 @@ export { RequireAdmin } from './RequireAdmin';
 export { SessionErrorState } from './SessionErrorState';
 export { TeamScope } from './TeamScope';
 export { RequireTeamLeader, RequireTeamManager } from './RequireTeamLeader';
-export { useTeamScope, type TeamScopeTeam, type TeamScopeValue } from './useTeamScope';
+export { useTeamScope, type NextLeader, type TeamScopeTeam, type TeamScopeValue } from './useTeamScope';

@@ -61,7 +61,6 @@ const SERVER_MESSAGES: Record<string, string> = {
   INVITATION_DUPLICATE: "이미 초대를 보냈어요.",
   INVITATION_ALREADY_JOINED: "이미 참가한 팀이에요. 초대는 정리했어요.",
   TEAM_GONE: "없어진 팀이에요.",
-  LEADER_MUST_TRANSFER: "팀장은 다른 팀원에게 팀장을 넘긴 뒤에 나갈 수 있어요.",
   LEADER_LAST_MEMBER: "혼자 있는 팀이에요. 나가면 팀이 삭제돼요. 삭제할까요?",
   TEAM_HAS_ACTIVE_WARNINGS: "경고가 남아 있는 팀은 삭제할 수 없어요. 시스템 관리자에게 요청해 주세요.",
   TEAM_NAME_REQUIRED: "팀 이름을 입력해 주세요.",

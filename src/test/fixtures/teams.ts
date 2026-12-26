@@ -8,7 +8,7 @@
  *
  *   const world = teamWorld();
  *   serveTeams(world);
- *   backend.on('leaveTeam', ({ teamId }, ctx) => { leave(world, teamId, ctx.viewer!.id); return true; });
+ *   backend.on('leaveTeam', ({ teamId }, ctx) => leaveTeamAs(world, teamId, ctx));
  */
 import { backend, backendError, type BackendCtx } from '@/test/backend';
 import { PERSONAS, brief } from '@/test/personas';
@@ -51,6 +51,8 @@ export type TeamFx = {
   leaderId: string;
   /** 참가 순서. 팀장도 포함 */
   memberIds: string[];
+  /** 이용이 정지된 팀원 — 목록에는 그대로 나오고(서버가 상태를 싣지 않는다) 팀장을 이어받지 못한다 */
+  suspendedIds?: string[];
   inviteCode: string;
   /** 이 팀 카테고리의 유효 경고가 남은 사람이 있다(옛 팀원 포함) → 팀장의 deleteTeam은 TEAM_HAS_ACTIVE_WARNINGS */
   hasActiveWarnings?: boolean;
@@ -182,14 +184,18 @@ function leaderTeam(w: TeamWorld, id: unknown, ctx: BackendCtx, adminToo = true)
   return t;
 }
 
-/** team.graphqls Team (+ weekSummary) */
-export const toBackendTeam = (t: TeamFx, viewer: string) => ({
+/** 팀장이 나가면 이어받을 사람: 가장 먼저 들어온 ACTIVE 팀원. 없으면 undefined (백엔드 LeaderSuccession과 같은 규칙) */
+const successorOf = (t: TeamFx) => t.memberIds.find((id) => id !== t.leaderId && !t.suspendedIds?.includes(id));
+
+/** team.graphqls Team (+ weekSummary). nextLeader는 그 팀 팀장과 시스템 관리자에게만 값이 있다 */
+export const toBackendTeam = (t: TeamFx, viewer: string, admin = false) => ({
   id: t.id,
   name: t.name,
   description: t.description ?? null,
   isPublic: t.isPublic,
   leader: person(t.leaderId),
   isLeader: t.leaderId === viewer,
+  nextLeader: (t.leaderId === viewer || admin) && successorOf(t) ? person(successorOf(t)!) : null,
   memberCount: t.memberIds.length,
   // 팀원이 아닌 시스템 관리자는 null (team.graphqls)
   joinedAt: t.memberIds.includes(viewer) ? '2026-09-01T10:00:00+09:00' : null,
@@ -234,7 +240,7 @@ export function serveTeams(w: TeamWorld) {
       const me = viewerId(ctx);
       return w.teams.filter((t) => t.memberIds.includes(me)).map((t) => toBackendTeam(t, me));
     })
-    .on('team', ({ id }, ctx) => toBackendTeam(memberTeam(w, id, ctx), viewerId(ctx)))
+    .on('team', ({ id }, ctx) => toBackendTeam(memberTeam(w, id, ctx), viewerId(ctx), isAdmin(ctx)))
     .on('teamBoard', ({ teamId }, ctx) => toBoard(memberTeam(w, teamId, ctx), viewerId(ctx)))
     .on('teamMembers', ({ teamId }, ctx) => ({
       items: orderedMembers(memberTeam(w, teamId, ctx)).map((id) => ({ ...person(id), isLeader: id === findTeam(w, teamId)?.leaderId, joinedAt: '2026-09-01T10:00:00+09:00' })),
@@ -292,7 +298,20 @@ export const adminTeam = (t: TeamFx) => ({
 });
 
 /** 뮤테이션 응답용: 그 팀을 지금 시청자 기준 Team 모양으로 */
-export const teamAs = (w: TeamWorld, id: unknown, ctx: BackendCtx) => toBackendTeam(findTeam(w, id)!, viewerId(ctx));
+export const teamAs = (w: TeamWorld, id: unknown, ctx: BackendCtx) => toBackendTeam(findTeam(w, id)!, viewerId(ctx), isAdmin(ctx));
+
+/** leaveTeam: 팀장이 나가면 이어받을 사람에게 넘기고, 없으면 LEADER_LAST_MEMBER. 없어진 팀은 NOT_FOUND */
+export function leaveTeamAs(w: TeamWorld, teamId: unknown, ctx: BackendCtx): true {
+  const me = viewerId(ctx);
+  const t = memberTeam(w, teamId, ctx, false);
+  if (t.leaderId === me) {
+    const next = successorOf(t);
+    if (!next) throw backendError('LEADER_LAST_MEMBER');
+    t.leaderId = next;
+  }
+  t.memberIds = t.memberIds.filter((id) => id !== me);
+  return true;
+}
 
 /** 받은 초대 하나를 정리한다 (수락 · 거절 · 실패 모두 초대는 지워진다) */
 export function dropInvitation(w: TeamWorld, viewer: string, invitationId: unknown) {

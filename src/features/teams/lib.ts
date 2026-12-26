@@ -31,6 +31,18 @@ export function requestStatusBadge(status: string): BadgeSpec | null {
 /** 팀 확인 다이얼로그 · 안내 문구 (화면설계서 TM-05 · TM-06 · FC-05, 해요체) */
 export const TEAM_COPY = {
   leaveDone: '팀에서 나왔어요.',
+  /** [팀 나가기] 확인창 — 팀원 본문이자 팀장 본문의 뒤쪽 (흐름문구 30-4) */
+  leaveNote: ['나가도 받은 경고는 그대로 남아요.', '이번 주 판정은 이 팀 소속으로 해요.'],
+  /** 팀장이 나갈 때 (흐름문구 30-3 ~ 30-5). 이름은 서버 Team.nextLeader */
+  leaveTakeover: (nickname: string) => `${nickname}님이 팀장을 이어받아요.`,
+  leaderLeaveDone: (nickname: string) => `팀에서 나왔어요. ${nickname}님이 팀장이 됐어요.`,
+  leaderLeaveHint: (nickname: string) => [
+    `나가면 가장 먼저 들어온 ${nickname}님이 팀장이 돼요.`,
+    '다른 팀원에게 넘기려면 팀원 목록에서 [팀장 넘기기]를 눌러 주세요.',
+  ],
+  leaveAlone: ['혼자 있는 팀은 나갈 수 없어요.', '팀 삭제만 할 수 있어요.'],
+  /** 팀원은 있는데 이어받을 사람이 없다. 이용 정지라는 말은 하지 않는다 (흐름문구 40-8). TM-06 상자 · 토스트가 함께 쓴다 */
+  leaveNoSuccessor: '팀장을 이어받을 수 있는 팀원이 없어 지금은 나갈 수 없어요.',
   joined: '팀에 참가했어요.',
   declined: '거절했어요.',
   invited: '초대를 보냈어요.',
@@ -50,15 +62,13 @@ export const TEAM_COPY = {
   visibilityChanged: '공개 설정을 바꿨어요.',
   deleted: '팀을 삭제했어요.',
   requested: '요청을 보냈어요.',
-  /** E-19 */
-  leaderMustTransfer: '팀장은 다른 팀원에게 팀장을 넘긴 뒤에 나갈 수 있어요.',
   /** E-16 (TM-06에서 ALREADY_TEAM_MEMBER) */
   alreadyInTeam: '이미 팀에 있는 회원이에요.',
   /** E-17 (TM-04에서 ALREADY_TEAM_MEMBER) */
   alreadyJoinedInvitation: '이미 참가한 팀이에요. 초대는 정리했어요.',
   /** E-44 */
   overlapsExemptionPeriod: '이 주간은 이미 면제 기간이에요. 따로 승인하지 않아도 돼요.',
-  /** TM-06 ⑨ [팀 삭제] 앞 설명 */
+  /** TM-06 ⑦ [팀 삭제] 앞 설명 */
   deleteWarning: ['되돌릴 수 없어요.', '글은 남지만 팀 이름은 사라져요.'],
   /** TM-06 ④ 팀원이 나뿐일 때 */
   noOthers: ['아직 팀원이 없어요.', '초대코드를 알려주거나 아이디로 초대해 보세요.'],

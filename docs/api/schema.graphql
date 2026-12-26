@@ -670,6 +670,11 @@ type Team {
   "조회자의 이 팀 역할. 비소속이면 null(팀원이 아닌 관리자 포함, Q-18). TM-01 ⑤ · TM-05 ③④ 노출 조건"
   viewerRole: TeamRole
   leader: Member!
+  """
+  팀장이 지금 나가면 팀장을 이어받을 사람(흐름문구 30-2). 팀장 · 관리자에게만 값, 넘길 사람이 없으면 null.
+  화면이 팀원 목록으로 따로 계산하지 않는다
+  """
+  nextLeader: TeamPerson
   "[Q-01] A안(재열람 가능)이면 팀장에게만 값, B안(해시 저장)이면 항상 null. 생성 직후 값은 CreateTeamPayload.inviteCode"
   inviteCode: String
 
@@ -691,6 +696,14 @@ type Team {
   [DB 공백] personal_exemption에 team_id가 없다 → '이 팀장(requested_by)이 요청했고 대상이 지금 이 팀 소속'으로 거른다 (추측)
   """
   exemptionRequests: [PersonalExemptionRequest!]!
+}
+
+"이름 · 아이디 · 사진만 있는 회원. 현황판처럼 사진을 주지 않는 조회가 캐시의 Member를 비워도 이 값은 그대로다"
+type TeamPerson {
+  id: ID!
+  nickname: String!
+  githubLogin: String!
+  profileImageUrl: String
 }
 
 type TeamMembership {
@@ -1385,7 +1398,7 @@ type Mutation {
   cancelInvitation(invitationId: ID!): ID!
   "TM-04 ②③. E-17 · E-18"
   respondInvitation(invitationId: ID!, accept: Boolean!): RespondInvitationPayload!
-  "TM-05 ④ 팀원만. 팀장은 LEADER_MUST_TRANSFER(E-19). 자진 탈퇴는 경고 유지(기능명세서 6장)"
+  "TM-05 ④ · TM-06 ⑦ 팀원 · 팀장. 팀장이 나가면 nextLeader가 이어받고, 이어받을 사람이 없으면 LAST_MEMBER(흐름문구 30절). 자진 탈퇴는 경고 유지(기능명세서 6장)"
   leaveTeam(teamId: ID!): ID!
   "TM-06 ⑤. 그 팀 경고 카테고리 제거 · 0이면 경고 소프트 삭제(E-22)"
   kickMember(teamId: ID!, memberId: ID!): Team!
@@ -1393,7 +1406,7 @@ type Mutation {
   transferLeadership(teamId: ID!, memberId: ID!): Team!
   "TM-06 ⑦ 즉시 반영"
   setTeamVisibility(teamId: ID!, isPublic: Boolean!): Team!
-  "TM-06 ⑨. 글은 남고 팀 연결만 해제(E-21), 카테고리 제거(E-22). 마지막 1인 팀장의 '나가기'도 이것(E-20 추측)"
+  "TM-06 ⑨. 글은 남고 팀 연결만 해제(E-21), 카테고리 제거(E-22). 혼자 남은 팀장은 나가기 없이 이것만(흐름문구 30-3)"
   deleteTeam(teamId: ID!): ID!
   "TM-08 ④. E-44 · E-47"
   requestPersonalExemption(input: RequestPersonalExemptionInput!): PersonalExemptionRequest!
