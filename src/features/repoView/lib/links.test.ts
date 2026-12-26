@@ -93,6 +93,28 @@ describe('resolveImage (흐름문구 41-10)', () => {
   });
 });
 
+describe('아주 긴 주소 (보안 검토 1)', () => {
+  const N = 1_000_000;
+  const quick = (run: () => unknown) => {
+    const at = performance.now();
+    run();
+    return performance.now() - at;
+  };
+  // 길이의 제곱이면 100만 자에 10분이 넘는다
+  it.each([
+    ['가운데 빈 칸', `x${' '.repeat(N)}y`], ['앞뒤 빈 칸', `${' '.repeat(N)}x${' '.repeat(N)}`], ['제어 글자', `x${'\u0001'.repeat(N)}y`], ['탭', `x${'\t'.repeat(N)}y`],
+    ['/', `x${'/'.repeat(N)}y`], ['../', '../'.repeat(N / 4)], ['?', '?'.repeat(N)], ['#', '#'.repeat(N)], ['%', '%'.repeat(N)], ['글자 : 없음', 'a'.repeat(N)],
+    ['http', `http://a/${' '.repeat(N)}y`],
+  ])('%s', (_name, href) => {
+    expect(quick(() => resolveLink(href, ctx))).toBeLessThan(2000);
+    expect(quick(() => resolveImage(href, ctx))).toBeLessThan(2000);
+  });
+  it('뗀 결과는 같다', () => {
+    expect(resolveLink('\u0001  guide.md \u0000 ', ctx)).toEqual(inside('/blob/docs/guide.md'));
+    expect(resolveLink('a  b.md', ctx)).toEqual(inside('/blob/docs/a%20%20b.md'));
+  });
+});
+
 describe('vercel.json', () => {
   const csp = /"value": "(default-src[^"]+)"/.exec(vercel)![1]!;
   const sources = (name: string) => csp.split('; ').find((d) => d.startsWith(`${name} `))!.split(' ').slice(1);

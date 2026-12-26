@@ -134,7 +134,9 @@ export function parseRepoLocation(pathname: string): RepoLocation | null {
   const repo = decodeSegment(m[2]!);
   const base = { userId: m[1]!, repo: repo ?? '', path: [] };
   if (repo === null) return { ...base, view: 'unknown' };
-  const [kind = '', ...rest] = (m[3] ?? '').replace(/\/+$/, '').split('/');
+  const [kind = '', ...rest] = (m[3] ?? '').split('/');
+  // 끝의 `/`는 뗀다
+  while (rest.at(-1) === '') rest.pop();
   if (kind === '') return { ...base, view: 'root' };
   if (kind !== 'tree' && kind !== 'blob') return { ...base, view: 'unknown' };
   const path = rest.map(decodeSegment);

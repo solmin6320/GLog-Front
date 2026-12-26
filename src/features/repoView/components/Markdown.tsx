@@ -12,7 +12,9 @@ import s from '../repoView.module.css';
 
 /** README와 마크다운 파일 (흐름문구 41-10). 변환하지 못하면 쓴 글자 그대로 보인다 */
 export function Markdown({ docKey, text, context, fileName }: { docKey: string; text: string; context: LinkContext; fileName: string }) {
-  const html = useRendered(`md:${docKey}`, async () => {
+  // 결과에는 링크 주소가 들어 있으므로 주소를 정하는 값도 열쇠다 — 기본 브랜치를 모르고 만든 결과를 안 뒤에 다시 쓰지 않는다
+  const { userId, repo, defaultBranch } = context;
+  const html = useRendered(`md:${docKey}:${JSON.stringify([userId, repo, defaultBranch])}`, async () => {
     // 쓴 사람이 코드 자리 표시를 흉내 낼 수 없게 부를 때마다 다른 글자
     const mark = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16)).join('');
     return safeMarkdown(await render({ kind: 'markdown', text, mark }), mark, context);

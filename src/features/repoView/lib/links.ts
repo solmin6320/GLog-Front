@@ -20,10 +20,17 @@ export type LinkContext = {
 export type LinkTarget = { kind: 'anchor'; hash: string } | { kind: 'inside'; to: string } | { kind: 'outside'; url: string } | { kind: 'mail'; url: string };
 export type ImageTarget = { kind: 'show'; src: string } | { kind: 'blocked'; url: string | null } | { kind: 'dark' };
 
-/** 브라우저가 주소를 읽을 때처럼 탭 · 줄바꿈과 앞뒤 제어 글자 · 빈 칸을 뗀다 — `java\nscript:` 같은 주소를 놓치지 않게 */
+/**
+ * 브라우저가 주소를 읽을 때처럼 탭 · 줄바꿈과 앞뒤 제어 글자 · 빈 칸을 뗀다 — `java\nscript:` 같은 주소를 놓치지 않게.
+ * 뒤쪽은 정규식(`[…]+$`)으로 떼지 않는다: 가운데에 긴 빈 칸이 있으면 길이의 제곱으로 느려져 주소 하나로 화면이 멈춘다
+ */
 function clean(raw: string): string {
-  // eslint-disable-next-line no-control-regex
-  return raw.replace(/[\t\n\r]/g, '').replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '');
+  const s = raw.replace(/[\t\n\r]/g, '');
+  let from = 0;
+  let to = s.length;
+  while (from < to && s.charCodeAt(from) <= 0x20) from += 1;
+  while (to > from && s.charCodeAt(to - 1) <= 0x20) to -= 1;
+  return s.slice(from, to);
 }
 
 function decode(s: string): string | null {
@@ -68,7 +75,7 @@ function splitHash(s: string): [string, string] {
   return at < 0 ? [s, ''] : [s.slice(0, at), s.slice(at + 1)];
 }
 
-const withoutQuery = (s: string) => s.replace(/\?.*$/s, '');
+const withoutQuery = (s: string) => s.split('?', 1)[0]!;
 
 function insideUrl(ctx: LinkContext, { path, folder }: RepoPath, hash: string): string {
   const to = path.length === 0 ? paths.profileRepo(ctx.userId, ctx.repo) : folder ? paths.profileRepoFolder(ctx.userId, ctx.repo, path) : paths.profileRepoFile(ctx.userId, ctx.repo, path);

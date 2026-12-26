@@ -282,6 +282,8 @@ describe('레포 보기 주소 (PR-03, 흐름문구 41-2)', () => {
     ['/profile/9/repos/moim/tree', 'root'],
     ['/profile/9/repos/moim/blob/', 'root'],
     ['/profile/9/repos/moim/tree/src/', 'folder'],
+    ['/profile/9/repos/moim/tree///', 'root'],
+    ['/profile/9/repos/moim/tree/src///', 'folder'],
     ['/profile/9/repos/moim/wiki', 'unknown'],
     ['/profile/9/repos/%E0%A4%A', 'unknown'],
     ['/profile/9/repos/moim/blob/a%2Fb', 'unknown'],
@@ -289,6 +291,12 @@ describe('레포 보기 주소 (PR-03, 흐름문구 41-2)', () => {
     ['/profile/9/repos/moim/blob/a//b', 'unknown'],
   ])('%s → %s', (pathname, view) => {
     expect(parseRepoLocation(pathname)?.view).toBe(view);
+  });
+
+  it('긴 `/`가 가운데 있어도 느려지지 않는다', () => {
+    const at = performance.now();
+    expect(parseRepoLocation(`/profile/9/repos/moim/blob/a${'/'.repeat(1_000_000)}b`)?.view).toBe('unknown');
+    expect(performance.now() - at).toBeLessThan(2000);
   });
 
   it('다른 화면이면 null', () => {

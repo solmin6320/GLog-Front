@@ -282,6 +282,17 @@ describe('볼 수 없는 상태 (RV6 · RV7)', () => {
     expect(screen.getByRole('link', { name: 'a.ts' })).toBeInTheDocument();
   });
 
+  it('기본 브랜치를 모르고 그린 README를, 안 뒤에 다시 쓰지 않는다', async () => {
+    const text = `[가기](https://github.com/${NWO}/blob/main/a.ts)`;
+    install(notLoaded(), { api: { ...remote, [`/repos/${NWO}/readme?ref=${SHA}`]: () => HttpResponse.json({ type: 'file', path: 'README.md', encoding: 'base64', content: btoa(unescape(encodeURIComponent(text))) }) } });
+    const { unmount } = renderRoute(HOME);
+    expect(await screen.findByRole('link', { name: /^가기/ })).toHaveAttribute('target', '_blank');
+    unmount();
+    install(view({ readme: { path: 'README.md', text, truncated: false } }));
+    renderRoute(HOME);
+    expect(await screen.findByRole('link', { name: '가기' })).toHaveAttribute('href', `${HOME}/blob/a.ts`);
+  });
+
   it('RV7: 빈 레포 · 이름이 바뀐 레포', async () => {
     install(notLoaded(), { api: { [`/repos/${NWO}/commits/HEAD`]: () => HttpResponse.json({}, { status: 409 }) } });
     const { unmount } = renderRoute(HOME);

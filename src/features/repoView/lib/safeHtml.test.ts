@@ -89,6 +89,16 @@ describe('공격 (흐름문구 41-10 HTML, RV19)', () => {
     expect(box).toHaveTextContent('<script>alert(1)</script><img onerror="x">');
   });
 
+  it('속성이 아주 많은 요소 · 같은 제목이 아주 많은 글도 길이에 비례해 끝난다', () => {
+    const started = performance.now();
+    const many = Array.from({ length: 5000 }, (_, i) => `x${i}=1`).join(' ');
+    const box = draw(`<a href="a.md" ${many} onclick=alert(1)>a</a>\n\n${'# a\n'.repeat(1500)}`);
+    expectSafe(box);
+    expect(box.querySelector('a')).toHaveAttribute('href', '/profile/9/repos/moim/blob/a.md');
+    expect(box.querySelectorAll('[id]')).toHaveLength(1500);
+    expect(performance.now() - started).toBeLessThan(12_000);
+  });
+
   it('아주 큰 표 · 깊게 겹친 목록 · 인용에서 멈추지 않는다', () => {
     const started = performance.now();
     expectSafe(draw(`|a|b|\n|-|-|\n${'|1|2|\n'.repeat(1500)}`));

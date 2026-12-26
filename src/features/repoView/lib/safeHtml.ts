@@ -87,11 +87,19 @@ export function safeCode(html: string): SafeHtmlString {
 
 const parse = (html: string): HTMLElement => new DOMParser().parseFromString(html, 'text/html').body;
 
+const MANY_ATTRS = 50;
+
 function stripAttributes(root: HTMLElement) {
   for (const el of root.querySelectorAll('*')) {
     const tag = el.localName;
     const keep = Object.hasOwn(AUTHOR_ATTRS, tag) ? AUTHOR_ATTRS[tag]! : ALIGN_TAGS.has(tag) ? ALIGNED : [];
-    for (const { name } of [...el.attributes]) if (!keep.includes(name)) el.removeAttribute(name);
+    // 속성을 하나씩 떼면 수의 제곱으로 느려진다. 이상하게 많으면 남길 것만 옮긴 새 요소로 바꾼다
+    if (el.attributes.length > MANY_ATTRS) {
+      const next = root.ownerDocument.createElement(tag);
+      for (const name of keep) if (el.hasAttribute(name)) next.setAttribute(name, el.getAttribute(name)!);
+      next.append(...el.childNodes);
+      el.replaceWith(next);
+    } else for (const { name } of [...el.attributes]) if (!keep.includes(name)) el.removeAttribute(name);
   }
 }
 
