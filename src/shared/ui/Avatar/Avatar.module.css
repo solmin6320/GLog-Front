@@ -11,6 +11,14 @@
   line-height: 1;
   user-select: none;
 }
+.square {
+  border-radius: var(--radius-sm);
+}
+.s20 {
+  width: 20px;
+  height: 20px;
+  font-size: var(--fs-xs);
+}
 .s28 {
   width: 28px;
   height: 28px;
