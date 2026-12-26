@@ -38,7 +38,7 @@ describe('TM-05 팀 현황판', () => {
     serveTeams(world);
   });
 
-  it('현황판 응답에는 사진이 없다 — 헤더와 내 행의 사진을 첫 글자로 바꾸지 않는다 (사용자 신고 2026-12-26)', async () => {
+  it('현황판 응답의 사진이 비어 와도 — 헤더와 내 행의 사진을 첫 글자로 바꾸지 않는다 (사용자 신고 2026-12-26)', async () => {
     const photo = 'https://avatars.githubusercontent.com/u/1';
     const { id, nickname, githubLogin, status, role } = PERSONAS.member;
     backend.on('me', { id, nickname, githubLogin, status, role, profileImageUrl: photo });
@@ -47,6 +47,16 @@ describe('TM-05 팀 현황판', () => {
     expect(within(screen.getByRole('banner')).getByRole('link', { name: /내 프로필/ }).querySelector('img')).toHaveAttribute('src', photo);
     const mine = within(screen.getByRole('table', { name: '이번 주 팀원 현황' })).getByRole('row', { name: /한동관/ });
     expect(mine.querySelector('img')).toHaveAttribute('src', photo);
+  });
+
+  it('팀원의 사진을 보인다 — 다른 화면에서 받은 적이 없어도 (백엔드 #143)', async () => {
+    const photo = 'https://avatars.githubusercontent.com/u/2';
+    teamA().board!.rows.find((r) => r.memberId === '2')!.profileImageUrl = photo;
+    renderRoute('/teams/1', { bridge: true });
+    await boardRows();
+    const table = screen.getByRole('table', { name: '이번 주 팀원 현황' });
+    expect(within(table).getByRole('row', { name: /김철수/ }).querySelector('img')).toHaveAttribute('src', photo);
+    expect(within(table).getByRole('row', { name: /이영희/ }).querySelector('img')).toBeNull();
   });
 
   it('ACC-TM05-03 · 04 · 06 W-09 A팀: 머리 · 갱신 기준 · 5개 칸 · 본인 행 강조 · 이 팀 경고만 · 미달 없음', async () => {

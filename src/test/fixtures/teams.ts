@@ -35,6 +35,8 @@ export type BoardRowFx = {
   recordCount: number;
   warningCount: number | null;
   status: 'PASS' | 'NOT_YET' | 'FAIL' | 'EXCLUDED';
+  /** 없으면 PEOPLE의 사진 */
+  profileImageUrl?: string | null;
 };
 export type BoardPostFx = { id: string; type: 'TROUBLESHOOTING' | 'DEVLOG'; title: string; authorId: string; createdAt: string; isRecord?: boolean };
 /** invitedById = 보낸 사람(팀장 또는 관리자). 없으면 그 팀의 지금 팀장 (서버가 예전 초대를 채우는 방식) */
@@ -222,7 +224,7 @@ function toBoard(t: TeamFx, viewer: string) {
     weekEnd: WEEK[6],
     grassFetchedAt: board.grassFetchedAt,
     grassNotLoaded: rows.some((r) => r.verifiedDays === null),
-    members: rows.map((r) => ({ ...r, nickname: person(r.memberId).nickname, githubLogin: person(r.memberId).githubLogin, isMe: r.memberId === viewer, days: boardDays(r) })),
+    members: rows.map((r) => ({ profileImageUrl: person(r.memberId).profileImageUrl, ...r, nickname: person(r.memberId).nickname, githubLogin: person(r.memberId).githubLogin, isMe: r.memberId === viewer, days: boardDays(r) })),
     recentPosts: board.recentPosts.map((p) => ({ id: p.id, type: p.type, title: p.title, createdAt: p.createdAt, isRecord: p.isRecord ?? true, author: person(p.authorId) })),
   };
 }

@@ -953,6 +953,7 @@ const teamScopeQuery: Op = async ({ id }, auth) => {
 type BoardMember = {
   memberId: string;
   nickname: string;
+  profileImageUrl: string | null;
   isMe: boolean;
   days: { date: string; hasGrass: boolean | null; hasRecord: boolean; verified: boolean | null }[];
   verifiedDays: number | null;
@@ -977,7 +978,7 @@ const teamBoardQuery: Op = async ({ id }, auth) => {
   }>(
     `query($id: ID!) { teamBoard(teamId: $id) {
       teamName teamDescription teamIsPublic weekStart weekEnd grassFetchedAt
-      members { memberId nickname isMe verifiedDays recordCount warningCount status days { date hasGrass hasRecord verified } }
+      members { memberId nickname profileImageUrl isMe verifiedDays recordCount warningCount status days { date hasGrass hasRecord verified } }
       recentPosts { id type title createdAt author { id nickname } } } }`,
     { id },
     auth,
@@ -1001,7 +1002,7 @@ const teamBoardQuery: Op = async ({ id }, auth) => {
         grassUpdatedAt: b.grassFetchedAt,
         rows: b.members.map((m) => ({
           __typename: 'TeamWeekRow',
-          member: { __typename: 'Member', id: m.memberId, nickname: m.nickname, profileImageUrl: null },
+          member: { __typename: 'Member', id: m.memberId, nickname: m.nickname, profileImageUrl: m.profileImageUrl },
           isViewer: m.isMe,
           days: m.days.map((d) => ({
             __typename: 'DayActivity',
@@ -1253,7 +1254,7 @@ const teamRequestExemption: Op = async ({ input }, auth) => {
 
 /* ---------------- 관리자: 대시보드 · 경고 · 면제 · 게시물 ---------------- */
 
-type Brief = { id: string; nickname: string; githubLogin?: string };
+type Brief = { id: string; nickname: string; githubLogin?: string; profileImageUrl?: string | null };
 type Impact = {
   onHold: boolean;
   warningCountBefore: number | null;
@@ -1263,7 +1264,7 @@ type Impact = {
   recordOnly: boolean;
   affectedWeeks: number;
 };
-const BRIEF = 'id nickname githubLogin';
+const BRIEF = 'id nickname githubLogin profileImageUrl';
 const IMPACT = 'onHold warningCountBefore warningCountAfter entersPenalty leavesPenalty recordOnly affectedWeeks';
 const briefOf = (m: Brief) => ({ __typename: 'Member', profileImageUrl: null, githubLogin: '', ...m });
 const teamLabel = (t: { id: string; name: string }) => ({ __typename: 'AdminTeamLabel', teamId: t.id, name: t.name, isPublic: true, isDeleted: false });
