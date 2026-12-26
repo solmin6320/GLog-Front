@@ -19,52 +19,71 @@ function markOverflow(nav: HTMLElement) {
 }
 
 /**
+ * 마지막으로 맞춘 경로 · 자리(left)와 그때 밀 수 있던 끝(max). moved = 그 뒤 사람이 손으로 밀었다.
+ * 글꼴 · 배지가 와서 줄이 짧아지면 브라우저도 스크롤을 당긴다. 자리만 보면 사람이 민 것과 가를 수 없어 줄 길이(max)가 그대로일 때 움직인 것만 센다
+ */
+type Aligned = { pathname: string; left: number; max: number; moved: boolean };
+
+/** 지금 탭이 보이게 민다. 같은 경로에서 사람이 손으로 민 자리면 그대로 둔다. 맞춘 자리를 돌려준다 */
+function alignCurrent(nav: HTMLElement, pathname: string, last: Aligned | null): Aligned | null {
+  if (last?.pathname === pathname && last.moved) {
+    markOverflow(nav);
+    return last;
+  }
+  const current = nav.querySelector<HTMLElement>('[aria-current="page"]');
+  if (current) {
+    let next = nav.scrollLeft;
+    if (current.offsetLeft + current.offsetWidth > nav.scrollLeft + nav.clientWidth) next = current.offsetLeft + current.offsetWidth - nav.clientWidth + EDGE;
+    else if (current.offsetLeft < nav.scrollLeft) next = current.offsetLeft - EDGE;
+    nav.scrollLeft = Math.max(0, Math.min(maxScroll(nav), next));
+  }
+  markOverflow(nav);
+  return { pathname, left: nav.scrollLeft, max: maxScroll(nav), moved: false };
+}
+
+/**
  * 경로 기반 가로 탭(.atabs). 현재 탭은 NavLink가 aria-current="page"를 붙인다. count > 0이면 빨간 원 배지.
  * 좁은 화면에서 탭이 넘치면 가로로 밀리고, 넘친 쪽 32px을 흐리게 해 더 있다는 것을 보인다.
  * 처음 그릴 때와 경로가 바뀔 때 지금 탭이 보이게 바로(움직임 없이) 스크롤한다 (QA 2026-12-08 U5).
  * 숫자 배지는 나중에 와서 탭 줄이 늘어나므로 글자 · 숫자가 바뀔 때도 다시 맞춘다 (시각규격 27절 4항).
+ * 웹 글꼴이 늦게 와서 글자 폭이 바뀔 때도 같다.
  * 단, 그사이 사람이 손으로 민 자리는 되돌리지 않는다.
  */
 export function Tabs({ items, ariaLabel }: { items: { to: string; label: string; count?: number | null; end?: boolean }[]; ariaLabel: string }) {
   const navRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const { pathname } = useLocation();
   const labels = items.map((it) => `${it.label} ${it.count ?? ''}`).join('|');
-  /** 마지막으로 맞춘 경로와 자리. 스크롤이 그 자리에 없으면 사람이 민 것이다 */
-  const aligned = useRef<{ pathname: string; left: number } | null>(null);
+  const aligned = useRef<Aligned | null>(null);
 
   useLayoutEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return;
-    const last = aligned.current;
-    // 줄이 짧아지면 브라우저가 스크롤을 끝까지만 남긴다 — 그것은 사람이 민 것이 아니다
-    if (last?.pathname === pathname && Math.abs(nav.scrollLeft - Math.min(last.left, maxScroll(nav))) > 1) {
-      markOverflow(nav);
-      return;
-    }
-    const current = nav.querySelector<HTMLElement>('[aria-current="page"]');
-    if (current) {
-      let next = nav.scrollLeft;
-      if (current.offsetLeft + current.offsetWidth > nav.scrollLeft + nav.clientWidth) next = current.offsetLeft + current.offsetWidth - nav.clientWidth + EDGE;
-      else if (current.offsetLeft < nav.scrollLeft) next = current.offsetLeft - EDGE;
-      nav.scrollLeft = Math.max(0, Math.min(maxScroll(nav), next));
-    }
-    aligned.current = { pathname, left: nav.scrollLeft };
-    markOverflow(nav);
+    if (navRef.current) aligned.current = alignCurrent(navRef.current, pathname, aligned.current);
   }, [pathname, labels]);
 
   useLayoutEffect(() => {
     const nav = navRef.current;
-    if (!nav) return;
-    const update = () => markOverflow(nav);
+    const list = listRef.current;
+    if (!nav || !list) return;
+    const onScroll = () => {
+      const last = aligned.current;
+      if (last && maxScroll(nav) === last.max) last.moved = Math.abs(nav.scrollLeft - last.left) > 1;
+      markOverflow(nav);
+    };
     const onResize = () => {
       // 화면이 넓어져 잘린 자리도 우리가 맞춘 자리로 친다
-      if (aligned.current) aligned.current.left = Math.min(aligned.current.left, maxScroll(nav));
-      update();
+      if (aligned.current && !aligned.current.moved) Object.assign(aligned.current, { left: nav.scrollLeft, max: maxScroll(nav) });
+      markOverflow(nav);
     };
-    nav.addEventListener('scroll', update, { passive: true });
+    nav.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
+    // 글꼴이 와서 줄 폭이 바뀌어도 다시 그려지지 않는다 — 폭을 지켜보다가 맞춘다
+    const ro = new ResizeObserver(() => {
+      if (aligned.current) aligned.current = alignCurrent(nav, aligned.current.pathname, aligned.current);
+    });
+    ro.observe(list);
     return () => {
-      nav.removeEventListener('scroll', update);
+      ro.disconnect();
+      nav.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
     };
   }, []);
@@ -72,7 +91,7 @@ export function Tabs({ items, ariaLabel }: { items: { to: string; label: string;
   return (
     <div className={styles.wrap}>
       <nav ref={navRef} aria-label={ariaLabel} className={styles.nav}>
-        <ul className={styles.list}>
+        <ul ref={listRef} className={styles.list}>
           {items.map((it) => (
             <li key={it.to}>
               <NavLink to={it.to} end={it.end} className={({ isActive }) => cx(styles.tab, isActive && styles.active)}>

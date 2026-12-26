@@ -33,7 +33,7 @@ function useHandFocusOver(moveFocus: () => void) {
 
 function GuardBox({ guard, reason, at, leaveCopy }: { guard: WriteGuard; reason: HoldReason; at: string; leaveCopy: LeaveCopy }) {
   const copy = WRITE_HOLD_COPY[reason].box;
-  // 상자가 사라짐(다시 로그인함 · 정지가 풀림) → 그 칸의 저장 버튼 (43-14 ④)
+  // 상자가 사라짐(다시 로그인함 · 정지가 풀림) → 그 칸의 저장 버튼, 꺼져 있으면 글 칸 (43-14 ④)
   const wrapRef = useHandFocusOver(guard.focusSave);
   return (
     <div ref={wrapRef} className={s[at]}>

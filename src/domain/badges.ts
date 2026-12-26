@@ -16,6 +16,7 @@ export type BadgeArgs =
   | { kind: 'exemptionRequest'; status: string }
   | { kind: 'teamRole'; role: string }
   | { kind: 'visibility'; isPublic: boolean }
+  | { kind: 'memberStatus'; status: string }
   | { kind: 'record'; count?: number }
   | { kind: 'notRecord' }
   | { kind: 'corrected' };
@@ -96,6 +97,9 @@ export function toBadge(a: BadgeArgs): BadgeSpec | null {
       return a.role === 'LEADER' ? spec('dark', null, '팀장') : null;
     case 'visibility':
       return a.isPublic ? spec('line', null, '공개') : spec('line', 'lock', '비공개');
+    // 회원의 지금 상태(관리자 회원 관리). '이용 중'은 배지 없이 글자. 판정 표의 회색 '이용 정지'(그 주를 판정하지 않음)와 다르다 (시각규격 27절 1항)
+    case 'memberStatus':
+      return a.status === 'SUSPENDED' ? spec('bad', 'lock', '이용 정지') : null;
     case 'record':
       return spec('mute', 'file', a.count === undefined ? '기록글' : `기록글 ${a.count}개`);
     case 'notRecord':

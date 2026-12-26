@@ -10,6 +10,7 @@ export type PostTypeParam = 'troubleshooting' | 'devlog';
 export type PostTypeEnum = 'TROUBLESHOOTING' | 'DEVLOG';
 export type AdminResultParam = 'all' | 'fail' | 'hold';
 export type AdminPostKindParam = 'all' | 'post' | 'comment';
+export type AdminMemberStatusParam = 'all' | 'active' | 'suspended';
 
 export const SEARCH_MIN = 2;
 export const SEARCH_MAX = 50;
@@ -45,6 +46,16 @@ const TAG_FILTER_MAX = 20;
 export function normalizeSearch(raw: string | null | undefined): string | undefined {
   const q = trimBlank(raw).slice(0, SEARCH_MAX);
   return q.length >= SEARCH_MIN ? q : undefined;
+}
+
+/**
+ * 회원 검색어 — 앞뒤 빈 칸과 맨 앞 '@' 하나를 뗀 값. 2자가 안 되면 빈 문자열(묻지 않는다).
+ * 글자 수는 서버(MemberSearchService · MemberAdminService)처럼 코드포인트로 센다. 이모지 하나를 2자로 보내면 INVALID_INPUT이 된다
+ */
+export function memberTermOf(value: string | null | undefined): string {
+  const trimmed = trimBlank(value);
+  const term = trimmed.startsWith('@') ? trimBlank(trimmed.slice(1)) : trimmed;
+  return codePointLength(term) >= SEARCH_MIN ? term : '';
 }
 
 export const paths = {
@@ -85,6 +96,8 @@ export const paths = {
   adminNotices: (q: { editor?: 'new' | string } = {}) => withQuery('/admin/notices', { editor: q.editor }),
   adminPosts: (q: { kind?: AdminPostKindParam; q?: string } = {}) =>
     withQuery('/admin/posts', { kind: q.kind === 'all' ? undefined : q.kind, q: q.q }),
+  adminMembers: (q: { status?: AdminMemberStatusParam; q?: string } = {}) =>
+    withQuery('/admin/members', { status: q.status === 'all' ? undefined : q.status, q: q.q }),
 } as const;
 
 /* ---------- 쿼리 파서 — 잘못된 값은 기본값으로 ---------- */
@@ -134,6 +147,15 @@ export function parseAdminPostsSearch(sp: URLSearchParams) {
   return {
     kind: oneOf<AdminPostKindParam>(sp.get('kind'), ['all', 'post', 'comment'], 'all'),
     q: (sp.get('q') ?? '').trim() || undefined,
+  };
+}
+
+/** AD-01 회원 관리 (흐름문구 40-3). 모르는 status는 전체. q는 친 그대로('@' 포함) 두고, 서버가 거절할 짧은 검색어는 없는 것으로 본다 */
+export function parseAdminMembersSearch(sp: URLSearchParams) {
+  const q = trimBlank(sp.get('q')).slice(0, SEARCH_MAX);
+  return {
+    status: oneOf<AdminMemberStatusParam>(sp.get('status'), ['all', 'active', 'suspended'], 'all'),
+    q: memberTermOf(q) ? q : undefined,
   };
 }
 

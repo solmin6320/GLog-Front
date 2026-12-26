@@ -9,7 +9,7 @@ import { serveTeams, teamWorld } from '@/test/fixtures/teams';
 import { PERSONAS, testTokenFor, type PersonaKey } from '@/test/personas';
 import { renderRoute } from '@/test/render';
 
-// 쓰는 중에 로그인이 풀리거나 정지됐을 때 (흐름문구 43-14, 43-11 G15 ~ G20 · G24 ~ G31) — bridge + 가짜 백엔드.
+// 쓰는 중에 로그인이 풀리거나 정지됐을 때 (흐름문구 43-14, 43-11 G15 ~ G20 · G24 ~ G33) — bridge + 가짜 백엔드.
 // 막는 것 둘: 쓰던 글이 사라지는 길 · 다른 회원의 토큰으로 등록되는 일
 
 const TOAST = {
@@ -439,6 +439,33 @@ describe('댓글', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
   });
 
+  it.each(['새 댓글', '댓글 수정'])('%s: 글자를 다 지우고 [로그인]으로 다녀오면 커서가 꺼진 버튼 대신 글 칸으로 간다', async (which) => {
+    const { user } = await openComments();
+    if (which === '새 댓글') await user.type(field('댓글'), '새 댓글');
+    else await edit(user, ' 고침');
+    await expire();
+    const guard = await box(BOX.expired);
+    const input = field(which === '새 댓글' ? '댓글' : '댓글 수정');
+    await user.clear(input);
+    act(() => within(guard).getByRole('link', { name: /^로그인/ }).focus());
+    signInElsewhere('plain');
+    await comeBack();
+    expect(anyBox()).toHaveLength(0);
+    expect(button(which === '새 댓글' ? '등록' : '저장')).toBeDisabled();
+    expect(input).toHaveFocus();
+  });
+
+  it('댓글에 글자가 있으면 다시 로그인하고 돌아왔을 때 커서가 [등록]으로 간다', async () => {
+    const { user } = await openComments();
+    await user.type(field('댓글'), '새 댓글');
+    await expire();
+    const guard = await box(BOX.expired);
+    act(() => within(guard).getByRole('link', { name: /^로그인/ }).focus());
+    signInElsewhere('plain');
+    await comeBack();
+    expect(button('등록')).toHaveFocus();
+  });
+
   it('G24 · G30: 정지 → [글 복사]는 내용만, [정지 안내 보기] → "쓰던 댓글이 사라져요. 나갈까요?"', async () => {
     const { user, router } = await openComments();
     await user.type(field('댓글'), '새 댓글');
@@ -517,6 +544,44 @@ describe('짧은 입력칸', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
     expect(toasts(TOAST.login)).toHaveLength(1);
     expect(backend.calls('createTeam')).toHaveLength(0);
+  });
+
+  it('G32: 다른 탭에서 다른 회원으로 로그인 → 돌아와도 그대로, 토스트 0개. [팀 만들기] → 서버를 부르지 않고 홈 + 계정 토스트', async () => {
+    const { user, router } = await openTeam();
+    signInElsewhere('noteam');
+    await comeBack();
+    expect(router.state.location.pathname).toBe('/teams/new');
+    expect(field(/팀 이름/)).toHaveValue('새 팀');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(anyBox()).toHaveLength(0);
+    await user.click(button('팀 만들기'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await waitFor(() => expect(toasts(TOAST.switched)).toHaveLength(1));
+    expect(toasts(TOAST.login)).toHaveLength(0);
+    expect(backend.calls('createTeam')).toHaveLength(0);
+  });
+
+  it.each(['돌아와서 안 뒤', '알기 전에'])('G33: 다른 탭에서 로그아웃 → %s [팀 만들기]를 눌러도 /login + 만료 토스트 1개', async (when) => {
+    const { user, router } = await openTeam();
+    tokenStore.clear();
+    if (when === '돌아와서 안 뒤') await comeBack();
+    expect(router.state.location.pathname).toBe('/teams/new');
+    expect(field(/팀 이름/)).toHaveValue('새 팀');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    await user.click(button('팀 만들기'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    await settle();
+    expect(toasts(TOAST.login)).toHaveLength(1);
+    expect(backend.calls('createTeam')).toHaveLength(0);
+  });
+
+  it('쓴 것이 없으면 다른 탭에서 로그아웃했을 때 토스트 없이 /login (43-15)', async () => {
+    const { router } = renderRoute('/teams/new', { as: 'plain' });
+    await screen.findByRole('textbox', { name: /팀 이름/ });
+    tokenStore.clear();
+    await comeBack();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('G29: 정지면 바로 /pending. 토스트 0개', async () => {

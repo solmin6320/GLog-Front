@@ -12,8 +12,10 @@
   color: var(--ink-2);
   cursor: pointer;
 }
-.ib:hover:not(:disabled) {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .ib:hover:not(:disabled) {
+    background: var(--surface-2);
+  }
 }
 .ib:disabled {
   opacity: 0.55;

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, vi } from 'vitest';
 import { Tabs } from './Tabs';
@@ -27,7 +27,10 @@ const renderAt = (path: string) =>
     </MemoryRouter>,
   );
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('Tabs 넘침', () => {
   it('지금 탭이 오른쪽 밖이면 보이게 스크롤(오른쪽 끝 + 32, 최댓값으로 자름)하고, 넘친 쪽을 표시한다', () => {
@@ -62,10 +65,24 @@ describe('Tabs 숫자 배지가 늦게 올 때', () => {
   const WIDE = 52;
   type Item = { to: string; label: string; count?: number };
   let view = 328;
+  /** 탭마다 더하는 폭 — 웹 글꼴이 오기 전의 글자는 폭이 다르다 */
+  let font = 0;
+  let resized: () => void = () => undefined;
   /** 배지가 붙은 탭은 52 넓다. 브라우저처럼 scrollLeft는 끝을 넘지 못하고, 넘으면 잘린 채 남는다 */
   function liveLayout() {
     view = 328;
-    const widthOf = (li: Element) => 90 + (li.querySelector('[aria-hidden="true"]') ? WIDE : 0);
+    font = 0;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: () => void) {
+          resized = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const widthOf = (li: Element) => 90 + font + (li.querySelector('[aria-hidden="true"]') ? WIDE : 0);
     const rows = () => [...document.querySelectorAll('nav li')];
     const total = () => rows().reduce((sum, li) => sum + widthOf(li) + 4, 0);
     let left = 0;
@@ -91,6 +108,11 @@ describe('Tabs 숫자 배지가 늦게 올 때', () => {
     </MemoryRouter>
   );
   const END = LEFT(6) - 328;
+  /** 사람이 손으로 민다 — 브라우저는 자리가 바뀌면 scroll을 알린다 */
+  const push = (left: number) => {
+    nav().scrollLeft = left;
+    fireEvent.scroll(nav());
+  };
 
   it('배지가 와서 줄이 늘어나도 끝 탭이 온전히 보인다', () => {
     liveLayout();
@@ -119,10 +141,46 @@ describe('Tabs 숫자 배지가 늦게 올 때', () => {
     expect(nav().scrollLeft).toBe(END + WIDE);
   });
 
-  it('사람이 손으로 민 자리는 배지가 와도 되돌리지 않는다. 넘친 쪽 표시만 다시 잰다', () => {
+  // 실측 375: 192에 맞춘 뒤 글꼴이 와서 190으로 당겨지고, 배지가 오면 끝 탭이 52만큼 잘렸다
+  it.each([5, -5])('웹 글꼴이 늦게 와서 줄 폭이 바뀐 뒤(탭마다 %i) 배지가 와도 맞춘다', (before) => {
+    liveLayout();
+    font = before;
+    const { rerender } = render(ui(withCount()));
+    expect(nav().scrollLeft).toBe(END + before * 6);
+    font = 0;
+    resized();
+    expect(nav().scrollLeft).toBe(END);
+    rerender(ui(withCount(3)));
+    expect(nav().scrollLeft).toBe(END + WIDE);
+  });
+
+  it('글꼴로 줄이 짧아진 것을 알기 전에 배지가 와도 맞춘다', () => {
+    liveLayout();
+    font = 5;
+    const { rerender } = render(ui(withCount()));
+    font = 0;
+    // 브라우저가 당긴 자리를 알리는 scroll이 먼저 와도 사람이 민 것으로 보지 않는다
+    expect(nav().scrollLeft).toBe(END);
+    fireEvent.scroll(nav());
+    rerender(ui(withCount(3)));
+    expect(nav().scrollLeft).toBe(END + WIDE);
+  });
+
+  it('사람이 손으로 민 자리는 글꼴이 와도 되돌리지 않는다', () => {
+    liveLayout();
+    font = 5;
+    const { rerender } = render(ui(withCount()));
+    push(40);
+    font = 0;
+    resized();
+    rerender(ui(withCount(3)));
+    expect(nav().scrollLeft).toBe(40);
+  });
+
+  it('사람이 손으로 민 자리는 배지가 배지가 와도 되돌리지 않는다. 넘친 쪽 표시만 다시 잰다', () => {
     liveLayout();
     const { rerender } = render(ui(withCount()));
-    nav().scrollLeft = 0;
+    push(0);
     rerender(ui(withCount(3)));
     expect(nav().scrollLeft).toBe(0);
     expect(nav()).toHaveAttribute('data-more', 'right');
@@ -131,7 +189,7 @@ describe('Tabs 숫자 배지가 늦게 올 때', () => {
   it('숫자가 그대로면 다시 그려도 자리를 건드리지 않는다', () => {
     liveLayout();
     const { rerender } = render(ui(withCount(3)));
-    nav().scrollLeft = 40;
+    push(40);
     rerender(ui(withCount(3)));
     expect(nav().scrollLeft).toBe(40);
   });

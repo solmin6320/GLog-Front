@@ -5,6 +5,7 @@
  *   const guard = useWriteGuard({ text: 복사할 글자, written: 쓴 것이 있음, saving: save.pending });
  *   저장을 누름 → if (guard.intercept()) return;          // 확인창을 기다린 뒤에도 한 번 더
  *   저장 버튼   → <Button id={guard.saveId} aria-disabled={guard.blocked}>
+ *   글 칸       → 비면 저장 버튼이 꺼지는 칸이면 id={guard.fieldId}
  *   상자        → <WriteGuardBox guard={guard} … />
  *
  * 칸이 닫히면(댓글 수정의 [취소] · Esc) 이 훅을 부르는 컴포넌트도 사라져야 한다 — 그래야 세션이 떠난 것을 안다.
@@ -28,6 +29,8 @@ export type WriteGuard = {
   /** 상자 · 저장 버튼의 id — 커서를 옮길 때 찾는다 */
   boxId: string;
   saveId: string;
+  /** 글 칸의 id — 저장 버튼이 꺼져 있으면(글자를 다 지운 댓글) 커서가 이 칸으로 간다 */
+  fieldId: string;
   focusBox(): void;
   focusSave(): void;
 };
@@ -51,7 +54,12 @@ export function useWriteGuard({ text, written, saving }: { text: string; written
   const uid = useId();
   const boxId = `${uid}-guard`;
   const saveId = `${uid}-save`;
-  const focusSave = useCallback(() => document.getElementById(saveId)?.focus(), [saveId]);
+  const fieldId = `${uid}-field`;
+  const focusSave = useCallback(() => {
+    // 꺼진 버튼은 초점을 받지 못해 커서가 body로 떨어진다
+    const save = document.getElementById(saveId);
+    (save?.matches(':disabled') ? document.getElementById(fieldId) : save)?.focus();
+  }, [saveId, fieldId]);
   const focusBox = useCallback(() => {
     const box = document.getElementById(boxId);
     box?.focus({ preventScroll: true });
@@ -89,6 +97,7 @@ export function useWriteGuard({ text, written, saving }: { text: string; written
     leave: hold.leave,
     boxId,
     saveId,
+    fieldId,
     focusBox,
     focusSave,
   };

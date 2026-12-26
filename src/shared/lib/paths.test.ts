@@ -2,6 +2,7 @@ import {
   normalizeSearch,
   parseAdminDashboardSearch,
   parseAdminNoticesSearch,
+  parseAdminMembersSearch,
   parseAdminPostsSearch,
   parsePostNewSearch,
   parsePostsSearch,
@@ -235,7 +236,18 @@ describe('/admin (대시보드)', () => {
   });
 });
 
-describe('/admin/posts · /admin/notices', () => {
+describe('/admin/posts · /admin/notices · /admin/members', () => {
+  it('members: 전체는 뺀다, 왕복, 모르는 status는 전체 (흐름문구 40-3)', () => {
+    expect(paths.adminMembers()).toBe('/admin/members');
+    expect(paths.adminMembers({ status: 'all' })).toBe('/admin/members');
+    expect(parseAdminMembersSearch(searchOf(paths.adminMembers({ status: 'suspended', q: '@kim' })))).toEqual({ status: 'suspended', q: '@kim' });
+    expect(parseAdminMembersSearch(sp('status=SUSPENDED'))).toEqual({ status: 'all', q: undefined });
+  });
+
+  it.each(['김', '@김', '@', '%20', '😀'])('members: 서버가 거절할 짧은 검색어 %s는 없는 것으로 본다', (q) => {
+    expect(parseAdminMembersSearch(sp(`q=${q}`)).q).toBeUndefined();
+  });
+
   it('posts: 기본 all은 뺀다, 왕복', () => {
     expect(paths.adminPosts({ kind: 'all' })).toBe('/admin/posts');
     expect(parseAdminPostsSearch(searchOf(paths.adminPosts({ kind: 'comment', q: 'Redis' })))).toEqual({

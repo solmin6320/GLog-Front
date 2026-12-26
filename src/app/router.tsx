@@ -79,6 +79,7 @@ const memberRoutes: RouteObject[] = [
           { path: 'exemptions', lazy: page(() => import('@/features/admin/pages/AdminExemptionsPage')) },
           { path: 'notices', lazy: page(() => import('@/features/admin/pages/AdminNoticesPage')) },
           { path: 'posts', lazy: page(() => import('@/features/admin/pages/AdminPostsPage')) },
+          { path: 'members', lazy: page(() => import('@/features/admin/pages/AdminMembersPage')) },
           // 잘못된 탭 → 관리자 레이아웃 안 404
           {
             path: '*',

@@ -43,8 +43,10 @@
   border-bottom: 2px solid transparent;
   white-space: nowrap;
 }
-.tab:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .tab:hover {
+    color: var(--ink);
+  }
 }
 .tab:focus-visible {
   outline-offset: -2px;

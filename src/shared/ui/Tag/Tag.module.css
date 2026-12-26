@@ -14,18 +14,22 @@
   max-width: 100%;
   flex: none;
 }
-a.tag:hover {
-  background: var(--seg-bg);
-  color: var(--ink);
+@media (hover: hover) {
+  a.tag:hover {
+    background: var(--seg-bg);
+    color: var(--ink);
+  }
 }
 .active {
   background: var(--green-bg);
   color: var(--green);
   font-weight: 600;
 }
-a.active:hover {
-  background: var(--green-bg);
-  color: var(--green-h);
+@media (hover: hover) {
+  a.active:hover {
+    background: var(--green-bg);
+    color: var(--green-h);
+  }
 }
 .removable {
   padding-right: 4px;
@@ -43,9 +47,11 @@ a.active:hover {
   color: var(--ink-3);
   cursor: pointer;
 }
-.remove:hover {
-  background: var(--seg-bg);
-  color: var(--ink);
+@media (hover: hover) {
+  .remove:hover {
+    background: var(--seg-bg);
+    color: var(--ink);
+  }
 }
 
 /* 767 이하 누름 영역 (QA 3-4, design-a visual 5절 질문 4 → B)

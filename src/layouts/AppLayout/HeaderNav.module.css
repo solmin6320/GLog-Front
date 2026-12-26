@@ -37,9 +37,11 @@
     color: var(--ink-3);
   }
 
-  .item:hover {
-    background: var(--surface-2);
-    color: var(--ink);
+  @media (hover: hover) {
+    .item:hover {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
   }
 
   /* 지금 있는 메뉴: 글자색 + 헤더 아래선에 붙는 막대 */
@@ -113,8 +115,10 @@
   font-weight: 700;
 }
 
-.write:hover {
-  background: var(--green-h);
+@media (hover: hover) {
+  .write:hover {
+    background: var(--green-h);
+  }
 }
 
 /* 1279px 이하: 글쓰기는 연필 아이콘만 */
