@@ -88,6 +88,8 @@ export const paths = {
   profileMe: () => '/profile/me',
   profileEdit: () => '/profile/edit',
   profile: (userId: string | number) => `/profile/${userId}`,
+  /** PR-03 레포 보기 첫 화면. 회원 id를 쓴다 — 본인 레포도 /profile/me가 아니다 (흐름문구 41-2) */
+  profileRepo: (userId: string | number, repoName: string) => `/profile/${userId}/repos/${encodeURIComponent(repoName)}`,
 
   admin: (q: { week?: string; q?: string; result?: AdminResultParam; fix?: string } = {}) =>
     withQuery('/admin', { week: q.week, q: q.q, result: q.result === 'all' ? undefined : q.result, fix: q.fix }),
