@@ -106,26 +106,14 @@ function CommentItem({ comment, onPostGone }: { comment: CommentNode; onPostGone
           {!editing && (comment.viewerCanEdit || comment.viewerCanDelete) ? (
             <span className={s.actions}>
               {comment.viewerCanEdit ? (
-                <button
-                  ref={buttonRef}
-                  type="button"
-                  className={s.action}
-                  onClick={() => setEditing(true)}
-                  aria-label={`${name} 댓글 수정`}
-                >
+                <Button ref={buttonRef} variant="outline" size="xs" onClick={() => setEditing(true)} aria-label={`${name} 댓글 수정`}>
                   수정
-                </button>
+                </Button>
               ) : null}
               {comment.viewerCanDelete ? (
-                <button
-                  type="button"
-                  className={`${s.action} ${s.danger}`}
-                  onClick={() => void onDelete()}
-                  disabled={remove.pending}
-                  aria-label={`${name} 댓글 삭제`}
-                >
+                <Button variant="danger" size="xs" loading={remove.pending} onClick={() => void onDelete()} aria-label={`${name} 댓글 삭제`}>
                   삭제
-                </button>
+                </Button>
               ) : null}
             </span>
           ) : null}
@@ -199,7 +187,7 @@ function CommentEditForm({
       />
       <WriteGuardBox guard={guard} at="edit" leaveCopy={LEAVE_COPY.comment} />
       <div className={s.editButtons}>
-        <Button variant="text" size="sm" onClick={onClose}>
+        <Button variant="outline" size="sm" onClick={onClose}>
           취소
         </Button>
         <Button id={guard.saveId} type="submit" size="sm" disabled={isBlankText(draft)} aria-disabled={guard.blocked} loading={save.pending}>

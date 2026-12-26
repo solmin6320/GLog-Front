@@ -135,7 +135,7 @@ describe('TM-05 팀 현황판', () => {
       const group = screen.getByRole('group', { name: '팀장 전용' });
       expect(group).not.toContainElement(button);
       expect(group.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(button).toHaveClass('text');
+      expect(button).toHaveClass('outline');
 
       await user.click(button);
       const dialog = await screen.findByRole('dialog', { name: '팀에서 나갈까요?' });

@@ -255,7 +255,7 @@ type Session = { status; viewer?: { id; nickname; githubLogin; profileImageUrl; 
 
 | 컴포넌트 | 핵심 props | 근거 |
 |---|---|---|
-| `Button` | `variant: 'primary' \| 'outline' \| 'danger' \| 'text' \| 'dark'` · `size: 'xs' \| 'sm' \| 'md' \| 'lg'` · `icon` · `loading` · `as=Link`(`to`) | `.btn .btn-p .btn-o .btn-dg .btn-t .btn-dark` |
+| `Button` | `variant: 'primary' \| 'outline' \| 'danger' \| 'dark'` · `size: 'xs' \| 'sm' \| 'md' \| 'lg'` · `icon` · `loading` · `as=Link`(`to`) | `.btn .btn-p .btn-o .btn-dg .btn-dark` |
 | `IconButton` | `label`(필수, aria-label) · `icon` | `.ib` |
 | `Icon` | `name` (목업 PATHS 30개 + github) · `size` · `strokeWidth` | `PATHS` |
 | `Pill` | `tone: 'ok' \| 'bad' \| 'info' \| 'mute' \| 'warn' \| 'solid' \| 'dark' \| 'line'` · `icon` · children | `.pill .p-*` |

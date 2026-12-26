@@ -1,7 +1,7 @@
 import { cx } from '../cx';
 import styles from './Button.module.css';
 
-export type BtnVariant = 'primary' | 'outline' | 'danger' | 'text' | 'dark';
+export type BtnVariant = 'primary' | 'outline' | 'danger' | 'dark';
 export type BtnSize = 'xs' | 'sm' | 'md' | 'lg'; // 28 · 32 · 40 · 52px
 
 export const ICON_SIZE: Record<BtnSize, number> = { xs: 13, sm: 14, md: 15, lg: 16 };
