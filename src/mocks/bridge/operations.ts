@@ -686,6 +686,64 @@ const profileQuery: Op = async ({ id }, auth) => {
   };
 };
 
+/* ---------------- 프로필 GitHub 구역 (흐름문구 38절 · 백엔드 #126) ---------------- */
+
+type BackendGitHubRepo = {
+  nameWithOwner: string;
+  name: string;
+  url: string;
+  description: string | null;
+  primaryLanguage: string | null;
+  languageColor: string | null;
+  stargazerCount: number;
+  forkCount: number;
+  isFork: boolean;
+  /** 전체 레포에만 고른다 — 고정한 레포에는 날짜를 보이지 않는다(38-3) */
+  pushedAt?: string | null;
+};
+type BackendGitHub = {
+  status: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH';
+  fetchedAt: string | null;
+  repositoryCount: number | null;
+  repositories: BackendGitHubRepo[];
+  pinnedRepositories: BackendGitHubRepo[];
+  organizationsStatus: 'OK' | 'NO_PERMISSION' | 'ERROR' | 'NOT_LOADED';
+  organizations: { login: string; url: string; avatarUrl: string | null }[];
+  projectsStatus: 'OK' | 'NO_PERMISSION' | 'ERROR' | 'NOT_LOADED';
+  projectCount: number | null;
+  projects: { title: string; url: string; shortDescription: string | null; closed: boolean; updatedAt: string }[];
+};
+const GITHUB_REPO = 'nameWithOwner name url description primaryLanguage languageColor stargazerCount forkCount isFork';
+
+/** 프로필 조회와 따로 부른다 — 한 요청으로 묶으면 백엔드 복잡도 한도(50)를 넘는다. 값은 서버 차례 그대로 */
+const profileGitHubQuery: Op = async ({ id }, auth) => {
+  const { profile } = await ask<{ profile: { id: string; github: BackendGitHub } }>(
+    `query($id: ID!) { profile(memberId: $id) { id github {
+      status fetchedAt repositoryCount
+      repositories { ${GITHUB_REPO} pushedAt }
+      pinnedRepositories { ${GITHUB_REPO} }
+      organizationsStatus organizations { login url avatarUrl }
+      projectsStatus projectCount projects { title url shortDescription closed updatedAt } } } }`,
+    { id },
+    auth,
+  );
+  const g = profile.github;
+  return {
+    member: {
+      __typename: 'Member',
+      id: profile.id,
+      github: {
+        __typename: 'ProfileGitHub',
+        ...g,
+        repositories: g.repositories.map((r) => ({ __typename: 'GitHubRepository', ...r })),
+        pinnedRepositories: g.pinnedRepositories.map((r) => ({ __typename: 'GitHubRepository', ...r })),
+        organizations: g.organizations.map((o) => ({ __typename: 'GitHubOrganization', ...o })),
+        projects: g.projects.map((p) => ({ __typename: 'GitHubProject', ...p })),
+      },
+    },
+  };
+};
+
 /* ---------------- 헤더 회원 검색 (흐름문구 29절 · 백엔드 #122) ---------------- */
 
 /** 순서 · 대상(활성 회원만)은 서버가 정한다 — 받은 그대로 넘긴다 */
@@ -1923,6 +1981,7 @@ export const BRIDGED: Record<string, Op> = {
   PostUpdateComment: commentWrite('update'),
   PostDeleteComment: commentDelete,
   ProfileQuery: profileQuery,
+  ProfileGitHubQuery: profileGitHubQuery,
   ProfileHistoryQuery: profileHistoryQuery,
   HeaderMemberSearchQuery: headerMemberSearchQuery,
   ProfileInviteToTeam: profileInviteToTeam,

@@ -151,8 +151,8 @@ export function ActivityCounts({ member }: { member: Pick<Member, 'postCount' | 
   );
 }
 
-/** E-08 [다시 로그인] — 프로필 [로그아웃]과 같은 signOut 뒤 /login. 확인창 없음 (사용자 결정 Q2 2026-12-05) */
-function ReloginButton() {
+/** E-08 [다시 로그인] — 프로필 [로그아웃]과 같은 signOut 뒤 /login. 확인창 없음 (사용자 결정 Q2 2026-12-05). GitHub 구역도 쓴다(38-4) */
+export function ReloginButton() {
   const { signOut } = useSession();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
