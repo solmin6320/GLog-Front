@@ -13,6 +13,7 @@
 .member {
   composes: tap from '../../tapTarget.module.css';
   display: inline-flex;
+  vertical-align: middle; /* 사진이 있으면 글자 기준선에 앉아 줄이 6 높아진다 */
   align-items: center;
   gap: 9px;
   color: var(--ink);
