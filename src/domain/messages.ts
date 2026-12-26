@@ -163,6 +163,7 @@ const BY_CODE: Record<string, string> = {
   ACCOUNT_SUSPENDED: '이용이 정지된 계정이에요. 동아리 관리자에게 문의해 주세요.',
   FORBIDDEN: MSG.forbidden, // E-09
   NOT_FOUND: MSG.notFound, // E-53
+  TEAM_MEMBER_NOT_FOUND: MSG.notFound, // 추방. [팀장 넘기기]는 화면이 덮는다(40-8)
   POST_DELETED: MSG.deletedPost, // E-31
   LOGIN_CODE_INVALID: '로그인 정보가 만료됐어요. 처음부터 다시 해 주세요.', // E-05 · E-06
   LOGIN_STORAGE_BLOCKED: '이 브라우저 설정에서는 로그인할 수 없어요. 쿠키와 사이트 데이터 저장을 허용한 뒤 다시 로그인해 주세요.', // AU-02 (PM 결정 2026-12-23)

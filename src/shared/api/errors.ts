@@ -29,6 +29,7 @@ export type ErrorCode =
   | 'SYSTEM_NOTICE_UNDELETABLE'
   | 'PREVIEW_STALE'
   | 'CONFLICT'
+  | 'TEAM_MEMBER_NOT_FOUND'
   | 'RECALC_BUSY'
   | 'GRASS_REFRESH_TOO_SOON'
   | 'GRASS_FETCH_FAILED'
@@ -78,6 +79,8 @@ const CATEGORY: Record<ErrorCode, ErrorCategory> = {
   PREVIEW_STALE: 'conflict',
   /** 409 · classification BAD_REQUEST — 그새 회원의 상태 · 역할이 바뀜(AD-01 회원 관리, 흐름문구 40-4). 입력 오류가 아니다 */
   CONFLICT: 'conflict',
+  /** 404 — 그새 나갔거나 이용이 정지된 팀원. 팀이 없는 것(NOT_FOUND)과 문구가 달라 따로 둔다(흐름문구 40-8) */
+  TEAM_MEMBER_NOT_FOUND: 'notFound',
   RECALC_BUSY: 'server',
   /** 429 — 잔디 [새로고침] 간격 · 판정 보호 · 서버 전체 상한. 회원 탓이 아닌 규칙 안내(흐름문구 27-3) */
   GRASS_REFRESH_TOO_SOON: 'conflict',

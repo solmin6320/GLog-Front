@@ -41,6 +41,8 @@ export const TEAM_COPY = {
   sentBy: (nickname: string) => `${nickname} 님이 보냄`,
   kicked: '추방했어요.',
   transferred: '팀장을 넘겼어요.',
+  /** 정지 사실을 다른 회원에게 말하지 않는다 (흐름문구 40-8) */
+  transferUnavailable: '지금은 팀장을 넘길 수 없는 회원이에요.',
   /** TM-06 [팀장 넘기기] 확인창 본문 — 관리자가 아닌 팀장 */
   transferBody: '넘기면 되돌릴 수 없어요.',
   /** 같은 확인창 본문 — 관리자(팀장이어도) (흐름문구 25-2 ⑤ W5 · 26-5 G1) */
