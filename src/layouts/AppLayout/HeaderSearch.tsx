@@ -29,6 +29,7 @@ const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boo
  * - 제안: 게시판 · 태그 줄(BD-01로 가는 링크, 서버 호출 없음) + 회원 최대 5명(입력이 300ms 멈추면 묻는다, 흐름문구 29절)
  * - 기본 선택은 늘 게시판 줄이라 화살표 없이 Enter는 글 검색이다. 회원 결과가 오고 가도 선택은 움직이지 않는다
  * - ↑↓ 이동 · Enter 선택 · Esc · 바깥 클릭 · Tab으로 나가면 닫고 입력을 비운다
+ * - 연 채로 메뉴 · 로고 · [글쓰기] · 하단 탭을 눌러도 한 번에 넘어간다. 닫기는 누름이 끝난 뒤에 한다(사용자 요청 2026-12-26)
  * - 768px 미만: 돋보기 버튼으로 접히고, 열면 헤더 한 줄을 덮는다(CSS)
  * - 1024px 이상: 열면 칸이 넓어지며 메뉴를 왼쪽으로 민다. 768~1023: 메뉴를 감추고 칸이 400까지 겹쳐 펴진다(CSS, 시각규격 18절)
  */
@@ -53,6 +54,8 @@ export function HeaderSearch() {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const mobileTriggerRef = useRef<HTMLSpanElement>(null);
   const restoreFocusRef = useRef(false);
+  /** 검색 밖을 누르는 중 — 그동안의 초점 이동으로는 닫지 않는다(click에서 닫는다) */
+  const pressingOutsideRef = useRef(false);
 
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
@@ -131,16 +134,28 @@ export function HeaderSearch() {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [q]);
 
-  // 바깥 클릭 → 닫기 (배경 dim 없음, 설계서 7-2)
-  const onOutsidePointer = useEffectEvent((e: PointerEvent) => {
+  // 바깥 클릭 → 닫기 (설계서 7-2). 누르는 순간에 닫으면 왼쪽으로 밀려 있던 메뉴가 손을 떼기 전에 제자리로 움직여
+  // 클릭이 빗나가고 이동하지 않는다 — 누름이 끝났을 때(click) 닫는다. 끌기 · 스크롤로 바뀌면 pointercancel, 가운데 · 오른쪽 단추는 auxclick이다
+  const onOutsidePress = useEffectEvent((e: Event) => {
     const root = rootRef.current;
-    if (root && e.target instanceof Node && !root.contains(e.target)) closeSearch(false);
+    const outside = root != null && e.target instanceof Node && !root.contains(e.target);
+    if (e.type === 'pointerdown') {
+      pressingOutsideRef.current = outside;
+      return;
+    }
+    pressingOutsideRef.current = false;
+    if (outside) closeSearch(false);
   });
   useEffect(() => {
     if (!open) return;
-    const listener = (e: PointerEvent) => onOutsidePointer(e);
-    document.addEventListener('pointerdown', listener);
-    return () => document.removeEventListener('pointerdown', listener);
+    const listener = (e: Event) => onOutsidePress(e);
+    const types = ['pointerdown', 'click', 'auxclick', 'pointercancel'];
+    // 잡는 단계에서 듣는다 — 누른 것이 이벤트를 멈춰도 닫힌다
+    types.forEach((type) => document.addEventListener(type, listener, true));
+    return () => {
+      types.forEach((type) => document.removeEventListener(type, listener, true));
+      pressingOutsideRef.current = false;
+    };
   }, [open]);
 
   // 화면 키보드를 뺀 높이 — 목록이 키보드 위에서 끝나게 CSS 최대 높이가 쓴다. 값이 없으면 100dvh (시각규격 22-4)
@@ -164,6 +179,7 @@ export function HeaderSearch() {
   });
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    pressingOutsideRef.current = false; // 창 밖에서 손을 떼 click이 오지 않았어도 Tab으로 나가면 닫힌다
     if (isComposingEvent(e.nativeEvent)) return; // 한글 조합을 끝내는 Enter · 화살표는 무시
     switch (e.key) {
       case 'ArrowDown':
@@ -198,6 +214,7 @@ export function HeaderSearch() {
 
   // Tab 등으로 포커스가 검색 영역 밖으로 나가면 닫는다 (창 전환처럼 relatedTarget이 없으면 그대로 둔다)
   const onBlur = (e: FocusEvent<HTMLDivElement>) => {
+    if (pressingOutsideRef.current) return; // 누르는 중이다 — click에서 닫는다
     const next = e.relatedTarget;
     if (open && next instanceof Node && !e.currentTarget.contains(next)) closeSearch(false);
   };

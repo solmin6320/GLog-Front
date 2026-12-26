@@ -449,3 +449,10 @@
   background: rgba(30, 40, 34, 0.22);
   z-index: -1;
 }
+
+/* 하단 탭(56px)은 가리지 않는다 — 검색을 연 채로 눌러도 한 번에 넘어간다 (사용자 요청 2026-12-26) */
+@media screen and (max-width: 767px) {
+  .scrim {
+    bottom: calc(56px + env(safe-area-inset-bottom));
+  }
+}
