@@ -36,4 +36,25 @@ export const PROFILE_COPY = {
   holdNote: ['확인 중인 주는 잔디를 불러오지 못해 판정을 미뤘어요.', '다시 판정하면 결과가 나와요.'], // M-05 + E-32
   /** ⑫ */
   noPublicTeams: '공개된 소속 팀이 없어요.', // EX-PR01-02
+  /** ⑧ GitHub 구역 (흐름문구 38-2 · 38-4) */
+  github: 'GitHub',
+  pinned: '고정한 레포',
+  repositories: '전체 레포',
+  organizations: '조직',
+  projects: '프로젝트',
+  fork: '포크',
+  closed: '닫힘',
+  githubFailed: 'GitHub 정보를 불러오지 못했어요.',
+  githubFailedBody: '잠시 뒤에 다시 열어 보세요.',
+  githubIdentity: 'GitHub 아이디가 바뀌었어요. 다시 로그인하면 새로 불러와요.',
+  /** 남에게는 아이디 변경 사정을 드러내지 않는다 (1-4) */
+  githubStale: '지금 GitHub 정보와 다를 수 있어요.',
+  noRepositories: '공개 레포가 없어요.',
+  noOrganizations: '공개된 소속 조직이 없어요.',
+  /** 본인만 — 멤버십 공개를 바꿀 수 있는 사람은 본인뿐이다 */
+  organizationsHint: 'GitHub에서 조직 멤버십을 공개로 바꾸면 여기에 보여요.',
+  organizationsFailed: '조직을 불러오지 못했어요.',
+  noProjects: '공개 프로젝트가 없어요.',
+  projectsFailed: '프로젝트를 불러오지 못했어요.',
+  moreOnGithub: 'GitHub에서 더 보기',
 } as const;

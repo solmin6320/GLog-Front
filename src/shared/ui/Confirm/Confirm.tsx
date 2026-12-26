@@ -39,6 +39,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           open
           size="sm"
           title={options.title}
+          describeBody={options.describeBody}
           onClose={() => close(false)}
           footer={
             <>

@@ -218,7 +218,7 @@ function CorrectionForm({ row, onClose, onCorrected }: { row: JudgmentRow; onClo
 
       <Hint>{COPY.previewHint}</Hint>
       <div className={s.actions}>
-        <Button variant="text" onClick={onClose}>
+        <Button variant="outline" onClick={onClose}>
           취소
         </Button>
         <Button onClick={submit} disabled={!canSubmit} loading={action.pending}>

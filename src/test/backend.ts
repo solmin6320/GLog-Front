@@ -8,13 +8,24 @@
  *   backend.on('inviteToTeam', ({ githubLogin }) => { throw backendError('INVITEE_NOT_FOUND'); });
  *   expect(backend.calls('kickTeamMember')[0]?.args).toEqual({ teamId: '1', memberId: '2' });
  */
-import { buildSchema, Kind, parse, validate, valueFromASTUntyped, type FieldNode, type OperationDefinitionNode } from 'graphql';
+import { buildSchema, Kind, parse, validate, valueFromASTUntyped, visit, type DocumentNode, type FieldNode, type OperationDefinitionNode } from 'graphql';
 import { http, HttpResponse } from 'msw';
 import { personaByToken, type TestPersona } from './personas';
 import schemaSource from './backend-schema.graphqls?raw';
 
 /** 배포 백엔드 스키마. bridge가 서버에 없는 필드·인자를 쓰면 실서버처럼 요청 전체가 거절되므로 테스트에서 먼저 잡는다 */
 const schema = buildSchema(schemaSource);
+
+/**
+ * 백엔드의 조회 복잡도 한도 (GraphQlLimitConfig). 필드 하나가 1, repositoryView만 10이다. 넘으면 실서버는 QUERY_TOO_COMPLEX로 요청 전체를 거절한다.
+ * 브리지는 조각(fragment)을 쓰지 않으므로 적힌 필드를 세면 된다
+ */
+const MAX_COMPLEXITY = 50;
+export function complexityOf(doc: DocumentNode): number {
+  let n = 0;
+  visit(doc, { [Kind.FIELD]: (f) => void (n += f.name.value === 'repositoryView' ? 10 : 1) });
+  return n;
+}
 
 /** vars = 요청 변수 전체 (중첩 필드 인자 — 예: profile { judgmentHistory(after: $after) } — 를 읽을 때) */
 export type BackendCtx = { auth: string | null; viewer: TestPersona | null; query: string; vars: Record<string, unknown> };
@@ -50,7 +61,6 @@ const SERVER_MESSAGES: Record<string, string> = {
   INVITATION_DUPLICATE: "이미 초대를 보냈어요.",
   INVITATION_ALREADY_JOINED: "이미 참가한 팀이에요. 초대는 정리했어요.",
   TEAM_GONE: "없어진 팀이에요.",
-  LEADER_MUST_TRANSFER: "팀장은 다른 팀원에게 팀장을 넘긴 뒤에 나갈 수 있어요.",
   LEADER_LAST_MEMBER: "혼자 있는 팀이에요. 나가면 팀이 삭제돼요. 삭제할까요?",
   TEAM_HAS_ACTIVE_WARNINGS: "경고가 남아 있는 팀은 삭제할 수 없어요. 시스템 관리자에게 요청해 주세요.",
   TEAM_NAME_REQUIRED: "팀 이름을 입력해 주세요.",
@@ -188,6 +198,9 @@ export const backendHandler = http.post('*/__backend/graphql', async ({ request 
 
   const invalid = validate(schema, parse(body.query));
   if (invalid.length) throw new Error(`test backend: 배포 백엔드 스키마에 맞지 않는 요청 — ${invalid.map((e) => e.message).join(' / ')}\n${body.query}`);
+
+  const complexity = complexityOf(parse(body.query));
+  if (complexity > MAX_COMPLEXITY) throw new Error(`test backend: 백엔드 복잡도 한도 ${MAX_COMPLEXITY}를 넘는 요청(${complexity}) — 실서버는 QUERY_TOO_COMPLEX\n${body.query}`);
 
   for (const field of rootFields(body.query, body.operationName)) {
     const name = field.name.value;

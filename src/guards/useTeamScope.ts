@@ -1,5 +1,8 @@
 import { createContext, useContext } from 'react';
 
+/** 팀장이 나가면 이어받을 사람 (흐름문구 30-2) */
+export type NextLeader = { id: string; nickname: string; githubLogin: string; profileImageUrl?: string | null };
+
 export type TeamScopeTeam = {
   id: string;
   name: string;
@@ -8,6 +11,8 @@ export type TeamScopeTeam = {
   description: string | null;
   viewerRole: 'LEADER' | 'MEMBER' | null;
   memberCount: number;
+  /** 팀장 · 관리자에게만 값. 이어받을 사람이 없으면 null */
+  nextLeader: NextLeader | null;
 };
 
 export type TeamScopeValue = { team: TeamScopeTeam; refetch(): void };

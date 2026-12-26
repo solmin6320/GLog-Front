@@ -72,7 +72,7 @@ export default function PendingPage() {
       {suspendedAt ? <p className={s.since}>{formatDotDateTime(suspendedAt)}부터 정지됐어요.</p> : null}
       {githubLogin ? <p className={s.account}>@{githubLogin}</p> : null}
       <div className={s.actions}>
-        <Button variant="outline" size="lg" onClick={signOut} loading={leaving}>
+        <Button variant="danger" size="lg" onClick={signOut} loading={leaving}>
           로그아웃
         </Button>
       </div>

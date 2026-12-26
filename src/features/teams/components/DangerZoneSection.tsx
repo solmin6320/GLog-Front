@@ -1,22 +1,38 @@
-import { useState } from 'react';
+import { useRef } from 'react';
 import { useMutation } from '@apollo/client/react';
 import { useNavigate } from 'react-router';
 import { Sentences } from '@/features/Sentences';
+import { useTeamScope } from '@/guards';
 import { useAction } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
 import { Button, SectionHeader, useConfirm } from '@/shared/ui';
+import { cx } from '@/shared/ui/cx';
 import { REFRESH_SESSION, TeamDeleteMutation } from '../api';
 import { removeFromMyTeams, useForgetTeam } from '../hooks';
 import { TEAM_COPY } from '../lib';
+import { useLeaveTeam } from '../useLeaveTeam';
 import m from './Manage.module.css';
 
 /**
- * TM-06 ⑨ 팀 삭제 + ⑩ 팀 나가기 안내.
- * 팀원이 있으면 팀장은 넘긴 뒤에만 나갈 수 있다(E-19). 혼자 남은 팀장의 [팀 나가기]는 팀 삭제다(E-20, ACC-TM06-12 제안).
- * asAdmin = 팀장이 아닌 관리자: 자진 탈퇴는 관리자 예외가 없고 팀장 안내는 팀장에게만 맞는 말이라 [팀 삭제]만 둔다.
+ * TM-06 ⑦ 팀 삭제 · 나가기 (흐름문구 30-3, 시각규격 17절). 위는 삭제(빨강 면), 아래는 나가기(무채 면)다.
+ * 팀을 지우는 버튼은 [팀 삭제] 하나뿐이다. 혼자이거나 이어받을 사람이 없는 팀장에게는 나가기 버튼 대신 못 나가는 까닭을 남긴다.
+ * alone은 팀원 목록으로 정한다 — nextLeader null만으로는 '혼자'와 '넘길 사람이 없음'을 가르지 못한다.
+ * asAdmin = 팀장이 아닌 관리자: 자진 탈퇴에는 관리자 예외가 없어 [팀 삭제]만 둔다. 제목은 열람자마다 바꾸지 않는다.
  * 지운 뒤에는 들어온 곳인 관리자 대시보드(⑧ 전체 팀)로 간다 (흐름문구 25-2 ⑤, 사용자 결정 2026-12-12 Q3 = A)
  */
-export function DangerZoneSection({ teamId, alone, asAdmin = false }: { teamId: string; alone: boolean; asAdmin?: boolean }) {
+export function DangerZoneSection({
+  teamId,
+  alone,
+  asAdmin = false,
+  refresh,
+}: {
+  teamId: string;
+  alone: boolean;
+  asAdmin?: boolean;
+  /** 팀원 목록을 다시 받는다 — 나가기가 거절됐을 때 혼자 모양으로 바꾸려고 */
+  refresh: () => Promise<unknown>;
+}) {
+  const { team } = useTeamScope();
   const confirm = useConfirm();
   const navigate = useNavigate();
   const forgetTeam = useForgetTeam();
@@ -35,15 +51,9 @@ export function DangerZoneSection({ teamId, alone, asAdmin = false }: { teamId: 
       }),
     { success: TEAM_COPY.deleted },
   );
-
-  // 팀 나가기(혼자) · 팀 삭제가 같은 뮤테이션이다 — 누른 버튼에만 로딩 표시
-  const [via, setVia] = useState<'leave' | 'delete'>('delete');
-  const removeAndLeave = async () => {
-    const res = await remove.run();
-    if (res === undefined) return;
-    await navigate(asAdmin ? paths.admin() : paths.teams(), { replace: true });
-    forgetTeam(teamId);
-  };
+  const leaving = useLeaveTeam(refresh);
+  const busy = remove.pending || leaving.pending;
+  const leaveBox = useRef<HTMLDivElement>(null);
 
   const onDelete = async () => {
     const ok = await confirm({
@@ -53,45 +63,68 @@ export function DangerZoneSection({ teamId, alone, asAdmin = false }: { teamId: 
       tone: 'danger',
     });
     if (!ok) return;
-    setVia('delete');
-    await removeAndLeave();
+    const res = await remove.run();
+    if (res === undefined) return;
+    await navigate(asAdmin ? paths.admin() : paths.teams(), { replace: true });
+    forgetTeam(teamId);
   };
 
-  const onLeaveAlone = async () => {
-    const ok = await confirm({
-      title: '혼자 있는 팀이에요.',
-      body: '나가면 팀이 삭제돼요. 삭제할까요?',
-      confirmLabel: '나가고 삭제',
-      tone: 'danger',
-    });
-    if (!ok) return;
-    setVia('leave');
-    await removeAndLeave();
+  const onLeave = async () => {
+    if ((await leaving.leave()) !== 'stay') return;
+    // 누른 [팀 나가기]가 사라졌다 — 커서를 body 대신 까닭이 적힌 그 상자에 둔다
+    const at = document.activeElement;
+    if (!at || at === document.body || leaveBox.current?.contains(at)) leaveBox.current?.focus({ preventScroll: true });
   };
 
+  const successor = !alone && leaving.canLeave ? team.nextLeader : null;
   return (
     <section className={m.section} aria-labelledby="manage-danger-heading">
-      <SectionHeader id="manage-danger-heading" title="팀 나가기 · 삭제" />
-      {asAdmin ? null : alone ? (
-        <div className={m.leaveRow}>
-          <p className={m.note}>혼자 있는 팀이라 나가면 팀이 삭제돼요.</p>
-          <Button variant="outline" disabled={remove.pending} loading={remove.pending && via === 'leave'} onClick={() => void onLeaveAlone()}>
-            팀 나가기
+      <SectionHeader id="manage-danger-heading" title="팀 삭제 · 나가기" />
+      <div className={m.zone}>
+        <div className={cx(m.zoneRow, m.zoneDelete)} role="group" aria-labelledby="manage-delete-title">
+          <div className={m.zoneText}>
+            <b id="manage-delete-title" className={m.zoneTitle}>
+              팀 삭제
+            </b>
+            <p className={m.zoneBody}>
+              <Sentences items={TEAM_COPY.deleteWarning} />
+            </p>
+          </div>
+          <Button variant="danger" disabled={busy} loading={remove.pending} onClick={() => void onDelete()}>
+            팀 삭제
           </Button>
         </div>
-      ) : (
-        <p className={m.note}>{TEAM_COPY.leaderMustTransfer}</p>
-      )}
-      <div className={m.danger}>
-        <div className={m.dangerText}>
-          <b className={m.dangerTitle}>팀 삭제</b>
-          <p className={m.dangerBody}>
-            <Sentences items={TEAM_COPY.deleteWarning} />
-          </p>
-        </div>
-        <Button variant="danger" disabled={remove.pending} loading={remove.pending && via === 'delete'} onClick={() => void onDelete()}>
-          팀 삭제
-        </Button>
+        {asAdmin ? null : (
+          <div
+            ref={leaveBox}
+            className={cx(m.zoneRow, !successor && m.zoneOff)}
+            role="group"
+            aria-labelledby="manage-leave-title"
+            tabIndex={-1}
+          >
+            <div className={m.zoneText}>
+              <b id="manage-leave-title" className={m.zoneTitle}>
+                팀 나가기
+              </b>
+              <p className={m.zoneBody}>
+                <Sentences
+                  items={
+                    successor
+                      ? TEAM_COPY.leaderLeaveHint(successor.nickname)
+                      : alone
+                        ? TEAM_COPY.leaveAlone
+                        : [TEAM_COPY.leaveNoSuccessor]
+                  }
+                />
+              </p>
+            </div>
+            {successor ? (
+              <Button variant="danger" disabled={busy} loading={leaving.pending} onClick={() => void onLeave()}>
+                팀 나가기
+              </Button>
+            ) : null}
+          </div>
+        )}
       </div>
     </section>
   );

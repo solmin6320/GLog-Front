@@ -2,7 +2,6 @@
  * 브리지: 화면 연산(프론트 계약) → 백엔드 GraphQL 호출 → 프론트 계약 모양으로 되돌리기.
  * 여기 없는 연산은 목이 그대로 받는다(핸들러가 isBridged로 가른다).
  */
-import { codePointLength, takeCodePoints } from '@/shared/lib/inputText';
 import { addDays, kstDateOf, mondayOf } from '@/shared/lib/kst';
 import { ask, BackendUnreachable, BridgeError, callBackend } from './backend';
 
@@ -689,6 +688,64 @@ const profileQuery: Op = async ({ id }, auth) => {
   };
 };
 
+/* ---------------- 프로필 GitHub 구역 (흐름문구 38절 · 백엔드 #126) ---------------- */
+
+type BackendGitHubRepo = {
+  nameWithOwner: string;
+  name: string;
+  url: string;
+  description: string | null;
+  primaryLanguage: string | null;
+  languageColor: string | null;
+  stargazerCount: number;
+  forkCount: number;
+  isFork: boolean;
+  /** 전체 레포에만 고른다 — 고정한 레포에는 날짜를 보이지 않는다(38-3) */
+  pushedAt?: string | null;
+};
+type BackendGitHub = {
+  status: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH';
+  fetchedAt: string | null;
+  repositoryCount: number | null;
+  repositories: BackendGitHubRepo[];
+  pinnedRepositories: BackendGitHubRepo[];
+  organizationsStatus: 'OK' | 'NO_PERMISSION' | 'ERROR' | 'NOT_LOADED';
+  organizations: { login: string; url: string; avatarUrl: string | null }[];
+  projectsStatus: 'OK' | 'NO_PERMISSION' | 'ERROR' | 'NOT_LOADED';
+  projectCount: number | null;
+  projects: { title: string; url: string; shortDescription: string | null; closed: boolean; updatedAt: string }[];
+};
+const GITHUB_REPO = 'nameWithOwner name url description primaryLanguage languageColor stargazerCount forkCount isFork';
+
+/** 프로필 조회와 따로 부른다 — 한 요청으로 묶으면 백엔드 복잡도 한도(50)를 넘는다. 값은 서버 차례 그대로 */
+const profileGitHubQuery: Op = async ({ id }, auth) => {
+  const { profile } = await ask<{ profile: { id: string; github: BackendGitHub } }>(
+    `query($id: ID!) { profile(memberId: $id) { id github {
+      status fetchedAt repositoryCount
+      repositories { ${GITHUB_REPO} pushedAt }
+      pinnedRepositories { ${GITHUB_REPO} }
+      organizationsStatus organizations { login url avatarUrl }
+      projectsStatus projectCount projects { title url shortDescription closed updatedAt } } } }`,
+    { id },
+    auth,
+  );
+  const g = profile.github;
+  return {
+    member: {
+      __typename: 'Member',
+      id: profile.id,
+      github: {
+        __typename: 'ProfileGitHub',
+        ...g,
+        repositories: g.repositories.map((r) => ({ __typename: 'GitHubRepository', ...r })),
+        pinnedRepositories: g.pinnedRepositories.map((r) => ({ __typename: 'GitHubRepository', ...r })),
+        organizations: g.organizations.map((o) => ({ __typename: 'GitHubOrganization', ...o })),
+        projects: g.projects.map((p) => ({ __typename: 'GitHubProject', ...p })),
+      },
+    },
+  };
+};
+
 /* ---------------- 헤더 회원 검색 (흐름문구 29절 · 백엔드 #122) ---------------- */
 
 /** 순서 · 대상(활성 회원만)은 서버가 정한다 — 받은 그대로 넘긴다 */
@@ -851,6 +908,11 @@ type BackendTeam = {
   joinedAt: string | null;
 };
 const TEAM_FIELDS = 'id name description isPublic isLeader memberCount joinedAt';
+type BackendNextLeader = { id: string; nickname: string; githubLogin: string; profileImageUrl: string | null };
+/** 팀장이 나가면 이어받을 사람 (흐름문구 30-2). 순서는 서버만 정한다 */
+const NEXT_LEADER = 'nextLeader { id nickname githubLogin profileImageUrl }';
+const toNextLeader = (p: BackendNextLeader | null | undefined) =>
+  p ? { __typename: 'TeamPerson', id: p.id, nickname: p.nickname, githubLogin: p.githubLogin, profileImageUrl: p.profileImageUrl } : null;
 /**
  * 내 역할: 팀장 → LEADER, 참가 시각이 있으면 MEMBER, 없으면 비소속(null).
  * 서버는 팀원이 아닌 시스템 관리자에게도 팀을 주고 그때 joinedAt이 null이다 (team.graphqls, Q-18)
@@ -944,10 +1006,14 @@ const teamJoinByInviteCode: Op = async ({ code }, auth) => {
 
 /** 팀 기본 정보. 없는 팀은 화면 계약대로 team: null(E-53), 비소속은 FORBIDDEN 그대로 */
 const teamScopeQuery: Op = async ({ id }, auth) => {
-  const r = await callBackend<{ team: BackendTeam }>(`query($id: ID!) { team(id: $id) { ${TEAM_FIELDS} } }`, { id }, auth);
+  const r = await callBackend<{ team: BackendTeam & { nextLeader: BackendNextLeader | null } }>(
+    `query($id: ID!) { team(id: $id) { ${TEAM_FIELDS} ${NEXT_LEADER} } }`,
+    { id },
+    auth,
+  );
   if (r.errors?.[0]?.extensions?.code === 'NOT_FOUND') return { team: null };
   if (r.errors?.length || !r.data) throw new BridgeError(r.errors ?? []);
-  return { team: toTeam(r.data.team) };
+  return { team: { ...toTeam(r.data.team), nextLeader: toNextLeader(r.data.team.nextLeader) } };
 };
 
 type BoardMember = {
@@ -1104,42 +1170,32 @@ const teamManageQuery: Op = async ({ id }, auth) => {
   };
 };
 
-/** 팀 글 · 댓글을 한 목록으로 (최신순). 서버가 따로 주므로 첫 쪽끼리 합친다 */
-const teamManagedContentsQuery: Op = async ({ id }, auth) => {
-  const [posts, comments] = await Promise.all([
-    askTeam<{ teamPosts: { items: { id: string; type: string; title: string; createdAt: string; author: { id: string; nickname: string } }[]; nextCursor: string | null } }>(
-      `query($id: ID!) { teamPosts(teamId: $id) { items { id type title createdAt author { id nickname } } nextCursor } }`,
-      { id },
-      auth,
-    ),
-    askTeam<{ teamComments: { items: { id: string; postId: string; content: string; createdAt: string; author: { id: string; nickname: string } }[]; nextCursor: string | null } }>(
-      `query($id: ID!) { teamComments(teamId: $id) { items { id postId content createdAt author { id nickname } } nextCursor } }`,
-      { id },
-      auth,
-    ),
-  ]);
-  const typeOf = new Map(posts.teamPosts.items.map((p) => [p.id, p.type]));
-  const rows = [
-    ...posts.teamPosts.items.map((p) => ({ kind: 'POST', targetId: p.id, postId: p.id, postType: p.type, title: p.title, createdAt: p.createdAt, author: p.author })),
-    ...comments.teamComments.items.map((c) => ({
-      kind: 'COMMENT',
-      targetId: c.id,
-      postId: c.postId,
-      postType: typeOf.get(c.postId) ?? 'DEVLOG',
-      title: codePointLength(c.content) > 40 ? `${takeCodePoints(c.content, 40)}…` : c.content,
-      createdAt: c.createdAt,
-      author: c.author,
-    })),
-  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+/** 팀 글 관리 — 글만 (최신순은 서버가 정한다) */
+const teamManagedContentsQuery: Op = async ({ id, after }, auth) => {
+  const d = await askTeam<{ teamPosts: { items: { id: string; type: string; title: string; createdAt: string; author: { id: string; nickname: string } }[]; nextCursor: string | null } }>(
+    `query($id: ID!, $a: String) { teamPosts(teamId: $id, after: $a) { items { id type title createdAt author { id nickname } } nextCursor } }`,
+    { id, a: after ?? null },
+    auth,
+  );
+  const { items, nextCursor } = d.teamPosts;
   return {
     team: {
       __typename: 'Team',
       id,
       managedContents: {
         __typename: 'ContentRowConnection',
-        nodes: rows.map((r) => ({ __typename: 'ContentRow', ...r, author: { __typename: 'Member', ...r.author } })),
-        pageInfo: pageInfo(null),
-        totalCount: rows.length,
+        nodes: items.map((p) => ({
+          __typename: 'ContentRow',
+          kind: 'POST',
+          targetId: p.id,
+          postId: p.id,
+          postType: p.type,
+          title: p.title,
+          createdAt: p.createdAt,
+          author: { __typename: 'Member', ...p.author },
+        })),
+        pageInfo: pageInfo(nextCursor),
+        totalCount: knownTotal(items, nextCursor, after),
       },
     },
   };
@@ -1169,19 +1225,37 @@ const teamCancelInvitation: Op = async ({ invitationId }, auth) =>
 
 const teamKickMember: Op = async ({ teamId, memberId }, auth) => {
   await askTeam(`mutation($t: ID!, $m: ID!) { kickTeamMember(teamId: $t, memberId: $m) }`, { t: teamId, m: memberId }, auth);
-  const members = await loadTeamMembers(teamId, auth);
-  return { kickMember: { __typename: 'Team', id: teamId, memberCount: members.length, members: members.map(toMembership) } };
+  // 내보낸 사람이 이어받을 사람이었을 수 있다 — 팀원 목록과 함께 바꿔 옛 이름이 남지 않게 한다
+  const [members, d] = await Promise.all([
+    loadTeamMembers(teamId, auth),
+    askTeam<{ team: { nextLeader: BackendNextLeader | null } }>(`query($t: ID!) { team(id: $t) { ${NEXT_LEADER} } }`, { t: teamId }, auth),
+  ]);
+  return {
+    kickMember: {
+      __typename: 'Team',
+      id: teamId,
+      memberCount: members.length,
+      members: members.map(toMembership),
+      nextLeader: toNextLeader(d.team.nextLeader),
+    },
+  };
 };
 
 const teamTransferLeadership: Op = async ({ teamId, memberId }, auth) => {
-  const d = await askTeam<{ transferTeamLeadership: BackendTeam }>(
-    `mutation($t: ID!, $m: ID!) { transferTeamLeadership(teamId: $t, newLeaderId: $m) { ${TEAM_FIELDS} } }`,
+  const d = await askTeam<{ transferTeamLeadership: BackendTeam & { nextLeader: BackendNextLeader | null } }>(
+    `mutation($t: ID!, $m: ID!) { transferTeamLeadership(teamId: $t, newLeaderId: $m) { ${TEAM_FIELDS} ${NEXT_LEADER} } }`,
     { t: teamId, m: memberId },
     auth,
   );
   // 넘긴 팀장은 초대코드를 볼 권한을 잃고, 관리자는 그대로 본다 (흐름문구 25-2 ⑤) — 서버에 다시 물어 권한대로 채운다
   const code = await callBackend<{ teamInviteCode: string }>(`query($t: ID!) { teamInviteCode(teamId: $t) }`, { t: teamId }, auth);
-  return { transferLeadership: { ...toTeam(d.transferTeamLeadership), inviteCode: code.errors?.length ? null : (code.data?.teamInviteCode ?? null) } };
+  return {
+    transferLeadership: {
+      ...toTeam(d.transferTeamLeadership),
+      nextLeader: toNextLeader(d.transferTeamLeadership.nextLeader),
+      inviteCode: code.errors?.length ? null : (code.data?.teamInviteCode ?? null),
+    },
+  };
 };
 
 const teamSetVisibility: Op = async ({ teamId, isPublic }, auth) => {
@@ -1199,17 +1273,10 @@ const teamDelete: Op = async ({ teamId }, auth) => {
   return { deleteTeam: teamId };
 };
 
+/** 팀장이 나가면 서버가 nextLeader에게 넘긴다. 이어받을 사람이 없으면 LEADER_LAST_MEMBER → LAST_MEMBER */
 const teamLeave: Op = async ({ teamId }, auth) => {
   await askTeam(`mutation($t: ID!) { leaveTeam(teamId: $t) }`, { t: teamId }, auth);
   return { leaveTeam: teamId };
-};
-
-/** 팀장이 남의 댓글을 고칠 때 원문 */
-const teamCommentForEditQuery: Op = async ({ postId }, auth) => {
-  const r = await lookupPost(postId, auth);
-  const post = r.post as { __typename: string; id: string; comments?: { nodes: { id: string; content: string; viewerCanEdit: boolean }[] } } | null;
-  if (!post || post.__typename !== 'Post') return { post };
-  return { post: { __typename: 'Post', id: post.id, comments: { __typename: 'CommentConnection', nodes: post.comments?.nodes ?? [] } } };
 };
 
 type BackendExemption = {
@@ -1905,8 +1972,6 @@ export const BRIDGED: Record<string, Op> = {
   TeamSetVisibility: teamSetVisibility,
   TeamDelete: teamDelete,
   TeamLeave: teamLeave,
-  TeamCommentForEditQuery: teamCommentForEditQuery,
-  TeamUpdateComment: commentWrite('update'),
   TeamExemptionQuery: teamExemptionQuery,
   TeamRequestExemption: teamRequestExemption,
   TeamScopeQuery: teamScopeQuery,
@@ -1927,6 +1992,7 @@ export const BRIDGED: Record<string, Op> = {
   PostUpdateComment: commentWrite('update'),
   PostDeleteComment: commentDelete,
   ProfileQuery: profileQuery,
+  ProfileGitHubQuery: profileGitHubQuery,
   ProfileHistoryQuery: profileHistoryQuery,
   HeaderMemberSearchQuery: headerMemberSearchQuery,
   ProfileInviteToTeam: profileInviteToTeam,

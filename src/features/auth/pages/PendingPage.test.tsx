@@ -31,6 +31,7 @@ describe('이용 정지 안내 화면', () => {
     await waitFor(() => expect(document.title).toMatch(/^이용 정지/));
     expect(screen.getByText('@suspended-user')).toBeInTheDocument();
     expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: '로그아웃' })).toHaveClass('danger');
     // 그림은 잠긴 울타리 하나, 빨강 원(옛 .illustBad)은 없다 (design-a visual 13절 4항 (가) · 11항)
     const arts = document.querySelectorAll('svg[data-art]');
     expect(arts).toHaveLength(1);

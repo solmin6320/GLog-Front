@@ -7,6 +7,7 @@ import { addDays } from '@/shared/lib/kst';
 import { backend, backendError, type BackendCtx } from '../backend';
 import { PERSONAS, type TestPersona } from '../personas';
 import { installActivityLog } from './activityLog';
+import { githubFx, type GitHubFx } from './github';
 
 /** onHold = 저장된 보류 주(서버는 IN_PROGRESS로 준다, 인증일 · 기록글 null). 이번 주 진행 중 행은 false */
 export type ProfileWeek = {
@@ -37,6 +38,8 @@ export type ProfileFx = {
   history: ProfileWeek[];
   /** 보는 사람의 팀마다 초대 상태 (흐름문구 29-3 ①). 없으면 빈 목록, 내 프로필이면 서버가 null */
   inviteOptions?: InviteOptionFx[];
+  /** GitHub 구역 (백엔드 #126). 없으면 OK · 빈 목록 */
+  github?: GitHubFx;
 };
 export type InviteOptionFx = { teamId: string; teamName: string; invited: boolean; myInvitationId: string | null };
 
@@ -143,6 +146,7 @@ export function installProfiles(all: Record<string, ProfileFx> = profiles()) {
       ...rest,
       grassStatus: p.grassStatus ?? (p.grass ? 'OK' : 'NOT_LOADED'),
       grassRefreshing: p.grassRefreshing ?? false,
+      github: p.github ?? githubFx(),
       isMine: ctx.viewer?.id === p.id,
       inviteOptions: ctx.viewer?.id === p.id ? null : (p.inviteOptions ?? []),
       judgmentHistory: { items: after ? page : [...progress, ...page], nextCursor: after + 20 < done.length ? String(after + 20) : null },

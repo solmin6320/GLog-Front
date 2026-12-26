@@ -181,7 +181,7 @@ export const sessionEvents: { on(e: SessionEvent, fn: () => void): () => void; e
 export type ErrorCode =
   | 'UNAUTHENTICATED' | 'ACCOUNT_SUSPENDED' | 'FORBIDDEN' | 'NOT_FOUND' | 'POST_DELETED'
   | 'LOGIN_CODE_INVALID' | 'VALIDATION_FAILED' | 'INVITE_CODE_NOT_FOUND' | 'ALREADY_TEAM_MEMBER' | 'TEAM_JOIN_BLOCKED'
-  | 'INVITEE_NOT_FOUND' | 'TEAM_GONE' | 'LEADER_MUST_TRANSFER' | 'LAST_MEMBER' | 'EXEMPTION_DUPLICATE'
+  | 'INVITEE_NOT_FOUND' | 'TEAM_GONE' | 'LAST_MEMBER' | 'EXEMPTION_DUPLICATE'
   | 'JUDGMENT_NOT_CORRECTABLE' | 'SYSTEM_NOTICE_UNDELETABLE' | 'PREVIEW_STALE' | 'RECALC_BUSY' | 'INTERNAL' | 'NETWORK';
 export type ErrorCategory = 'auth' | 'status' | 'forbidden' | 'notFound' | 'validation' | 'conflict' | 'server' | 'network';
 export type AppError = { code: ErrorCode; category: ErrorCategory; field?: string };

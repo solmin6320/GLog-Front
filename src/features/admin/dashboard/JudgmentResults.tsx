@@ -121,7 +121,7 @@ export function JudgmentResults({
         if (fix === id) return <span className={s.fixing}>정정 중</span>;
         if (r.canCorrect) {
           return (
-            <Button variant="text" size="sm" data-correct-id={id} aria-label={`${r.member.nickname} 판정 정정`} onClick={() => onFix(id)}>
+            <Button variant="outline" size="xs" data-correct-id={id} aria-label={`${r.member.nickname} 판정 정정`} onClick={() => onFix(id)}>
               정정
             </Button>
           );
