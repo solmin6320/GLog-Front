@@ -165,6 +165,8 @@ export function drawerActive(pathname: string, search = ''): DrawerActive | null
       return seg.length <= 2 ? { group: 'notices', item: 'noticeList' } : null;
 
     case 'profile':
+      // 레포 보기 /profile/:userId/repos/:name/** 는 그 프로필 아래다 (흐름문구 41-2)
+      if (third === 'repos' && seg.length >= 4) return { group: 'profile', item: second === 'me' ? 'profileMe' : null };
       if (seg.length !== 2) return null;
       if (second === 'me') return { group: 'profile', item: 'profileMe' };
       if (second === 'edit') return null;

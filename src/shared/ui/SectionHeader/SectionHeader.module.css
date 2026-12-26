@@ -11,6 +11,10 @@
   font-weight: 700;
   letter-spacing: -0.02em;
 }
+/* 화면 안에서 옮겨 온 커서를 받을 때 테두리는 그리지 않는다 (시각규격 28절 2항) */
+.title[data-focus-target]:focus {
+  outline: none;
+}
 h3.title {
   font-size: var(--fs-md);
 }

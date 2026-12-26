@@ -73,13 +73,13 @@ src/
   app/        진입점 · 프로바이더 · 라우터(라우트 트리 전체)
   layouts/    RootLayout · BareLayout · AppLayout(헤더 · 헤더 검색 · 드로어) · AdminLayout
   guards/     로그인 · 승인 · 관리자 · 팀장 가드
-  features/   화면 영역별 코드 (auth · home · activity · teams · posts · notices · profile · admin · errors)
+  features/   화면 영역별 코드 (auth · home · activity · teams · posts · notices · profile · repoView · admin · errors)
   session/    세션(me · clock) 컨텍스트
   domain/     웹 · 앱이 같이 쓸 수 있는 순수 TS (배지 · 문구 · 배너 규칙)
   shared/     공통 UI(ui/) · Apollo · 오류 정규화(api/) · 경로 · 날짜 · 검증(lib/) · 토큰 CSS(styles/)
   gql/        codegen 결과 (손대지 않음, 커밋함)
   mocks/      bridge/ — 화면 연산 → 백엔드 GraphQL 변환(BRIDGED) · 전송
-  test/       테스트 준비(setup) · 하네스(renderRoute) · 가짜 백엔드(backend.ts · backend-schema.graphqls) · 픽스처
+  test/       테스트 준비(setup) · 하네스(renderRoute) · 가짜 백엔드(backend.ts · backend-schema.graphqls) · 가짜 GitHub(github.ts) · 픽스처
 ```
 
 자세한 구조 · 의존 방향 · 규칙은 [`docs/02-design.md`](02-design.md)에 있습니다.
