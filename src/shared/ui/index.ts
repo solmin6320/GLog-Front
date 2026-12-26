@@ -7,7 +7,6 @@ export { Icon } from './Icon';
 export type { IconName } from './Icon';
 export { Button, ExternalLinkButton, LinkButton } from './Button';
 export { IconButton } from './IconButton';
-export { TextLink } from './TextLink';
 
 // 배지 · 칩 · 아바타
 export { Pill } from './Pill';

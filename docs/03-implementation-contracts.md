@@ -34,7 +34,6 @@ type BtnSize = 'xs' | 'sm' | 'md' | 'lg';          // 28 · 32 · 40 · 52px
 export function Button(p: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: BtnSize; icon?: IconName; loading?: boolean; fullWidth?: boolean }): JSX.Element;
 export function LinkButton(p: { to: string; variant?: BtnVariant; size?: BtnSize; icon?: IconName; children: ReactNode; className?: string }): JSX.Element; // react-router Link
 export function IconButton(p: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; icon: IconName; size?: 'sm' | 'md' }): JSX.Element;
-export function TextLink(p: { to: string; children: ReactNode }): JSX.Element; // 목업 .lnk (파란 밑줄)
 
 export type PillTone = 'ok' | 'bad' | 'info' | 'mute' | 'warn' | 'solid' | 'dark' | 'line';
 export function Pill(p: { tone: PillTone; icon?: IconName | null; children: ReactNode }): JSX.Element;
