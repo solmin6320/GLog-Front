@@ -111,7 +111,7 @@ export function decemberYearLog(o: YearOptions = {}) {
 
 type LogFn = (args: Record<string, unknown>, ctx: BackendCtx) => unknown;
 
-/** 본인 · 남 둘 다 같은 값. 기간 인자대로 고른다. 화면은 THIS_MONTH를 부르지 않는다(28-15) */
+/** 본인 · 남 둘 다 같은 값. 기간 인자대로 고른다. 서버에는 THIS_WEEK · THIS_YEAR만 있다 */
 export function installActivityLog(week: unknown = weekLog(), year: unknown = yearLog()) {
   const pick: LogFn = ({ period }) => {
     if (period === 'THIS_WEEK') return week;

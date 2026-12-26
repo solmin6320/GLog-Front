@@ -1,8 +1,8 @@
-# 배포 백엔드 GraphQL 스키마 사본 (GLog-Backend main 0468da7의 src/main/resources/graphql/*.graphqls를 이어 붙임).
+# 배포 백엔드 GraphQL 스키마 사본 (GLog-Backend main 5f2771c의 src/main/resources/graphql/*.graphqls를 이어 붙임).
 # 테스트용 가짜 백엔드(src/test/backend.ts)가 bridge 요청을 이 스키마로 검사한다 — 서버에 없는 필드를 쓰면 테스트가 실패한다.
 # 백엔드 스키마가 바뀌면 다시 만든다: GLog-Backend에서 git show origin/main:<각 .graphqls> 를 이어 붙인다.
 
-# 활동 내역 그래프 (기능명세서 8장, 2026-12-14 사용자 결정). 홈과 프로필(남의 프로필 포함)의 [일주일] / [한 달] / [올해]
+# 활동 내역 그래프 (기능명세서 8장, 2026-12-14 사용자 결정). 홈과 프로필(남의 프로필 포함)의 [일주일] / [올해]
 
 extend type Query {
     """
@@ -20,8 +20,6 @@ extend type Query {
 enum ActivityPeriod {
     "이번 주 월~일"
     THIS_WEEK
-    "이번 달 1일~말일"
-    THIS_MONTH
     "올해 1월 1일~오늘. 달별 합계(months)로 낸다"
     THIS_YEAR
 }
@@ -77,8 +75,8 @@ type ActivityLogDay {
     commentCount: Int!
 }
 
-# 관리자 (기능명세서 9장). 웹 전용, 관리자 권한은 대메뉴 6개(대시보드 · 경고 복구·벌칙 · 가입 승인 · 면제 관리 · 공지 관리 · 게시물 관리) 안에서만.
-# 가입 승인은 member-approval, 면제 관리는 exemption, 공지 관리는 notice 스키마에 있다
+# 관리자 (기능명세서 9장). 웹 전용, 관리자 권한은 대메뉴 6개(대시보드 · 경고 복구·벌칙 · 면제 관리 · 공지 관리 · 게시물 관리 · 회원 관리)와 팀 관리에 적용된다.
+# 면제 관리는 exemption, 공지 관리는 notice, 회원 관리는 member-admin, 전체 팀 목록(adminTeams)은 team 스키마에 있다
 
 extend type Query {
     """
@@ -1235,7 +1233,7 @@ type Profile {
     githubLogin: String!
     "GitHub 프로필 사진 주소(로그인 때 갱신). null이면 기본 이미지"
     profileImageUrl: String
-    "내 프로필인가 (프로필 수정 · 관리자 메뉴 버튼 노출 판단)"
+    "내 프로필인가 ([GitHub에서 바꾸기] · 관리자 메뉴 버튼 노출 판단)"
     isMine: Boolean!
     "삭제되지 않은 글 수 (MongoDB 집계)"
     postCount: Int!
@@ -1741,12 +1739,14 @@ type AdminTeamPage {
 }
 
 # 팀 현황판 (기능명세서 2장 팀 현황판, 화면설계서 TM-05)와 내 팀 목록의 이번 주 요약 (TM-01 ⑧).
-# 이번 주(월~일, KST) 값만 다룬다. 잔디는 하루 한 번 새벽에 갱신한 캐시를 그대로 보여주고 GitHub를 부르지 않는다
+# 이번 주(월~일, KST) 값만 다룬다. 잔디는 캐시를 그대로 보여주고 응답은 GitHub를 기다리지 않는다.
+# 캐시는 새벽 6시 일괄 갱신과 자동 갱신(본인 2분, 현황판에서 읽은 팀원 1시간), [새로고침]이 최신으로 맞춘다 (기능명세서 5장)
 
 extend type Query {
     """
     팀 현황판 (TM-05). 그 팀의 현재 팀원·팀장과 시스템 관리자만 볼 수 있다 (그 밖의 비소속 FORBIDDEN, 없거나 삭제된 팀은 관리자도 NOT_FOUND).
-    인증일·잔디는 새벽 갱신 시점 값(grassFetchedAt이 기준 시각)이고, 기록글 수·경고 수는 조회할 때 읽는다.
+    인증일·잔디는 캐시를 갱신한 시점 값(grassFetchedAt이 기준 시각)이고, 기록글 수·경고 수는 조회할 때 읽는다.
+    캐시가 1시간보다 오래된 팀원은 뒤에서 다시 불러오고, 이번 응답은 지금 캐시로 답한다.
     잔디를 못 불러온 팀원은 인증일이 null이고 나머지 값은 그대로 내려온다
     """
     teamBoard(teamId: ID!): TeamBoard!
@@ -1914,7 +1914,7 @@ type TeamRepoLinkChannel {
     name: String!
 }
 
-# 내 경고 요약 (기능명세서 6장, 화면설계서 CM-01 ④·AC-02 ①②). 경고 이력 표는 Q-13 결정 뒤에 잇는다
+# 내 경고 요약 (기능명세서 6장, 화면설계서 CM-01 ④·AC-02 ①②). 경고 이력 표는 warning-history 스키마에 있다
 
 extend type Query {
     """
