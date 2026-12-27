@@ -24,10 +24,27 @@ const isOwnedBy = (repo: { nameWithOwner: string }, login: string) => same(repo.
 /** 고정한 레포의 이름 — 그 회원 레포면 'repo', 조직 · 남의 레포면 'org/repo' (38-3) */
 export const pinnedName = (repo: GitHubRepo, login: string): string => (isOwnedBy(repo, login) ? repo.name : repo.nameWithOwner);
 
-/** 고정한 레포가 가는 곳 — 본인 소유이고 최근 30개 안이면 사이트 안, 아니면 GitHub. 30개 밖은 서버가 레포 보기를 주지 않는다 (41-3 · S2) */
+/**
+ * 고정한 레포가 가는 곳 — 본인 소유이고 최근 30개 안이거나 조직 레포면 사이트 안, 아니면 GitHub (41-3 · 기능명세서 8장).
+ * 본인 레포도 30개 밖은 서버가 레포 보기를 주지 않는다(S2). 서버가 조직인지 모르면(옛 캐시) ownerIsOrganization이 false라 지금처럼 GitHub로 간다
+ */
 export function pinnedTarget(repo: GitHubRepo, member: { id: string; githubLogin: string }, repositories: readonly { nameWithOwner: string }[]): Target {
   const inSite = isOwnedBy(repo, member.githubLogin) && repositories.some((r) => same(r.nameWithOwner, repo.nameWithOwner));
-  return inSite ? { to: paths.profileRepo(member.id, repo.name) } : githubTarget(repo.url);
+  if (inSite) return { to: paths.profileRepo(member.id, repo.name) };
+  if (repo.ownerIsOrganization) return { to: paths.profileRepo({ userId: member.id, org: repo.nameWithOwner.split('/')[0]! }, repo.name) };
+  return githubTarget(repo.url);
+}
+
+/** 개인 프로젝트의 주소에서 읽은 주인과 번호. 그 모양이 아니면 null */
+export function userProjectOf(url: string): { login: string; no: string } | null {
+  const m = /^https:\/\/github\.com\/users\/([A-Za-z0-9-]+)\/projects\/([1-9]\d{0,8})\/?$/.exec(url);
+  return m ? { login: m[1]!, no: m[2]! } : null;
+}
+
+/** 프로젝트가 가는 곳 — 사이트 안. 번호를 읽을 수 없는 주소면 GitHub */
+export function projectTarget(project: { url: string }, memberId: string): Target {
+  const at = userProjectOf(project.url);
+  return at ? { to: paths.profileProject({ userId: memberId, org: null }, at.no) } : githubTarget(project.url);
 }
 
 /** 색 점 — '#rrggbb'가 아니면 그리지 않는다 (B-G6) */

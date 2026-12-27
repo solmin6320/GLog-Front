@@ -1,7 +1,9 @@
 // PR-01 ⑧ GitHub 구역 (흐름문구 38-8 G1 ~ G18 · 41-17 RV1). 회원 id: 한동관 1(나) · 김철수 2(남)
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { resetMarksForTest } from '@/features/repoView/lib/marks';
 import { backend } from '@/test/backend';
 import { githubEmptyFx, githubFx, orgFx, projectFx, projectsFx, repoFx, reposFx, type GitHubFx } from '@/test/fixtures/github';
+import { installGithub } from '@/test/github';
 import { installHome, myTeam } from '@/test/fixtures/home';
 import { boardFixture, installBoard } from '@/test/fixtures/posts';
 import { installProfiles, profiles, type ProfileFx } from '@/test/fixtures/profile';
@@ -11,6 +13,7 @@ import { toasts } from '@/test/grassLive';
 let all: Record<string, ProfileFx>;
 let realFetch: typeof fetch;
 beforeEach(() => {
+  resetMarksForTest();
   realFetch = globalThis.fetch;
   installHome();
   backend.on('myTeams', [myTeam()]);
@@ -137,14 +140,12 @@ describe('PR-01 GitHub 구역', () => {
       githubFx({
         pinnedRepositories: ['http://github.com/a/b', 'https://github.com.evil.example/a', 'javascript:alert(1)'].map((url, i) => repoFx(`acme/p${i}`, { url })),
         repositories: [null, '#fff', 'red', '#A97BFF'].map((languageColor, i) => repoFx(`x/r${i}`, { primaryLanguage: 'Kotlin', languageColor })),
-        organizations: [{ ...orgFx('evil'), url: 'https://evil.example/' }],
         projects: [projectFx('보드', { url: 'https://evil.example/' })],
       }),
     );
     const el = await section();
-    for (const name of ['고정한 레포', '조직', '프로젝트']) expect(within(list(el, name)).queryByRole('link')).toBeNull();
+    for (const name of ['고정한 레포', '프로젝트']) expect(within(list(el, name)).queryByRole('link')).toBeNull();
     expect(within(el).getByText('acme/p0')).toBeInTheDocument();
-    expect(within(el).getByText('evil')).toBeInTheDocument();
     const dots = items(el, '전체 레포').map((li) => li.querySelector('i')?.style.background ?? null);
     expect(dots).toEqual([null, null, null, 'rgb(169, 123, 255)']);
     expect(within(el).getAllByText('Kotlin')).toHaveLength(4);
@@ -275,24 +276,55 @@ describe('PR-01 GitHub 구역', () => {
     expect(within(el).queryAllByText('GitHub에서 조직 멤버십을 공개로 바꾸면 여기에 보여요.')).toHaveLength(path === ME ? 1 : 0);
   });
 
-  it("G12: 프로젝트 — '닫힘' 표시, '{날짜} 수정', 새 탭", async () => {
-    render(ME, githubFx({ projects: [projectFx('로드맵', { closed: true }), projectFx('작년', { updatedAt: '2025-03-02T00:00:00' })] }));
+  it("G12 · OR1: 프로젝트 — '닫힘' 표시, '{날짜} 수정', 사이트 안. 번호를 읽을 수 없는 주소면 새 탭", async () => {
+    render(ME, githubFx({ projects: [projectFx('로드맵', { closed: true, url: 'https://github.com/users/x/projects/12' }), projectFx('작년', { updatedAt: '2025-03-02T00:00:00', url: 'https://github.com/x/old-board' })] }));
     const el = await section();
-    expect(items(el, '프로젝트').map((li) => li.textContent)).toEqual(['로드맵, 새 탭에서 열려요닫힘9월 20일 수정', '작년, 새 탭에서 열려요2025년 3월 2일 수정']);
-    expect(within(el).getByRole('link', { name: /^로드맵/ })).toHaveAttribute('target', '_blank');
+    expect(items(el, '프로젝트').map((li) => li.textContent)).toEqual(['로드맵닫힘9월 20일 수정', '작년, 새 탭에서 열려요2025년 3월 2일 수정']);
+    const inside = within(el).getByRole('link', { name: '로드맵' });
+    expect(inside).toHaveAttribute('href', '/profile/1/projects/12');
+    expect(inside).not.toHaveAttribute('target');
+    expect(inside.querySelector('svg')).toBeNull();
+    expect(within(el).getByRole('link', { name: /^작년/ })).toHaveAttribute('target', '_blank');
   });
 
-  it('G15: 조직은 응답 차례 그대로 login만. avatarUrl이 null이거나 못 불러오면 첫 글자', async () => {
+  it('G15 · OR1: 조직은 응답 차례 그대로 login만, 사이트 안으로 간다. avatarUrl이 null이거나 못 불러오면 첫 글자', async () => {
     render(ME, githubFx({ organizations: [orgFx('zeta', 'https://avatars.githubusercontent.com/u/1'), orgFx('acme')] }));
     const el = await section();
     const [zeta, acme] = items(el, '조직');
-    expect(zeta).toHaveTextContent(/^zeta, 새 탭에서 열려요$/);
+    expect(zeta).toHaveTextContent(/^zeta$/);
     expect(acme!.querySelector('img')).toBeNull();
-    expect(acme).toHaveTextContent(/^Aacme, 새 탭에서 열려요$/);
+    expect(acme).toHaveTextContent(/^Aacme$/);
     fireEvent.error(zeta!.querySelector('img')!);
     expect(zeta!.querySelector('img')).toBeNull();
     expect(zeta).toHaveTextContent(/^Zzeta/);
-    expect(within(acme!).getByRole('link', { name: /^acme ?, 새 탭에서 열려요$/ })).toHaveAttribute('href', 'https://github.com/acme');
+    const link = within(acme!).getByRole('link', { name: 'acme' });
+    expect(link).toHaveAttribute('href', '/profile/1/orgs/acme');
+    expect(link).not.toHaveAttribute('target');
+  });
+
+  it.each(both)('OR1: 고정한 조직 레포는 사이트 안, 서버가 조직인지 모르면(false) 지금처럼 새 탭 (%s)', async (path) => {
+    const id = path === ME ? '1' : '2';
+    render(path, githubFx({ pinnedRepositories: [repoFx('acme/kit', { ownerIsOrganization: true }), repoFx('acme/old-cache'), repoFx('friend/own')] }));
+    const el = await section();
+    expect(items(el, '고정한 레포').map((li) => li.textContent)).toEqual(['acme/kit', 'acme/old-cache, 새 탭에서 열려요', 'friend/own, 새 탭에서 열려요']);
+    const [kit, cache] = within(list(el, '고정한 레포')).getAllByRole('link');
+    expect(kit).toHaveAttribute('href', `/profile/${id}/orgs/acme/repos/kit`);
+    expect(kit).not.toHaveAttribute('target');
+    expect(kit!.querySelector('svg')).toBeNull();
+    expect(cache).toHaveAttribute('href', 'https://github.com/acme/old-cache');
+  });
+
+  it('펼친 프로젝트를 눌러 들어갔다가 뒤로 오면 펼친 그대로이고 커서가 그 줄에 있다', async () => {
+    const { user, router } = render(OTHER, githubFx({ projects: projectsFx(8) }));
+    let el = await section();
+    await user.click(within(el).getByRole('button', { name: '더 보기' }));
+    installGithub();
+    await user.click(within(el).getByRole('link', { name: 'project-8' }));
+    await screen.findByText('없는 프로젝트이거나 지금은 볼 수 없는 프로젝트예요.');
+    await act(() => router.navigate(-1));
+    el = await section();
+    expect(items(el, '프로젝트')).toHaveLength(8);
+    expect(within(el).getByRole('link', { name: 'project-8' })).toHaveFocus();
   });
 
   describe('G16 · G17: 본인 잔디 [새로고침]', () => {
