@@ -122,6 +122,8 @@ const RATE_LIMIT_GENERIC = '너무 자주 시도했어요. 잠시 뒤에 다시 
 
 /** 1분 제한의 남은 초는 서버가 1~60으로 자른다 → 60을 넘으면 하루 제한뿐이다(35-1 · 35-3) */
 const MINUTE_WINDOW_SECONDS = 60;
+const isDailyLimit = (retryAfterSeconds: unknown): boolean =>
+  typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds > MINUTE_WINDOW_SECONDS;
 
 /**
  * RATE_LIMITED 문구 = 쓰기 종류 × retryAfterSeconds (35-3 표).
@@ -133,8 +135,7 @@ const MINUTE_WINDOW_SECONDS = 60;
 export function rateLimitMessage(kind: WriteKind | undefined, retryAfterSeconds: unknown): string {
   if (!kind) return RATE_LIMIT_GENERIC;
   const copy = RATE_LIMIT_COPY[kind];
-  const daily = typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds > MINUTE_WINDOW_SECONDS;
-  return daily && copy.day ? copy.day : copy.minute;
+  return isDailyLimit(retryAfterSeconds) && copy.day ? copy.day : copy.minute;
 }
 
 /* ---------- 팀 레포 연결 상한 TEAM_REPO_LIMIT_EXCEEDED (흐름문구 35-4, U-R2 = A) ---------- */
@@ -186,11 +187,11 @@ const BY_CODE: Record<string, string> = {
   PREVIEW_STALE: MSG.previewStale,
   RATE_LIMITED: RATE_LIMIT_GENERIC, // 쓰기 종류는 rateLimitMessage로 고른다(35-3)
   TEAM_REPO_LIMIT_EXCEEDED: TEAM_REPO_LIMIT_COPY.reached, // 35-4
-  // 팀 이미지 (흐름문구 47-5)
+  // 팀 이미지 (흐름문구 47-5). 팀 관리의 [저장]에서 보인다 — 만들기와 떠난 뒤의 말은 teamImageLater
   TEAM_IMAGE_UNREADABLE: '이미지를 열지 못했어요. 다른 이미지를 골라 주세요.',
   TEAM_IMAGE_INVALID: '올릴 수 없는 이미지예요. 다른 이미지를 골라 주세요.',
-  TEAM_IMAGE_UPLOAD_FAILED: '이미지를 올리지 못했어요. 다시 올려 주세요.',
-  TEAM_IMAGE_UPLOAD_EXPIRED: '이미지를 올리지 못했어요. 다시 올려 주세요.',
+  TEAM_IMAGE_UPLOAD_FAILED: '이미지를 올리지 못했어요. [저장]을 다시 눌러 주세요.',
+  TEAM_IMAGE_UPLOAD_EXPIRED: '이미지를 올리지 못했어요. [저장]을 다시 눌러 주세요.',
   TEAM_IMAGE_UNAVAILABLE: '지금은 이미지를 올릴 수 없어요. 조금 뒤에 다시 시도해 주세요.',
   RECALC_BUSY: MSG.server, // E-52
   INTERNAL: MSG.server, // E-52
@@ -213,4 +214,37 @@ export function messageFor(err: { code: string; field?: string }, overrides?: Pa
     if (byField) return byField;
   }
   return BY_CODE[err.code] ?? MSG.server;
+}
+
+/* ---------- 팀 이미지를 저장하지 못함 (흐름문구 47-5) ---------- */
+
+/**
+ * - action: 올리기(set) · 지우기(remove)
+ * - unconfirmed: 마지막 걸음(setTeamImage)의 답만 받지 못했다. 이미 올라가 있을 수 있어 '올리지 못했어요'라고 하지 않는다
+ */
+export type TeamImageFailure = { action: 'set' | 'remove'; code: string; retryAfterSeconds?: number; unconfirmed: boolean };
+
+/** 지우기 실패에서 공용 문구를 쓰는 코드. 나머지는 '지우지 못했어요' */
+const REMOVE_COMMON: ReadonlySet<string> = new Set(['FORBIDDEN', 'NOT_FOUND', 'NETWORK']);
+
+/** 팀 관리(TM-06)의 칸이 열려 있을 때 — [저장]을 다시 누르면 이미지만 다시 보낸다 */
+export function teamImageRetry(f: TeamImageFailure): string {
+  if (f.unconfirmed) return '이미지가 바뀌었는지 확인하지 못했어요. [저장]을 다시 눌러 주세요.';
+  if (f.action === 'remove' && !REMOVE_COMMON.has(f.code)) return '이미지를 지우지 못했어요. [저장]을 다시 눌러 주세요.';
+  if (f.code === 'RATE_LIMITED') return rateLimitMessage('createTeamImageUpload', f.retryAfterSeconds);
+  return messageFor(f);
+}
+
+/** 그 자리에서 다시 할 수 없을 때(팀을 만든 뒤 · 화면을 떠난 뒤) — 팀 관리로 보낸다 */
+export function teamImageLater(f: TeamImageFailure): string {
+  if (f.unconfirmed) return '이미지가 올라갔는지는 확인하지 못했어요. 팀 관리에서 확인해 주세요.';
+  if (f.action === 'remove') return '이미지를 지우지 못했어요. 팀 관리에서 확인해 주세요.';
+  return `이미지는 올리지 못했어요. ${uploadLater(f)}`;
+}
+
+function uploadLater({ code, retryAfterSeconds }: TeamImageFailure): string {
+  if (code === 'TEAM_IMAGE_INVALID') return '팀 관리에서 다른 이미지를 올려 주세요.';
+  if (code === 'TEAM_IMAGE_UNAVAILABLE') return '조금 뒤에 팀 관리에서 다시 올려 주세요.';
+  if (code === 'RATE_LIMITED') return `${isDailyLimit(retryAfterSeconds) ? '내일' : '잠시 뒤에'} 팀 관리에서 다시 올려 주세요.`;
+  return '팀 관리에서 다시 올려 주세요.';
 }

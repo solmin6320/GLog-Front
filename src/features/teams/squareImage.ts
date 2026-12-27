@@ -21,6 +21,15 @@ const unreadable = () => appError('TEAM_IMAGE_UNREADABLE');
 const encode = (canvas: HTMLCanvasElement, type: 'image/png' | 'image/jpeg') =>
   new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(unreadable())), type, 0.9));
 
+/** 미리 보기 주소. 512 × 512라 작고, blob: 주소와 달리 되돌려 주지 않아도 된다. CSP img-src의 data:를 쓴다 */
+export const toPreviewUrl = (image: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(unreadable());
+    reader.readAsDataURL(image);
+  });
+
 export async function toSquareImage(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file).catch(() => {
     throw unreadable();
