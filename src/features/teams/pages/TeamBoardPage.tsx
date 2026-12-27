@@ -1,12 +1,12 @@
-import { useMutation, useQuery } from '@apollo/client/react';
-import { Link, useNavigate } from 'react-router';
+import { useRef } from 'react';
+import { useQuery } from '@apollo/client/react';
+import { Link } from 'react-router';
 import type { TeamBoardQueryQuery } from '@/gql/graphql';
 import { GRASS_RELOAD_DAILY, TEAM_GRASS_TODAY_NOTE_SENTENCES } from '@/domain/banner';
 import { useTeamScope } from '@/guards';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock } from '@/session';
 import { Sentences } from '@/features/Sentences';
-import { useAction } from '@/shared/api';
 import { asOfLabel, formatDateTimeMD, formatWeekRange } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
 import { trimBlank } from '@/shared/lib/validators';
@@ -29,12 +29,11 @@ import {
   StatusBadge,
   TableSkeleton,
   WeekStrip,
-  useConfirm,
   type Column,
 } from '@/shared/ui';
-import { REFRESH_SESSION, TeamBoardQuery, TeamLeaveMutation } from '../api';
-import { removeFromMyTeams, useForgetTeam } from '../hooks';
+import { TeamBoardQuery } from '../api';
 import { boardStatusLabel, postTypeLabel, TEAM_COPY } from '../lib';
+import { useLeaveTeam } from '../useLeaveTeam';
 import s from './TeamPages.module.css';
 
 type BoardTeam = NonNullable<TeamBoardQueryQuery['team']>;
@@ -180,7 +179,9 @@ function RecentPosts({ posts }: { posts: RecentPost[] }) {
                 </>
               }
             >
-              <CategoryChip>{postTypeLabel(p.type)}</CategoryChip>
+              <span className={s.kind}>
+                <CategoryChip>{postTypeLabel(p.type)}</CategoryChip>
+              </span>
               <span className={s.postTitle}>{p.title}</span>
             </RowItem>
           ))}
@@ -207,42 +208,32 @@ function LeaderMenu({ teamId }: { teamId: string }) {
   );
 }
 
-/** ④ 팀 나가기 — 팀원만 (팀장은 E-19로 노출하지 않는다). 자진 탈퇴는 경고를 유지한다 */
-function LeaveButton({ teamId }: { teamId: string }) {
-  const confirm = useConfirm();
-  const navigate = useNavigate();
-  const forgetTeam = useForgetTeam();
-  const [leaveTeam] = useMutation(TeamLeaveMutation);
-  const leave = useAction(
-    () =>
-      leaveTeam({
-        variables: { teamId },
-        refetchQueries: [REFRESH_SESSION],
-        awaitRefetchQueries: true,
-        update: (cache) => removeFromMyTeams(cache, teamId),
-      }),
-    { success: TEAM_COPY.leaveDone },
-  );
-
+/**
+ * ③ 머리 버튼 줄. [팀 나가기]는 팀장 전용이 아니라 팀원과 같은 일이라 '팀장 전용' 묶음 뒤, 밖에 둔다 (흐름문구 30-8).
+ * 혼자이거나 이어받을 사람이 없는 팀장에게는 버튼도 안내도 없다 — 안내는 팀 관리 한 곳에 있다.
+ */
+function TitleActions({ teamId, isLeader, refresh }: { teamId: string; isLeader: boolean; refresh: () => Promise<unknown> }) {
+  const { canLeave, pending, leave } = useLeaveTeam(refresh);
+  const row = useRef<HTMLDivElement>(null);
   const onLeave = async () => {
-    const ok = await confirm({
-      title: '팀에서 나갈까요?',
-      // 둘째 문장은 마지막 팀이든 아니든 참 — 자진 탈퇴한 팀은 그 주 카테고리에 남는다 (Q-04 19-4 ③)
-      body: '나가도 받은 경고는 그대로 남아요. 이번 주 판정은 이 팀 소속으로 해요.',
-      confirmLabel: '나가기',
-      tone: 'danger',
-    });
-    if (!ok) return;
-    const res = await leave.run();
-    if (res === undefined) return;
-    await navigate(paths.teams(), { replace: true });
-    forgetTeam(teamId);
+    if ((await leave()) !== 'stay') return;
+    // 누른 [팀 나가기]가 사라졌다 — 커서를 body 대신 이 버튼 줄에 둔다. 다음 Tab이 첫 버튼이다
+    const at = document.activeElement;
+    if (!at || at === document.body || row.current?.contains(at)) row.current?.focus({ preventScroll: true });
   };
-
   return (
-    <Button variant="text" loading={leave.pending} onClick={() => void onLeave()}>
-      팀 나가기
-    </Button>
+    <div ref={row} className={s.titleActions} tabIndex={-1}>
+      {/* 글쓰기 진입이지만 헤더 [글쓰기]와 한 화면에 있어 테두리 (design-a Q-1 · A) */}
+      <LinkButton to={paths.postNew({ type: 'devlog', team: teamId })} variant="outline" icon="pencil">
+        이 팀으로 글쓰기
+      </LinkButton>
+      {isLeader ? <LeaderMenu teamId={teamId} /> : null}
+      {canLeave ? (
+        <Button variant="danger" loading={pending} onClick={() => void onLeave()}>
+          팀 나가기
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
@@ -266,17 +257,7 @@ export default function TeamBoardPage() {
         // 소개 길이가 버튼 자리를 바꾸지 않게 폭 0 · 최소 100% 블록 (시각규격 10-7 2항). 말줄임 없음
         sub={description ? <span className={s.description}>{description}</span> : undefined}
         meta={<StatusBadge kind="visibility" isPublic={team.isPublic} />}
-        actions={
-          isMember ? (
-            <div className={s.titleActions}>
-              {/* 글쓰기 진입이지만 헤더 [글쓰기]와 한 화면에 있어 테두리 (design-a Q-1 · A) */}
-              <LinkButton to={paths.postNew({ type: 'devlog', team: team.id })} variant="outline" icon="pencil">
-                이 팀으로 글쓰기
-              </LinkButton>
-              {isLeader ? <LeaderMenu teamId={team.id} /> : <LeaveButton teamId={team.id} />}
-            </div>
-          ) : undefined
-        }
+        actions={isMember ? <TitleActions teamId={team.id} isLeader={isLeader} refresh={() => q.refetch()} /> : undefined}
       />
       <QueryBoundary
         loading={q.loading}

@@ -80,6 +80,21 @@ describe('AD-01 ②-1 진입', () => {
     expect(screen.getByText('벌칙을 누구에게 통보할지 판단할 수 있도록, 이 화면에서만 비공개 팀 이름도 그대로 보여요.')).toBeInTheDocument();
   });
 
+  it('회원의 사진을 보인다. 없으면 첫 글자 (백엔드 #143)', async () => {
+    const photo = 'https://avatars.githubusercontent.com/u/6';
+    const target = (id: string, nickname: string, profileImageUrl: string | null) => ({
+      member: { id, nickname, githubLogin: `gh-${id}`, profileImageUrl },
+      warningCount: 3,
+      reachedWeek: '2026-09-28',
+      teams: [],
+    });
+    backend.on('adminPenaltyTargets', { items: [target('6', '박지훈', photo), target('7', '정하늘', null)], nextCursor: null, totalCount: 2 });
+    renderRoute('/admin/warnings');
+    await ready();
+    expect(rowIn('벌칙 대상', '박지훈').querySelector('img')).toHaveAttribute('src', photo);
+    expect(rowIn('벌칙 대상', '정하늘').querySelector('img')).toBeNull();
+  });
+
   it('ACC-PEN-05: 삭제된 경고 2건 — 부여 주차 · 사유(추방 / 팀 삭제) · 복구 후 팀(팀 / 삭제된 팀) · 각주', async () => {
     renderRoute('/admin/warnings');
     await ready();

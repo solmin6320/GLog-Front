@@ -6,7 +6,7 @@ export type IconName =
   | 'chevL' | 'chevR' | 'chevD' | 'pin' | 'check' | 'alert' | 'lock' | 'copy' | 'pencil'
   | 'ext' | 'info' | 'shield' | 'clock' | 'more' | 'minus' | 'ring' | 'half' | 'hash'
   | 'enter' | 'github' | 'logout' | 'trash' | 'plus' | 'calendar' | 'refresh'
-  | 'star' | 'fork';
+  | 'star' | 'fork' | 'folder';
 
 const PATHS: Record<IconName, ReactNode> = {
   menu: (
@@ -59,6 +59,9 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M16 17H8" />
       <path d="M10 9H8" />
     </>
+  ),
+  folder: (
+    <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
   ),
   mega: (
     <>

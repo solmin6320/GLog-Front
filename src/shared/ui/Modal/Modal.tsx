@@ -13,6 +13,7 @@ let lockCount = 0;
  * 공통 대화상자. body로 포털, role=dialog · aria-modal.
  * 열리면 본문 · 바닥의 첫 포커스 가능한 요소(없으면 닫기 버튼)에 포커스, Tab은 안에서만 돈다,
  * Esc · 바깥 클릭 · 닫기 버튼 → onClose, 닫히면 연 요소로 포커스 복귀, 뒤 화면 스크롤 잠금.
+ * describeBody: 켜면 열릴 때 본문 전체를 설명(aria-describedby)으로 읽는다 (시각규격 17절 4항). 켜지 않은 창은 제목만 이름으로 읽는다.
  * locked: 보내는 동안 닫지 못하게 한다 — 닫기 버튼 disabled, Esc · 바깥 클릭 무시 (시각규격 22-6).
  */
 export function Modal({
@@ -23,6 +24,7 @@ export function Modal({
   footer,
   size = 'md',
   locked = false,
+  describeBody = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -31,10 +33,11 @@ export function Modal({
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
   locked?: boolean;
+  describeBody?: boolean;
 }) {
   if (!open) return null;
   return (
-    <ModalDialog onClose={onClose} title={title} footer={footer} size={size} locked={locked}>
+    <ModalDialog onClose={onClose} title={title} footer={footer} size={size} locked={locked} describeBody={describeBody}>
       {children}
     </ModalDialog>
   );
@@ -47,6 +50,7 @@ function ModalDialog({
   footer,
   size,
   locked,
+  describeBody,
 }: {
   onClose: () => void;
   title: string;
@@ -54,8 +58,10 @@ function ModalDialog({
   footer?: ReactNode;
   size: 'sm' | 'md' | 'lg';
   locked: boolean;
+  describeBody: boolean;
 }) {
   const titleId = useId();
+  const bodyId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const downOnOverlay = useRef(false);
@@ -136,6 +142,7 @@ function ModalDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={describeBody ? bodyId : undefined}
         tabIndex={-1}
         className={cx(styles.dialog, styles[size])}
         onKeyDown={trapTab}
@@ -147,7 +154,7 @@ function ModalDialog({
           <IconButton label="닫기" icon="x" disabled={locked} onClick={requestClose} />
         </div>
         <div ref={contentRef} className={styles.content}>
-          <div className={cx(styles.body, !footer && styles.noFooter)}>{children}</div>
+          <div id={describeBody ? bodyId : undefined} className={cx(styles.body, !footer && styles.noFooter)}>{children}</div>
           {footer ? <div className={styles.footer}>{footer}</div> : null}
         </div>
       </div>

@@ -5,7 +5,6 @@ import { tokenStore } from '@/shared/api/tokenStore';
 import { backend, backendError, type BackendCtx } from '@/test/backend';
 import { adminBaseline, installNotices } from '@/test/fixtures/admin';
 import { boardFixture, installBoard, POST_ID, serveBoardMutations, type BoardFixture } from '@/test/fixtures/posts';
-import { serveTeams, teamWorld } from '@/test/fixtures/teams';
 import { PERSONAS, testTokenFor, type PersonaKey } from '@/test/personas';
 import { renderRoute } from '@/test/render';
 
@@ -430,6 +429,18 @@ describe('댓글', () => {
     expect(button('등록').compareDocumentPosition(anyBox()[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('상자가 떠 있는 수정 칸을 [취소]로 닫아도 커서는 누른 [수정]으로 간다 — 남은 새 댓글의 상자나 버튼으로 가지 않는다', async () => {
+    const { user } = await openComments();
+    await user.type(field('댓글'), '새 댓글');
+    await edit(user, ' 고침');
+    await expire();
+    await waitFor(() => expect(anyBox()).toHaveLength(2));
+    await user.click(button('취소'));
+    await settle();
+    expect(anyBox()).toHaveLength(1);
+    expect(button('김철수 댓글 수정')).toHaveFocus();
+  });
+
   it('G25: 새 댓글이 비어 있었으면 수정 칸을 닫을 때 /login', async () => {
     const { user, router } = await openComments();
     await edit(user, ' 고침');
@@ -500,29 +511,6 @@ describe('댓글', () => {
     await settle();
     expect(written()).toHaveLength(0);
     expect(field('댓글')).toHaveValue('새 댓글');
-  });
-
-  it('G31: 팀 글 관리에서 댓글을 고치는 중 로그인이 풀림 → 남고, 글 칸 아래 · 버튼 줄 위에 상자. 남의 토큰으로 저장되지 않는다', async () => {
-    serveTeams(teamWorld());
-    backend.on('post', ({ id }) => {
-      const p = board.posts[0]!;
-      const items = [{ ...board.comments[POST_ID.redisTtl]![0]!, id: '31', postId: String(id) }];
-      return { ...p, id: String(id), comments: { items, nextCursor: null } };
-    });
-    const { user, router } = renderRoute('/teams/1/manage', { as: 'member' });
-    const list = await screen.findByRole('list', { name: '팀 글과 댓글' });
-    await user.click((await within(list).findAllByRole('button', { name: /^수정: 댓글/ }))[0]!);
-    const editor = await screen.findByRole('textbox', { name: '댓글 수정' });
-    await user.type(editor, ' 고침');
-    await expire('member');
-    const guard = await box(BOX.expired);
-    expect(router.state.location.pathname).toBe('/teams/1/manage');
-    expect(editor.compareDocumentPosition(guard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(guard.compareDocumentPosition(button('저장')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    signInElsewhere('noteam');
-    await user.click(button('저장'));
-    await settle();
-    expect(written()).toHaveLength(0);
   });
 });
 

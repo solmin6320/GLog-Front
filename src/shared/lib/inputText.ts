@@ -58,3 +58,8 @@ export function normalizeTag(raw: string | null | undefined): string {
 export function codePointLength(v: string): number {
   return Array.from(v).length;
 }
+
+/** 앞에서 max자(코드포인트)까지. `slice`는 이모지를 반쪽으로 잘라, 서버가 그 글자를 INVALID_INPUT으로 거절한다 */
+export function takeCodePoints(v: string, max: number): string {
+  return codePointLength(v) > max ? Array.from(v).slice(0, max).join('') : v;
+}

@@ -17,10 +17,6 @@
 .comment {
   margin-top: 10px;
 }
-/* 팀 글 관리: 칸 아래 여백 20 · .editorActions의 -8과 겹쳐 위아래 8 */
-.contents {
-  margin: -12px 0 16px;
-}
 .actions {
   display: flex;
   flex-wrap: wrap;

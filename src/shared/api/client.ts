@@ -23,6 +23,10 @@ const VALUE_OBJECTS = [
   'CategoryWarningCount',
   'TagCount',
   'ProfileInviteOption',
+  'RepositoryView',
+  'RepositoryEntry',
+  'RepositoryReadme',
+  'RepositoryAbout',
 ] as const;
 
 /** id가 없지만 부모 필드 하나에 하나뿐인 집계 — 다른 쿼리가 다른 필드를 골라 와도 합친다 */
@@ -39,6 +43,8 @@ const MERGED_VALUE_OBJECTS = [
   'PostTypeCounts',
 ] as const;
 
+const keepKnown = (existing: string | null | undefined, incoming: string | null) => incoming || (existing ?? incoming);
+
 export function createTypePolicies(): TypePolicies {
   const policies: TypePolicies = {
     Me: { keyFields: [] }, // 싱글턴 Me:{} — Member:{id}와 다른 객체
@@ -54,8 +60,17 @@ export function createTypePolicies(): TypePolicies {
         adminMembers: nodesConnection(['status', 'search', 'first']),
       },
     },
-    // inviteOptions: 초대 · 취소 뒤 다시 받은 목록으로 통째로 바꾼다(줄 수가 달라진다)
-    Member: { fields: { judgmentHistory: nodesConnection(['first']), inviteOptions: { merge: false } } },
+    Member: {
+      fields: {
+        judgmentHistory: nodesConnection(['first']),
+        // 초대 · 취소 뒤 다시 받은 목록으로 통째로 바꾼다(줄 수가 달라진다)
+        inviteOptions: { merge: false },
+        // 이 값을 묻지 않는 조회(초대 · 글쓴이 이름 등)는 null · ''로 온다. 모르는 값으로 아는 값을 지우지 않는다 —
+        // 지우면 헤더 사진까지 첫 글자로 바뀐다. 서버도 한 번 저장한 사진은 비우지 않는다(Member.changeProfileImage)
+        profileImageUrl: { merge: keepKnown },
+        githubLogin: { merge: keepKnown },
+      },
+    },
     Team: { fields: { managedContents: nodesConnection(['first']) } },
     Post: { fields: { comments: nodesConnection(['first']) } },
   };

@@ -13,7 +13,7 @@
   align-items: center;
   gap: 12px;
   min-height: 52px;
-  padding: 10px 2px;
+  padding: 10px 0; /* 옆 0 — 구분선 · 구역 제목 · 표와 한 선에 선다 */
 }
 .top {
   align-items: flex-start;

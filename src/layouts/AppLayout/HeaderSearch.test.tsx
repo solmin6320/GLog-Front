@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApolloProvider } from '@apollo/client/react';
-import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
+import { createMemoryRouter, Link, Outlet, RouterProvider } from 'react-router';
 import { bridgeFetch } from '@/mocks/bridge/transport';
 import { createApolloClient } from '@/shared/api/client';
 import { backend, backendError } from '@/test/backend';
@@ -13,6 +13,7 @@ function Shell() {
   return (
     <>
       <header>
+        <Link to="/posts">게시판 메뉴</Link>
         <HeaderSearch />
       </header>
       <main>
@@ -155,6 +156,39 @@ describe('HeaderSearch — 열기 · 닫기', () => {
     await user.click(screen.getByLabelText('본문'));
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(url()).toBe('/');
+  });
+
+  // 누르는 순간 닫히면 1024 이상에서 밀려 있던 메뉴가 손을 떼기 전에 움직여 클릭이 빗나간다 (사용자 요청 2026-12-26)
+  it('연 채로 헤더 메뉴를 누르면 손을 뗄 때까지 열려 있다가, 한 번에 그 화면으로 가며 닫힌다', async () => {
+    const { user, url } = setup();
+    await openAndType(user, 'Redis');
+    const menu = screen.getByRole('link', { name: '게시판 메뉴' });
+    await user.pointer({ keys: '[MouseLeft>]', target: menu });
+    expect(menu).toHaveFocus(); // 초점은 이미 메뉴로 갔다 — 그래도 아직 닫지 않는다
+    expect(combobox()).toHaveValue('Redis');
+    await user.pointer('[/MouseLeft]');
+    expect(url()).toBe('/posts');
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  });
+
+  it('밖을 누르다 스크롤로 바뀌거나(pointercancel) 오른쪽 단추를 눌러도 닫힌다', async () => {
+    const { user } = setup();
+    const body = screen.getByLabelText('본문');
+    await openAndType(user, 'Redis');
+    fireEvent.pointerDown(body);
+    expect(combobox()).toBeInTheDocument();
+    fireEvent.pointerCancel(body);
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    await openAndType(user, 'Redis');
+    await user.pointer({ keys: '[MouseRight]', target: body });
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  });
+
+  it('767 이하: 본문 가림이 하단 탭을 덮지 않아 탭을 바로 누를 수 있다', async () => {
+    const fsModule = 'node:fs';
+    const { readFileSync } = (await import(/* @vite-ignore */ fsModule)) as { readFileSync: (path: string, encoding: 'utf8') => string };
+    const css = readFileSync('src/layouts/AppLayout/HeaderSearch.module.css', 'utf8');
+    expect(css).toMatch(/max-width: 767px\)\s*\{\s*\.scrim\s*\{\s*bottom:\s*calc\(56px \+ env\(safe-area-inset-bottom\)\)/);
   });
 
   it('포커스가 검색 영역 밖으로 나가면 닫힌다 (Tab)', async () => {

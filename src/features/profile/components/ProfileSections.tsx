@@ -108,15 +108,14 @@ function OwnActions({ isAdmin }: { isAdmin: boolean }) {
         <ExternalLinkButton href={PROFILE_COPY.editOnGithubUrl} variant="outline" size="sm">
           {PROFILE_COPY.editOnGithub}
         </ExternalLinkButton>
-        {/* 관리자 메뉴 · 로그아웃은 보조 동작 — 테두리 없는 글자 버튼으로 무게를 낮춘다 */}
         {isAdmin ? (
-          <LinkButton to={paths.admin()} variant="text" size="sm" icon="shield">
+          <LinkButton to={paths.admin()} variant="outline" size="sm" icon="shield">
             {PROFILE_COPY.adminMenu}
           </LinkButton>
         ) : null}
         {/* 로그아웃은 여기 한 곳 — 헤더 · 드로어에서는 뺐다 (되돌릴 수 없는 동작이라 자주 쓰는 메뉴와 떨어뜨린다) */}
         <Button
-          variant="text"
+          variant="danger"
           size="sm"
           icon="logout"
           loading={signingOut}
@@ -151,8 +150,8 @@ export function ActivityCounts({ member }: { member: Pick<Member, 'postCount' | 
   );
 }
 
-/** E-08 [다시 로그인] — 프로필 [로그아웃]과 같은 signOut 뒤 /login. 확인창 없음 (사용자 결정 Q2 2026-12-05) */
-function ReloginButton() {
+/** E-08 [다시 로그인] — 프로필 [로그아웃]과 같은 signOut 뒤 /login. 확인창 없음 (사용자 결정 Q2 2026-12-05). GitHub 구역도 쓴다(38-4) */
+export function ReloginButton() {
   const { signOut } = useSession();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);

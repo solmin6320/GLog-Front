@@ -11,15 +11,27 @@ function avatarColorIndex(name: string): number {
 
 /**
  * 프로필 사진. 이미지가 없거나 못 불러오면 이름 첫 글자 + 이름 해시 색.
+ * 사람은 동그라미, 조직은 네모 · 대문자 첫 글자(shape="square", 시각규격 25절 V-G8).
  * 장식으로 취급한다(aria-hidden) — 이름은 옆에 글자로 함께 쓴다.
  */
-export function Avatar({ name, imageUrl, size = 32 }: { name: string; imageUrl?: string | null; size?: 28 | 32 | 40 | 88 }) {
+export function Avatar({
+  name,
+  imageUrl,
+  size = 32,
+  shape = 'circle',
+}: {
+  name: string;
+  imageUrl?: string | null;
+  size?: 20 | 28 | 32 | 40 | 88;
+  shape?: 'circle' | 'square';
+}) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const showImage = !!imageUrl && failedUrl !== imageUrl;
-  const initial = Array.from(name.trim())[0] ?? '?';
+  const first = Array.from(name.trim())[0] ?? '?';
+  const initial = shape === 'square' ? first.toUpperCase() : first;
   return (
     <span
-      className={cx(styles.av, styles[`s${size}`])}
+      className={cx(styles.av, styles[`s${size}`], shape === 'square' && styles.square)}
       style={showImage ? undefined : { background: `var(--av-${avatarColorIndex(name)})` }}
       aria-hidden="true"
     >

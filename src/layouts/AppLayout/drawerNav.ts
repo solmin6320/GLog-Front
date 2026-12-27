@@ -33,7 +33,7 @@ export type DrawerBadgeKey = 'invitations' | 'penaltyTargets' | 'pendingExemptio
  * 숫자는 링크 이름에 넣지 않고 설명(aria-describedby)으로 읽는다 (흐름문구 18절 M9-2 ②, WCAG 2.5.3)
  */
 const BADGE_DESCRIPTION: Record<DrawerBadgeKey, (n: number) => string> = {
-  invitations: (n) => `받은 초대 ${n}건`, // 홈 ⑤ (화면정의서 247)
+  invitations: (n) => `받은 초대 ${n}건`, // 화면정의서 CM-01 ⑤
   penaltyTargets: (n) => `벌칙 대상 ${n}명`,
   pendingExemptions: (n) => `대기 면제 요청 ${n}건`,
 };
@@ -165,6 +165,8 @@ export function drawerActive(pathname: string, search = ''): DrawerActive | null
       return seg.length <= 2 ? { group: 'notices', item: 'noticeList' } : null;
 
     case 'profile':
+      // 레포 보기 /profile/:userId/repos/:name/** 는 그 프로필 아래다 (흐름문구 41-2)
+      if (third === 'repos' && seg.length >= 4) return { group: 'profile', item: second === 'me' ? 'profileMe' : null };
       if (seg.length !== 2) return null;
       if (second === 'me') return { group: 'profile', item: 'profileMe' };
       if (second === 'edit') return null;

@@ -40,7 +40,7 @@ export function MembersSection({
 
   const [kickMember] = useMutation(TeamKickMemberMutation);
   const [transferLeadership] = useMutation(TeamTransferLeadershipMutation);
-  // 결과 Team.members가 캐시를 고쳐 목록에서 행이 바로 빠진다
+  // 결과 Team.members · nextLeader가 캐시를 고쳐 목록에서 행이 바로 빠지고 [팀 나가기]의 이름도 바뀐다
   const kick = useAction((memberId: string) => kickMember({ variables: { teamId, memberId } }), { success: TEAM_COPY.kicked });
   const transfer = useAction(
     (memberId: string) =>
@@ -54,7 +54,11 @@ export function MembersSection({
       // 그새 나갔거나 이용이 정지된 팀원 — 어느 쪽인지 말하지 않고 팀원 목록만 다시 받는다 (흐름문구 40-8)
       errorOverrides: { TEAM_MEMBER_NOT_FOUND: TEAM_COPY.transferUnavailable },
       onError: (e) => {
-        if (e.code === 'TEAM_MEMBER_NOT_FOUND') void client.refetchQueries({ include: ['TeamManageQuery'] }).catch(() => undefined);
+        if (e.code === 'TEAM_MEMBER_NOT_FOUND') {
+          void client.refetchQueries({ include: ['TeamManageQuery'] }).catch(() => undefined);
+          // 그 사람이 팀장을 이어받을 사람이었을 수 있다 (아래 [팀 나가기]의 이름)
+          scope.refetch();
+        }
         return false;
       },
     },

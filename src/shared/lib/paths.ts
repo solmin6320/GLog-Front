@@ -3,7 +3,7 @@
  * URL 값은 소문자(`troubleshooting`), API enum은 대문자(`TROUBLESHOOTING`)다. 변환은 여기서만 한다.
  */
 import { isBigintId } from './ids';
-import { codePointLength, normalizeTag, trimBlank } from './inputText';
+import { codePointLength, normalizeTag, takeCodePoints, trimBlank } from './inputText';
 import { isInputDateInRange, isMonday } from './kst';
 
 export type PostTypeParam = 'troubleshooting' | 'devlog';
@@ -42,10 +42,10 @@ function oneOf<T extends string>(v: string | null, allowed: readonly T[], fallba
 /** `?tag=` 상한 — 서버 태그 필터가 정리한 값을 코드포인트로 세어 이보다 길면 INVALID_INPUT (5-2-8 태그 필터) */
 const TAG_FILTER_MAX = 20;
 
-/** 검색어 정규화: 앞뒤 빈 칸 글자 지우기(5-2-8) + 50자. 2자 미만이면 undefined. */
+/** 검색어 정규화: 앞뒤 빈 칸 글자 지우기(5-2-8) + 50자. 2자 미만이면 undefined. 글자 수는 서버처럼 코드포인트로 센다 */
 export function normalizeSearch(raw: string | null | undefined): string | undefined {
-  const q = trimBlank(raw).slice(0, SEARCH_MAX);
-  return q.length >= SEARCH_MIN ? q : undefined;
+  const q = takeCodePoints(trimBlank(raw), SEARCH_MAX);
+  return codePointLength(q) >= SEARCH_MIN ? q : undefined;
 }
 
 /**
@@ -56,6 +56,10 @@ export function memberTermOf(value: string | null | undefined): string {
   const trimmed = trimBlank(value);
   const term = trimmed.startsWith('@') ? trimBlank(trimmed.slice(1)) : trimmed;
   return codePointLength(term) >= SEARCH_MIN ? term : '';
+}
+
+function repoInner(userId: string | number, repoName: string, kind: 'tree' | 'blob', path: readonly string[]): string {
+  return `/profile/${userId}/repos/${encodeURIComponent(repoName)}/${kind}/${path.map(encodeURIComponent).join('/')}`;
 }
 
 export const paths = {
@@ -88,6 +92,11 @@ export const paths = {
   profileMe: () => '/profile/me',
   profileEdit: () => '/profile/edit',
   profile: (userId: string | number) => `/profile/${userId}`,
+  /** PR-03 레포 보기 첫 화면. 회원 id를 쓴다 — 본인 레포도 /profile/me가 아니다 (흐름문구 41-2) */
+  profileRepo: (userId: string | number, repoName: string) => `/profile/${userId}/repos/${encodeURIComponent(repoName)}`,
+  /** 레포 안 폴더 · 파일. 경로는 칸마다 인코딩한다 — `#` · `?` · `%` · 빈 칸이 든 이름도 열린다 (흐름문구 41-2) */
+  profileRepoFolder: (userId: string | number, repoName: string, path: readonly string[]) => repoInner(userId, repoName, 'tree', path),
+  profileRepoFile: (userId: string | number, repoName: string, path: readonly string[]) => repoInner(userId, repoName, 'blob', path),
 
   admin: (q: { week?: string; q?: string; result?: AdminResultParam; fix?: string } = {}) =>
     withQuery('/admin', { week: q.week, q: q.q, result: q.result === 'all' ? undefined : q.result, fix: q.fix }),
@@ -99,6 +108,42 @@ export const paths = {
   adminMembers: (q: { status?: AdminMemberStatusParam; q?: string } = {}) =>
     withQuery('/admin/members', { status: q.status === 'all' ? undefined : q.status, q: q.q }),
 } as const;
+
+/* ---------- 레포 보기 주소 (PR-03, 흐름문구 41-2) ---------- */
+
+/** view: root 첫 화면 · folder(tree) · file(blob) · unknown(그 밖의 주소). path는 풀어 놓은 칸들 */
+export type RepoLocation = { userId: string; repo: string; view: 'root' | 'folder' | 'file' | 'unknown'; path: string[] };
+
+/** 주소 한 칸 풀기. 잘못된 % 글자이거나 칸 안에 `/` · NUL이 숨어 있거나 `.` · `..`면 null */
+function decodeSegment(raw: string): string | null {
+  try {
+    const s = decodeURIComponent(raw);
+    return s === '' || s === '.' || s === '..' || s.includes('/') || s.includes('\0') ? null : s;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * /profile/:userId/repos/:name/** 을 읽는다. 아니면 null.
+ * 라우터의 params를 쓰지 않는다 — 라우터는 `%2F` 글자가 든 이름을 `/`로 바꿔 다른 경로가 된다.
+ */
+export function parseRepoLocation(pathname: string): RepoLocation | null {
+  const m = /^\/profile\/([^/]+)\/repos\/([^/]+)(?:\/(.*))?$/.exec(pathname);
+  if (!m) return null;
+  const repo = decodeSegment(m[2]!);
+  const base = { userId: m[1]!, repo: repo ?? '', path: [] };
+  if (repo === null) return { ...base, view: 'unknown' };
+  const [kind = '', ...rest] = (m[3] ?? '').split('/');
+  // 끝의 `/`는 뗀다
+  while (rest.at(-1) === '') rest.pop();
+  if (kind === '') return { ...base, view: 'root' };
+  if (kind !== 'tree' && kind !== 'blob') return { ...base, view: 'unknown' };
+  const path = rest.map(decodeSegment);
+  if (path.some((s) => s === null)) return { ...base, view: 'unknown' };
+  // /tree · /blob만 있으면 맨 위 폴더 = 첫 화면
+  return path.length ? { ...base, view: kind === 'tree' ? 'folder' : 'file', path: path as string[] } : { ...base, view: 'root' };
+}
 
 /* ---------- 쿼리 파서 — 잘못된 값은 기본값으로 ---------- */
 
@@ -152,7 +197,7 @@ export function parseAdminPostsSearch(sp: URLSearchParams) {
 
 /** AD-01 회원 관리 (흐름문구 40-3). 모르는 status는 전체. q는 친 그대로('@' 포함) 두고, 서버가 거절할 짧은 검색어는 없는 것으로 본다 */
 export function parseAdminMembersSearch(sp: URLSearchParams) {
-  const q = trimBlank(sp.get('q')).slice(0, SEARCH_MAX);
+  const q = takeCodePoints(trimBlank(sp.get('q')), SEARCH_MAX);
   return {
     status: oneOf<AdminMemberStatusParam>(sp.get('status'), ['all', 'active', 'suspended'], 'all'),
     q: memberTermOf(q) ? q : undefined,

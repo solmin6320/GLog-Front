@@ -15,6 +15,7 @@ export const AdminMembersQuery = graphql(`
           id
           nickname
           githubLogin
+          profileImageUrl
         }
         status
         role

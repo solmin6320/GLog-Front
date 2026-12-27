@@ -709,6 +709,17 @@ describe('게시판 목록 (PostListQuery)', () => {
     expect((r.data as { posts: { pageInfo: unknown } }).posts.pageInfo).toEqual({ __typename: 'PageInfo', hasNextPage: false, endCursor: null });
   });
 
+  it('건수는 검색어가 있을 때만 묻는다 — 서버가 글을 모두 읽어 센다 (부하 측정 2026-12-26)', async () => {
+    on('posts', ok({ posts: { items: [], nextCursor: null } }));
+    onMe({ id: '1', role: 'MEMBER' });
+    const plain = await runBridged('PostListQuery', { filter: { type: 'DEVLOG', tag: 'react' } }, AUTH);
+    expect((plain.data as { posts: { totalCount: unknown } }).posts.totalCount).toBeNull();
+    await runBridged('PostListQuery', { filter: { type: 'DEVLOG', query: '훅' } }, AUTH);
+    const [first, second] = callsOf('posts');
+    expect(first!.query).not.toContain('totalCount');
+    expect(second!.query).toContain('totalCount');
+  });
+
   it('글 노드: 섹션 배열 · 권한 · 수정 안 한 글의 updatedAt null', async () => {
     on('posts', ok({ posts: { items: [post(), post({ id: 'p2', authorId: '5', author: { id: '5', nickname: '서연', profileImageUrl: null }, teamId: null, teamName: null, updatedAt: '2026-09-30T11:00:00+09:00' })], nextCursor: null, totalCount: 2 } }));
     // 보는 사람: 일반 회원 1, 팀 3의 팀장
@@ -1172,9 +1183,32 @@ describe('백엔드 #110: 관리자 경로 · 초대한 사람 · 기한 지난 
     on('team', ok({ team: backendTeam(o) }));
     const r = await runBridged('TeamScopeQuery', { id: '3' }, AUTH);
     expect(callsOf('team')[0]!.query).toEqual(expect.stringContaining('joinedAt'));
+    expect(callsOf('team')[0]!.query).toEqual(expect.stringContaining('nextLeader { id nickname githubLogin profileImageUrl }'));
     expect(r.data).toEqual({
-      team: { __typename: 'Team', id: '3', name: '웹 프로젝트 B팀', description: '함께 만드는 웹', isPublic: false, viewerRole: role, memberCount: 2 },
+      team: { __typename: 'Team', id: '3', name: '웹 프로젝트 B팀', description: '함께 만드는 웹', isPublic: false, viewerRole: role, memberCount: 2, nextLeader: null },
     });
+  });
+
+  const NEXT = { id: '6', nickname: '박지훈', githubLogin: 'jihoon-park', profileImageUrl: 'https://avatars.githubusercontent.com/u/6?v=4' };
+
+  it('흐름문구 30-11 T8 팀 범위의 nextLeader → TeamPerson(현황판의 Member와 캐시를 나눈다)', async () => {
+    on('team', ok({ team: backendTeam({ isLeader: true, nextLeader: NEXT }) }));
+    const r = await runBridged('TeamScopeQuery', { id: '3' }, AUTH);
+    expect(r.data).toMatchObject({ team: { viewerRole: 'LEADER', nextLeader: { __typename: 'TeamPerson', ...NEXT } } });
+  });
+
+  it('흐름문구 30-11 T8 팀장 leaveTeam 성공 → 나간 팀 id', async () => {
+    on('leaveTeam', ok({ leaveTeam: true }));
+    const r = await runBridged('TeamLeave', { teamId: '3' }, AUTH);
+    expect(callsOf('leaveTeam')[0]!.vars).toEqual({ t: '3' });
+    expect(r.data).toEqual({ leaveTeam: '3' });
+  });
+
+  it('팀장 넘기기 응답에도 새 nextLeader를 싣는다', async () => {
+    on('transferTeamLeadership', ok({ transferTeamLeadership: backendTeam({ isLeader: true, nextLeader: NEXT }) }));
+    on('teamInviteCode', ok({ teamInviteCode: 'WB3N-7KQX' }));
+    const r = await runBridged('TeamTransferLeadership', { teamId: '3', memberId: '1' }, AUTH);
+    expect(r.data).toMatchObject({ transferLeadership: { nextLeader: { __typename: 'TeamPerson', ...NEXT } } });
   });
 
   it('현황판: teamName · teamDescription · teamIsPublic을 Team 머리 값으로', async () => {

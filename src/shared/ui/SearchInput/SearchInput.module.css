@@ -14,7 +14,8 @@
   color: var(--ink-3);
   pointer-events: none;
 }
-.input {
+/* 같은 요소에 field.module.css의 .inp가 함께 붙는다. 우선순위가 같으면 들른 화면에 따라 나중에 온 CSS가 이겨 모양이 깨지므로 태그를 붙여 늘 이기게 한다 */
+input.input {
   padding-left: 42px;
   padding-right: 44px;
 }

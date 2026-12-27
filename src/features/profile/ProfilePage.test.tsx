@@ -57,6 +57,8 @@ describe('PR-01 프로필', () => {
     const sync = screen.getByText(GITHUB_SYNC);
     expect(edit.compareDocumentPosition(sync) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('link', { name: '관리자 메뉴' })).toHaveAttribute('href', '/admin');
+    expect(screen.getByRole('link', { name: '관리자 메뉴' })).toHaveClass('outline');
+    expect(screen.getByRole('button', { name: '로그아웃' })).toHaveClass('danger');
     expect(screen.getAllByRole('term').map((t) => t.textContent)).toEqual(['게시글', '댓글']);
     expect(screen.getAllByRole('definition').map((d) => d.textContent)).toEqual(['12', '34']);
     const grass = screen.getByRole('region', { name: 'GitHub 잔디' });

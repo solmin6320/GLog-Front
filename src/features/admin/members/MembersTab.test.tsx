@@ -414,6 +414,14 @@ describe('AD-01 회원 관리 — 정지 해제 · 관리자로 지정', () => {
   });
 });
 
+it('회원의 사진을 보인다. 없으면 첫 글자 (백엔드 #147)', async () => {
+  const photo = 'https://avatars.githubusercontent.com/u/8';
+  Object.assign(members[0]!, { profileImageUrl: photo });
+  await open();
+  expect(rowOf('최수진').querySelector('img')).toHaveAttribute('src', photo);
+  expect(rowOf('이민수').querySelector('img')).toBeNull();
+});
+
 it('명단이 회원의 사진을 지우지 않는다 — 헤더의 내 사진은 그대로다', async () => {
   const photo = 'https://avatars.githubusercontent.com/u/1';
   const { id, nickname, githubLogin, role, status } = PERSONAS.member;

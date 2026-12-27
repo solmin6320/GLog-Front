@@ -43,8 +43,8 @@ jobs:
       - name: GraphQL 계약 검사
         run: npm run codegen:check
 
-      # 백엔드 연동 전까지 배포(Render)도 목 모드다 (설계서 11장)
-      - name: 빌드 (목 모드)
+      # 빌드가 되는지만 본다. 목 모드는 지워져 mock 값도 bridge로 읽힌다(src/shared/config/env.ts). 운영 빌드는 아래 deploy가 따로 한다
+      - name: 빌드
         run: npm run build
         env:
           VITE_API_MODE: mock

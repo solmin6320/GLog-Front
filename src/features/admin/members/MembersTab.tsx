@@ -202,11 +202,10 @@ export function MembersTab() {
 
 /** 사진 + 닉네임(프로필) + '관리자' / @아이디(GitHub 새 탭). 정지 회원의 프로필은 '없음'으로 열려 닉네임은 글자만 둔다 */
 function MemberCell({ row }: { row: MemberRow }) {
-  const { nickname, githubLogin } = row.member;
+  const { nickname, githubLogin, profileImageUrl } = row.member;
   return (
     <div className={s.member}>
-      {/* 서버 명단에 사진이 없어 첫 글자 아바타다 (AdminMember) */}
-      <Avatar name={nickname} size={32} />
+      <Avatar name={nickname} imageUrl={profileImageUrl} size={32} />
       <div className={s.who}>
         <span className={s.nameLine}>
           {row.status === 'SUSPENDED' ? (

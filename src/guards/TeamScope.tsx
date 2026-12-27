@@ -46,6 +46,7 @@ export function TeamScope() {
             description: raw.description ?? null,
             viewerRole: raw.viewerRole ?? null,
             memberCount: raw.memberCount,
+            nextLeader: raw.nextLeader ?? null,
           }
         : null,
     [raw, teamId],

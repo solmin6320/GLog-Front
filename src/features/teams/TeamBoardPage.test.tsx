@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { backend, backendError } from '@/test/backend';
-import { findTeam, serveTeams, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
+import { findTeam, leaveTeamAs, PEOPLE, serveTeams, teamAs, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
+import { PERSONAS } from '@/test/personas';
 import { renderRoute } from '@/test/render';
 import { sentences } from '@/test/sentences';
 
@@ -35,6 +36,27 @@ describe('TM-05 팀 현황판', () => {
   beforeEach(() => {
     world = teamWorld();
     serveTeams(world);
+  });
+
+  it('현황판 응답의 사진이 비어 와도 — 헤더와 내 행의 사진을 첫 글자로 바꾸지 않는다 (사용자 신고 2026-12-26)', async () => {
+    const photo = 'https://avatars.githubusercontent.com/u/1';
+    const { id, nickname, githubLogin, status, role } = PERSONAS.member;
+    backend.on('me', { id, nickname, githubLogin, status, role, profileImageUrl: photo });
+    renderRoute('/teams/1', { bridge: true });
+    await boardRows();
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: /내 프로필/ }).querySelector('img')).toHaveAttribute('src', photo);
+    const mine = within(screen.getByRole('table', { name: '이번 주 팀원 현황' })).getByRole('row', { name: /한동관/ });
+    expect(mine.querySelector('img')).toHaveAttribute('src', photo);
+  });
+
+  it('팀원의 사진을 보인다 — 다른 화면에서 받은 적이 없어도 (백엔드 #143)', async () => {
+    const photo = 'https://avatars.githubusercontent.com/u/2';
+    teamA().board!.rows.find((r) => r.memberId === '2')!.profileImageUrl = photo;
+    renderRoute('/teams/1', { bridge: true });
+    await boardRows();
+    const table = screen.getByRole('table', { name: '이번 주 팀원 현황' });
+    expect(within(table).getByRole('row', { name: /김철수/ }).querySelector('img')).toHaveAttribute('src', photo);
+    expect(within(table).getByRole('row', { name: /이영희/ }).querySelector('img')).toBeNull();
   });
 
   it('ACC-TM05-03 · 04 · 06 W-09 A팀: 머리 · 갱신 기준 · 5개 칸 · 본인 행 강조 · 이 팀 경고만 · 미달 없음', async () => {
@@ -116,12 +138,81 @@ describe('TM-05 팀 현황판', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/profile/2'));
   });
 
-  it('ACC-TM05-08 팀장: "팀장 전용" [팀 관리](QA C1) [개인 면제 요청], [팀 나가기] 없음', async () => {
+  it('ACC-TM05-08 팀장: "팀장 전용" [팀 관리](QA C1) [개인 면제 요청]', async () => {
     renderRoute('/teams/1', { bridge: true });
     const group = await screen.findByRole('group', { name: '팀장 전용' });
     expect(within(group).getByRole('link', { name: '팀 관리' })).toHaveAttribute('href', '/teams/1/manage');
     expect(within(group).getByRole('link', { name: '개인 면제 요청' })).toHaveAttribute('href', '/teams/1/exemption');
-    expect(screen.queryByRole('button', { name: '팀 나가기' })).not.toBeInTheDocument();
+  });
+
+  describe('팀장 [팀 나가기] (흐름문구 30-8, T7 · T9 · T10)', () => {
+    beforeEach(() => {
+      backend.on('leaveTeam', ({ teamId }, ctx) => leaveTeamAs(world, teamId, ctx));
+    });
+    const leaveButton = () => screen.findByRole('button', { name: '팀 나가기' });
+
+    it("T7 '팀장 전용' 묶음 뒤, 밖에 있고 확인창 · 토스트 · 이동이 팀 관리와 같다", async () => {
+      const { user, router } = renderRoute('/teams/1', { bridge: true });
+      const button = await leaveButton();
+      const group = screen.getByRole('group', { name: '팀장 전용' });
+      expect(group).not.toContainElement(button);
+      expect(group.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(button).toHaveClass('danger');
+
+      await user.click(button);
+      const dialog = await screen.findByRole('dialog', { name: '팀에서 나갈까요?' });
+      expect(within(dialog).getByText('김철수님이 팀장을 이어받아요.')).toBeInTheDocument();
+      expect(within(dialog).getByText(sentences('나가도 받은 경고는 그대로 남아요. 이번 주 판정은 이 팀 소속으로 해요.'))).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: '나가기' }));
+      expect(await screen.findByText('팀에서 나왔어요. 김철수님이 팀장이 됐어요.')).toBeInTheDocument();
+      await waitFor(() => expect(router.state.location.pathname).toBe('/teams'));
+      expect(router.state.historyAction).toBe('REPLACE');
+    });
+
+    it('확인창의 사진은 현황판 조회(사진을 주지 않는다)가 뒤에 와도 남는다', async () => {
+      const photo = 'https://avatars.githubusercontent.com/u/2?v=4';
+      backend.on('team', ({ id }, ctx) => ({ ...teamAs(world, id, ctx), nextLeader: { ...PEOPLE['2'], profileImageUrl: photo } }));
+      const { user } = renderRoute('/teams/1', { bridge: true });
+      await boardRows();
+      await user.click(await leaveButton());
+      expect((await screen.findByRole('dialog')).querySelector('img')).toHaveAttribute('src', photo);
+    });
+
+    it.each([
+      ['혼자', { memberIds: ['1'] }],
+      ['팀원은 있는데 이어받을 사람이 없음', { suspendedIds: ['2', '3', '4'] }],
+    ])('T9 %s: 버튼도 안내 문장도 없다', async (_label, o) => {
+      Object.assign(teamA(), o);
+      renderRoute('/teams/1', { bridge: true });
+      await boardRows();
+      expect(screen.getByRole('group', { name: '팀장 전용' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '팀 나가기' })).not.toBeInTheDocument();
+      expect(screen.queryByText(/나갈 수 없어요/)).not.toBeInTheDocument();
+    });
+
+    it('T10 LEADER_LAST_MEMBER → 토스트, 화면에 남고 [팀 나가기]가 사라진다. 커서는 그 버튼 줄로', async () => {
+      const { user, router } = renderRoute('/teams/1', { bridge: true });
+      await boardRows();
+      await user.click(await leaveButton());
+      const dialog = await screen.findByRole('dialog');
+      teamA().memberIds = ['1'];
+      await user.click(within(dialog).getByRole('button', { name: '나가기' }));
+      expect(await screen.findByText('다른 팀원이 없어 나갈 수 없어요. 팀 삭제만 할 수 있어요.')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('button', { name: '팀 나가기' })).not.toBeInTheDocument());
+      expect(router.state.location.pathname).toBe('/teams/1');
+      // 현황판도 다시 받는다
+      await waitFor(async () => expect(await boardRows()).toHaveLength(1));
+      await waitFor(() => expect(screen.getByRole('link', { name: '이 팀으로 글쓰기' }).parentElement).toHaveFocus());
+    });
+
+    it('M17 팀원이 남아 있으면 "이어받을 수 있는 팀원이 없어"라고 말한다', async () => {
+      const { user } = renderRoute('/teams/1', { bridge: true });
+      await user.click(await leaveButton());
+      const dialog = await screen.findByRole('dialog');
+      teamA().suspendedIds = ['2', '3', '4'];
+      await user.click(within(dialog).getByRole('button', { name: '나가기' }));
+      expect(await screen.findByText('팀장을 이어받을 수 있는 팀원이 없어 지금은 나갈 수 없어요.')).toBeInTheDocument();
+    });
   });
 
   it('ACC-TM05-08 · 09 팀원: 보조 메뉴 없음 · [팀 나가기] → 확인 → /teams + 토스트', async () => {
@@ -135,7 +226,10 @@ describe('TM-05 팀 현황판', () => {
     expect(screen.queryByRole('group', { name: '팀장 전용' })).not.toBeInTheDocument();
     const dialog = await screen.findByRole('dialog', { name: '팀에서 나갈까요?' });
     // Q-04 T12: 나가는 순간 이번 주 판정이 남는다는 것을 알린다 (마지막 팀이든 아니든 같은 문장)
+    // T11: 팀원 확인창은 이 두 문장뿐이다 — 이어받을 사람을 말하지 않고, 본문을 설명으로 읽지도 않는다(전과 같음)
     expect(within(dialog).getByText('나가도 받은 경고는 그대로 남아요. 이번 주 판정은 이 팀 소속으로 해요.')).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent('이어받아요');
+    expect(dialog).not.toHaveAttribute('aria-describedby');
     await user.click(within(dialog).getByRole('button', { name: '나가기' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/teams'));
     expect(await screen.findByText('팀에서 나왔어요.')).toBeInTheDocument();

@@ -1,4 +1,4 @@
-/* 목업 .btn .btn-p .btn-o .btn-dg .btn-t .btn-dark */
+/* 목업 .btn .btn-p .btn-o .btn-dg .btn-dark */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -64,17 +64,6 @@
 @media (hover: hover) {
   .danger:hover:not(:disabled):not(.busy) {
     background: var(--red-tint);
-  }
-}
-
-.text {
-  background: transparent;
-  color: var(--ink);
-  padding: 0 10px;
-}
-@media (hover: hover) {
-  .text:hover:not(:disabled):not(.busy) {
-    background: var(--surface-2);
   }
 }
 

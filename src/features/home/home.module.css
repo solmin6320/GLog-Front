@@ -221,7 +221,7 @@
   font-weight: 700;
 }
 .empty {
-  padding: 20px 2px;
+  padding: 20px 0;
   border-top: 1px solid var(--line);
   font-size: var(--fs-md);
   color: var(--ink-3);

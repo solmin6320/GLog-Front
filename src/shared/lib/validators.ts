@@ -5,7 +5,7 @@
  *
  * 길이 제한의 근거: `docs/api/schema.graphql` 입력 타입 설명 · A2 6-5 표. 명세에 없는 값은 `(제안)`.
  */
-import { normalizeTag, trimBlank } from './inputText';
+import { codePointLength, normalizeTag, trimBlank } from './inputText';
 import { SEARCH_MAX, SEARCH_MIN } from './paths';
 
 /** 빈 칸 판단 · 태그 정리는 paths와 함께 쓰므로 `inputText`에 있다. 화면은 여기서 가져다 쓴다. */
@@ -83,14 +83,14 @@ export const VALIDATION_MSG = {
 /* ---------- 검색 (E-61 · E-63) ---------- */
 
 /**
- * 헤더 검색 · BD-01 ③. 앞뒤 빈 칸 글자를 지우고 본다(5-2-8 — 서버도 정리한 뒤 2자 · 50자로 판정).
+ * 헤더 검색 · BD-01 ③. 앞뒤 빈 칸 글자를 지우고 본다(5-2-8 — 서버도 정리한 뒤 2자 · 50자로 판정하고, 이모지 하나를 1자로 센다).
  * 빈 값은 null이다 — "빈 칸 Enter 무동작"은 호출하는 쪽이 `isBlankText(value)`로 따로 처리한다.
  */
 export function validateSearch(value: string | null | undefined): ValidationResult {
   const q = trimBlank(value);
   if (q.length === 0) return null;
-  if (q.length < SEARCH_MIN) return VALIDATION_MSG.searchTooShort;
-  if (q.length > SEARCH_MAX) return VALIDATION_MSG.searchTooLong;
+  if (codePointLength(q) < SEARCH_MIN) return VALIDATION_MSG.searchTooShort;
+  if (codePointLength(q) > SEARCH_MAX) return VALIDATION_MSG.searchTooLong;
   return null;
 }
 

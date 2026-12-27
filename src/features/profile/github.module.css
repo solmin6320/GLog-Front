@@ -1,0 +1,232 @@
+/* PR-01 GitHub 구역 (시각규격 25절 1~3항). 올림 · 초점 · 누름은 lift.module.css(8항) */
+.sub + .sub {
+  margin-top: 28px;
+}
+.notice {
+  margin-bottom: 20px;
+}
+/* 첫 로딩 — 받기 전이라 높이를 알 수 없다. 맨 아래 구역이라 밀리는 것이 없다 */
+.skeleton {
+  height: 160px;
+}
+
+/* 고정한 레포 — 같은 줄의 카드는 높이가 같고 아래 줄이 바닥에 붙는다 */
+.pins {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 959px) {
+  .pins {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .pins {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.pin {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+/* 올림은 누를 수 있을 때만 붙인다 */
+.pinLift {
+  composes: card from '../../shared/styles/lift.module.css';
+}
+
+/* 전체 레포 · 프로젝트. overflow: hidden을 두지 않는다 — 떠오른 줄의 그림자가 잘린다 */
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.row {
+  padding: 14px 18px;
+}
+.row + .row {
+  border-top: 1px solid var(--line-2);
+}
+/* 흰 판이 상자 테두리만 덮는다 */
+.rowLift {
+  composes: row from '../../shared/styles/lift.module.css';
+  --lift-x: 1px;
+}
+/* 커서를 받는 줄(링크가 없을 때) — 키보드로 왔을 때만 테두리 */
+.row:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.nameLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 24px;
+}
+.name {
+  min-width: 0;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.name svg {
+  margin-left: 5px;
+  color: var(--ink-3);
+}
+/* 카드 · 줄 전체가 누름 영역 */
+.link {
+  composes: hit from '../../shared/styles/lift.module.css';
+}
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 11px;
+}
+.link:focus-visible {
+  outline: none;
+}
+.pin .link:focus-visible::after {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.desc {
+  margin: 4px 0 0;
+  max-width: 72ch;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+/* 칸째로 감긴다 */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  color: var(--ink-3);
+}
+.pin .meta {
+  margin-top: auto;
+  padding-top: 10px;
+}
+.meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border: 1px solid var(--line-input);
+  border-radius: 50%;
+}
+
+/* 조직 */
+.orgs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.orgs > li {
+  min-width: 0;
+  max-width: 100%;
+}
+.org {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 5px 10px 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+.orgLift {
+  composes: tap from '../tapTarget.module.css';
+  composes: chip from '../../shared/styles/lift.module.css';
+}
+.org > svg {
+  color: var(--ink-3);
+}
+.orgPic {
+  display: inline-flex;
+  flex: none;
+}
+.login {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* [GitHub에서 더 보기] */
+.more {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+}
+/* [더 보기]가 위에 있을 때 — LoadMore 아래 여백 8과 합쳐 12 */
+.moreAfterLoad {
+  margin-top: 4px;
+}
+
+@media (max-width: 767px) {
+  .row {
+    padding: 14px 16px;
+  }
+  .orgs {
+    row-gap: 12px;
+  }
+}
+
+/* 이전 목록 흐리게 (V-G9). opacity로 통째로 흐리지 않는다 — 작은 글자가 4.5:1에 못 미친다 */
+.old :is(.pin, .list, .orgCard, .org) {
+  background: var(--surface-2);
+}
+.old :is(.pin, .list, .orgCard) {
+  border-style: dashed;
+}
+.old :is(h3, .name, .desc, .org) {
+  color: var(--ink-3);
+}
+.old .name {
+  font-weight: 600;
+}
+.old [data-tone='line'] {
+  background: none;
+  color: var(--ink-3);
+}
+.old .dot,
+.old .orgPic {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
