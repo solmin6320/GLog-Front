@@ -9,12 +9,13 @@ import { InviteCodeBox } from '../components/InviteCodeBox';
 import { InviteMemberSection } from '../components/InviteMemberSection';
 import { MembersSection } from '../components/MembersSection';
 import { TeamContentsSection } from '../components/TeamContentsSection';
+import { TeamInfoSection } from '../components/TeamInfoSection';
 import { VisibilitySection } from '../components/VisibilitySection';
 import m from '../components/Manage.module.css';
 
 /**
  * TM-06 팀 관리 (화면설계서 5-1-16, 목업 W-10). 팀장 또는 관리자 (RequireTeamManager, Q-18).
- * 순서: 초대코드 · 아이디로 초대 · 보낸 초대 · 팀원 · 공개 설정 · 팀 글 관리 · 삭제 · 나가기 (ACC-TM06-02)
+ * 순서: 초대코드 · 아이디로 초대 · 보낸 초대 · 팀원 · 팀 이름과 설명 · 공개 설정 · 팀 글 관리 · 삭제 · 나가기 (ACC-TM06-02)
  * 팀장이 아닌 관리자(팀원이어도)는 팀 글 관리 · 팀 나가기가 없고 [팀 삭제]만 있다 (흐름문구 25-2 ⑤).
  */
 export default function TeamManagePage() {
@@ -48,6 +49,7 @@ export default function TeamManagePage() {
             ) : null}
             <InviteMemberSection teamId={team.id} pending={t.pendingInvitations} viewerMemberId={viewer.memberId} />
             <MembersSection teamId={team.id} members={t.members} viewerMemberId={viewer.memberId} asAdmin={asAdmin} />
+            <TeamInfoSection />
             <VisibilitySection />
             {/* ⑥ 팀 글 관리는 관리자 예외가 없다 — 섹션째 숨기고 대체 문장도 두지 않는다 (S4, 화면설계서 5-1-16 TM-06 ⑧) */}
             {asAdmin ? null : <TeamContentsSection teamId={team.id} />}

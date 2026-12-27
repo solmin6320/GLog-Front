@@ -1405,6 +1405,11 @@ type Mutation {
   transferLeadership(teamId: ID!, memberId: ID!): Team!
   "TM-06 ⑦ 즉시 반영"
   setTeamVisibility(teamId: ID!, isPublic: Boolean!): Team!
+  """
+  TM-06 '팀 이름 · 설명'(흐름문구 44절). 팀장 · 관리자. 공개 값은 바꾸지 않는다. description은 빈 글자면 설명을 지운다.
+  이름이 비면 VALIDATION_FAILED(field: name), 그 밖의 입력 거절은 field 없이 VALIDATION_FAILED
+  """
+  updateTeamInfo(teamId: ID!, name: String!, description: String!): Team!
   "TM-06 ⑨. 글은 남고 팀 연결만 해제(E-21), 카테고리 제거(E-22). 혼자 남은 팀장은 나가기 없이 이것만(흐름문구 30-3)"
   deleteTeam(teamId: ID!): ID!
   "TM-08 ④. E-44 · E-47"

@@ -5,16 +5,15 @@ import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useWriteField } from '@/session';
 import { useAction } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
-import { isBlankText, LIMITS, trimBlank, validateOptionalText, validateTeamName } from '@/shared/lib/validators';
+import { isBlankText, LIMITS, trimBlank, validateTeamName } from '@/shared/lib/validators';
 import { Button, Card, LinkButton, PageContainer, PageTitle, RadioCard, SectionHeader, TextArea, TextField } from '@/shared/ui';
 import { REFRESH_SESSION, TeamCreateMutation } from '../api';
 import { forgetMyWeek } from '../hooks';
+import { validateTeamDescription } from '../lib';
 import { InviteCodeBox } from '../components/InviteCodeBox';
 import s from './TeamPages.module.css';
 
 type Created = { teamId: string; name: string; inviteCode: string };
-
-const validateDescription = validateOptionalText('팀 설명', LIMITS.teamDescription);
 
 /** ①~④ 입력 */
 function CreateForm({ onCreated }: { onCreated: (c: Created) => void }) {
@@ -36,7 +35,7 @@ function CreateForm({ onCreated }: { onCreated: (c: Created) => void }) {
       rateLimit: 'createTeam',
       onError: (e) => {
         if (e.code !== 'VALIDATION_FAILED') return false;
-        if (e.field === 'description') setDescriptionError(validateDescription(description) ?? '팀 설명을 다시 확인해 주세요.');
+        if (e.field === 'description') setDescriptionError(validateTeamDescription(description) ?? '팀 설명을 다시 확인해 주세요.');
         else setNameError(validateTeamName(name) ?? '팀 이름을 다시 확인해 주세요.');
         return true;
       },
@@ -47,7 +46,7 @@ function CreateForm({ onCreated }: { onCreated: (c: Created) => void }) {
     e.preventDefault();
     if (create.pending) return;
     const nErr = validateTeamName(name);
-    const dErr = validateDescription(description);
+    const dErr = validateTeamDescription(description);
     setNameError(nErr);
     setDescriptionError(dErr);
     if (nErr) {

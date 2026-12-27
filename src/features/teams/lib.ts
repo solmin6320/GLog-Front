@@ -3,6 +3,10 @@
  * POST_TYPE_LABEL · requestStatusBadge는 다른 영역에서도 쓰면 domain으로 올릴 후보다.
  */
 import { toBadge, type BadgeSpec } from '@/domain/badges';
+import { LIMITS, validateOptionalText } from '@/shared/lib/validators';
+
+/** 팀 설명 — 팀 만들기(TM-02)와 팀 이름 · 설명 수정(TM-06)이 같은 검사를 쓴다 */
+export const validateTeamDescription = validateOptionalText('팀 설명', LIMITS.teamDescription);
 
 /** 글 말머리 (TM-05 ⑦ · TM-06 ⑧) */
 export function postTypeLabel(type: string): string {
