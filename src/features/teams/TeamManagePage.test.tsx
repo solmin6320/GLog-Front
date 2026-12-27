@@ -81,7 +81,7 @@ describe('TM-06 팀 관리', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '팀 관리' })).toBeInTheDocument();
     await screen.findByRole('heading', { name: '초대코드' });
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(['초대코드', '아이디로 초대', '팀원', '팀 이름 · 설명', '공개 설정', '팀 글 관리', '팀 삭제 · 나가기']);
+    expect(headings).toEqual(['초대코드', '아이디로 초대', '팀원', '팀 이름 · 설명', '공개 설정', '팀 글 관리', '팀 나가기 · 삭제']);
 
     expect(screen.getByTestId('invite-code')).toHaveTextContent('JD7K-Q2MA');
     expect(screen.getByText('코드는 바뀌지 않아요. 팀원에게 이 코드를 알려 주세요.')).toBeInTheDocument();
@@ -271,7 +271,7 @@ describe('TM-06 팀 관리', () => {
 
   it('ACC-TM06-10 [팀 삭제] → 확인 문구 → /teams + 토스트, 글은 남는다', async () => {
     const { user, router } = renderRoute('/teams/1/manage', { bridge: true });
-    const danger = await waitFor(() => sectionOf('팀 삭제 · 나가기'));
+    const danger = await waitFor(() => sectionOf('팀 나가기 · 삭제'));
     await user.click(within(danger).getByRole('button', { name: '팀 삭제' }));
     const dialog = await screen.findByRole('dialog', { name: '팀을 삭제할까요?' });
     expect(within(dialog).getByText('팀을 삭제하면 되돌릴 수 없어요. 글은 남지만 팀 이름은 사라져요.')).toBeInTheDocument();
@@ -288,7 +288,7 @@ describe('TM-06 팀 관리', () => {
   it('팀 삭제: 유효 경고가 남은 팀(TEAM_HAS_ACTIVE_WARNINGS)은 서버 문구 토스트 · 화면에 머문다', async () => {
     teamOf('1').hasActiveWarnings = true;
     const { user, router } = renderRoute('/teams/1/manage', { bridge: true });
-    const danger = await waitFor(() => sectionOf('팀 삭제 · 나가기'));
+    const danger = await waitFor(() => sectionOf('팀 나가기 · 삭제'));
     await user.click(within(danger).getByRole('button', { name: '팀 삭제' }));
     const dialog = await screen.findByRole('dialog', { name: '팀을 삭제할까요?' });
     await user.click(within(dialog).getByRole('button', { name: '팀 삭제' }));
@@ -297,7 +297,7 @@ describe('TM-06 팀 관리', () => {
     expect(router.state.location.pathname).toBe('/teams/1/manage');
     expect(screen.queryByText('팀을 삭제했어요.')).not.toBeInTheDocument();
     expect(findTeam(world, '1')).toBeDefined();
-    expect(within(sectionOf('팀 삭제 · 나가기')).getByRole('button', { name: '팀 삭제' })).toBeEnabled();
+    expect(within(sectionOf('팀 나가기 · 삭제')).getByRole('button', { name: '팀 삭제' })).toBeEnabled();
   });
 
 });
@@ -497,10 +497,10 @@ describe('TM-06 팀 이름 · 설명', () => {
 
 /* ---------- 팀장 나가기 (흐름문구 30절 T1 ~ T6 · 40-13 M17, 시각규격 17절 L2 ~ L4) ---------- */
 
-describe('TM-06 ⑦ 팀 삭제 · 나가기', () => {
+describe('TM-06 ⑦ 팀 나가기 · 삭제', () => {
   const zone = async () => {
-    await screen.findByRole('heading', { name: '팀 삭제 · 나가기' });
-    return sectionOf('팀 삭제 · 나가기');
+    await screen.findByRole('heading', { name: '팀 나가기 · 삭제' });
+    return sectionOf('팀 나가기 · 삭제');
   };
   const box = (danger: HTMLElement, name: '팀 삭제' | '팀 나가기') => within(danger).getByRole('group', { name });
   const NOTE = '나가도 받은 경고는 그대로 남아요. 이번 주 판정은 이 팀 소속으로 해요.';
@@ -511,12 +511,12 @@ describe('TM-06 ⑦ 팀 삭제 · 나가기', () => {
     return screen.findByRole('dialog', { name: '팀에서 나갈까요?' });
   };
 
-  it('T1 팀장: 위 삭제 상자, 아래 나가기 상자 — 먼저 들어온 팀원 이름은 서버 nextLeader', async () => {
+  it('T1 팀장: 위 나가기 상자, 아래 삭제 상자 — 먼저 들어온 팀원 이름은 서버 nextLeader', async () => {
     renderRoute('/teams/1/manage', { bridge: true });
     const danger = await zone();
-    expect(within(danger).getAllByRole('group').map((g) => g.querySelector('b')?.textContent)).toEqual(['팀 삭제', '팀 나가기']);
+    expect(within(danger).getAllByRole('group').map((g) => g.querySelector('b')?.textContent)).toEqual(['팀 나가기', '팀 삭제']);
     expect(within(box(danger, '팀 삭제')).getByText(sentences('되돌릴 수 없어요. 글은 남지만 팀 이름은 사라져요.'))).toBeInTheDocument();
-    expect(within(danger).getAllByRole('button').map((b) => b.textContent)).toEqual(['팀 삭제', '팀 나가기']);
+    expect(within(danger).getAllByRole('button').map((b) => b.textContent)).toEqual(['팀 나가기', '팀 삭제']);
     const leave = box(danger, '팀 나가기');
     expect(
       within(leave).getByText(sentences('나가면 가장 먼저 들어온 김철수님이 팀장이 돼요. 다른 팀원에게 넘기려면 팀원 목록에서 [팀장 넘기기]를 눌러 주세요.')),
@@ -697,14 +697,14 @@ describe('TM-06 팀장이 아닌 관리자 (한동관 · B팀 비소속)', () =>
     await screen.findByRole('heading', { name: '초대코드' });
     expect(screen.queryByText('이 페이지에 들어올 권한이 없어요.')).not.toBeInTheDocument();
     expect(screen.getByTestId('invite-code')).toHaveTextContent('WB3N-7KQX');
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['초대코드', '아이디로 초대', '팀원', '팀 이름 · 설명', '공개 설정', '팀 삭제 · 나가기']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['초대코드', '아이디로 초대', '팀원', '팀 이름 · 설명', '공개 설정', '팀 나가기 · 삭제']);
     const crumbs = within(screen.getByRole('navigation', { name: '현재 위치' }))
       .getAllByRole('listitem')
       .map((li) => li.textContent)
       .filter(Boolean);
     expect(crumbs).toEqual(['홈', '팀', '웹 프로젝트 B팀', '팀 관리']);
 
-    const danger = sectionOf('팀 삭제 · 나가기');
+    const danger = sectionOf('팀 나가기 · 삭제');
     expect(within(danger).getByRole('button', { name: '팀 삭제' })).toBeInTheDocument();
     // L4 삭제 상자만 — 서버가 관리자에게도 nextLeader를 주지만 쓰지 않는다
     expect(within(danger).getAllByRole('group')).toHaveLength(1);
@@ -722,7 +722,7 @@ describe('TM-06 팀장이 아닌 관리자 (한동관 · B팀 비소속)', () =>
 
   it('T5 혼자인 팀도 [나가기] 없이 [팀 삭제]만', async () => {
     renderRoute('/teams/6/manage', { bridge: true });
-    const danger = await waitFor(() => sectionOf('팀 삭제 · 나가기'));
+    const danger = await waitFor(() => sectionOf('팀 나가기 · 삭제'));
     expect(within(danger).queryByText(/혼자 있는 팀은/)).not.toBeInTheDocument();
     expect(within(danger).queryByRole('button', { name: '팀 나가기' })).not.toBeInTheDocument();
     expect(within(danger).getByRole('button', { name: '팀 삭제' })).toBeInTheDocument();
@@ -737,7 +737,7 @@ describe('TM-06 팀장이 아닌 관리자 (한동관 · B팀 비소속)', () =>
     renderRoute('/teams/2/manage', { bridge: true });
     await screen.findByRole('heading', { name: '초대코드' });
     expect(screen.queryByRole('heading', { name: '팀 글 관리' })).not.toBeInTheDocument();
-    expect(within(sectionOf('팀 삭제 · 나가기')).getByRole('button', { name: '팀 삭제' })).toBeInTheDocument();
+    expect(within(sectionOf('팀 나가기 · 삭제')).getByRole('button', { name: '팀 삭제' })).toBeInTheDocument();
   });
 
   it('T6 [팀장 넘기기] → 본문 "지금 팀장은 팀원이 돼요." → 확인 뒤 TM-06에 남고 팀장 표시가 옮겨 간다', async () => {
@@ -780,7 +780,7 @@ describe('TM-06 팀장이 아닌 관리자 (한동관 · B팀 비소속)', () =>
     installJudgments(judgmentWorld());
     serveTeams(world);
     const { user, router } = renderRoute('/teams/3/manage', { bridge: true });
-    const danger = await waitFor(() => sectionOf('팀 삭제 · 나가기'));
+    const danger = await waitFor(() => sectionOf('팀 나가기 · 삭제'));
     await user.click(within(danger).getByRole('button', { name: '팀 삭제' }));
     const dialog = await screen.findByRole('dialog', { name: '팀을 삭제할까요?' });
     expect(within(dialog).getByText('팀을 삭제하면 되돌릴 수 없어요. 글은 남지만 팀 이름은 사라져요.')).toBeInTheDocument();

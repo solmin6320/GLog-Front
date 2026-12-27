@@ -10,8 +10,8 @@ const ITEMS = ['대시보드', '경고 복구 · 벌칙', '회원 · 관리자 �
 }));
 // 375 실측과 비슷한 배치: 탭 폭 90 · 간격 4, 보이는 폭 328
 const LEFT = (i: number) => i * 94;
-function layout() {
-  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(328);
+function layout(view = 328) {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(view);
   vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(LEFT(6));
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(90);
   vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
@@ -52,6 +52,43 @@ describe('Tabs 넘침', () => {
     renderAt('/admin/0');
     expect(nav().scrollLeft).toBe(0);
     expect(nav()).toHaveAttribute('data-more', 'right');
+  });
+
+  // 폭 390 /admin/exemptions: 화면 안에는 들지만 오른쪽 20이 흐림 32에 들어갔다 (시각규격 10-2절 U5)
+  it('지금 탭이 화면 안이어도 오른쪽 흐림에 걸치면 흐림 밖으로 민다', () => {
+    layout(386); // 면제 관리: 282~372, 흐림 354~386
+    renderAt('/admin/3');
+    expect(nav().scrollLeft).toBe(372 - 386 + 32);
+  });
+
+  it('오른쪽 흐림에 닿지 않으면 밀지 않는다', () => {
+    layout(404); // 흐림 372~404
+    renderAt('/admin/3');
+    expect(nav().scrollLeft).toBe(0);
+  });
+
+  it('왼쪽 흐림에 걸친 탭으로 가면 흐림 밖으로 민다', async () => {
+    layout();
+    renderAt('/admin/5');
+    expect(nav().scrollLeft).toBe(LEFT(6) - 328); // 236
+    fireEvent.click(screen.getByRole('link', { name: '면제 관리' })); // 282: 왼쪽 흐림 236~268 밖
+    expect(nav().scrollLeft).toBe(236);
+    nav().scrollLeft = 260;
+    fireEvent.scroll(nav());
+    fireEvent.click(screen.getByRole('link', { name: '회원 · 관리자 권한' })); // 188
+    expect(nav().scrollLeft).toBe(188 - 32);
+  });
+
+  it('첫 탭 · 끝 탭에서는 흐림이 없는 쪽이라 끝까지 붙는다', () => {
+    layout();
+    renderAt('/admin/5');
+    expect(nav().scrollLeft).toBe(236);
+    fireEvent.click(screen.getByRole('link', { name: '대시보드' }));
+    expect(nav().scrollLeft).toBe(0);
+    expect(nav()).toHaveAttribute('data-more', 'right');
+    fireEvent.click(screen.getByRole('link', { name: '게시물 관리' }));
+    expect(nav().scrollLeft).toBe(236);
+    expect(nav()).toHaveAttribute('data-more', 'left');
   });
 
   it('넘치지 않으면 표시가 없다', () => {
@@ -177,7 +214,7 @@ describe('Tabs 숫자 배지가 늦게 올 때', () => {
     expect(nav().scrollLeft).toBe(40);
   });
 
-  it('사람이 손으로 민 자리는 배지가 배지가 와도 되돌리지 않는다. 넘친 쪽 표시만 다시 잰다', () => {
+  it('사람이 손으로 민 자리는 배지가 와도 되돌리지 않는다. 넘친 쪽 표시만 다시 잰다', () => {
     liveLayout();
     const { rerender } = render(ui(withCount()));
     push(0);

@@ -1,5 +1,5 @@
 /**
- * REST 예외 1개 — 프로필 이미지 업로드 (A3 5장 · PR-02). 이 파일이 앱에서 유일하게 fetch를 부른다.
+ * REST 예외 1개 — 프로필 이미지 업로드 (A3 5장 · PR-02). 우리 서버로 가는 REST는 이 파일만 fetch를 부른다(GitHub 공개 내용은 github.ts).
  * - Authorization: Bearer. Content-Type은 넣지 않는다(브라우저가 multipart boundary를 붙인다).
  * - 실패하면 AppError를 던진다:
  *   401 → UNAUTHENTICATED (+ 'expired' 사건) · 413 → VALIDATION_FAILED field 'file.size' · 415 → field 'file.type'

@@ -66,6 +66,8 @@ const memberRoutes: RouteObject[] = [
   { path: 'profile/me', lazy: page(() => import('@/features/profile/pages/ProfilePage')) },
   { path: 'profile/edit', element: <Navigate to={paths.profileMe()} replace /> },
   { path: 'profile/:userId', lazy: page(() => import('@/features/profile/pages/ProfilePage')) },
+  // PR-03. 첫 화면 · tree · blob이 한 라우트다 — 레포 안에서 옮겨도 화면이 떠 있어 같은 커밋을 쓴다 (흐름문구 41-8)
+  { path: 'profile/:userId/repos/:repoName/*', lazy: page(() => import('@/features/repoView/pages/RepoViewPage')) },
 
   {
     path: 'admin',

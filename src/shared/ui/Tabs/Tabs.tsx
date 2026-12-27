@@ -24,7 +24,7 @@ function markOverflow(nav: HTMLElement) {
  */
 type Aligned = { pathname: string; left: number; max: number; moved: boolean };
 
-/** 지금 탭이 보이게 민다. 같은 경로에서 사람이 손으로 민 자리면 그대로 둔다. 맞춘 자리를 돌려준다 */
+/** 지금 탭이 흐림 밖에 온전히 보이게 민다 (시각규격 10-2절 U5). 같은 경로에서 사람이 손으로 민 자리면 그대로 둔다. 맞춘 자리를 돌려준다 */
 function alignCurrent(nav: HTMLElement, pathname: string, last: Aligned | null): Aligned | null {
   if (last?.pathname === pathname && last.moved) {
     markOverflow(nav);
@@ -32,10 +32,15 @@ function alignCurrent(nav: HTMLElement, pathname: string, last: Aligned | null):
   }
   const current = nav.querySelector<HTMLElement>('[aria-current="page"]');
   if (current) {
-    let next = nav.scrollLeft;
-    if (current.offsetLeft + current.offsetWidth > nav.scrollLeft + nav.clientWidth) next = current.offsetLeft + current.offsetWidth - nav.clientWidth + EDGE;
-    else if (current.offsetLeft < nav.scrollLeft) next = current.offsetLeft - EDGE;
-    nav.scrollLeft = Math.max(0, Math.min(maxScroll(nav), next));
+    const left = nav.scrollLeft;
+    const max = maxScroll(nav);
+    // 온전히 보이는 자리 = 흐림 밖. 끝까지 밀린 쪽에는 흐림이 없어 빼지 않는다 (markOverflow와 같은 조건)
+    const shownFrom = left + (left > 0 ? EDGE : 0);
+    const shownTo = left + nav.clientWidth - (left < max - 1 ? EDGE : 0);
+    let next = left;
+    if (current.offsetLeft + current.offsetWidth > shownTo) next = current.offsetLeft + current.offsetWidth - nav.clientWidth + EDGE;
+    else if (current.offsetLeft < shownFrom) next = current.offsetLeft - EDGE;
+    nav.scrollLeft = Math.max(0, Math.min(max, next));
   }
   markOverflow(nav);
   return { pathname, left: nav.scrollLeft, max: maxScroll(nav), moved: false };

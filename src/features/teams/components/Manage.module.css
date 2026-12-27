@@ -82,7 +82,7 @@
   composes: kind from '../pages/TeamPages.module.css';
 }
 
-/* ⑦ 팀 삭제 · 나가기 — 같은 모양 상자 둘, 위험 정도는 색으로 (시각규격 17절 6항) */
+/* ⑦ 팀 나가기 · 삭제 — 같은 모양 상자 둘, 위험 정도는 색으로 (시각규격 17절 6항) */
 .zone {
   display: flex;
   flex-direction: column;
