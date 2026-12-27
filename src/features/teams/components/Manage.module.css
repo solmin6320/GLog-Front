@@ -82,7 +82,7 @@
   composes: kind from '../pages/TeamPages.module.css';
 }
 
-/* ⑦ 팀 나가기 · 삭제 — 같은 모양 상자 둘, 위험 정도는 색으로 (시각규격 17절 6항) */
+/* ⑦ 팀 나가기 · 삭제 — 같은 모양 상자 둘, 둘 다 연한 빨강 (시각규격 17절 6항, 사용자 결정 2026-12-27) */
 .zone {
   display: flex;
   flex-direction: column;
@@ -112,11 +112,11 @@
   color: var(--ink-2);
   overflow-wrap: anywhere; /* 띄어쓰기 없는 긴 닉네임 */
 }
-.zoneDelete {
+.zoneDanger {
   border-color: var(--red-line);
   background: var(--red-tint);
 }
-.zoneDelete .zoneTitle {
+.zoneDanger .zoneTitle {
   color: var(--red);
 }
 /* 나갈 수 없음 — 버튼 없이 까닭만 */

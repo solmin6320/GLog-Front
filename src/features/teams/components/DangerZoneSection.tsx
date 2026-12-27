@@ -84,7 +84,7 @@ export function DangerZoneSection({
         {asAdmin ? null : (
           <div
             ref={leaveBox}
-            className={cx(m.zoneRow, !successor && m.zoneOff)}
+            className={cx(m.zoneRow, successor ? m.zoneDanger : m.zoneOff)}
             role="group"
             aria-labelledby="manage-leave-title"
             tabIndex={-1}
@@ -112,7 +112,7 @@ export function DangerZoneSection({
             ) : null}
           </div>
         )}
-        <div className={cx(m.zoneRow, m.zoneDelete)} role="group" aria-labelledby="manage-delete-title">
+        <div className={cx(m.zoneRow, m.zoneDanger)} role="group" aria-labelledby="manage-delete-title">
           <div className={m.zoneText}>
             <b id="manage-delete-title" className={m.zoneTitle}>
               팀 삭제
