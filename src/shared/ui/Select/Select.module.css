@@ -26,9 +26,10 @@ select.compact {
 .compact + .chev {
   right: 12px;
 }
-/* 767 이하 누름 영역 44: 입력칸은 보이는 크기를 키운다 (QA 2026-12-08 U3, design-a visual 10-2절) */
+/* 767 이하 누름 영역 44: 입력칸은 보이는 크기를 키운다 (QA 2026-12-08 U3, design-a visual 10-2절). 글자 16은 iOS가 화면을 확대하지 않는 가장 작은 크기 */
 @media (max-width: 767px) {
   select.compact {
     height: var(--tap);
+    font-size: var(--fs-lg);
   }
 }
