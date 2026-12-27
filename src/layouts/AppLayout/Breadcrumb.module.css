@@ -69,8 +69,15 @@
   flex: 0 0 auto;
   max-width: 200px;
 }
+/* 조직 칸 — 뒤에 레포 · 프로젝트가 있을 때. 폭을 막고, 마지막 칸(.fit)이 44까지 준 뒤에야 줄인다 */
+.list > li.org {
+  flex: 0 1 auto;
+  min-width: var(--tap);
+  max-width: 200px;
+}
 .list > li:last-child > *,
 .list > li.nick > *,
+.list > li.org > *,
 .list > li.fit > * {
   display: block;
   overflow: hidden;
@@ -79,6 +86,7 @@
 /* 줄이는 칸의 링크는 block이 되므로 글자를 세로 가운데에 두려고 줄 높이를 링크 최소 높이와 같게 */
 .list > li:last-child > .link,
 .list > li.nick > .link,
+.list > li.org > .link,
 .list > li.fit > .link {
   line-height: 32px;
 }
@@ -101,11 +109,19 @@
   }
   .list > li:last-child > .link,
   .list > li.nick > .link,
+  .list > li.org > .link,
   .list > li.fit > .link {
     line-height: var(--tap);
   }
   .list > li.nick {
     max-width: 68px;
+  }
+  .list > li.org {
+    max-width: 80px;
+  }
+  /* 다섯 칸일 때의 '프로필'과 그 앞 꺾쇠 — 화면 읽기에서도 빠진다 */
+  .list > li.fold {
+    display: none;
   }
   /* 폭이 44보다 좁은 링크('홈' · '팀')는 누름 영역만 44로 넓힌다. 이웃 링크와는 꺾쇠(14) + gap(4 × 2)만큼 떨어져 겹치지 않는다 */
   .link::after {

@@ -4,7 +4,7 @@ import type { GithubError } from '@/shared/api/github';
 import { hourLabel } from '@/shared/lib/format';
 import { useStateDocumentTitle } from '@/shared/lib/documentTitle';
 import { kstPartsOf } from '@/shared/lib/kst';
-import { paths } from '@/shared/lib/paths';
+import { paths, type ProfilePlace } from '@/shared/lib/paths';
 import { Button, EmptyState, ExternalLinkButton, LinkButton } from '@/shared/ui';
 import { REPO_COPY, resumeText } from '../copy';
 import s from '../repoView.module.css';
@@ -43,7 +43,10 @@ export function Failure({ error, href, onRetry }: { error: GithubError; href: st
     </Button>
   );
   const copy =
-    error.kind === 'offline'
+    // 401은 다시 눌러도 같다 — [다시 시도] 없이 GitHub로만 보낸다
+    error.kind === 'blocked'
+      ? { title: REPO_COPY.failed, body: REPO_COPY.blocked }
+      : error.kind === 'offline'
       ? { title: REPO_COPY.offline, body: REPO_COPY.offlineBody }
       : error.kind === 'limit'
         ? { title: REPO_COPY.limit, body: error.resumeAt === null ? REPO_COPY.later : resumeText(resumeLabel(error.resumeAt)) }
@@ -56,7 +59,7 @@ export function Failure({ error, href, onRetry }: { error: GithubError; href: st
         action={
           <>
             {error.kind === 'offline' ? null : <GithubButton href={href} />}
-            {passed ? retry : null}
+            {passed && error.kind !== 'blocked' ? retry : null}
           </>
         }
       />
@@ -65,7 +68,7 @@ export function Failure({ error, href, onRetry }: { error: GithubError; href: st
 }
 
 /** 없는 경로 (41-7). h2가 없으므로 옮겨 온 커서가 `body`로 떨어지면 이 상자가 받는다 */
-export function Gone({ userId, repo }: { userId: string; repo: string }) {
+export function Gone({ place, repo }: { place: ProfilePlace; repo: string }) {
   useStateDocumentTitle(REPO_COPY.goneTitle);
   const box = useRef<HTMLDivElement>(null);
   const type = useNavigationType();
@@ -78,7 +81,7 @@ export function Gone({ userId, repo }: { userId: string; repo: string }) {
         title={REPO_COPY.gone}
         body={REPO_COPY.goneBody}
         action={
-          <LinkButton to={paths.profileRepo(userId, repo)} variant="outline" size="sm">
+          <LinkButton to={paths.profileRepo(place, repo)} variant="outline" size="sm">
             {REPO_COPY.toRoot}
           </LinkButton>
         }

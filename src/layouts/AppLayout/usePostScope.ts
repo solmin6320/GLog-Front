@@ -3,7 +3,7 @@ import { TeamScopeQuery } from '@/guards/api';
 import { useViewer } from '@/session';
 import { graphql } from '@/gql';
 import { isBigintId, isObjectId } from '@/shared/lib/ids';
-import { parseRepoLocation, type PostTypeParam, postTypeFromEnum } from '@/shared/lib/paths';
+import { parseInsideProfile, type PostTypeParam, postTypeFromEnum } from '@/shared/lib/paths';
 import { type DrawerActive, drawerActive } from './drawerNav';
 
 /** 글 상세 · 수정 화면이 받아 둔 글(Post 캐시 항목)에서 종류 · 제목만 읽는다 */
@@ -59,7 +59,7 @@ export function useDrawerActive(pathname: string, search: string): DrawerActive 
   const team = useTeamScope(pathname);
   const viewer = useViewer();
   // 내 id로 들어온 프로필은 /profile/me와 같다 (흐름문구 18절 M8-3)
-  if (active?.group === 'profile' && (profileUserIdOf(pathname) ?? parseRepoLocation(pathname)?.userId) === viewer.memberId) return { group: 'profile', item: 'profileMe' };
+  if (active?.group === 'profile' && (profileUserIdOf(pathname) ?? parseInsideProfile(pathname)?.userId) === viewer.memberId) return { group: 'profile', item: 'profileMe' };
   if (active?.group === 'posts' && active.item === null && post) return { group: 'posts', item: post.type };
   // 팀 현황판 · 하위 화면은 내가 속한 팀일 때만 '내 팀' 아래다(팀원이 아닌 사람 · 아직 모름 → 대메뉴만)
   if (active?.group === 'teams' && teamIdOf(pathname) && !team?.viewerRole) return { group: 'teams', item: null };

@@ -4,7 +4,7 @@ import { runRender } from './render';
 import { safeCode, safeMarkdown } from './safeHtml';
 
 const SHA = 'c'.repeat(40);
-const ctx: LinkContext = { userId: '9', repo: 'moim', nameWithOwner: 'jiwoo/moim', sha: SHA, defaultBranch: 'main', dir: [] };
+const ctx: LinkContext = { place: { userId: '9', org: null }, repo: 'moim', nameWithOwner: 'jiwoo/moim', sha: SHA, defaultBranch: 'main', dir: [] };
 const MARK = 'f00d';
 
 function draw(text: string): HTMLElement {

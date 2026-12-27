@@ -3,7 +3,7 @@ import vercel from '../../../../vercel.json?raw';
 import { IMAGE_ORIGINS, type LinkContext, resolveImage, resolveLink } from './links';
 
 const SHA = 'b'.repeat(40);
-const ctx: LinkContext = { userId: '9', repo: 'moim', nameWithOwner: 'jiwoo/moim', sha: SHA, defaultBranch: 'main', dir: ['docs'] };
+const ctx: LinkContext = { place: { userId: '9', org: null }, repo: 'moim', nameWithOwner: 'jiwoo/moim', sha: SHA, defaultBranch: 'main', dir: ['docs'] };
 const inside = (to: string) => ({ kind: 'inside', to: `/profile/9/repos/moim${to}` });
 const raw = (p: string) => ({ kind: 'show', src: `https://raw.githubusercontent.com/jiwoo/moim/${SHA}/${p}` });
 
@@ -126,8 +126,8 @@ describe('vercel.json', () => {
     expect(sources('connect-src').filter((x) => /github/.test(x))).toEqual(['https://api.github.com', 'https://raw.githubusercontent.com']);
     expect(sources('script-src')).toEqual(["'self'", expect.stringMatching(/^'sha256-/)]);
   });
-  it('레포 보기 주소에만 noindex가 있다', () => {
+  it('레포 · 조직 · 프로젝트 보기 주소에만 noindex가 있다', () => {
     const rules = (JSON.parse(vercel) as { headers: { source: string; headers: { key: string; value: string }[] }[] }).headers.filter((h) => h.headers.some((x) => x.key === 'X-Robots-Tag'));
-    expect(rules).toEqual([{ source: '/profile/:userId/repos/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]);
+    expect(rules).toEqual(['repos', 'orgs', 'projects'].map((x) => ({ source: `/profile/:userId/${x}/:path*`, headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] })));
   });
 });
