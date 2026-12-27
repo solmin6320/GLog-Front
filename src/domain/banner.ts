@@ -69,7 +69,7 @@ export const BANNER_TEXT = {
   /** E-32 — [새로고침]이 없는 화면(주간 활동 AC-01) */
   grassFailedDaily: `${GRASS_FAILED_LEAD} ${GRASS_RELOAD_DAILY}`,
   grassIdentity: 'GitHub 아이디가 바뀌었어요. 다시 로그인하면 잔디가 연결돼요.', // E-08
-  firstWeek: '이번 주는 첫 주라 인증하지 않아도 괜찮아요.', // E-36
+  firstWeek: '처음 팀에 들어간 주라 이번 주는 인증하지 않아도 괜찮아요.', // E-36
   /** E-46 — 첫 주 배너와 같은 꼴(흐름문구 33 W9 = A, PM 판단 P-H1 2026-12-14). 홈 · 주간 활동이 함께 쓴다(동일성 ①) */
   exempt: '이번 주는 면제 주간이라 인증하지 않아도 괜찮아요.',
 } as const;

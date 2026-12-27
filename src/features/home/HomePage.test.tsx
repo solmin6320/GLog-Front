@@ -294,7 +294,7 @@ describe('CM-01 홈 — Q-04 팀 잃음(B)', () => {
     installTeamLost(currentWeek({ banner: 'FIRST_WEEK', passExpected: null }));
     renderRoute('/', { as: 'noteam', bridge: true });
     const card = await teamLostCard();
-    expect(screen.getByText('이번 주는 첫 주라 인증하지 않아도 괜찮아요.')).toBeInTheDocument();
+    expect(screen.getByText('처음 팀에 들어간 주라 이번 주는 인증하지 않아도 괜찮아요.')).toBeInTheDocument();
     expect(within(card).queryByText(BODY1)).not.toBeInTheDocument();
     expect(within(card).getByText(BODY2)).toBeInTheDocument();
     expect(within(card).queryByText(BODY3)).not.toBeInTheDocument();
@@ -456,7 +456,7 @@ describe('CM-01 홈 — B안 배치 (시각규격 16-11)', () => {
   it('16-2 P7: 첫 주 배너도 같은 자리 · 결론 없음', async () => {
     backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'FIRST_WEEK', passExpected: null })));
     renderRoute('/', { bridge: true });
-    const banner = (await screen.findByText('이번 주는 첫 주라 인증하지 않아도 괜찮아요.')).closest('.banner')!;
+    const banner = (await screen.findByText('처음 팀에 들어간 주라 이번 주는 인증하지 않아도 괜찮아요.')).closest('.banner')!;
     expect(banner.nextElementSibling).toHaveClass('top');
     expect(screen.getByRole('region', { name: '이번 주 진행' }).querySelector('.concl')).toBeNull();
   });
@@ -490,7 +490,7 @@ describe('CM-01 홈 — B안 배치 (시각규격 16-11)', () => {
     backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'FIRST_WEEK', grassAvailable: false, grassFetchedAt: null, verifiedDays: null, passExpected: null })));
     renderRoute('/', { bridge: true });
     expect(await screen.findByText(sentences('잔디를 불러오지 못했어요. 새로고침을 누르면 다시 불러와요.'))).toBeInTheDocument();
-    expect(screen.queryByText('이번 주는 첫 주라 인증하지 않아도 괜찮아요.')).not.toBeInTheDocument();
+    expect(screen.queryByText('처음 팀에 들어간 주라 이번 주는 인증하지 않아도 괜찮아요.')).not.toBeInTheDocument();
   });
 
   it('M15-4: 이용 정지 주 + 이번 주 내내 팀 없음 → 팀이 없을 때 화면, 정지 배너 없음', async () => {

@@ -40,7 +40,7 @@ describe('pickHomeBanner (CM-01 ⑥, ACC-HOME-05)', () => {
 
   it('E-36 첫 참가 주가 E-46 면제보다 먼저', () => {
     expect(pickHomeBanner({ ...base, skipReason: 'FIRST_WEEK', liveStatus: 'EXEMPT' })?.key).toBe('firstWeek');
-    expect(pickHomeBanner({ ...base, skipReason: 'FIRST_WEEK' })?.text).toBe('이번 주는 첫 주라 인증하지 않아도 괜찮아요.');
+    expect(pickHomeBanner({ ...base, skipReason: 'FIRST_WEEK' })?.text).toBe('처음 팀에 들어간 주라 이번 주는 인증하지 않아도 괜찮아요.');
   });
 
   // 흐름문구 33 W9 = A(PM 판단 P-H1, 2026-12-14): 첫 주 배너와 같은 꼴. 홈 · 주간 활동이 이 상수 하나를 쓴다(동일성 ①)
