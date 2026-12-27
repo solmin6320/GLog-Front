@@ -887,9 +887,9 @@ describe('프로필 (ProfileQuery)', () => {
       ],
     });
     expect(m.publicTeams).toEqual([
-      { __typename: 'Team', id: '3', name: '알고리즘', viewerRole: 'LEADER' },
-      { __typename: 'Team', id: '4', name: '웹', viewerRole: 'MEMBER' },
-      { __typename: 'Team', id: '5', name: '남의 팀', viewerRole: null },
+      { __typename: 'Team', id: '3', name: '알고리즘' },
+      { __typename: 'Team', id: '4', name: '웹' },
+      { __typename: 'Team', id: '5', name: '남의 팀' },
     ]);
     expect((r.data as { grassRuleNotice: unknown }).grassRuleNotice).toEqual({ __typename: 'Notice', id: 'rule' });
   });

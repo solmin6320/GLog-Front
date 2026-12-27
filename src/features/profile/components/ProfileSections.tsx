@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import type { ProfileHistoryQueryQuery, ProfileQueryQuery } from '@/gql/graphql';
 import { GRASS_REFRESH_HINT, GRASS_RELOAD_DAILY } from '@/domain/banner';
 import { FAIL_UNLOADED_NOTE, isUnloadedFail } from '@/domain/weekly';
@@ -16,7 +16,6 @@ import {
   BigStat,
   Button,
   Card,
-  CategoryChip,
   DataTable,
   EmptyState,
   ExternalLinkButton,
@@ -32,6 +31,7 @@ import {
   Skeleton,
   StatusBadge,
   TableSkeleton,
+  TeamTag,
   VisuallyHidden,
   WarningGauge,
   type Column,
@@ -402,7 +402,7 @@ export function HistorySection({ list }: { list: PagedList<ProfileHistoryQueryQu
   );
 }
 
-/** ⑫ 소속 팀 — 공개 팀만(서버가 비공개를 빼서 준다). 본인이 그 팀 소속일 때만 현황판 링크 */
+/** ⑫ 소속 팀 — 공개 팀만(서버가 비공개를 빼서 준다). 내가 팀원인지와 상관없이 현황판 링크 (흐름문구 45-5) */
 export function TeamsSection({ member }: { member: Member }) {
   const teams = member.publicTeams;
   return (
@@ -413,13 +413,7 @@ export function TeamsSection({ member }: { member: Member }) {
           <ul className={s.teams}>
           {teams.map((t) => (
             <li key={t.id}>
-              {t.viewerRole ? (
-                <Link to={paths.team(t.id)} className={s.teamLink}>
-                  <CategoryChip icon="users">{t.name}</CategoryChip>
-                </Link>
-              ) : (
-                <CategoryChip icon="users">{t.name}</CategoryChip>
-              )}
+              <TeamTag team={t} />
             </li>
           ))}
           </ul>

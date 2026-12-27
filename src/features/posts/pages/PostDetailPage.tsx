@@ -195,7 +195,7 @@ function PostView({
           {post.tags.map((tag) => (
             <Tag key={tag} label={tag} to={paths.posts({ type: typeParam, tag })} />
           ))}
-          <TeamTag label={post.publicTeam} />
+          <TeamTag team={post.publicTeam} srPrefix="소속 팀" />
         </div>
       ) : null}
 

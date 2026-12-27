@@ -47,7 +47,6 @@ export const ProfileQuery = graphql(`
       publicTeams {
         id
         name
-        viewerRole
       }
       inviteOptions {
         teamId

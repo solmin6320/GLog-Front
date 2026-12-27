@@ -37,7 +37,7 @@ describe('BD-01 게시판 목록', () => {
     const first = within(ul).getAllByRole('listitem')[0] as HTMLElement;
     expect(within(first).getByRole('link', { name: 'Redis TTL이 적용되지 않던 문제' })).toHaveAttribute('href', `/posts/${POST_ID.redisTtl}`);
     expect(within(first).getByRole('link', { name: '#redis' })).toHaveAttribute('href', '/posts?type=troubleshooting&tag=redis');
-    expect(within(first).getByText('사이드 프로젝트 A팀')).toBeInTheDocument();
+    expect(within(first).getByRole('link', { name: '소속 팀 사이드 프로젝트 A팀' })).toHaveAttribute('href', '/teams/1');
     expect(within(first).getByRole('link', { name: '한동관' })).toHaveAttribute('href', '/profile/me');
     expect(within(first).getByText('9/29')).toBeInTheDocument();
     expect(within(first).getByText('댓글 3')).toBeInTheDocument();
@@ -87,6 +87,7 @@ describe('BD-01 게시판 목록', () => {
     const seg = within(ul).getByRole('heading', { name: '세그먼트 트리 지연 전파 정리' }).closest('li') as HTMLElement;
     expect(within(seg).getByRole('link', { name: '#알고리즘' })).toBeInTheDocument();
     expect(screen.queryByText('알고리즘 스터디')).not.toBeInTheDocument();
+    expect(within(seg).queryByRole('link', { name: /소속 팀/ })).not.toBeInTheDocument();
     const schema = within(ul).getByRole('heading', { name: 'GraphQL 스키마 초안 정리' }).closest('li') as HTMLElement;
     expect(within(schema).getByText('사이드 프로젝트 A팀')).toBeInTheDocument();
   });

@@ -620,7 +620,7 @@ function lastYearGrass(g: { from: string; to: string; days: { date: string; coun
 }
 
 const profileQuery: Op = async ({ id }, auth) => {
-  const [d, v, notices] = await Promise.all([
+  const [d, notices] = await Promise.all([
     ask<{ profile: BackendProfile }>(
       `query($id: ID!) { profile(memberId: $id) {
         id nickname githubLogin profileImageUrl postCount commentCount
@@ -633,7 +633,6 @@ const profileQuery: Op = async ({ id }, auth) => {
       { id },
       auth,
     ),
-    loadViewer(auth),
     loadNotices(auth),
   ]);
   const p = d.profile;
@@ -680,7 +679,6 @@ const profileQuery: Op = async ({ id }, auth) => {
         __typename: 'Team',
         id: t.id,
         name: t.name,
-        viewerRole: v.leaderTeamIds.has(t.id) ? 'LEADER' : v.teamIds.has(t.id) ? 'MEMBER' : null,
       })),
       inviteOptions: p.inviteOptions?.map((o) => ({ __typename: 'ProfileInviteOption', ...o })) ?? null,
     },

@@ -179,12 +179,11 @@ describe('PR-01 프로필', () => {
     expect(screen.queryByText(/알고리즘 스터디/)).not.toBeInTheDocument();
   });
 
-  it('타인 프로필의 공개 팀은 내가 그 팀 소속일 때만 현황판 링크', async () => {
+  it('P7 타인 프로필의 공개 팀은 내가 그 팀 소속이 아니어도 현황판 링크 (흐름문구 45-5)', async () => {
     backend.on('myTeams', []); // 박지훈은 A팀 소속이 아니다
     renderRoute('/profile/2', { as: 'penalty' });
     const teams = await screen.findByRole('region', { name: '소속 팀' });
-    expect(within(teams).getByText('사이드 프로젝트 A팀')).toBeInTheDocument();
-    expect(within(teams).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(teams).getByRole('link', { name: '사이드 프로젝트 A팀' })).toHaveAttribute('href', '/teams/1');
     // 경고 0 (EX-PR01-01)
     const warning = screen.getByRole('region', { name: '경고' });
     expect(within(warning).getByText('받은 경고가 없어요. 잘하고 있어요.')).toBeInTheDocument();
