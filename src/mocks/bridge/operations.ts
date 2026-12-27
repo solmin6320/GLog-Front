@@ -936,6 +936,7 @@ const TEAM_ERROR_ALIASES: Record<string, string> = {
   INVITEE_ALREADY_MEMBER: 'ALREADY_TEAM_MEMBER',
   LEADER_LAST_MEMBER: 'LAST_MEMBER',
   EXEMPTION_REQUEST_DUPLICATE: 'EXEMPTION_DUPLICATE',
+  ALREADY_HANDLED: 'CONFLICT',
 };
 async function askTeam<T>(query: string, vars: Record<string, unknown>, auth: Auth): Promise<T> {
   try {
@@ -1267,6 +1268,29 @@ const teamSetVisibility: Op = async ({ teamId, isPublic }, auth) => {
   return { setTeamVisibility: { __typename: 'Team', id: d.updateTeam.id, isPublic: d.updateTeam.isPublic } };
 };
 
+/**
+ * 팀 이름 · 설명 (흐름문구 44-7). isPublic은 싣지 않는다 — 옛 공개 값이 그새 바뀐 값을 덮지 않게. 설명을 지울 때는 null이 아니라 빈 글자다.
+ * 서버는 거절한 칸을 주지 않는다. 이름이 비었다는 코드(TEAM_NAME_REQUIRED)만 이름 칸으로 가른다
+ */
+const teamUpdateInfo: Op = async ({ teamId, name, description }, auth) => {
+  try {
+    const d = await askTeam<{ updateTeam: BackendTeam }>(
+      `mutation($t: ID!, $n: String!, $d: String!) { updateTeam(teamId: $t, input: { name: $n, description: $d }) { id name description } }`,
+      { t: teamId, n: name, d: description },
+      auth,
+    );
+    const t = d.updateTeam;
+    return { updateTeamInfo: { __typename: 'Team', id: t.id, name: t.name, description: t.description } };
+  } catch (e) {
+    if (e instanceof BridgeError) {
+      throw new BridgeError(
+        e.errors.map((x) => (x.extensions?.code === 'TEAM_NAME_REQUIRED' ? { ...x, extensions: { ...x.extensions, code: 'VALIDATION_FAILED', field: 'name' } } : x)),
+      );
+    }
+    throw e;
+  }
+};
+
 /** 팀장이 지울 때 유효 경고가 남은 팀이면 TEAM_HAS_ACTIVE_WARNINGS(409) — 화면 계약 코드와 이름이 같아 별칭 없이 그대로 넘긴다 */
 const teamDelete: Op = async ({ teamId }, auth) => {
   await askTeam(`mutation($t: ID!) { deleteTeam(teamId: $t) }`, { t: teamId }, auth);
@@ -1287,9 +1311,10 @@ type BackendExemption = {
   status: string;
   rejectReason: string | null;
   overlapsExemptionPeriod: boolean;
+  canCancel: boolean;
   createdAt: string;
 };
-const EXEMPTION_FIELDS = 'id member { id nickname } weekStart weekEnd status rejectReason overlapsExemptionPeriod createdAt';
+const EXEMPTION_FIELDS = 'id member { id nickname } weekStart weekEnd status rejectReason overlapsExemptionPeriod canCancel createdAt';
 const toExemption = (e: BackendExemption) => ({ __typename: 'PersonalExemptionRequest', ...e, member: { __typename: 'Member', ...e.member } });
 
 const teamExemptionQuery: Op = async ({ id }, auth) => {
@@ -1317,6 +1342,12 @@ const teamRequestExemption: Op = async ({ input }, auth) => {
     auth,
   );
   return { requestPersonalExemption: toExemption(d.requestPersonalExemption) };
+};
+
+/** 그새 거절됐거나 판정이 확정됨(ALREADY_HANDLED) → CONFLICT */
+const teamCancelExemption: Op = async ({ id }, auth) => {
+  await askTeam(`mutation($id: ID!) { cancelPersonalExemption(id: $id) }`, { id }, auth);
+  return { cancelPersonalExemption: id };
 };
 
 /* ---------------- 관리자: 대시보드 · 경고 · 면제 · 게시물 ---------------- */
@@ -2021,10 +2052,12 @@ export const BRIDGED: Record<string, Op> = {
   TeamKickMember: teamKickMember,
   TeamTransferLeadership: teamTransferLeadership,
   TeamSetVisibility: teamSetVisibility,
+  TeamUpdateInfo: teamUpdateInfo,
   TeamDelete: teamDelete,
   TeamLeave: teamLeave,
   TeamExemptionQuery: teamExemptionQuery,
   TeamRequestExemption: teamRequestExemption,
+  TeamCancelExemption: teamCancelExemption,
   TeamScopeQuery: teamScopeQuery,
   TeamBoardQuery: teamBoardQuery,
   TeamRespondInvitation: teamRespondInvitation,

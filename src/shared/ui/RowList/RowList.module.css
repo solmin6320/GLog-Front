@@ -25,8 +25,10 @@
   align-items: center;
   gap: 10px;
 }
+/* 글이 길어도 오른쪽 버튼은 첫 줄에 남고 글이 남은 폭에서 줄을 바꾼다 (시각규격 31절 5항) */
 .top .main {
   align-items: flex-start;
+  flex-basis: 0;
 }
 .right {
   margin-left: auto;

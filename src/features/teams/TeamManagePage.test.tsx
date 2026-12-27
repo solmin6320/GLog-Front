@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { backend, backendError, rateLimited, type BackendCtx } from '@/test/backend';
 import { findTeam, leaveTeamAs, PEOPLE, postId, sentInvitation, serveTeams, teamAs, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
 import { installJudgments, judgmentWorld } from '@/test/fixtures/admin';
+import { boardFixture, installBoard, POST_ID } from '@/test/fixtures/posts';
+import { installProfiles, profiles } from '@/test/fixtures/profile';
 import { renderRoute } from '@/test/render';
 import { sentences } from '@/test/sentences';
 
@@ -38,7 +40,12 @@ function serveManageMutations() {
       return teamAs(world, teamId, ctx);
     })
     .on('updateTeam', ({ teamId, input }, ctx) => {
-      teamOf(teamId).isPublic = (input as { isPublic: boolean }).isPublic;
+      // 보낸 값만 바뀐다. null은 그대로, 빈 설명은 지운다 (백엔드 #143)
+      const i = input as { name?: string | null; description?: string | null; isPublic?: boolean | null };
+      const t = teamOf(teamId);
+      if (i.name != null) t.name = i.name;
+      if (i.description != null) t.description = i.description || null;
+      if (i.isPublic != null) t.isPublic = i.isPublic;
       return teamAs(world, teamId, ctx);
     })
     .on('deleteTeam', ({ teamId }) => {
@@ -74,7 +81,7 @@ describe('TM-06 팀 관리', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '팀 관리' })).toBeInTheDocument();
     await screen.findByRole('heading', { name: '초대코드' });
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(['초대코드', '아이디로 초대', '팀원', '공개 설정', '팀 글 관리', '팀 나가기 · 삭제']);
+    expect(headings).toEqual(['초대코드', '아이디로 초대', '팀원', '팀 이름 · 설명', '공개 설정', '팀 글 관리', '팀 나가기 · 삭제']);
 
     expect(screen.getByTestId('invite-code')).toHaveTextContent('JD7K-Q2MA');
     expect(screen.getByText('코드는 바뀌지 않아요. 팀원에게 이 코드를 알려 주세요.')).toBeInTheDocument();
@@ -295,6 +302,199 @@ describe('TM-06 팀 관리', () => {
 
 });
 
+/* ---------- 팀 이름 · 설명 (흐름문구 44-9 N1 ~ N9) ---------- */
+
+describe('TM-06 팀 이름 · 설명', () => {
+  const ZWSP = '\u200b';
+  const info = async () => {
+    await screen.findByRole('heading', { name: '팀 이름 · 설명' });
+    return sectionOf('팀 이름 · 설명');
+  };
+  const editButton = async () => within(await info()).findByRole('button', { name: '수정: 팀 이름 · 설명' });
+  const open = async (user: ReturnType<typeof renderRoute>['user']) => {
+    await user.click(await editButton());
+    const box = await info();
+    return {
+      name: within(box).getByRole('textbox', { name: /팀 이름/ }),
+      description: within(box).getByRole('textbox', { name: /팀 설명/ }),
+      save: within(box).getByRole('button', { name: '저장' }),
+      cancel: within(box).getByRole('button', { name: '취소' }),
+    };
+  };
+
+  it("N1 평소: 지금 이름 · 설명과 [수정]만 있고 입력칸은 없다. 설명이 없으면 '없음'", async () => {
+    renderRoute('/teams/1/manage', { bridge: true });
+    const box = await info();
+    expect(within(box).getAllByRole('term').map((x) => x.textContent)).toEqual(['팀 이름', '팀 설명']);
+    expect(within(box).getAllByRole('definition').map((x) => x.textContent)).toEqual(['사이드 프로젝트 A팀', '없음']);
+    expect(within(box).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(await editButton()).toHaveClass('outline', 'sm');
+  });
+
+  it.each([
+    ['N2 팀장', 'plain'],
+    ['N8 팀원이 아닌 관리자', 'member'],
+  ] as const)('%s: [수정] → 지금 값 · 커서는 팀 이름 끝 → [저장] → 토스트 · 제목 아래 · 경로 표시 · 탭 제목이 새 이름, 커서는 [수정]', async (_who, as) => {
+    const id = as === 'plain' ? '1' : '3';
+    if (as === 'plain') teamOf('1').leaderId = '2';
+    teamOf(id).description = '함께 만들어요';
+    const before = teamOf(id).name;
+    const { user } = renderRoute(`/teams/${id}/manage`, { as, bridge: true });
+    const f = await open(user);
+    expect(f.name).toHaveValue(before);
+    expect(f.description).toHaveValue('함께 만들어요');
+    expect(f.name).toHaveFocus();
+    expect((f.name as HTMLInputElement).selectionStart).toBe(before.length);
+
+    await user.clear(f.name);
+    await user.type(f.name, ' 새 이름 팀 ');
+    await user.click(f.save);
+
+    expect(await screen.findByText('저장했어요.')).toBeInTheDocument();
+    await waitFor(async () => expect(await editButton()).toHaveFocus());
+    expect(within(await info()).getAllByRole('definition').map((x) => x.textContent)).toEqual(['새 이름 팀', '함께 만들어요']);
+    expect(within(screen.getByRole('navigation', { name: '현재 위치' })).getByRole('link', { name: '새 이름 팀' })).toBeInTheDocument();
+    expect(document.title).toBe('팀 관리 · 새 이름 팀 · 잔디로그');
+    expect(screen.queryByText(before)).not.toBeInTheDocument();
+    // N7 공개 값은 싣지 않는다
+    expect(backend.calls('updateTeam').map((c) => c.args)).toEqual([{ teamId: id, input: { name: '새 이름 팀', description: '함께 만들어요' } }]);
+  });
+
+  it('44-5 저장한 뒤 다른 화면(현황판 · 내 팀)에도 옛 이름이 남지 않는다', async () => {
+    // 내 팀을 먼저 들러 옛 이름을 캐시에 둔다
+    const { user, router } = renderRoute('/teams', { bridge: true });
+    expect(await screen.findByText('사이드 프로젝트 A팀')).toBeInTheDocument();
+    await router.navigate('/teams/1/manage');
+    const f = await open(user);
+    await user.clear(f.name);
+    await user.type(f.name, '새 이름 팀');
+    await user.click(f.save);
+    expect(await screen.findByText('저장했어요.')).toBeInTheDocument();
+
+    await router.navigate('/teams/1');
+    expect(await screen.findByRole('heading', { level: 1, name: '새 이름 팀' })).toBeInTheDocument();
+    expect(screen.queryByText('사이드 프로젝트 A팀')).not.toBeInTheDocument();
+    await router.navigate('/teams');
+    expect(await screen.findByRole('heading', { level: 2, name: '새 이름 팀' })).toBeInTheDocument();
+    expect(screen.queryByText('사이드 프로젝트 A팀')).not.toBeInTheDocument();
+  });
+
+  it('44-5 저장한 뒤 이미 봤던 글 목록 · 글 상세 · 프로필(소속 팀 · 팀별 경고)에도 옛 이름이 남지 않는다', async () => {
+    const OLD = '사이드 프로젝트 A팀';
+    const board = installBoard(boardFixture());
+    const people = profiles();
+    installProfiles(people);
+    serveTeams(world); // 내 팀은 이 세계의 것을 쓴다
+    const { user, router } = renderRoute('/posts', { bridge: true });
+    const seen = ['/posts', `/posts/${POST_ID.redisTtl}`, '/profile/me'];
+    for (const path of seen) {
+      await router.navigate(path);
+      expect((await screen.findAllByText(OLD)).length).toBeGreaterThan(0);
+    }
+
+    await router.navigate('/teams/1/manage');
+    const f = await open(user);
+    // 서버는 글 · 프로필의 팀 이름을 조회할 때마다 지금 이름으로 준다
+    for (const post of board.posts) if (post.teamName === OLD) post.teamName = '새 이름 팀';
+    for (const team of [...people['1']!.teams, ...people['1']!.teamWarnings.teams]) if (team.name === OLD) team.name = '새 이름 팀';
+    await user.clear(f.name);
+    await user.type(f.name, '새 이름 팀');
+    await user.click(f.save);
+    expect(await screen.findByText('저장했어요.')).toBeInTheDocument();
+
+    for (const path of seen) {
+      await router.navigate(path);
+      expect((await screen.findAllByText('새 이름 팀')).length).toBeGreaterThan(0);
+      await waitFor(() => expect(screen.queryByText(OLD)).not.toBeInTheDocument());
+    }
+  });
+
+  it('N3 바뀐 것 없이(앞뒤 빈 칸만 더해도) [저장] → 서버를 부르지 않고 닫힌다. 토스트 없음', async () => {
+    const { user } = renderRoute('/teams/1/manage', { bridge: true });
+    const f = await open(user);
+    await user.type(f.name, ' ');
+    await user.click(f.save);
+    expect(await editButton()).toHaveFocus();
+    expect(backend.calls('updateTeam')).toHaveLength(0);
+    expect(screen.queryByText('저장했어요.')).not.toBeInTheDocument();
+  });
+
+  it('N4 [취소] → 묻지 않고 닫힌다. 다시 열면 처음 값', async () => {
+    const { user } = renderRoute('/teams/1/manage', { bridge: true });
+    const f = await open(user);
+    await user.type(f.name, '버릴 글');
+    await user.type(f.description, '버릴 설명');
+    await user.click(f.cancel);
+    expect(await editButton()).toHaveFocus();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const again = await open(user);
+    expect(again.name).toHaveValue('사이드 프로젝트 A팀');
+    expect(again.description).toHaveValue('');
+    expect(backend.calls('updateTeam')).toHaveLength(0);
+  });
+
+  it.each([
+    ['공백만', '   '],
+    ['보이지 않는 글자만', ZWSP],
+  ])('N5 이름이 %s → 칸 아래 안내 · 커서는 이름 · 서버를 부르지 않는다. 고치면 안내가 사라진다', async (_what, text) => {
+    const { user } = renderRoute('/teams/1/manage', { bridge: true });
+    const f = await open(user);
+    await user.clear(f.name);
+    await user.type(f.name, text);
+    await user.click(f.save);
+    expect(await screen.findByText('팀 이름을 입력해 주세요.')).toBeInTheDocument();
+    expect(f.name).toHaveFocus();
+    expect(f.name).toHaveAccessibleDescription(/팀 이름을 입력해 주세요\./);
+    expect(backend.calls('updateTeam')).toHaveLength(0);
+    await user.type(f.name, '가');
+    expect(screen.queryByText('팀 이름을 입력해 주세요.')).not.toBeInTheDocument();
+  });
+
+  it("N6 · N7 설명을 비워 저장 → 빈 글자를 보내고 '없음', 현황판에도 설명 줄이 없다", async () => {
+    teamOf('1').description = '지울 설명';
+    const { user, router } = renderRoute('/teams/1/manage', { bridge: true });
+    const f = await open(user);
+    await user.clear(f.description);
+    await user.click(f.save);
+    expect(await screen.findByText('저장했어요.')).toBeInTheDocument();
+    expect(within(await info()).getByText('없음')).toBeInTheDocument();
+    expect(backend.calls('updateTeam')[0]?.args).toEqual({ teamId: '1', input: { name: '사이드 프로젝트 A팀', description: '' } });
+    await router.navigate('/teams/1');
+    expect(await screen.findByRole('heading', { level: 1, name: '사이드 프로젝트 A팀' })).toBeInTheDocument();
+    expect(screen.queryByText('지울 설명')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['TEAM_NAME_REQUIRED', '팀 이름을 입력해 주세요.'],
+    ['INVALID_INPUT', '팀 이름을 다시 확인해 주세요.'],
+  ])('N9 서버가 거절(%s) → 이름 칸 아래 안내, 쓴 것이 남는다', async (code, text) => {
+    backend.on('updateTeam', () => {
+      throw backendError(code);
+    });
+    const { user } = renderRoute('/teams/1/manage', { bridge: true });
+    const f = await open(user);
+    await user.type(f.name, '!');
+    await user.type(f.description, '새 설명');
+    await user.click(f.save);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(f.name).toHaveFocus();
+    expect(f.name).toHaveValue('사이드 프로젝트 A팀!');
+    expect(f.description).toHaveValue('새 설명');
+  });
+
+  it('44-4 권한 없음 → 공용 토스트, 칸을 연 채로 쓴 것을 남긴다', async () => {
+    backend.on('updateTeam', () => {
+      throw backendError('FORBIDDEN');
+    });
+    const { user } = renderRoute('/teams/1/manage', { bridge: true });
+    const f = await open(user);
+    await user.type(f.name, '!');
+    await user.click(f.save);
+    expect(await toastTone('이 페이지에 들어올 권한이 없어요.')).toBe('error');
+    expect(f.name).toHaveValue('사이드 프로젝트 A팀!');
+  });
+});
+
 /* ---------- 팀장 나가기 (흐름문구 30절 T1 ~ T6 · 40-13 M17, 시각규격 17절 L2 ~ L4) ---------- */
 
 describe('TM-06 ⑦ 팀 나가기 · 삭제', () => {
@@ -497,7 +697,7 @@ describe('TM-06 팀장이 아닌 관리자 (한동관 · B팀 비소속)', () =>
     await screen.findByRole('heading', { name: '초대코드' });
     expect(screen.queryByText('이 페이지에 들어올 권한이 없어요.')).not.toBeInTheDocument();
     expect(screen.getByTestId('invite-code')).toHaveTextContent('WB3N-7KQX');
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['초대코드', '아이디로 초대', '팀원', '공개 설정', '팀 나가기 · 삭제']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['초대코드', '아이디로 초대', '팀원', '팀 이름 · 설명', '공개 설정', '팀 나가기 · 삭제']);
     const crumbs = within(screen.getByRole('navigation', { name: '현재 위치' }))
       .getAllByRole('listitem')
       .map((li) => li.textContent)

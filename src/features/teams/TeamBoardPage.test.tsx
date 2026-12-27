@@ -382,3 +382,134 @@ describe('TM-08 개인 면제 요청 — 흐름문구 21 T14', () => {
     expect(backend.calls('requestPersonalExemption')).toHaveLength(0);
   });
 });
+
+/* ---------- 요청 취소 (흐름문구 46-6 X1 ~ X7) ---------- */
+
+describe('TM-08 개인 면제 요청 [취소]', () => {
+  type RequestFx = { id: string; memberId: string; nickname: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; canCancel: boolean; weekStart?: string; overlaps?: boolean; rejectReason?: string };
+  let requests: RequestFx[];
+  const toRequest = (r: RequestFx) => ({
+    id: r.id,
+    member: { id: r.memberId, nickname: r.nickname },
+    weekStart: r.weekStart ?? '2026-09-28',
+    weekEnd: '2026-10-04',
+    status: r.status,
+    rejectReason: r.rejectReason ?? null,
+    overlapsExemptionPeriod: r.overlaps ?? false,
+    canCancel: r.canCancel,
+    createdAt: '2026-09-29T10:00:00+09:00',
+  });
+
+  beforeEach(() => {
+    world = teamWorld();
+    serveTeams(world);
+    requests = [
+      { id: '11', memberId: '2', nickname: '김철수', status: 'PENDING', canCancel: true },
+      { id: '12', memberId: '3', nickname: '이영희', status: 'APPROVED', canCancel: true },
+      { id: '13', memberId: '4', nickname: '박민수', status: 'REJECTED', canCancel: false, rejectReason: '사유가 부족해요' },
+      { id: '14', memberId: '4', nickname: '박민수', status: 'APPROVED', canCancel: false, weekStart: '2026-09-21' },
+    ];
+    backend
+      .on('myPersonalExemptionRequests', () => ({ items: requests.map(toRequest) }))
+      .on('cancelPersonalExemption', ({ id }) => {
+        requests = requests.filter((r) => r.id !== String(id));
+        return true;
+      });
+  });
+
+  const PENDING = '취소: 김철수 9/28 ~ 10/4 면제 요청';
+  const APPROVED = '취소: 이영희 9/28 ~ 10/4 면제 요청';
+  const list = () => screen.findByRole('list', { name: '요청 목록' });
+
+  it('X1 [취소]는 canCancel인 줄에만. 거절 사유는 새 줄이고 앞에 가운뎃점이 없다', async () => {
+    renderRoute('/teams/1/exemption', { bridge: true });
+    const box = await list();
+    expect(within(box).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([PENDING, APPROVED]);
+    expect(within(box).getByRole('button', { name: PENDING })).toHaveClass('outline', 'sm');
+    expect(within(box).getByText('사유: 사유가 부족해요').tagName).toBe('P');
+  });
+
+  it('X2 대기 중 → 확인창 → [요청 취소] → 토스트, 줄이 사라지고 커서는 구역 제목', async () => {
+    const { user } = renderRoute('/teams/1/exemption', { bridge: true });
+    await user.click(within(await list()).getByRole('button', { name: PENDING }));
+    const dialog = await screen.findByRole('dialog', { name: '면제 요청을 취소할까요?' });
+    expect(within(dialog).getByText('요청이 목록에서 사라져요.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '요청 취소' })).toHaveClass('primary');
+    await user.click(within(dialog).getByRole('button', { name: '요청 취소' }));
+    expect(await screen.findByText('요청을 취소했어요.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: PENDING })).not.toBeInTheDocument();
+    expect(within(await list()).getAllByRole('listitem')).toHaveLength(3);
+    await waitFor(() => expect(within(screen.getByRole('heading', { name: '요청 목록' })).getByText('요청 목록')).toHaveFocus());
+    expect(backend.calls('cancelPersonalExemption').map((c) => c.args)).toEqual([{ id: '11' }]);
+  });
+
+  it('X3 승인됨 → 본문에 닉네임과 주간 → [면제 취소](위험) → 토스트', async () => {
+    const { user } = renderRoute('/teams/1/exemption', { bridge: true });
+    await user.click(within(await list()).getByRole('button', { name: APPROVED }));
+    const dialog = await screen.findByRole('dialog', { name: '승인된 면제를 취소할까요?' });
+    expect(dialog).toHaveAccessibleDescription('취소하면 이영희님은 그 주(9/28 ~ 10/4) 판정을 받아요. 요청은 목록에서 사라져요.');
+    const go = within(dialog).getByRole('button', { name: '면제 취소' });
+    expect(go).toHaveClass('danger');
+    await user.click(go);
+    expect(await screen.findByText('면제를 취소했어요.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: APPROVED })).not.toBeInTheDocument();
+  });
+
+  it('X4 승인됨 + 전체 면제 기간과 겹침: 판정을 받는다는 말이 없다', async () => {
+    requests[1]!.overlaps = true;
+    const { user } = renderRoute('/teams/1/exemption', { bridge: true });
+    await user.click(within(await list()).getByRole('button', { name: APPROVED }));
+    expect(await screen.findByRole('dialog', { name: '승인된 면제를 취소할까요?' })).toHaveAccessibleDescription('요청은 목록에서 사라져요.');
+  });
+
+  it.each(['[닫기]', 'Esc'])('X5 %s → 서버를 부르지 않고 커서는 누른 [취소]', async (how) => {
+    const { user } = renderRoute('/teams/1/exemption', { bridge: true });
+    await user.click(within(await list()).getByRole('button', { name: PENDING }));
+    const dialog = await screen.findByRole('dialog', { name: '면제 요청을 취소할까요?' });
+    if (how === 'Esc') await user.keyboard('{Escape}');
+    // 머리의 X도 이름이 '닫기'다 → 아래 줄의 것
+    else await user.click(within(dialog).getByText('닫기'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(await list()).getByRole('button', { name: PENDING })).toHaveFocus();
+    expect(backend.calls('cancelPersonalExemption')).toHaveLength(0);
+  });
+
+  it.each([
+    ['NOT_FOUND', '이미 취소된 요청이에요.'],
+    ['ALREADY_HANDLED', '판정이 끝났거나 거절된 요청은 취소할 수 없어요.'],
+    ['FORBIDDEN', '요청한 사람만 취소할 수 있어요.'],
+  ])('X6 %s → 안내하고 목록을 다시 받는다', async (code, text) => {
+    backend.on('cancelPersonalExemption', () => {
+      if (code === 'NOT_FOUND') requests = requests.filter((r) => r.id !== '11');
+      else requests[0] = { ...requests[0]!, status: 'REJECTED', canCancel: false };
+      throw backendError(code);
+    });
+    const { user } = renderRoute('/teams/1/exemption', { bridge: true });
+    await user.click(within(await list()).getByRole('button', { name: PENDING }));
+    await user.click(await screen.findByRole('button', { name: '요청 취소' }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: PENDING })).not.toBeInTheDocument());
+    expect(within(await list()).getAllByRole('listitem')).toHaveLength(code === 'NOT_FOUND' ? 3 : 4);
+    expect(screen.queryByText('요청을 취소했어요.')).not.toBeInTheDocument();
+  });
+
+  it('마지막 요청을 취소하면 빈 상태가 된다 · X7 같은 회원 같은 주를 다시 요청할 수 있다', async () => {
+    requests = requests.slice(0, 1);
+    backend.on('requestPersonalExemption', ({ memberId, weekStart }) => {
+      const r: RequestFx = { id: '20', memberId: String(memberId), nickname: '김철수', status: 'PENDING', canCancel: true, weekStart: String(weekStart) };
+      requests = [r, ...requests];
+      return toRequest(r);
+    });
+    const { user } = renderRoute('/teams/1/exemption', { bridge: true });
+    await user.click(within(await list()).getByRole('button', { name: PENDING }));
+    await user.click(await screen.findByRole('button', { name: '요청 취소' }));
+    expect(await screen.findByText('요청한 면제가 없어요.')).toBeInTheDocument();
+
+    const target = screen.getByRole('combobox', { name: /대상/ });
+    await user.selectOptions(target, '2');
+    await user.type(screen.getByRole('textbox', { name: /사유/ }), '시험');
+    await user.click(within(target.closest('form') as HTMLFormElement).getByRole('button', { name: '면제 요청하기' }));
+    expect(await screen.findByText('요청을 보냈어요.')).toBeInTheDocument();
+    expect(within(await list()).getByRole('button', { name: PENDING })).toBeInTheDocument();
+  });
+});

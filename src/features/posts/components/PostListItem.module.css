@@ -102,6 +102,7 @@
 @media (max-width: 767px) {
   .meta {
     row-gap: 12px;
+    margin-bottom: 19px; /* 칩의 누름(아래로 6)과 작성자의 누름(위로 12.3)이 겹치지 않게 (시각규격 31절 5항) */
   }
 }
 

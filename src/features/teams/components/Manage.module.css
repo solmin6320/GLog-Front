@@ -29,8 +29,9 @@
 .inviteForm:last-child > .inviteField {
   margin-bottom: 0;
 }
+/* 옆 입력칸과 같은 46. 공용 버튼의 767 이하 높이(44)에 지지 않게 min-height로 */
 .inviteButton > button {
-  height: 46px;
+  min-height: 46px;
 }
 
 /* ③ 보낸 초대 */

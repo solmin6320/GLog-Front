@@ -96,6 +96,10 @@
   inset: 0;
   border-radius: 11px;
 }
+/* 줄은 네모라 모서리의 누름이 깎이지 않게 */
+.row .link::after {
+  border-radius: 0;
+}
 .link:focus-visible {
   outline: none;
 }

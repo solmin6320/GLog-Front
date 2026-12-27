@@ -952,6 +952,8 @@ type PersonalExemptionRequest {
   respondedAt: DateTime
   "E-44 이미 전체 면제 기간인 주 (안내용)"
   overlapsExemptionPeriod: Boolean!
+  "요청한 팀장이 지금 취소할 수 있는가 — 대기 중이거나, 승인됐지만 그 주 판정이 확정되기 전(TM-08 [취소])"
+  canCancel: Boolean!
   "그 주 판정이 이미 끝났는가 — true면 승인이 소급 면제가 된다 → 미리보기 필요 (추측, 계약서 9장 C-04)"
   isRetroactive: Boolean!
 }
@@ -1405,10 +1407,17 @@ type Mutation {
   transferLeadership(teamId: ID!, memberId: ID!): Team!
   "TM-06 ⑦ 즉시 반영"
   setTeamVisibility(teamId: ID!, isPublic: Boolean!): Team!
+  """
+  TM-06 '팀 이름 · 설명'(흐름문구 44절). 팀장 · 관리자. 공개 값은 바꾸지 않는다. description은 빈 글자면 설명을 지운다.
+  이름이 비면 VALIDATION_FAILED(field: name), 그 밖의 입력 거절은 field 없이 VALIDATION_FAILED
+  """
+  updateTeamInfo(teamId: ID!, name: String!, description: String!): Team!
   "TM-06 ⑨. 글은 남고 팀 연결만 해제(E-21), 카테고리 제거(E-22). 혼자 남은 팀장은 나가기 없이 이것만(흐름문구 30-3)"
   deleteTeam(teamId: ID!): ID!
   "TM-08 ④. E-44 · E-47"
   requestPersonalExemption(input: RequestPersonalExemptionInput!): PersonalExemptionRequest!
+  "TM-08 ⑤ [취소](흐름문구 46절). 요청한 팀장만(FORBIDDEN). 이미 취소함 NOT_FOUND, 그새 거절 · 판정 확정 CONFLICT"
+  cancelPersonalExemption(id: ID!): ID!
 
   # --- 게시판 ---------------------------------------------------------
   "BD-04 등록"

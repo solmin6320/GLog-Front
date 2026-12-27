@@ -101,7 +101,8 @@
   border-color: var(--green);
   box-shadow: var(--focus-ring);
 }
+/* 옆 입력칸과 같은 46. 공용 버튼의 767 이하 높이(44)에 지지 않게 min-height로 */
 .submit {
-  height: 46px;
+  min-height: 46px;
   flex: none;
 }

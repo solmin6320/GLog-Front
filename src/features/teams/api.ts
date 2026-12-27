@@ -304,6 +304,17 @@ export const TeamSetVisibilityMutation = graphql(`
   }
 `);
 
+/** 이름 · 설명만 보낸다. 공개 값은 싣지 않는다 (흐름문구 44-7) */
+export const TeamUpdateInfoMutation = graphql(`
+  mutation TeamUpdateInfo($teamId: ID!, $name: String!, $description: String!) {
+    updateTeamInfo(teamId: $teamId, name: $name, description: $description) {
+      id
+      name
+      description
+    }
+  }
+`);
+
 export const TeamDeleteMutation = graphql(`
   mutation TeamDelete($teamId: ID!) {
     deleteTeam(teamId: $teamId)
@@ -332,6 +343,7 @@ export const TeamExemptionQuery = graphql(`
         status
         rejectReason
         overlapsExemptionPeriod
+        canCancel
         createdAt
         member {
           id
@@ -351,11 +363,18 @@ export const TeamRequestExemptionMutation = graphql(`
       status
       rejectReason
       overlapsExemptionPeriod
+      canCancel
       createdAt
       member {
         id
         nickname
       }
     }
+  }
+`);
+
+export const TeamCancelExemptionMutation = graphql(`
+  mutation TeamCancelExemption($id: ID!) {
+    cancelPersonalExemption(id: $id)
   }
 `);
