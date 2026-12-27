@@ -46,15 +46,25 @@ for (const [name, language] of Object.entries(LANGUAGES)) hljs.registerLanguage(
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** 부르는 자리 · 쓰는 자리까지 선언과 같은 이름(`title`)으로 주는 언어. xml은 안에 든 `<script>`(html · vue · svelte) 때문이다 */
+const LOOSE_TITLES = new Set(['javascript', 'typescript', 'dart', 'xml'].map((name) => hljs.getLanguage(name)));
+
 /**
- * 모르는 언어는 색 없이 글자만. 이름으로 고르기만 하고 짐작(highlightAuto)하지 않는다.
- * JS · TS는 대문자로 시작하는 이름을 쓰는 자리까지 모두 `title class_`로 준다. 선언과 쓰임을 가르지 못하므로
- * 굵게 하지 않게 이름을 바꾼다 (시각규격 28절 5항 '가르지 못하면 굵게를 쓰지 않는다')
+ * 굵게(`title`)는 선언하는 자리에만 남기고 나머지는 색도 굵기도 없는 `type`으로 바꾼다 (시각규격 28절 5항).
+ * 원문의 `<`와 `"`는 이미 엔티티라 태그의 이름만 걸린다 — 글자는 바뀌지 않는다
  */
+function boldDeclarationsOnly(html: string, language: string): string {
+  const declared = html.replace(/(<span class="hljs-keyword">(?:extends|implements|new)<\/span>\s+<span class=")hljs-title(?: class_)?"/g, '$1hljs-type"');
+  if (!LOOSE_TITLES.has(hljs.getLanguage(language))) return declared;
+  return declared
+    .replaceAll('"hljs-title class_"', '"hljs-type"')
+    .replace(/(<span class="hljs-keyword">function<\/span>\*?\s+)?<span class="hljs-title function_">/g, (tag, keyword?: string) => (keyword ? tag : '<span class="hljs-type">'));
+}
+
+/** 모르는 언어는 색 없이 글자만. 이름으로 고르기만 하고 짐작(highlightAuto)하지 않는다 */
 function color(text: string, language: string | undefined): string {
   if (!language || !hljs.getLanguage(language)) return escapeHtml(text);
-  const html = hljs.highlight(text, { language, ignoreIllegals: true }).value;
-  return /^(?:javascript|typescript|[cm]?[jt]s|[jt]sx)$/i.test(language) ? html.replaceAll('"hljs-title class_"', '"hljs-type"') : html;
+  return boldDeclarationsOnly(hljs.highlight(text, { language, ignoreIllegals: true }).value, language);
 }
 
 /** 던지면(너무 깊게 겹친 글 등) 부르는 쪽이 글자 그대로 보인다 */

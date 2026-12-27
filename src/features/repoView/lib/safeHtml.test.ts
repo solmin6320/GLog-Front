@@ -233,11 +233,45 @@ describe('그리는 규칙 (흐름문구 41-10 · 시각규격 28절 6항)', () 
 });
 
 describe('색칠', () => {
-  it('선언과 쓰임을 가르지 못하는 JS · TS 이름은 굵은 종류로 두지 않는다. 함수 선언은 남는다', () => {
-    const js = runRender({ kind: 'code', language: 'typescript', text: 'function go() { return new Foo(); }' }).html;
-    expect(js).not.toContain('hljs-title class_');
-    expect(js).toContain('hljs-title function_');
-    expect(runRender({ kind: 'code', language: 'java', text: 'class Foo {}' }).html).toContain('hljs-title class_');
+  /** 정리까지 거쳐 화면에 들어갈 모습 */
+  function paint(language: string, text: string) {
+    const box = document.createElement('code');
+    box.innerHTML = safeCode(runRender({ kind: 'code', language, text }).html);
+    return box;
+  }
+  /** 굵게 보이는 이름 — repoView.module.css의 굵게 줄과 같은 조건 */
+  const bold = (box: HTMLElement) => [...box.querySelectorAll('.hljs-title:not(.invoke__, .inherited__), .hljs-section')].map((el) => el.textContent);
+
+  it.each([
+    ['typescript', 'export function isBefore(a: Date) { return addMinutes(a, 3).push(b.map(x)); }\nclass Foo extends Bar implements Baz { run() { this.go(new Qux()); } }', ['isBefore']],
+    ['js', 'function* each() {}\nfunction\n  next() {}\nconst go = () => next();\n"function no()"; // function no()', ['each', 'next']],
+    ['xml', '<script>function a() { go(new Foo()); }</script>', ['a']],
+    ['dart', 'class Foo extends Bar { void run() { go(Baz(1)); } }', ['Foo']],
+    ['java', 'class A extends B implements C { void run() { go(new D()); } }', ['A', 'run']],
+    ['php', '<?php class A extends B { function f() { g(); $this->h(); } }', ['A', 'f']],
+    ['python', 'class A(B):\n  def f(self): g()', ['A', 'f']],
+  ])('%s: 선언하는 이름만 굵고 글자는 그대로다', (language, text, names) => {
+    const box = paint(language, text);
+    expect(bold(box)).toEqual(names);
+    expect(box.textContent).toBe(text);
+  });
+
+  it('색 이름과 똑같이 쓴 글자는 바꾸지 않는다', () => {
+    const text = '<span class="hljs-title class_">A</span> <span class="hljs-keyword">new</span> <span class="hljs-title function_">b</span>';
+    for (const language of ['typescript', 'xml', 'java']) {
+      expect(paint(language, text).textContent).toBe(text);
+      expect(paint(language, `"${text.replaceAll('"', "'")}"`).textContent).toBe(`"${text.replaceAll('"', "'")}"`);
+    }
+  });
+
+  it('부르는 자리 · 긴 빈 칸이 아주 많아도 색칠이 길이에 비례해 끝난다', () => {
+    const at = performance.now();
+    const calls = 'f(a);'.repeat(20_000);
+    const gap = `function${' '.repeat(200_000)}x`;
+    const html = [calls, gap].map((text) => runRender({ kind: 'code', language: 'typescript', text }).html);
+    expect(performance.now() - at).toBeLessThan(12_000);
+    expect(html[0]).not.toContain('hljs-title');
+    expect(html[1]).toContain(' '.repeat(200_000));
   });
   it('모르는 언어는 글자만', () => {
     expect(runRender({ kind: 'code', language: 'nope', text: '<b>&' }).html).toBe('&lt;b&gt;&amp;');
