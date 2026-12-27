@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { backend, backendError } from '@/test/backend';
 import { installHome } from '@/test/fixtures/home';
 import { installProfiles, profiles, profileTeam, type ProfileFx } from '@/test/fixtures/profile';
@@ -54,12 +54,16 @@ describe('PR-01 소속 팀 카드', () => {
     all['2']!.teams = [profileTeam('1', 'A팀', { isLeader: false }), profileTeam('2', 'B팀', { isLeader: true })];
     install();
     const { router } = renderRoute('/profile/me');
-    // 기다림은 waitFor 하나만 — 안에서 또 기다리면 화면이 늦을 때 두 시간이 더해진다
-    const leaders = () => cards(screen.getByRole('region', { name: '소속 팀' })).map((c) => within(c).queryByText('팀장') !== null);
+    // 화면이 바뀌는 동안에는 구역이 잠깐 없다
+    const leaders = () => {
+      const el = screen.queryByRole('region', { name: '소속 팀' });
+      return el && cards(el).map((c) => within(c).queryByText('팀장') !== null);
+    };
     await waitFor(() => expect(leaders()).toEqual([true]));
-    await router.navigate('/profile/2');
+    // act 없이 옮기면 새 화면이 5초 넘게 늦게 그려진다(실측 6초 → 1초)
+    await act(() => router.navigate('/profile/2'));
     await waitFor(() => expect(leaders()).toEqual([false, true]));
-    await router.navigate('/profile/me');
+    await act(() => router.navigate('/profile/me'));
     await waitFor(() => expect(leaders()).toEqual([true]));
   });
 
