@@ -14,7 +14,7 @@ import { useLeaveTeam } from '../useLeaveTeam';
 import m from './Manage.module.css';
 
 /**
- * TM-06 ⑦ 팀 삭제 · 나가기 (흐름문구 30-3, 시각규격 17절). 위는 삭제(빨강 면), 아래는 나가기(무채 면)다.
+ * TM-06 ⑦ 팀 나가기 · 삭제 (흐름문구 30-3, 시각규격 17절). 위는 나가기(무채 면), 아래는 삭제(빨강 면)다 — 되돌릴 수 없는 일을 맨 아래에 둔다(사용자 결정 2026-12-27).
  * 팀을 지우는 버튼은 [팀 삭제] 하나뿐이다. 혼자이거나 이어받을 사람이 없는 팀장에게는 나가기 버튼 대신 못 나가는 까닭을 남긴다.
  * alone은 팀원 목록으로 정한다 — nextLeader null만으로는 '혼자'와 '넘길 사람이 없음'을 가르지 못한다.
  * asAdmin = 팀장이 아닌 관리자: 자진 탈퇴에는 관리자 예외가 없어 [팀 삭제]만 둔다. 제목은 열람자마다 바꾸지 않는다.
@@ -79,21 +79,8 @@ export function DangerZoneSection({
   const successor = !alone && leaving.canLeave ? team.nextLeader : null;
   return (
     <section className={m.section} aria-labelledby="manage-danger-heading">
-      <SectionHeader id="manage-danger-heading" title="팀 삭제 · 나가기" />
+      <SectionHeader id="manage-danger-heading" title="팀 나가기 · 삭제" />
       <div className={m.zone}>
-        <div className={cx(m.zoneRow, m.zoneDelete)} role="group" aria-labelledby="manage-delete-title">
-          <div className={m.zoneText}>
-            <b id="manage-delete-title" className={m.zoneTitle}>
-              팀 삭제
-            </b>
-            <p className={m.zoneBody}>
-              <Sentences items={TEAM_COPY.deleteWarning} />
-            </p>
-          </div>
-          <Button variant="danger" disabled={busy} loading={remove.pending} onClick={() => void onDelete()}>
-            팀 삭제
-          </Button>
-        </div>
         {asAdmin ? null : (
           <div
             ref={leaveBox}
@@ -125,6 +112,19 @@ export function DangerZoneSection({
             ) : null}
           </div>
         )}
+        <div className={cx(m.zoneRow, m.zoneDelete)} role="group" aria-labelledby="manage-delete-title">
+          <div className={m.zoneText}>
+            <b id="manage-delete-title" className={m.zoneTitle}>
+              팀 삭제
+            </b>
+            <p className={m.zoneBody}>
+              <Sentences items={TEAM_COPY.deleteWarning} />
+            </p>
+          </div>
+          <Button variant="danger" disabled={busy} loading={remove.pending} onClick={() => void onDelete()}>
+            팀 삭제
+          </Button>
+        </div>
       </div>
     </section>
   );

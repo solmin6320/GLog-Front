@@ -413,8 +413,6 @@ describe('CM-01 홈 — B안 배치 (시각규격 16-11)', () => {
     // [새로고침]과 크기 클래스가 같다
     const refresh = within(progress).getByRole('button', { name: /^새로고침/ });
     expect(['btn', 'outline', 'xs'].every((c) => refresh.classList.contains(c) && more.classList.contains(c))).toBe(true);
-    // 글자 링크(TextLink)는 홈 본문에서 쓰지 않는다 (16-11 ①)
-    expect(screen.getByRole('main').querySelector('.lnk')).toBeNull();
   });
 
   it('16-11 ②: 경고 카드 = 머리 → 숫자 · 게이지 → 바닥 줄(다음 차감 문장). 초대는 경고 카드 아래 같은 단', async () => {

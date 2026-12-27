@@ -60,7 +60,8 @@ src/
       links.ts            authLink · errorLink · (목 모드) delayLink 없음 — 지연은 MSW가 담당
       errors.ts           normalizeError() → AppError { code, category, field? }
       tokenStore.ts       get/set/clear (localStorage 'glog.token')
-      rest.ts             uploadProfileImage(file) — REST 유일
+      rest.ts             uploadProfileImage(file) — 우리 서버 REST 유일
+      github.ts           GitHub 공개 내용 조회(PR-03) — GitHub를 부르는 곳은 여기 하나. 토큰 · 쿠키를 싣지 않는다. 배럴(index.ts)로 내보내지 않는다
       usePagedList.ts     커서 목록 훅 (더 보기)
       pagination.ts       nodesConnection() 타입 정책
     lib/
@@ -98,6 +99,7 @@ src/
     posts/                BD-01 · BD-03 · BD-04
     notices/              NT-01 · NT-02
     profile/              PR-01 · PR-02
+    repoView/             PR-03
     admin/                AD-01 탭 6
       각 feature/
         pages/            라우트가 부르는 화면 (기본 export)
@@ -136,7 +138,7 @@ domain → React · Apollo · shared/ui  금지 (앱 재사용)
 mocks → features  금지 (mocks는 schema · domain · shared/lib만)
 ```
 
-`eslint.config.js`의 `no-restricted-imports` · `no-restricted-globals(fetch)`로 건다. 예외는 `shared/api/rest.ts` 한 파일.
+`eslint.config.js`의 `no-restricted-imports` · `no-restricted-globals(fetch)`로 건다. 예외는 `shared/api/rest.ts`(우리 서버) · `shared/api/github.ts`(GitHub 공개 내용) 두 파일.
 
 ---
 
@@ -359,6 +361,7 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 | NT-02 | `features/notices/pages/NoticeDetailPage.tsx` | `notice(id)` | — |
 | PR-01 | `features/profile/pages/ProfilePage.tsx` (me · :userId 공용) | `member(id)` | — |
 | ~~PR-02~~ | (없앰 — QA 2026-12-05 1-3. `/profile/edit` → `/profile/me`) | — | — |
+| PR-03 | `features/repoView/pages/RepoViewPage.tsx` (첫 화면 · tree · blob 공용) | `repositoryView(memberId, name)` · `repositoryAbout` · `repositoryCopyrightNotice` · GitHub(`shared/api/github.ts`) | — |
 | AD 대시보드 | `features/admin/pages/AdminDashboardPage.tsx` | `adminDashboardSummary` · `adminJudgmentWeek` · `heldJudgments` · `judgmentCorrectionPreview` | `correctJudgment` · `rerunHeldJudgments` |
 | AD 경고 · 벌칙 | `features/admin/pages/AdminWarningsPage.tsx` | `penaltyTargets` · `deletedWarnings` · `restoreWarningPreview` | `fulfillPenalty` · `restoreWarning` |
 | AD 면제 | `features/admin/pages/AdminExemptionsPage.tsx` | `exemptionPeriods` · `exemptionPeriodPreview` · `personalExemptionRequests` · `personalExemptionApprovalPreview` | 면제 5종 |
@@ -396,6 +399,7 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 - **Vercel**(`vercel.json`): 빌드 `npm run build`, 게시 `dist`. 리라이트는 SPA용 하나(모든 경로 → `/index.html`)뿐이다. 보안 헤더(CSP 등)도 여기서 준다.
 - 운영 브라우저는 백엔드 GraphQL을 **직접** 부른다(CORS, 2026-12-12 사용자 결정). (지움) ~~리라이트 `/__backend/*` → 백엔드~~ — 백엔드 앞단 Caddy가 접속 IP마다 빈도를 제한해서(로그인 600/분 · 비로그인 30/분), 프록시를 거치면 모든 사용자가 Vercel IP 하나의 한도를 나눠 쓴다.
   - Vercel 환경 변수 `VITE_BRIDGE_ORIGIN`이 운영 백엔드 출처다(`https://15-165-194-139.sslip.io`). CSP `connect-src`에도 같은 출처를 둔다. 채팅의 `wss://`는 채팅을 붙일 때 더한다.
+  - 레포 보기(PR-03)는 브라우저가 GitHub를 직접 부른다: `connect-src`에 `api.github.com` · `raw.githubusercontent.com`. `img-src`의 GitHub · `img.shields.io` 출처는 `src/features/repoView/lib/links.ts`의 `IMAGE_ORIGINS`와 함께 고친다(`links.test.ts`가 맞는지 본다). `github.com/user-attachments`로 올린 이미지는 `github-production-user-asset-6210df.s3.amazonaws.com`으로 넘어간다(2026-12-26 공개 이미지 5개로 확인).
   - 운영 백엔드 CORS는 `https://glog-front.vercel.app` 하나만 허용한다(프리뷰 도메인은 막힘). 허용 헤더 `Authorization` · `Content-Type`, 메서드 GET · POST · OPTIONS.
 - 로컬 개발은 `vite.config.ts`의 `/__backend` 프록시를 그대로 쓴다(로컬 백엔드 CORS가 `WEB_BASE_URL` 하나만 허용, 프록시가 `Origin`을 맞춘다).
 - (지움) ~~Render Static Site · Render에도 `mock`으로 올린다 · `public/mockServiceWorker.js`~~ — 배포는 Vercel로 옮겼고 목 워커는 지웠다.
