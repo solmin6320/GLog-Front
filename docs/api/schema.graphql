@@ -1450,13 +1450,13 @@ type Mutation {
   """
   updateTeamInfo(teamId: ID!, name: String!, description: String!): Team!
   """
-  TM-06 '팀 이미지' 올리기 1단계(흐름문구 47-1). 팀장 · 관리자. contentType은 image/png · image/jpeg, size는 1MB까지(아니면 TEAM_IMAGE_INVALID).
+  TM-02 · TM-06 팀 이미지 올리기 1단계(흐름문구 47-1). 팀장 · 관리자. contentType은 image/png · image/jpeg, size는 1MB까지(아니면 TEAM_IMAGE_INVALID).
   저장소가 꺼져 있으면 TEAM_IMAGE_UNAVAILABLE. 회원당 1분 10번 · 하루 30번, 넘으면 RATE_LIMITED(retryAfterSeconds)
   """
   createTeamImageUpload(teamId: ID!, contentType: String!, size: Int!): TeamImageUpload!
   "올린 파일을 확정한다. uploadId는 한 번만 쓸 수 있고 실패해도 다시 쓸 수 없다. TEAM_IMAGE_UPLOAD_EXPIRED · TEAM_IMAGE_INVALID"
   setTeamImage(teamId: ID!, uploadId: ID!): Team!
-  "TM-06 '팀 이미지' [지우기]. 팀장 · 관리자"
+  "TM-06 팀 이미지 지우기([수정] → [저장]). 팀장 · 관리자"
   removeTeamImage(teamId: ID!): Team!
   "TM-06 ⑨. 글은 남고 팀 연결만 해제(E-21), 카테고리 제거(E-22). 혼자 남은 팀장은 나가기 없이 이것만(흐름문구 30-3)"
   deleteTeam(teamId: ID!): ID!
