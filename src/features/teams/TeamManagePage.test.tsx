@@ -212,6 +212,10 @@ describe('TM-06 팀 관리', () => {
     const { user, router } = renderRoute('/teams/1/manage', { bridge: true });
     const toggle = await screen.findByRole('switch', { name: '공개' });
     expect(toggle).toHaveAttribute('aria-checked', 'true');
+    // P10 (흐름문구 45-7)
+    expect(toggle).toHaveAccessibleDescription(
+      '프로필과 게시글에 팀 이름이 보여요. 회원 누구나 팀 현황판에서 팀원의 인증 상태와 경고 수를 볼 수 있어요. 끄면 이름을 숨기고, 현황판은 팀원과 관리자만 볼 수 있어요. 글은 그대로 전체 공개예요.',
+    );
     await user.click(toggle);
     expect(await screen.findByText('공개 설정을 바꿨어요.')).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: '공개' })).toHaveAttribute('aria-checked', 'false');

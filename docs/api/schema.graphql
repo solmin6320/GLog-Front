@@ -667,7 +667,7 @@ type Team {
   description: String
   isPublic: Boolean!
   memberCount: Int!
-  "조회자의 이 팀 역할. 비소속이면 null(팀원이 아닌 관리자 포함, Q-18). TM-01 ⑤ · TM-05 ③④ 노출 조건"
+  "조회자의 이 팀 역할. 비소속이면 null(팀원이 아닌 관리자 Q-18, 공개 팀을 보는 회원 흐름문구 45절). TM-01 ⑤ · TM-05 ③④ 노출 조건"
   viewerRole: TeamRole
   leader: Member!
   """
@@ -680,7 +680,7 @@ type Team {
 
   "TM-01 ⑧ 이번 주 요약. 소속자만"
   currentWeekSummary: TeamWeekSummary!
-  "TM-05 ⑤⑥ 이번 주 현황표. 소속자만(E-09)"
+  "TM-05 ⑤⑥ 이번 주 현황표. 공개 팀은 회원 누구나, 비공개 팀은 소속자 · 관리자만(E-09)"
   currentWeekBoard: TeamWeekBoard!
   "TM-05 ⑦ 이 팀에 연결된 글 최신순. 5건(제안)"
   recentPosts(first: Int = 5): [Post!]!
@@ -1286,7 +1286,7 @@ type Query {
   myTeams: [Team!]!
   "TM-04"
   myInvitations: [ReceivedInvitation!]!
-  "TM-05 · TM-06 · TM-08. 없는 팀 → null(E-53, 관리자도), 비소속 → FORBIDDEN(E-09). 관리자는 모든 팀을 본다(Q-18)"
+  "TM-05 · TM-06 · TM-08. 없는 팀 → null(E-53, 관리자도), 비공개 팀의 비소속 → FORBIDDEN(E-09). 관리자는 모든 팀을, 회원은 공개 팀을 본다(Q-18, 흐름문구 45절)"
   team(id: ID!): Team
 
   # --- 프로필 (PR-01) ------------------------------------------------

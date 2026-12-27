@@ -53,6 +53,8 @@ export function josa(word: string, pair: JosaPair): string {
 
 export const MSG = {
   forbidden: '이 페이지에 들어올 권한이 없어요.',
+  /** 비공개 팀의 현황판(TM-05)이 막힐 때만 붙는 보조 문장. 관리자도 볼 수 있어 '팀원만'이라고 하지 않는다 (흐름문구 45-6) */
+  privateTeamBoard: '비공개 팀은 팀원과 관리자만 볼 수 있어요.',
   notFound: '찾는 내용이 없어요. 삭제됐을 수 있어요.',
   server: '잠시 문제가 생겼어요. 조금 뒤에 다시 시도해 주세요.',
   network: '인터넷 연결을 확인해 주세요.',

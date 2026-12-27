@@ -2,7 +2,7 @@
  * 팀 영역 가짜 백엔드 응답 (F18). 응답은 백엔드 스키마 모양(team.graphqls · team-board.graphqls · team-post.graphqls)이다.
  * `serveTeams(world)`가 조회 필드(myTeams · team · teamBoard · teamMembers · teamInviteCode · sentTeamInvitations ·
  * teamPosts · receivedTeamInvitations · adminTeams)를 등록하고, 응답은 늘 world를 그때그때 읽는다.
- * 권한은 배포 백엔드(#110, d3fcdc1)와 같다: 시스템 관리자는 소속과 상관없이 team · teamBoard · teamMembers · teamInviteCode ·
+ * 권한은 백엔드(#110 · #144)와 같다: 공개 팀의 teamBoard는 회원 누구나 보고 나머지는 팀원만 쓴다. 시스템 관리자는 소속과 상관없이 team · teamBoard · teamMembers · teamInviteCode ·
  * sentTeamInvitations를 쓰고, 팀 글 관리(teamPosts)에는 관리자 예외가 없다.
  * 뮤테이션은 테스트가 직접 `backend.on(...)`으로 등록하고, 그 안에서 world를 바꿔 다시 조회한 결과를 정한다.
  *
@@ -173,6 +173,12 @@ function memberTeam(w: TeamWorld, id: unknown, ctx: BackendCtx, adminToo = true)
   if (!t.memberIds.includes(viewerId(ctx)) && !(adminToo && isAdmin(ctx))) throw backendError('FORBIDDEN');
   return t;
 }
+/** 현황판을 볼 수 있는 팀: 공개 팀은 회원 누구나, 비공개 팀은 팀원 · 관리자만 (백엔드 #144 requireBoardViewer) */
+function boardTeam(w: TeamWorld, id: unknown, ctx: BackendCtx) {
+  viewerId(ctx);
+  const t = findTeam(w, id);
+  return t?.isPublic ? t : memberTeam(w, id, ctx);
+}
 /** 팀장 (+ adminToo면 시스템 관리자) */
 function leaderTeam(w: TeamWorld, id: unknown, ctx: BackendCtx, adminToo = true) {
   const t = memberTeam(w, id, ctx, adminToo);
@@ -237,7 +243,7 @@ export function serveTeams(w: TeamWorld) {
       return w.teams.filter((t) => t.memberIds.includes(me)).map((t) => toBackendTeam(t, me));
     })
     .on('team', ({ id }, ctx) => toBackendTeam(memberTeam(w, id, ctx), viewerId(ctx), isAdmin(ctx)))
-    .on('teamBoard', ({ teamId }, ctx) => toBoard(memberTeam(w, teamId, ctx), viewerId(ctx)))
+    .on('teamBoard', ({ teamId }, ctx) => toBoard(boardTeam(w, teamId, ctx), viewerId(ctx)))
     .on('teamMembers', ({ teamId }, ctx) => ({
       items: orderedMembers(memberTeam(w, teamId, ctx)).map((id) => ({ ...person(id), isLeader: id === findTeam(w, teamId)?.leaderId, joinedAt: '2026-09-01T10:00:00+09:00' })),
       nextCursor: null,

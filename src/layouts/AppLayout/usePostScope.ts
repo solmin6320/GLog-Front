@@ -35,7 +35,7 @@ export function teamIdOf(pathname: string): string | null {
 
 /**
  * /teams/:id/** 의 팀 이름 · 내 역할. TeamScope 가드가 받아 둔 캐시에서만 읽는다. 아직 없으면 null.
- * viewerRole이 null이면 팀원이 아닌 관리자다 — 경로 표시 · 드로어에 '내 팀'을 넣지 않는다 (design-b flow-copy 16절 C3-2)
+ * viewerRole이 null이면 팀원이 아니다(관리자이거나 공개 팀을 보는 회원) — 경로 표시 · 드로어에 '내 팀'을 넣지 않는다 (흐름문구 16절 C3-2 · 45-4)
  */
 export function useTeamScope(pathname: string) {
   const id = teamIdOf(pathname);
@@ -61,7 +61,7 @@ export function useDrawerActive(pathname: string, search: string): DrawerActive 
   // 내 id로 들어온 프로필은 /profile/me와 같다 (흐름문구 18절 M8-3)
   if (active?.group === 'profile' && profileUserIdOf(pathname) === viewer.memberId) return { group: 'profile', item: 'profileMe' };
   if (active?.group === 'posts' && active.item === null && post) return { group: 'posts', item: post.type };
-  // 팀 현황판 · 하위 화면은 내가 속한 팀일 때만 '내 팀' 아래다(팀원이 아닌 관리자 · 아직 모름 → 대메뉴만)
+  // 팀 현황판 · 하위 화면은 내가 속한 팀일 때만 '내 팀' 아래다(팀원이 아닌 사람 · 아직 모름 → 대메뉴만)
   if (active?.group === 'teams' && teamIdOf(pathname) && !team?.viewerRole) return { group: 'teams', item: null };
   return active;
 }

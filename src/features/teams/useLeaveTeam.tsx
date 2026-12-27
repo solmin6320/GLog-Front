@@ -20,7 +20,7 @@ type Outcome = 'left' | 'gone' | 'stay';
  * refreshScreen = 이어받을 사람이 없다고 거절되면 그 화면이 보이는 팀 값을 다시 받는 일(팀 머리 값은 여기서 받는다).
  */
 export function useLeaveTeam(refreshScreen: () => Promise<unknown>): {
-  /** 나갈 수 있는가. 혼자이거나 이어받을 사람이 없는 팀장 · 팀원이 아닌 관리자는 false */
+  /** 나갈 수 있는가. 혼자이거나 이어받을 사람이 없는 팀장 · 팀원이 아닌 사람은 false */
   canLeave: boolean;
   pending: boolean;
   /** 확인창부터 이동까지. 화면에 남으면 'stay', 취소했거나 공용 오류면 undefined */

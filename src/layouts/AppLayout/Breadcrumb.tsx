@@ -42,7 +42,7 @@ export function Breadcrumb() {
   const item = group.items.find((i) => i.key === active.item);
   if (teamId || (teamMatch && !TEAM_STATIC.has(teamMatch[1] ?? ''))) {
     const sub = teamMatch?.[2] ? TEAM_SUB[teamMatch[2]] : undefined;
-    // 내가 속한 팀이면 "팀 › 내 팀 › {팀 이름}". 팀원이 아닌 관리자(viewerRole null)는 '내 팀' 없이 (design-b flow-copy 16절 C3-2)
+    // 내가 속한 팀이면 "팀 › 내 팀 › {팀 이름}". 팀원이 아니면(viewerRole null) '내 팀' 없이 (흐름문구 16절 C3-2 · 45-4)
     const mine = item && team?.viewerRole ? item : null;
     return (
       <nav className={s.bar} aria-label="현재 위치">

@@ -1197,6 +1197,49 @@ describe('백엔드 #110: 관리자 경로 · 초대한 사람 · 기한 지난 
     expect(r.data).toMatchObject({ team: { viewerRole: 'LEADER', nextLeader: { __typename: 'TeamPerson', ...NEXT } } });
   });
 
+  // 흐름문구 45-1 · 백엔드 #144: 공개 팀은 team이 막혀도 teamBoard가 열린다
+  const board = (o: Record<string, unknown> = {}) => ({
+    teamName: '웹 프로젝트 B팀',
+    teamDescription: '함께 만드는 웹',
+    teamIsPublic: true,
+    members: [{ memberId: '8' }, { memberId: '6' }],
+    ...o,
+  });
+
+  it('팀 범위: team이 FORBIDDEN이면 teamBoard로 채운다 — 내 역할은 비소속, 사람 수는 팀원 수', async () => {
+    on('team', fail('FORBIDDEN'));
+    on('teamBoard', ok({ teamBoard: board() }));
+    const r = await runBridged('TeamScopeQuery', { id: '3' }, AUTH);
+    expect(callsOf('teamBoard').map((c) => c.vars)).toEqual([{ id: '3' }]);
+    expect(r.data).toEqual({
+      team: { __typename: 'Team', id: '3', name: '웹 프로젝트 B팀', description: '함께 만드는 웹', isPublic: true, viewerRole: null, memberCount: 2, nextLeader: null },
+    });
+  });
+
+  it('팀 범위: 비공개 팀(teamBoard도 FORBIDDEN)은 FORBIDDEN 그대로, 그새 지워졌으면 null', async () => {
+    on('team', fail('FORBIDDEN'));
+    on('teamBoard', fail('FORBIDDEN'));
+    expect((await runBridged('TeamScopeQuery', { id: '3' }, AUTH)).errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+    on('teamBoard', fail('NOT_FOUND'));
+    expect((await runBridged('TeamScopeQuery', { id: '3' }, AUTH)).data).toEqual({ team: null });
+  });
+
+  it.each(['NOT_FOUND', 'INTERNAL_ERROR', 'UNAUTHENTICATED', 'RATE_LIMITED'])('팀 범위: team이 %s이면 teamBoard를 묻지 않는다', async (code) => {
+    on('team', fail(code));
+    on('teamBoard', ok({ teamBoard: board() }));
+    await runBridged('TeamScopeQuery', { id: '3' }, AUTH);
+    expect(callsOf('teamBoard')).toHaveLength(0);
+  });
+
+  it('팀 범위: 연결이 끊겨도 teamBoard를 묻지 않는다', async () => {
+    on('team', () => {
+      throw new TypeError('Failed to fetch');
+    });
+    on('teamBoard', ok({ teamBoard: board() }));
+    await runBridged('TeamScopeQuery', { id: '3' }, AUTH).catch(() => undefined);
+    expect(callsOf('teamBoard')).toHaveLength(0);
+  });
+
   it('흐름문구 30-11 T8 팀장 leaveTeam 성공 → 나간 팀 id', async () => {
     on('leaveTeam', ok({ leaveTeam: true }));
     const r = await runBridged('TeamLeave', { teamId: '3' }, AUTH);

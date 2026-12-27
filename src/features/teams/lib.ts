@@ -32,6 +32,8 @@ export function requestStatusBadge(status: string): BadgeSpec | null {
   return spec && label ? { ...spec, label } : null;
 }
 
+const PUBLIC_BOARD = '회원 누구나 팀 현황판에서 팀원의 인증 상태와 경고 수를 볼 수 있어요.';
+
 /** 팀 확인 다이얼로그 · 안내 문구 (화면설계서 TM-05 · TM-06 · FC-05, 해요체) */
 export const TEAM_COPY = {
   leaveDone: '팀에서 나왔어요.',
@@ -88,8 +90,17 @@ export const TEAM_COPY = {
   deleteWarning: ['되돌릴 수 없어요.', '글은 남지만 팀 이름은 사라져요.'],
   /** TM-06 ④ 팀원이 나뿐일 때 */
   noOthers: ['아직 팀원이 없어요.', '초대코드를 알려주거나 아이디로 초대해 보세요.'],
-  /** TM-06 ⑦ */
-  visibilityHint: ['프로필과 게시글에 팀 이름이 보여요.', '끄면 이름만 숨기고 글은 그대로 전체 공개예요.'],
+  /** TM-06 ⑦ · TM-02 ③ 공개 설정 (흐름문구 45-7). 무엇이 보이는지 알고 정하게 경고 수까지 적는다 */
+  visibilityHint: [
+    '프로필과 게시글에 팀 이름이 보여요.',
+    PUBLIC_BOARD,
+    '끄면 이름을 숨기고, 현황판은 팀원과 관리자만 볼 수 있어요.',
+    '글은 그대로 전체 공개예요.',
+  ],
+  publicChoice: ['프로필과 게시글에 팀 이름이 보여요.', PUBLIC_BOARD],
+  privateChoice: ['팀 이름을 숨겨요.', '현황판은 팀원과 관리자만 볼 수 있어요.', '글은 그대로 전체 공개예요.'],
+  /** TM-05 맨 아래, 공개 팀일 때만 보는 사람 모두에게 (흐름문구 45-7) */
+  publicBoardNote: '공개 팀이라 회원 누구나 이 현황판을 볼 수 있어요.',
   /** TM-06 ⑧ 비고 */
   deleteAskAdmin: '삭제는 관리자에게 문의해 주세요.',
   /** 보는 사람이 관리자일 때 (관리자는 글 상세에서 바로 지운다) */
