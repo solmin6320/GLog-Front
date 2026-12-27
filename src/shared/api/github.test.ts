@@ -1,7 +1,7 @@
 import { HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installGithub, limited, treeOf } from '@/test/github';
-import { folder, headCommit, imageHead, isRepoName, knownEntry, rawFileUrl, readme, resetGithubForTest, textFile } from './github';
+import { folder, headCommit, imageHead, isRepoName, knownEntry, organization, organizationProjects, organizationRepositories, project, rawFileUrl, readme, repository, resetGithubForTest, textFile } from './github';
 
 const SHA = 'a'.repeat(40);
 const REPO = 'jiwoo/moim';
@@ -206,6 +206,41 @@ describe('못 받았을 때 (41-9)', () => {
     await expect(head('1')).rejects.toMatchObject({ kind: 'limit', resumeAt: null });
     github.api[at] = limited({ 'x-ratelimit-remaining': '12' });
     await expect(head('1')).rejects.toMatchObject({ kind: 'failed' });
+  });
+
+  it('함께 보낸 요청 가운데 하나만 걸려도, 늦게 온 성공이 풀리는 시각을 지우지 않는다', async () => {
+    const reset = Date.parse('2026-10-01T10:37:00+09:00') / 1000;
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const github = installGithub({
+      api: {
+        '/orgs/acme': async () => {
+          await gate;
+          return HttpResponse.json({ public_repos: 1 });
+        },
+        '/orgs/acme/projectsV2?per_page=100': limited({ 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) }),
+      },
+    });
+    const slow = organization('acme').load();
+    await expect(organizationProjects('acme').load()).rejects.toMatchObject({ kind: 'limit', resumeAt: reset * 1000 });
+    release();
+    await expect(slow).resolves.toMatchObject({ repositoryCount: 1 });
+    await expect(repository('acme/kit').load()).rejects.toMatchObject({ kind: 'limit', resumeAt: reset * 1000 });
+    expect(github.count()).toBe(2);
+  });
+
+  it('401은 blocked — 한도로 치지 않는다', async () => {
+    installGithub({ api: { '/orgs/acme': () => new HttpResponse('{}', { status: 401 }) } });
+    await expect(organization('acme').load()).rejects.toMatchObject({ kind: 'blocked', resumeAt: null });
+  });
+
+  it.each(['a_b', '', 'a/b', '..', 'x'.repeat(40)])('조직 이름 %j은 부르지 않고 거절한다', async (login) => {
+    const github = installGithub();
+    await expect(organization(login).load()).rejects.toMatchObject({ kind: 'notFound' });
+    await expect(organizationRepositories(login).load()).rejects.toMatchObject({ kind: 'notFound' });
+    await expect(project({ type: 'org', login }, '1').load()).rejects.toMatchObject({ kind: 'notFound' });
+    await expect(project({ type: 'user', login: 'a' }, '1/../2').load()).rejects.toMatchObject({ kind: 'notFound' });
+    expect(github.count()).toBe(0);
   });
 
   it('raw 429는 시각을 모르는 한도이고 API를 막지 않는다', async () => {
