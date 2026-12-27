@@ -54,7 +54,7 @@ export function WarningGauge(p: { count: number; max?: number }): JSX.Element; /
 export function BigStat(p: { label: ReactNode; value: ReactNode; unit?: ReactNode; check?: boolean; size?: 'md' | 'lg' }): JSX.Element; // .kl + .big
 
 export function PageContainer(p: { width?: 'md' | 'lg' | 'xl'; children: ReactNode }): JSX.Element; // 700 · 960(기본) · 1120, 좌우 패딩 24 (모바일 16)
-export function PageTitle(p: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; meta?: ReactNode }): JSX.Element; // h1.pt
+export function PageTitle(p: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; meta?: ReactNode; mark?: ReactNode }): JSX.Element; // h1.pt
 export function SectionHeader(p: { title: ReactNode; right?: ReactNode; as?: 'h2' | 'h3'; id?: string; focusTarget?: boolean }): JSX.Element; // .sh
 export function Card(p: HTMLAttributes<HTMLDivElement> & { padding?: number | string; as?: 'div' | 'section' | 'aside' }): JSX.Element;
 export function InfoBox(p: { tone: 'blue' | 'mute' | 'ok' | 'red' | 'warn'; icon?: IconName; action?: ReactNode; children: ReactNode; role?: 'status' | 'alert' }): JSX.Element; // .box

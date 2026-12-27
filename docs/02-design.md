@@ -62,6 +62,7 @@ src/
       tokenStore.ts       get/set/clear (localStorage 'glog.token')
       rest.ts             uploadProfileImage(file) — 우리 서버 REST 유일
       github.ts           GitHub 공개 내용 조회(PR-03) — GitHub를 부르는 곳은 여기 하나. 토큰 · 쿠키를 싣지 않는다. 배럴(index.ts)로 내보내지 않는다
+      teamImageStorage.ts 팀 이미지를 저장소(S3)에 PUT(TM-06) — S3로 보내는 곳은 여기 하나. 출처를 확인하고 토큰 · 쿠키를 싣지 않는다
       usePagedList.ts     커서 목록 훅 (더 보기)
       pagination.ts       nodesConnection() 타입 정책
     lib/
@@ -138,7 +139,7 @@ domain → React · Apollo · shared/ui  금지 (앱 재사용)
 mocks → features  금지 (mocks는 schema · domain · shared/lib만)
 ```
 
-`eslint.config.js`의 `no-restricted-imports` · `no-restricted-globals(fetch)`로 건다. 예외는 `shared/api/rest.ts`(우리 서버) · `shared/api/github.ts`(GitHub 공개 내용) 두 파일.
+`eslint.config.js`의 `no-restricted-imports` · `no-restricted-globals(fetch)`로 건다. 예외는 `shared/api/rest.ts`(우리 서버) · `shared/api/github.ts`(GitHub 공개 내용) · `shared/api/teamImageStorage.ts`(팀 이미지 저장소) 세 파일.
 
 ---
 
@@ -272,7 +273,7 @@ type Session = { status; viewer?: { id; nickname; githubLogin; profileImageUrl; 
 | `WarningGauge` | `count` · `max=3` | `.wbar` |
 | `BigStat` | `label` · `value` · `unit` · `check?` | `.kl .big` |
 | `SectionHeader` | `title` · `right?` | `.sh` |
-| `PageTitle` | `title` · `sub?` · `actions?` | `.pt .pt-sub` |
+| `PageTitle` | `title` · `sub?` · `actions?` · `meta?` · `mark?`(제목 왼쪽 56 표시, TM-05) | `.pt .pt-sub` |
 | `Card` | `padding` | `.card` |
 | `InfoBox` | `tone: 'blue' \| 'mute' \| 'red'` · `icon` · `action?` | `.box .box-blue .box-mute` |
 | `Segmented` | `items: {value,label,count?}[]` · `value` · `onChange` (role=tablist) | `.seg` |
@@ -352,7 +353,7 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 | TM-03 | `features/teams/pages/TeamJoinPage.tsx` | — | `joinTeamByInviteCode` |
 | TM-04 | `features/teams/pages/InvitationsPage.tsx` | `myInvitations` | `respondInvitation` |
 | TM-05 | `features/teams/pages/TeamBoardPage.tsx` | `team(id){ currentWeekBoard recentPosts }` | — |
-| TM-06 | `features/teams/pages/TeamManagePage.tsx` | `team(id){ members pendingInvitations managedContents inviteCode }` | `inviteMember` · `cancelInvitation` · `kickMember` · `transferLeadership` · `setTeamVisibility` · `leaveTeam` · `deleteTeam` |
+| TM-06 | `features/teams/pages/TeamManagePage.tsx` | `team(id){ members pendingInvitations managedContents inviteCode }` | `inviteMember` · `cancelInvitation` · `kickMember` · `transferLeadership` · `setTeamVisibility` · `createTeamImageUpload` → `shared/api/teamImageStorage.ts` → `setTeamImage` · `removeTeamImage` · `leaveTeam` · `deleteTeam` |
 | TM-08 | `features/teams/pages/TeamExemptionPage.tsx` | `team(id){ members exemptionRequests }` | `requestPersonalExemption` |
 | BD-01 | `features/posts/pages/PostListPage.tsx` | `posts` · `postTypeCounts` · `popularTags` | — |
 | BD-03 | `features/posts/pages/PostDetailPage.tsx` | `post(id)` | `deletePost` · `addComment` · `updateComment` · `deleteComment` |

@@ -91,6 +91,7 @@ export type WriteKind =
   | 'editChatMessage'
   | 'deleteChatMessage'
   | 'createChatAttachmentUpload'
+  | 'createTeamImageUpload'
   | 'inviteToTeam';
 
 /** 35-2 표: minute = 1분 문구(잠시 뒤에), day = 하루 문구(내일 다시). 하루 상한이 없는 쓰기는 day가 없다 */
@@ -106,6 +107,7 @@ export const RATE_LIMIT_COPY: Record<WriteKind, { minute: string; day?: string }
   editChatMessage: { minute: '메시지를 너무 자주 수정했어요. 잠시 뒤에 다시 수정해 주세요.' },
   deleteChatMessage: { minute: '메시지를 너무 자주 삭제했어요. 잠시 뒤에 다시 삭제해 주세요.' },
   createChatAttachmentUpload: { minute: '이미지를 너무 자주 올렸어요. 잠시 뒤에 다시 올려 주세요.' },
+  createTeamImageUpload: { minute: '팀 이미지를 너무 자주 올렸어요. 잠시 뒤에 다시 올려 주세요.', day: '오늘은 팀 이미지를 더 올릴 수 없어요. 내일 다시 올려 주세요.' }, // 47-5
   inviteToTeam: { minute: '초대를 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.', day: '오늘은 초대를 더 보낼 수 없어요. 내일 다시 보내 주세요.' },
 };
 
@@ -184,6 +186,12 @@ const BY_CODE: Record<string, string> = {
   PREVIEW_STALE: MSG.previewStale,
   RATE_LIMITED: RATE_LIMIT_GENERIC, // 쓰기 종류는 rateLimitMessage로 고른다(35-3)
   TEAM_REPO_LIMIT_EXCEEDED: TEAM_REPO_LIMIT_COPY.reached, // 35-4
+  // 팀 이미지 (흐름문구 47-5)
+  TEAM_IMAGE_UNREADABLE: '이미지를 열지 못했어요. 다른 이미지를 골라 주세요.',
+  TEAM_IMAGE_INVALID: '올릴 수 없는 이미지예요. 다른 이미지를 골라 주세요.',
+  TEAM_IMAGE_UPLOAD_FAILED: '이미지를 올리지 못했어요. 다시 올려 주세요.',
+  TEAM_IMAGE_UPLOAD_EXPIRED: '이미지를 올리지 못했어요. 다시 올려 주세요.',
+  TEAM_IMAGE_UNAVAILABLE: '지금은 이미지를 올릴 수 없어요. 조금 뒤에 다시 시도해 주세요.',
   RECALC_BUSY: MSG.server, // E-52
   INTERNAL: MSG.server, // E-52
   NOT_AVAILABLE: '아직 서버에 연결되지 않은 기능이에요. 저장되지 않았어요.', // bridge 모드 미연결 기능

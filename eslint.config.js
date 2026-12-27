@@ -16,7 +16,7 @@ const screenRestrictions = {
       ],
     },
   ],
-  'no-restricted-globals': ['error', { name: 'fetch', message: 'REST는 shared/api/rest.ts, GitHub 공개 내용은 shared/api/github.ts만 호출한다.' }],
+  'no-restricted-globals': ['error', { name: 'fetch', message: 'REST는 shared/api/rest.ts, GitHub 공개 내용은 shared/api/github.ts, 팀 이미지 저장소는 shared/api/teamImageStorage.ts만 호출한다.' }],
 };
 
 export default tseslint.config(

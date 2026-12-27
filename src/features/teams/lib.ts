@@ -66,6 +66,15 @@ export const TEAM_COPY = {
   /** 같은 확인창 본문 — 관리자(팀장이어도) (흐름문구 25-2 ⑤ W5 · 26-5 G1) */
   transferBodyAdmin: '지금 팀장은 팀원이 돼요.',
   visibilityChanged: '공개 설정을 바꿨어요.',
+  /** TM-06 '팀 이미지' (흐름문구 47-4 · 47-5). 서버 · 저장소 오류 문구는 domain/messages.ts */
+  imageHint: ['png · jpg · webp 이미지를 올릴 수 있어요.', '가운데만 네모로 잘려 보여요.'],
+  imageUploading: '올리는 중이에요.',
+  imageUploaded: '팀 이미지를 올렸어요.',
+  imageReplaced: '팀 이미지를 바꿨어요.',
+  imageRemoved: '팀 이미지를 지웠어요.',
+  imageTypeOnly: 'png · jpg · webp 이미지만 올릴 수 있어요.',
+  imageRemoveTitle: '팀 이미지를 지울까요?',
+  imageRemoveBody: ['이미지 대신 팀 이름의 첫 글자가 보여요.', '지운 이미지는 되돌릴 수 없어요.'],
   deleted: '팀을 삭제했어요.',
   requested: '요청을 보냈어요.',
   /** TM-08 [취소] (흐름문구 46-2 · 46-3). 승인된 것은 취소하면 그 주 판정을 받으므로 창이 다르다 */

@@ -50,6 +50,7 @@ export const ProfileQuery = graphql(`
           id
           name
           description
+          imageUrl
           memberCount
         }
       }

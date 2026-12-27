@@ -266,6 +266,7 @@ export default function TeamBoardPage() {
     <PageContainer>
       {/* ① 볼 수 있는 사람만 들어오므로 비공개여도 실제 이름 · 공개 설정 배지 · h1 아래 팀 소개 */}
       <PageTitle
+        mark={<Avatar name={team.name} imageUrl={team.imageUrl} size={56} shape="square" />}
         title={team.name}
         // 소개 길이가 버튼 자리를 바꾸지 않게 폭 0 · 최소 100% 블록 (시각규격 10-7 2항). 말줄임 없음
         sub={description ? <span className={s.description}>{description}</span> : undefined}

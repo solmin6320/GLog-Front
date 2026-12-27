@@ -14,7 +14,8 @@ export function VisibilitySection() {
   const change = useAction(
     (isPublic: boolean) => {
       // 캐시가 Team:{id}를 찾도록 __typename을 함께 준다 (생성 타입에는 없어서 변수로 넘긴다)
-      const optimistic = { __typename: 'Team' as const, id: team.id, isPublic };
+      // 새 이미지 주소는 서버만 안다. 답이 올 때까지는 지금 주소다 (흐름문구 47-6)
+      const optimistic = { __typename: 'Team' as const, id: team.id, isPublic, imageUrl: team.imageUrl };
       return setVisibility({
         variables: { teamId: team.id, isPublic },
         optimisticResponse: { setTeamVisibility: optimistic },
