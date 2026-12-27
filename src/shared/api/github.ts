@@ -486,6 +486,15 @@ export function projectFields(owner: GithubProjectOwner, no: string): GithubReso
 const ITEM_KIND: Record<string, GithubProjectItem['kind']> = { Issue: 'ISSUE', PullRequest: 'PR', DraftIssue: 'DRAFT' };
 
 /**
+ * 이슈 · PR이 있는 레포가 공개인가. 이슈는 content.repository, PR은 content.base.repo에 온다(실제 응답으로 확인 — PR에는 repository가 없다).
+ * 둘 다 오면 둘 다 공개여야 한다
+ */
+function isInPublicRepository(kind: 'ISSUE' | 'PR', content: Json): boolean {
+  if (kind === 'ISSUE') return isPublicRepository(content.repository);
+  return isObject(content.base) && isPublicRepository(content.base.repo) && (content.repository === undefined || isPublicRepository(content.repository));
+}
+
+/**
  * 항목 한 줄. 보일 수 없는 것이면 null이고, 부르는 쪽은 몇 개를 뺐는지 알 수 없다.
  * 내용(content)을 먼저 본다: 내용이 없거나 레포가 공개가 아니면 필드에 따로 든 상태 · 담당자를 읽지 않는다. 제목은 내용에서만 읽는다
  */
@@ -493,7 +502,7 @@ function itemOf(node: Json, fields: GithubProjectFields): GithubProjectItem | nu
   const kind = Object.hasOwn(ITEM_KIND, String(node.content_type)) ? ITEM_KIND[String(node.content_type)]! : null;
   const { content } = node;
   if (kind === null || !isObject(content) || node.archived_at) return null;
-  if (kind !== 'DRAFT' && !isPublicRepository(content.repository)) return null;
+  if (kind !== 'DRAFT' && !isInPublicRepository(kind, content)) return null;
   const title = text(content.title);
   if (title === null) return null;
   const values = Array.isArray(node.fields) ? node.fields.filter(isObject) : [];

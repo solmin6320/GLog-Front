@@ -29,10 +29,12 @@ const project = (number: number, title: string, over: Record<string, unknown> = 
 });
 const status = (raw: string) => ({ id: 31, name: 'Status', data_type: 'single_select', value: { id: 'x', name: { raw, html: raw } } });
 const people = (...logins: string[]) => ({ id: 32, name: 'Assignees', data_type: 'assignees', value: logins.map((login) => ({ login })) });
+/** 실제 응답의 모양: 이슈는 repository, PR은 base.repo, 초안은 레포가 없다 */
+const inRepo = (type: string, repo: unknown) => (type === 'Issue' ? { repository: repo } : type === 'PullRequest' ? { base: { ref: 'main', repo } } : {});
 let itemId = 0;
 const item = (content_type: string, title: string | null, over: Record<string, unknown> = {}) => ({
   id: (itemId += 1), content_type, archived_at: null,
-  content: title === null ? null : { title, html_url: `https://github.com/acme/kit/issues/${itemId}`, ...(content_type === 'DraftIssue' ? {} : { repository: { private: false, visibility: 'public' } }) },
+  content: title === null ? null : { title, html_url: `https://github.com/acme/kit/issues/${itemId}`, ...inRepo(content_type, { private: false, visibility: 'public' }) },
   fields: [], ...over,
 });
 const json = (body: unknown, headers?: Record<string, string>) => () => HttpResponse.json(body as object, { headers });
@@ -456,6 +458,7 @@ describe('프로젝트 보기', () => {
     expect(document.documentElement).not.toHaveTextContent('비밀');
     expect(document.title).not.toMatch('비밀');
     expect(crumbs()).toEqual(['홈', '프로필', '박지훈', 'acme']);
+    expect(within(screen.getByRole('navigation', { name: '현재 위치' })).getByText('acme')).toHaveAttribute('aria-current', 'page');
     expect(github.count() - before).toBe(1);
   });
 
@@ -463,7 +466,10 @@ describe('프로젝트 보기', () => {
   const hidden = () => [
     item('Issue', null, secret),
     item('Issue', '비밀 이슈', { ...secret, content: { title: '비밀 이슈', html_url: 'https://github.com/acme/s/issues/1', repository: { private: true, visibility: 'private' } } }),
-    item('PullRequest', '비밀 PR', { ...secret, content: { title: '비밀 PR', html_url: 'https://github.com/acme/s/pull/2', repository: { private: false, visibility: 'internal' } } }),
+    item('PullRequest', '비밀 PR', { ...secret, content: { title: '비밀 PR', html_url: 'https://github.com/acme/s/pull/2', ...inRepo('PullRequest', { private: false, visibility: 'internal' }) } }),
+    item('PullRequest', '비밀 PR 2', { ...secret, content: { title: '비밀 PR 2', html_url: 'https://github.com/acme/s/pull/3', ...inRepo('PullRequest', { private: true, visibility: 'public' }) } }),
+    item('PullRequest', '비밀 PR 레포 모름', { ...secret, content: { title: '비밀 PR 레포 모름', html_url: 'https://github.com/acme/s/pull/4', base: { repo: null } } }),
+    item('PullRequest', '비밀 PR 둘이 다름', { ...secret, content: { title: '비밀 PR 둘이 다름', html_url: 'https://github.com/acme/s/pull/5', ...inRepo('PullRequest', { private: false, visibility: 'public' }), repository: { private: true } } }),
     item('Issue', '비밀 레포 모름', { ...secret, content: { title: '비밀 레포 모름', html_url: 'https://github.com/acme/s/issues/3' } }),
     item('DraftIssue', '비밀 보관', { ...secret, archived_at: '2026-09-01T00:00:00Z' }),
     item('Redacted', '비밀 종류', secret),
