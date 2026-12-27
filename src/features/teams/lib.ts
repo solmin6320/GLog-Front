@@ -8,6 +8,13 @@ import { LIMITS, validateOptionalText } from '@/shared/lib/validators';
 /** 팀 설명 — 팀 만들기(TM-02)와 팀 이름 · 설명 수정(TM-06)이 같은 검사를 쓴다 */
 export const validateTeamDescription = validateOptionalText('팀 설명', LIMITS.teamDescription);
 
+/** 팀 이미지 칸에서 고른 것. preview는 미리 보기 주소(data:)다. 저장할 때까지 서버는 모른다 */
+export type TeamImagePick = { kind: 'keep' } | { kind: 'set'; blob: Blob; preview: string } | { kind: 'remove' };
+export const KEEP_IMAGE: TeamImagePick = { kind: 'keep' };
+
+/** 문구를 문장으로 나눈다 — <Sentences>에 넣어 문장째 줄을 바꾼다 */
+export const sentencesOf = (text: string): string[] => (text.match(/[^.]+\./g) ?? [text]).map((t) => t.trim());
+
 /** 글 말머리 (TM-05 ⑦ · TM-06 ⑧) */
 export function postTypeLabel(type: string): string {
   if (type === 'TROUBLESHOOTING') return '트러블슈팅';
@@ -66,15 +73,21 @@ export const TEAM_COPY = {
   /** 같은 확인창 본문 — 관리자(팀장이어도) (흐름문구 25-2 ⑤ W5 · 26-5 G1) */
   transferBodyAdmin: '지금 팀장은 팀원이 돼요.',
   visibilityChanged: '공개 설정을 바꿨어요.',
-  /** TM-06 '팀 이미지' (흐름문구 47-4 · 47-5). 서버 · 저장소 오류 문구는 domain/messages.ts */
+  /** 팀 이미지 칸 — TM-02 · TM-06이 같다 (흐름문구 47-4). 실패 문구는 domain/messages.ts의 teamImageRetry · teamImageLater */
   imageHint: ['png · jpg · webp 이미지를 올릴 수 있어요.', '가운데만 네모로 잘려 보여요.'],
-  imageUploading: '올리는 중이에요.',
-  imageUploaded: '팀 이미지를 올렸어요.',
-  imageReplaced: '팀 이미지를 바꿨어요.',
-  imageRemoved: '팀 이미지를 지웠어요.',
   imageTypeOnly: 'png · jpg · webp 이미지만 올릴 수 있어요.',
-  imageRemoveTitle: '팀 이미지를 지울까요?',
-  imageRemoveBody: ['이미지 대신 팀 이름의 첫 글자가 보여요.', '지운 이미지는 되돌릴 수 없어요.'],
+  imageOpening: ['이미지를 여는 중이에요.'],
+  imageUploading: ['올리는 중이에요.'],
+  imageAfterCreate: ['팀을 만들면 올라가요.'],
+  imageAfterSave: ['[저장]을 누르면 올라가요.'],
+  imageWillChange: ['[저장]을 누르면 바뀌어요.'],
+  imageWillRemove: ['[저장]을 누르면 지워져요.', '지운 이미지는 되돌릴 수 없어요.'],
+  /** TM-02 완료 화면의 이미지 줄 */
+  createdImageUploading: '팀 이미지를 올리는 중이에요.',
+  createdImageUploaded: '팀 이미지를 올렸어요.',
+  createdImageFailed: '팀은 만들었어요.',
+  /** TM-06에서 이미지만 실패했을 때 앞에 붙는다 */
+  infoSaved: '이름 · 설명은 저장했어요.',
   deleted: '팀을 삭제했어요.',
   requested: '요청을 보냈어요.',
   /** TM-08 [취소] (흐름문구 46-2 · 46-3). 승인된 것은 취소하면 그 주 판정을 받으므로 창이 다르다 */

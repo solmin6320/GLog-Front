@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { josa, messageFor, MSG, RATE_LIMIT_COPY, rateLimitMessage, TEAM_REPO_LIMIT_COPY, type WriteKind } from './messages';
+import { josa, messageFor, MSG, RATE_LIMIT_COPY, rateLimitMessage, TEAM_REPO_LIMIT_COPY, teamImageLater, teamImageRetry, type TeamImageFailure, type WriteKind } from './messages';
 
 const ALL_CODES = [
   'UNAUTHENTICATED', 'ACCOUNT_SUSPENDED', 'FORBIDDEN', 'NOT_FOUND', 'POST_DELETED',
@@ -149,12 +149,34 @@ describe('쓰기 빈도 제한 문구 (흐름문구 35-2 · 35-3 · 29-12 ③, 3
   it.each([
     ['TEAM_IMAGE_UNREADABLE', '이미지를 열지 못했어요. 다른 이미지를 골라 주세요.'],
     ['TEAM_IMAGE_INVALID', '올릴 수 없는 이미지예요. 다른 이미지를 골라 주세요.'],
-    ['TEAM_IMAGE_UPLOAD_FAILED', '이미지를 올리지 못했어요. 다시 올려 주세요.'],
-    ['TEAM_IMAGE_UPLOAD_EXPIRED', '이미지를 올리지 못했어요. 다시 올려 주세요.'],
+    ['TEAM_IMAGE_UPLOAD_FAILED', '이미지를 올리지 못했어요. [저장]을 다시 눌러 주세요.'],
+    ['TEAM_IMAGE_UPLOAD_EXPIRED', '이미지를 올리지 못했어요. [저장]을 다시 눌러 주세요.'],
     ['TEAM_IMAGE_UNAVAILABLE', '지금은 이미지를 올릴 수 없어요. 조금 뒤에 다시 시도해 주세요.'],
   ])('팀 이미지 (47-5): %s', (code, text) => {
     expect(messageFor({ code })).toBe(text);
     expectFriendly(text);
+  });
+
+  const failed = (code: string, o: Partial<TeamImageFailure> = {}): TeamImageFailure => ({ action: 'set', code, unconfirmed: false, ...o });
+  it.each([
+    // [실패, 팀 관리의 칸이 열려 있을 때, 팀을 만든 뒤 · 화면을 떠난 뒤]
+    [failed('TEAM_IMAGE_UPLOAD_FAILED'), '이미지를 올리지 못했어요. [저장]을 다시 눌러 주세요.', '이미지는 올리지 못했어요. 팀 관리에서 다시 올려 주세요.'],
+    [failed('TEAM_IMAGE_UPLOAD_EXPIRED'), '이미지를 올리지 못했어요. [저장]을 다시 눌러 주세요.', '이미지는 올리지 못했어요. 팀 관리에서 다시 올려 주세요.'],
+    [failed('TEAM_IMAGE_INVALID'), '올릴 수 없는 이미지예요. 다른 이미지를 골라 주세요.', '이미지는 올리지 못했어요. 팀 관리에서 다른 이미지를 올려 주세요.'],
+    [failed('TEAM_IMAGE_UNAVAILABLE'), '지금은 이미지를 올릴 수 없어요. 조금 뒤에 다시 시도해 주세요.', '이미지는 올리지 못했어요. 조금 뒤에 팀 관리에서 다시 올려 주세요.'],
+    [failed('RATE_LIMITED'), '팀 이미지를 너무 자주 올렸어요. 잠시 뒤에 다시 올려 주세요.', '이미지는 올리지 못했어요. 잠시 뒤에 팀 관리에서 다시 올려 주세요.'],
+    [failed('RATE_LIMITED', { retryAfterSeconds: 60 }), '팀 이미지를 너무 자주 올렸어요. 잠시 뒤에 다시 올려 주세요.', '이미지는 올리지 못했어요. 잠시 뒤에 팀 관리에서 다시 올려 주세요.'],
+    [failed('RATE_LIMITED', { retryAfterSeconds: 61 }), '오늘은 팀 이미지를 더 올릴 수 없어요. 내일 다시 올려 주세요.', '이미지는 올리지 못했어요. 내일 팀 관리에서 다시 올려 주세요.'],
+    [failed('FORBIDDEN'), MSG.forbidden, '이미지는 올리지 못했어요. 팀 관리에서 다시 올려 주세요.'],
+    [failed('NETWORK'), MSG.network, '이미지는 올리지 못했어요. 팀 관리에서 다시 올려 주세요.'],
+    [failed('INTERNAL', { unconfirmed: true }), '이미지가 바뀌었는지 확인하지 못했어요. [저장]을 다시 눌러 주세요.', '이미지가 올라갔는지는 확인하지 못했어요. 팀 관리에서 확인해 주세요.'],
+    [failed('INTERNAL', { action: 'remove' }), '이미지를 지우지 못했어요. [저장]을 다시 눌러 주세요.', '이미지를 지우지 못했어요. 팀 관리에서 확인해 주세요.'],
+    [failed('FORBIDDEN', { action: 'remove' }), MSG.forbidden, '이미지를 지우지 못했어요. 팀 관리에서 확인해 주세요.'],
+    [failed('NETWORK', { action: 'remove' }), MSG.network, '이미지를 지우지 못했어요. 팀 관리에서 확인해 주세요.'],
+  ])('팀 이미지를 저장하지 못함: %o', (f, retry, later) => {
+    expect(teamImageRetry(f)).toBe(retry);
+    expect(teamImageLater(f)).toBe(later);
+    for (const text of [retry, later]) expectFriendly(text);
   });
 
   it('팀 레포 연결 20개 (35-4): 서버 문구와 같은 글자 · 해제 안내 · {n}/20', () => {

@@ -515,6 +515,8 @@ describe('댓글', () => {
 });
 
 describe('짧은 입력칸', () => {
+  /** 토스트 자리. 팀 만들기의 이미지 칸 안내도 status다 */
+  const toastRegion = () => screen.getAllByRole('status').find((el) => el.hasAttribute('aria-live'))!;
   const openTeam = async () => {
     const r = renderRoute('/teams/new', { as: 'plain' });
     await r.user.type(await screen.findByRole('textbox', { name: /팀 이름/ }), '새 팀');
@@ -526,7 +528,7 @@ describe('짧은 입력칸', () => {
     await expire();
     expect(router.state.location.pathname).toBe('/teams/new');
     expect(field(/팀 이름/)).toHaveValue('새 팀');
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(toastRegion()).toBeEmptyDOMElement();
     expect(anyBox()).toHaveLength(0);
     await user.click(button('팀 만들기'));
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
@@ -540,7 +542,7 @@ describe('짧은 입력칸', () => {
     await comeBack();
     expect(router.state.location.pathname).toBe('/teams/new');
     expect(field(/팀 이름/)).toHaveValue('새 팀');
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(toastRegion()).toBeEmptyDOMElement();
     expect(anyBox()).toHaveLength(0);
     await user.click(button('팀 만들기'));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
@@ -555,7 +557,7 @@ describe('짧은 입력칸', () => {
     if (when === '돌아와서 안 뒤') await comeBack();
     expect(router.state.location.pathname).toBe('/teams/new');
     expect(field(/팀 이름/)).toHaveValue('새 팀');
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(toastRegion()).toBeEmptyDOMElement();
     await user.click(button('팀 만들기'));
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
     await settle();
@@ -569,13 +571,13 @@ describe('짧은 입력칸', () => {
     tokenStore.clear();
     await comeBack();
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(toastRegion()).toBeEmptyDOMElement();
   });
 
   it('G29: 정지면 바로 /pending. 토스트 0개', async () => {
     const { router } = await openTeam();
     await suspend();
     await waitFor(() => expect(router.state.location.pathname).toBe('/pending'));
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(toastRegion()).toBeEmptyDOMElement();
   });
 });
