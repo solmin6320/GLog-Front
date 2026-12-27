@@ -25,7 +25,7 @@ function week(from: string, today: string, o: Partial<ActivityLogInput> = {}): A
     const future = date > today;
     return { date, contributionCount: future ? 100 : i + 1, recordCount: future ? 100 : i % 3, commentCount: future ? 100 : i % 5 };
   });
-  return { period: 'THIS_WEEK', from, to: addDays(from, 6), today, days, months: [], grassStatus: 'OK', grassUpdatedAt: `${today}T06:00:00`, ...o };
+  return { period: 'THIS_WEEK', from, to: addDays(from, 6), today, days, months: [], grassStatus: 'OK', joinedOn: null, grassUpdatedAt: `${today}T06:00:00`, ...o };
 }
 
 /** 올해 1월 ~ today의 달. 달마다 기여 100 + 월, 기록글 · 댓글 1 */
@@ -39,7 +39,7 @@ function year(today: string, patch: Record<number, Partial<ActivityMonthInput>> 
     commentCount: 1,
     ...patch[i + 1],
   }));
-  return { period: 'THIS_YEAR', from: `${y}-01-01`, to: today, today, days: [], months, grassStatus: 'OK', grassUpdatedAt: `${today}T06:00:00`, ...o };
+  return { period: 'THIS_YEAR', from: `${y}-01-01`, to: today, today, days: [], months, grassStatus: 'OK', joinedOn: null, grassUpdatedAt: `${today}T06:00:00`, ...o };
 }
 
 describe('올해 (흐름문구 28-15)', () => {
@@ -86,6 +86,40 @@ describe('올해 (흐름문구 28-15)', () => {
     // '고른 달' 줄에는 넣지 않는다(320에서 꽉 찬다)
     expect(slotCounts(view.slots[10]!)).toEqual(['기여 176회', '기록글 1개', '댓글 1개']);
     expect(view.unknownDays).toBe(37);
+  });
+
+  it('GitHub 가입 전: 가입한 달보다 앞선 달이고 기여 0일 때만. 가입한 달부터는 기여 없음 (사용자 결정 2026-12-27)', () => {
+    const zero = { contributionCount: 0 };
+    const patch = { 1: zero, 2: { contributionCount: 4 }, 3: zero, 4: zero };
+    const view = toActivityView(year('2026-04-09', patch, { joinedOn: '2026-03-12' }));
+    expect(view.slots.map((d) => slotKindText('contribution', d))).toEqual(['GitHub 가입 전', '기여 4회', '기여 없음', '기여 없음']);
+    expect(slotSentence(view.slots[0]!)).toBe('1월, GitHub 가입 전, 기록글 1개, 댓글 1개');
+    expect(slotCounts(view.slots[0]!)).toEqual(['GitHub 가입 전', '기록글 1개', '댓글 1개']);
+    // 합계 · 가장 큰 달은 가입일과 상관없다
+    const unknownJoin = toActivityView(year('2026-04-09', patch));
+    expect([view.totals, view.peaks, view.unknownDays]).toEqual([unknownJoin.totals, unknownJoin.peaks, unknownJoin.unknownDays]);
+    // 가입일을 모르면 지금처럼 기여 없음
+    expect(unknownJoin.slots.map((d) => slotKindText('contribution', d))).toEqual(['기여 없음', '기여 4회', '기여 없음', '기여 없음']);
+  });
+
+  it('GitHub 가입 전: 못 불러온 것이 먼저다 — 모르는 달, 모르는 날이 남은 달, 잔디가 OK가 아닐 때', () => {
+    const view = toActivityView(
+      year('2026-05-09', { 1: { contributionCount: null, unknownDays: 31 }, 2: { contributionCount: 0, unknownDays: 3 } }, { joinedOn: '2026-05-01' }),
+    );
+    expect(slotKindText('contribution', view.slots[0]!)).toBe('잔디 못 불러옴');
+    expect(slotSentence(view.slots[1]!)).toBe('2월, 기여 0회, 못 불러온 날 3일 뺌, 기록글 1개, 댓글 1개');
+    const failed = toActivityView(year('2026-05-09', { 1: { contributionCount: 0 } }, { joinedOn: '2026-05-01', grassStatus: 'FAILED' }));
+    expect(slotKindText('contribution', failed.slots[0]!)).toBe('잔디 못 불러옴');
+  });
+
+  it('GitHub 가입 전: [일주일]은 날로 나눈다. 가입한 날부터 기여 없음, 오늘 뒤는 그대로', () => {
+    const base = week('2026-09-28', '2026-10-01', { joinedOn: '2026-09-30' });
+    const counts = [0, 2, 0, 0, 0, 0, 0];
+    const view = toActivityView({ ...base, days: base.days.map((d, i) => ({ ...d, contributionCount: counts[i]! })) });
+    expect(view.slots.slice(0, 4).map((d) => slotKindText('contribution', d))).toEqual(['GitHub 가입 전', '기여 2회', '기여 없음', '기여 없음']);
+    expect(view.slots.slice(4).every((d) => d.isFuture && !d.beforeJoin)).toBe(true);
+    // 이번 주보다 뒤에 가입했을 수는 없지만, 오지 않은 날은 가입 전이 아니다
+    expect(slotSentence(toActivityView({ ...base, joinedOn: '2026-12-01' }).slots[5]!)).toContain('아직 오지 않은 날');
   });
 
   it('Y5: 오늘이 아직 캐시에 없으면(기준 시각이 어제) 오늘 하루는 모르는 날로 세지 않는다', () => {

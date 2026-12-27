@@ -207,7 +207,7 @@ export function GrassSection({ member, isOwn, ruleNoticeId }: { member: Member; 
         <p className={s.total}>
           {grassPeriodLabel(grass.from, kstDateOf(clock.now))} 기여 <strong>{grass.totalContributions.toLocaleString('ko-KR')}</strong>회
         </p>
-        <GrassHeatmap days={grass.days} />
+        <GrassHeatmap days={grass.days} joinedOn={grass.joinedOn} />
         {grass.updatedAt ? (
           <p className={s.stamp}>
             <Icon name="clock" size={14} />

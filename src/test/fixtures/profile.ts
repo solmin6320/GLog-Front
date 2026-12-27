@@ -27,7 +27,8 @@ export type ProfileFx = {
   profileImageUrl: string | null;
   postCount: number;
   commentCount: number;
-  grass: { from: string; to: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
+  /** joinedOn = GitHub 가입일. 없으면 null(모름) */
+  grass: { from: string; to: string; joinedOn?: string | null; fetchedAt: string; days: { date: string; count: number }[] } | null;
   /** 백엔드 ProfileGrassStatus. 없으면 grass 유무로 OK · NOT_LOADED */
   grassStatus?: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
   /** 내 잔디를 뒤에서 새로 받는 중 (백엔드 #135). 없으면 false */
@@ -162,6 +163,7 @@ export function installProfiles(all: Record<string, ProfileFx> = profiles(), onT
     const { history: _h, ...rest } = p;
     return {
       ...rest,
+      grass: p.grass ? { ...p.grass, joinedOn: p.grass.joinedOn ?? null } : null,
       grassStatus: p.grassStatus ?? (p.grass ? 'OK' : 'NOT_LOADED'),
       grassRefreshing: p.grassRefreshing ?? false,
       github: p.github ?? githubFx(),

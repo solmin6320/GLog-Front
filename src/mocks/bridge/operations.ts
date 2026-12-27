@@ -585,7 +585,8 @@ type BackendProfile = {
   profileImageUrl: string | null;
   postCount: number;
   commentCount: number;
-  grass: { from: string; to: string; fetchedAt: string; days: { date: string; count: number }[] } | null;
+  /** joinedOn = GitHub 가입일. 전체 이력 캐시가 없으면 null */
+  grass: { from: string; to: string; joinedOn: string | null; fetchedAt: string; days: { date: string; count: number }[] } | null;
   /** 내 잔디를 뒤에서 새로 받는 중. 남의 프로필은 늘 false (백엔드 #135) */
   grassRefreshing: boolean;
   /** 백엔드 ProfileGrassStatus. 화면은 IDENTITY_MISMATCH(E-08)만 따로 본다 — 나머지는 grass 유무로 OK · FAILED */
@@ -626,7 +627,7 @@ const profileQuery: Op = async ({ id }, auth) => {
     ask<{ profile: BackendProfile }>(
       `query($id: ID!) { profile(memberId: $id) {
         id nickname githubLogin profileImageUrl postCount commentCount
-        grass { from to fetchedAt days { date count } }
+        grass { from to joinedOn fetchedAt days { date count } }
         grassStatus grassRefreshing
         warning { onHold warningCount penaltyTarget }
         teams { id name description imageUrl memberCount isLeader }
@@ -658,6 +659,7 @@ const profileQuery: Op = async ({ id }, auth) => {
         updatedAt: p.grass?.fetchedAt ?? null,
         grassRefreshing: p.grassRefreshing,
         from: year?.from ?? null,
+        joinedOn: p.grass?.joinedOn ?? null,
         // 배포 서버에는 총합 필드가 없어 날짜별 기여 수를 더한다 — 달력과 같은 최근 365일만
         totalContributions: (year?.days ?? []).reduce((sum, g) => sum + g.count, 0),
         days: (year?.days ?? []).map((g) => ({ __typename: 'GrassDay', date: g.date, count: g.count, level: relativeLevel(g.count, year?.days ?? []) })),
@@ -802,12 +804,14 @@ type BackendActivityLog = {
   months: { month: string; contributionCount: number | null; unknownDays: number; recordCount: number; commentCount: number }[];
   grassStatus: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
   contributionsHidden: boolean;
+  /** GitHub 가입일 (profile.grass.joinedOn과 같은 값). 모르면 null */
+  joinedOn: string | null;
   grassFetchedAt: string | null;
   /** 내 것만 묻는다 — 남의 것은 늘 false라 고르지 않는다 (백엔드 #135) */
   grassRefreshing?: boolean;
 };
 const ACTIVITY_LOG_FIELDS =
-  'period from to today days { date contributionCount recordCount commentCount } months { month contributionCount unknownDays recordCount commentCount } grassStatus contributionsHidden grassFetchedAt';
+  'period from to today days { date contributionCount recordCount commentCount } months { month contributionCount unknownDays recordCount commentCount } grassStatus contributionsHidden joinedOn grassFetchedAt';
 
 /**
  * 백엔드 ActivityLog → 화면 계약 ActivityLog.
@@ -828,6 +832,7 @@ function toActivityLog(a: BackendActivityLog, own: boolean) {
     months: a.months.map((m) => ({ __typename: 'ActivityLogMonth', ...m })),
     grassStatus,
     contributionsHidden: a.contributionsHidden,
+    joinedOn: a.joinedOn,
     grassUpdatedAt: a.grassFetchedAt,
     grassRefreshing: a.grassRefreshing ?? false,
   };

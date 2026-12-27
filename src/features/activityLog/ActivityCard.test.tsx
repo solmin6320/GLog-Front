@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import { backend, backendError } from '@/test/backend';
 import { decemberYearLog, installActivityLog, weekLog, yearLog } from '@/test/fixtures/activityLog';
 import { installHome, installTeamless } from '@/test/fixtures/home';
-import { installProfiles } from '@/test/fixtures/profile';
+import { installProfiles, profiles } from '@/test/fixtures/profile';
 import { renderRoute } from '@/test/render';
 
 // 활동 내역 카드 (흐름문구 28-10 · 28-15 ⑭ · 33절 W2~W8 · 시각규격 16-5 H3~H7 · 16-12 ⑧). 날 · 달 고르기는 ActivityCard.pick.test.tsx.
@@ -122,6 +122,45 @@ describe('활동 내역 카드 — 홈', () => {
     expect(cells(2)).toEqual(['3월', '잔디 못 불러옴', '4개', '8개']);
     expect(cells(3)).toEqual(['4월', '0회못 불러온 날 3일 뺌', '5개', '11개']);
     expect(cells(10)).toEqual(['11월', '176회못 불러온 날 3일 뺌', '5개', '12개']);
+  });
+
+  it('GitHub 가입 전: 가입한 달보다 앞선 달은 막대 대신 점 · 말풍선 · 고른 달 · 표가 같은 말. 가입한 달은 기여 없음 (사용자 결정 2026-12-27)', async () => {
+    const contributions = [0, 5, 0, 31, 0, 26, 40, 208, 176, 0];
+    installActivityLog(weekLog({ contributions: [0, 1, 0, 0], joinedOn: '2026-09-29' }), yearLog({ contributions, joinedOn: '2026-03-12' }));
+    const { user } = renderRoute('/');
+    const region = await card();
+    await within(region).findByText('1/1 ~ 오늘(10/1)');
+    const cols = MONTHS(region);
+    expect(cols[0]).toHaveAccessibleName('1월, GitHub 가입 전, 기록글 없음, 댓글 1개');
+    expect(cols[1]).toHaveAccessibleName('2월, 기여 5회, 기록글 1개, 댓글 없음');
+    expect(cols[2]).toHaveAccessibleName('3월, 기여 없음, 기록글 2개, 댓글 4개');
+    expect(region.querySelectorAll('.beforeJoin')).toHaveLength(1);
+    await user.click(cols[0]!);
+    expect(region.querySelector('[style*="--ti"]')).toHaveTextContent('1월GitHub 가입 전기록글 없음댓글 1개');
+    expect(within(region).getByRole('group', { name: '고른 달' })).toHaveTextContent('GitHub 가입 전 · 기록글 없음 · 댓글 1개');
+    await user.click(within(region).getByRole('button', { name: MORE_YEAR }));
+    const rows = within(screen.getByRole('dialog')).getAllByRole('row').slice(1);
+    const cells = (i: number) => Array.from(rows[i]!.children).map((c) => c.textContent);
+    expect(cells(0)).toEqual(['1월', 'GitHub 가입 전', '0개', '1개']);
+    expect(cells(1)).toEqual(['2월', '5회', '1개', '0개']);
+    expect(cells(2)).toEqual(['3월', '0회', '2개', '4개']);
+    await user.keyboard('{Escape}');
+    // [일주일]은 날로 나눈다
+    await toWeek(user);
+    expect(COLS(region).slice(0, 3).map((c) => c.getAttribute('aria-label'))).toEqual([
+      '9월 28일 월요일, GitHub 가입 전, 기록글 없음, 댓글 없음',
+      '9월 29일 화요일, 기여 1회, 기록글 1개, 댓글 1개',
+      '9월 30일 수요일, 기여 없음, 기록글 없음, 댓글 2개',
+    ]);
+  });
+
+  it('GitHub 가입일을 모르면(null) 기여가 없는 달은 지금처럼 기여 없음', async () => {
+    installActivityLog(weekLog(), yearLog({ contributions: [0, 5] }));
+    renderRoute('/');
+    const region = await card();
+    await within(region).findByText('1/1 ~ 오늘(10/1)');
+    expect(MONTHS(region)[0]).toHaveAccessibleName('1월, 기여 없음, 기록글 없음, 댓글 1개');
+    expect(region.querySelectorAll('.beforeJoin')).toHaveLength(0);
   });
 
   it('Y5: 오늘만 아직 모르면(기준 시각이 어제) 두 기간 모두 "잔디를 못 불러온 날"이 없다. 앞선 날도 모르면 그 수만', async () => {
@@ -505,6 +544,22 @@ describe('활동 내역 카드 — 프로필 (28-13 U1, 자리 = ④ 잔디 아�
     await user.click(within(region).getByRole('button', { name: '일주일' }));
     expect(await within(region).findByRole('heading', { name: '이번 주 활동 내역' })).toBeInTheDocument();
     expect(backend.calls('memberActivityLog')[1]?.args).toEqual({ memberId: '2', period: 'THIS_WEEK' });
+  });
+
+  it('남의 프로필도 GitHub 가입 전을 나눈다 — 1년 잔디와 활동 내역이 같은 말', async () => {
+    const all = profiles();
+    const days = all['2']!.grass!.days.filter((d) => d.date >= '2026-03-12');
+    all['2']!.grass = { ...all['2']!.grass!, from: '2026-03-12', joinedOn: '2026-03-12', days };
+    installProfiles(all);
+    installActivityLog(weekLog(), yearLog({ contributions: [0, 0, 20], joinedOn: '2026-03-12' }));
+    renderRoute('/profile/2');
+    const region = await card();
+    await within(region).findByText('1/1 ~ 오늘(10/1)');
+    expect(MONTHS(region)[1]).toHaveAccessibleName('2월, GitHub 가입 전, 기록글 1개, 댓글 없음');
+    const grass = screen.getByRole('region', { name: 'GitHub 잔디' });
+    expect(within(grass).getByText('2월 28일 토요일, GitHub 가입 전')).toBeInTheDocument();
+    expect(within(grass).queryByText(/3월 12일 목요일, GitHub 가입 전/)).not.toBeInTheDocument();
+    expect(within(grass).queryByText(/잔디 못 불러옴/)).not.toBeInTheDocument();
   });
 
   it('남의 아이디 변경은 못 불러옴과 같게(기여 —) 보인다', async () => {

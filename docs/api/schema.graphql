@@ -462,10 +462,12 @@ type GrassCalendar {
   updatedAt: DateTime
   "내 잔디를 서버가 뒤에서 새로 받는 중 (WeekActivity.grassRefreshing과 같다). 남의 프로필은 늘 false"
   grassRefreshing: Boolean!
-  "최근 12개월(마지막 날 기준 365일) (PR-01 ⑦). 백엔드가 여러 해(전체 이력 캐시)를 줘도 bridge가 365일로 자른다. from보다 앞 날짜는 들어 있지 않다 → 달력은 '잔디 못 불러옴' 칸"
+  "최근 12개월(마지막 날 기준 365일) (PR-01 ⑦). 백엔드가 여러 해(전체 이력 캐시)를 줘도 bridge가 365일로 자른다. from보다 앞 날짜는 들어 있지 않다 → 달력은 '잔디 못 불러옴' 칸(joinedOn보다 앞이면 'GitHub 가입 전')"
   days: [GrassDay!]!
   "받은 잔디가 덮는 첫 날(백엔드 ProfileGrass.from과 365일 구간 시작 중 늦은 날). 본인 화면 바로 채움 직후에는 지난 주 월요일이라 1년보다 짧다. 잔디가 없으면 null (QA 2026-12-05 1-4 '짧은 범위')"
   from: Date
+  "GitHub 가입일(계정 생성일의 UTC 일자). 이보다 앞이고 기여가 없는 날은 'GitHub 가입 전'. 전체 이력을 아직 받지 못해 모르면 null — 화면은 가입 전을 나누지 않는다"
+  joinedOn: Date
   "days의 기여 수 합계 = 최근 365일 (from이 늦으면 그날부터). GitHub 프로필의 contributions in the last year"
   totalContributions: Int!
   "E-39 비공개 기여 꺼짐 추정: 총 기여 0인데 기록글만 있음 (추측 — 감지 기간 미정)"
@@ -558,6 +560,8 @@ type ActivityLog {
   grassStatus: GrassFetchStatus!
   "E-39 판단 (myWeek.privateContributionSuspected와 같은 기준)"
   contributionsHidden: Boolean!
+  "GitHub 가입일 (GrassCalendar.joinedOn과 같은 값). from보다 앞일 수 있다. 이보다 앞선 날 · 가입한 달보다 앞선 달이고 기여가 0이면 'GitHub 가입 전'. 모르면 null"
+  joinedOn: Date
   "잔디 갱신 기준 시각. 캐시가 없으면 null"
   grassUpdatedAt: DateTime
   "내 잔디를 서버가 뒤에서 새로 받는 중 (WeekActivity.grassRefreshing과 같다). 남의 것은 늘 false"

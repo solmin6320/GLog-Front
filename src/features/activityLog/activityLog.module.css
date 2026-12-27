@@ -154,6 +154,15 @@
   border-radius: 1px;
   background: var(--gauge-off);
 }
+/* GitHub 가입 전: 막대 자리에 점 3 (1년 잔디와 같은 표시) */
+.beforeJoin {
+  display: block;
+  width: 3px;
+  height: 3px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: var(--ink-4);
+}
 /* 모름(잔디 못 불러옴): '—' (② 7칸과 같은 어휘) */
 .unknown {
   padding-bottom: 4px;
@@ -531,6 +540,10 @@
 .unknownCell {
   font-size: var(--fs-sm);
   color: var(--ink-3);
+}
+/* 'GitHub 가입 전'은 좁으면 'GitHub' 뒤에서만 꺾인다 */
+.keep {
+  white-space: nowrap;
 }
 /* 일부 날만 모르는 달: 숫자 아래 작은 줄 */
 .dtab .part {
