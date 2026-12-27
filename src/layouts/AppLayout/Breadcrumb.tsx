@@ -170,11 +170,17 @@ export function Breadcrumb() {
         {inside && org ? (
           <>
             <Sep />
-            {/* 없는 레포 · 프로젝트면 뒤 칸이 없어 조직이 지금 칸이 된다 */}
+            {/* 없는 레포 · 프로젝트이거나 아직 모르면 뒤 칸이 없어 조직이 마지막(굵은) 칸이 된다 */}
             <li className={leaf ? s.org : undefined}>
-              <Link to={paths.profileOrg(inside.userId, org)} className={s.link}>
-                {org}
-              </Link>
+              {leaf ? (
+                <Link to={paths.profileOrg(inside.userId, org)} className={s.link}>
+                  {org}
+                </Link>
+              ) : (
+                <span className={s.here} aria-current="page">
+                  {org}
+                </span>
+              )}
             </li>
           </>
         ) : null}
