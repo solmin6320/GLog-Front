@@ -62,7 +62,7 @@ src/
       tokenStore.ts       get/set/clear (localStorage 'glog.token')
       rest.ts             uploadProfileImage(file) — 우리 서버 REST 유일
       github.ts           GitHub 공개 내용 조회(PR-03) — GitHub를 부르는 곳은 여기 하나. 토큰 · 쿠키를 싣지 않는다. 배럴(index.ts)로 내보내지 않는다
-      teamImageStorage.ts 팀 이미지를 저장소(S3)에 PUT(TM-06) — S3로 보내는 곳은 여기 하나. 출처를 확인하고 토큰 · 쿠키를 싣지 않는다
+      teamImageStorage.ts 팀 이미지를 저장소(S3)에 PUT(TM-02 · TM-06) — S3로 보내는 곳은 여기 하나. 출처를 확인하고 토큰 · 쿠키를 싣지 않는다
       usePagedList.ts     커서 목록 훅 (더 보기)
       pagination.ts       nodesConnection() 타입 정책
     lib/
@@ -350,7 +350,7 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 | AC-01 | `features/activity/pages/WeeklyPage.tsx` | `myWeek(weekStart)` · `me.member.judgmentHistory` | — |
 | AC-02 | `features/activity/pages/WarningsPage.tsx` | `myWarnings` | — |
 | TM-01 | `features/teams/pages/TeamListPage.tsx` | `myTeams` · `me.pendingInvitationCount` | — |
-| TM-02 | `features/teams/pages/TeamCreatePage.tsx` | — | `createTeam` |
+| TM-02 | `features/teams/pages/TeamCreatePage.tsx` | — | `createTeam`, 이미지를 골랐으면 이어서 `createTeamImageUpload` → `shared/api/teamImageStorage.ts` → `setTeamImage`(`features/teams/useTeamImage.ts`, TM-06과 함께 쓴다) |
 | TM-03 | `features/teams/pages/TeamJoinPage.tsx` | — | `joinTeamByInviteCode` |
 | TM-04 | `features/teams/pages/InvitationsPage.tsx` | `myInvitations` | `respondInvitation` |
 | TM-05 | `features/teams/pages/TeamBoardPage.tsx` | `team(id){ currentWeekBoard recentPosts }` | — |

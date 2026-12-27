@@ -1,4 +1,4 @@
-/* TM-06 팀 이름 · 설명 (시각규격 31절 1항) — 평소: 이름표가 값 위, 오른쪽 위에 [수정] */
+/* TM-06 팀 이름 · 설명 · 이미지 (시각규격 31절 1항) — 평소: 왼쪽에 표시, 이름표가 값 위, 오른쪽 위에 [수정] */
 .view {
   display: flex;
   align-items: flex-start;
@@ -28,6 +28,21 @@
 }
 .values dd.none {
   color: var(--ink-3);
+}
+/* 767 이하: 첫 줄에 표시와 [수정], 그 아래 값 */
+@media (max-width: 767px) {
+  .view {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .values {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+/* 이미지만 저장하지 못했다 — 버튼 줄 위 */
+.failure {
+  margin-bottom: 14px;
 }
 /* 수정 중 — 위 간격은 마지막 칸의 아래 여백 그대로 */
 .actions {
