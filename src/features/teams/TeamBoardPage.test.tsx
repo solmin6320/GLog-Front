@@ -5,6 +5,7 @@ import { findTeam, leaveTeamAs, PEOPLE, postId, serveTeams, teamAs, teamWorld, t
 import { PERSONAS } from '@/test/personas';
 import { renderRoute } from '@/test/render';
 import { sentences } from '@/test/sentences';
+import { TEAM_COPY } from './lib';
 
 const NOTE = '팀원의 오늘 GitHub 기여는 조금 늦게 보일 수 있어요. 기록글은 바로 반영돼요.';
 
@@ -269,7 +270,7 @@ describe('TM-05 팀 현황판', () => {
     expect(screen.queryByRole('group', { name: '팀장 전용' })).not.toBeInTheDocument();
   });
 
-  it('T4 팀원이 아닌 관리자: 빈 상태에도 [기록 쓰러 가기]가 없다 (비공개 팀도 실제 이름)', async () => {
+  it('T4 팀원이 아닌 관리자: 활동이 없는 주의 안내에도 [기록 쓰러 가기]가 없다 (비공개 팀도 실제 이름)', async () => {
     renderRoute('/teams/6', { bridge: true });
     expect(await screen.findByRole('heading', { level: 1, name: '클라우드 인프라 스터디' })).toBeInTheDocument();
     expect(screen.getByText('비공개')).toBeInTheDocument();
@@ -319,13 +320,45 @@ describe('TM-05 팀 현황판', () => {
     expect(rows[0]?.[1]).toBe('—');
   });
 
-  it('ACC-TM05-11 팀원 전원 활동 0: 빈 상태 + [기록 쓰러 가기] → 글쓰기', async () => {
-    teamA().board!.rows = teamA().board!.rows.map((r) => ({ ...r, verifiedDays: 0, recordCount: 0, status: 'NOT_YET' as const }));
+  it('ACC-TM05-11 팀원 전원 활동 0: 표 위 안내 + [기록 쓰러 가기] → 글쓰기, 표에는 팀원이 모두 보인다', async () => {
+    const before = teamA().board!.rows;
+    teamA().board!.rows = before.map((r) => ({ ...r, verifiedDays: 0, recordCount: 0, status: 'NOT_YET' as const }));
     renderRoute('/teams/1', { bridge: true, now: '2026-09-28T03:00:00+09:00' });
-    expect(await screen.findByText('이번 주 활동이 아직 없어요.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '기록 쓰러 가기' })).toHaveAttribute('href', '/posts/new?type=devlog&team=1');
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(screen.getByText(sentences(NOTE))).toBeInTheDocument(); // H-01 T7: 빈 상태 카드 아래 같은 자리
+    const notice = await screen.findByText('이번 주 활동이 아직 없어요.');
+    const write = screen.getByRole('link', { name: '기록 쓰러 가기' });
+    expect(write).toHaveAttribute('href', '/posts/new?type=devlog&team=1');
+    expect(await boardRows()).toEqual([
+      ['한동관(나)', '0일', '0개', '1', '아직'],
+      ['김철수', '0일', '0개', '0', '아직'],
+      ['이영희', '0일', '0개', '2', '아직'],
+      ['박민수', '0일', '0개', '0', '아직'],
+    ]);
+    // 읽는 차례: 안내 → 버튼 → 표. 처음부터 있는 글이라 알림(role)이 아니다
+    expect(notice.compareDocumentPosition(write) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(write.compareDocumentPosition(screen.getByRole('table')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(notice.closest('[role="status"], [role="alert"]')).toBeNull();
+    // 표 아래 안내 두 문단은 활동이 없어도 모두 있다
+    expect(screen.getByText(sentences(NOTE))).toBeInTheDocument();
+    expect(screen.getByText(sentences(TEAM_COPY.boardNote.join(' ')))).toBeInTheDocument();
+  });
+
+  it.each([
+    ['한 명만', 1],
+    ['모두', 4],
+  ])('잔디를 %s 모르면 활동이 없다고 말하지 않는다 — 잔디 안내와 표만 있다 (사용자 결정 2026-12-27)', async (_label, unknown) => {
+    teamA().board!.rows = teamA().board!.rows.map((r, i) => ({ ...r, verifiedDays: i < unknown ? null : 0, recordCount: 0, status: 'NOT_YET' as const }));
+    renderRoute('/teams/1', { bridge: true });
+    expect(await screen.findByText(sentences('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.'))).toBeInTheDocument();
+    expect((await boardRows()).map((r) => r[1])).toEqual([0, 1, 2, 3].map((i) => (i < unknown ? '—' : '0일')));
+    expect(screen.queryByText('이번 주 활동이 아직 없어요.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '기록 쓰러 가기' })).not.toBeInTheDocument();
+  });
+
+  it('활동이 하나라도 있으면 표 위 안내가 없다', async () => {
+    teamA().board!.rows = teamA().board!.rows.map((r, i) => ({ ...r, verifiedDays: 0, recordCount: i === 2 ? 1 : 0, status: 'NOT_YET' as const }));
+    renderRoute('/teams/1', { bridge: true });
+    expect(await boardRows()).toHaveLength(4);
+    expect(screen.queryByText('이번 주 활동이 아직 없어요.')).not.toBeInTheDocument();
   });
 });
 
@@ -551,12 +584,13 @@ describe('TM-05 팀원이 아닌 회원', () => {
     expect(document.title).toBe('웹 프로젝트 B팀 · 잔디로그');
   });
 
-  it('P2 · P9 활동이 없는 주: 빈 상태에 [기록 쓰러 가기]가 없고, 공개 팀 각주는 그대로 있다', async () => {
+  it('P2 · P9 활동이 없는 주: 안내에 [기록 쓰러 가기]가 없고, 팀원 표와 공개 팀 각주는 그대로 있다', async () => {
     const b = findTeam(world, '3')!;
     b.board!.rows = b.board!.rows.map((r) => ({ ...r, verifiedDays: 0, recordCount: 0, status: 'NOT_YET' as const }));
     renderRoute('/teams/3', { as: 'plain', bridge: true });
     expect(await screen.findByText('이번 주 활동이 아직 없어요.')).toBeInTheDocument();
     expectNoMemberActions();
+    expect((await boardRows()).map((r) => r[0])).toEqual(['강민호', '박지훈']);
     expect(screen.getByText(PUBLIC_NOTE)).toBeInTheDocument();
   });
 
