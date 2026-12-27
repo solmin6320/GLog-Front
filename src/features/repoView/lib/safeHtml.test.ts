@@ -148,7 +148,8 @@ describe('공격 (흐름문구 41-10 HTML, RV19)', () => {
     expectSafe(clock.draw(`|a|b|\n|-|-|\n${'|1|2|\n'.repeat(1500)}`));
     expectSafe(clock.draw(Array.from({ length: 100 }, (_, i) => `${'  '.repeat(i)}- x`).join('\n')));
     expectSafe(clock.draw(`${'>'.repeat(300)} x`));
-    expectSafe(clock.draw('<div>'.repeat(2000)));
+    // Chrome은 512겹까지만 겹친다. 더 깊게 하면 테스트용 DOM이 읽는 시간만 제곱으로 는다
+    expectSafe(clock.draw('<div>'.repeat(600)));
     expect(clock.ms()).toBeLessThan(12_000);
     // 더 깊으면 던진다 — 부르는 쪽(useRendered)이 글자 그대로 보인다
     expect(() => runRender({ kind: 'markdown', text: '>'.repeat(20_000), mark: MARK })).toThrow();
