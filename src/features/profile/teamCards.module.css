@@ -18,6 +18,7 @@
   line-height: 21px;
   color: var(--ink);
   overflow-wrap: anywhere;
+  text-wrap: balance;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
