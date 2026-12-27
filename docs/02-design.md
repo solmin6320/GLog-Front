@@ -265,7 +265,7 @@ type Session = { status; viewer?: { id; nickname; githubLogin; profileImageUrl; 
 | `Tag` | `label` · `to?` · `onRemove?` | `.tag` |
 | `TeamTag` | `team: { id, name } \| null`(없으면 렌더 안 함) · `srPrefix?`. 팀 현황판 링크 | 시각규격 31절 3항 |
 | `CategoryChip` | children | `.cat` |
-| `Avatar` | `name` · `imageUrl?` · `size: 28 \| 32 \| 88` — 색은 이름 첫 글자 해시로 목업 6색 | `.av` · `AV` |
+| `Avatar` | `name` · `imageUrl?` · `size: 20 \| 28 \| 32 \| 40 \| 44 \| 56 \| 72 \| 88` · `shape?: circle \| square`(조직 · 팀. 40부터 모서리 8) — 색은 이름 해시로 목업 6색 | `.av` · `AV` |
 | `Logo` | — | `.logo .mark` |
 | `WeekStrip` | `days: DayActivity[]` · `size: 12 \| 32 \| 46 \| 54` · `showLabels` · `legend` | `bigStrip` · `mstrip` · `sq` |
 | `GrassHeatmap` | `days: GrassDay[]` · `cell` · `gap` (53주 × 7) | `heat` |

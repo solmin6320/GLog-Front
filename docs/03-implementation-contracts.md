@@ -41,7 +41,7 @@ export function StatusBadge(p: BadgeArgs): JSX.Element | null;   // toBadge(p) �
 export function Tag(p: { label: string; to?: string; onRemove?: () => void; active?: boolean }): JSX.Element; // '#'은 컴포넌트가 붙인다
 export function TeamTag(p: { team: { id: string; name: string } | null | undefined; srPrefix?: string }): JSX.Element | null; // 공개 팀 이름 칩 = 팀 현황판 링크. team이 없으면 렌더 안 함
 export function CategoryChip(p: { children: ReactNode; icon?: IconName }): JSX.Element; // .cat
-export function Avatar(p: { name: string; imageUrl?: string | null; size?: 28 | 32 | 40 | 88 }): JSX.Element; // 이미지 없으면 첫 글자 + --av-1..6 (이름 해시)
+export function Avatar(p: { name: string; imageUrl?: string | null; size?: 20 | 28 | 32 | 40 | 44 | 56 | 72 | 88; shape?: 'circle' | 'square' }): JSX.Element; // 이미지 없으면 첫 글자 + --av-1..6 (이름 해시)
 export function Logo(p: { to?: string }): JSX.Element; // 2×2 마크 + '잔디로그'
 
 // 잔디 스트립 — DayActivity 모양 그대로 받는다

@@ -14,6 +14,9 @@
 .square {
   border-radius: var(--radius-sm);
 }
+.squareLg {
+  border-radius: var(--radius);
+}
 .s20 {
   width: 20px;
   height: 20px;
@@ -33,6 +36,21 @@
   width: 40px;
   height: 40px;
   font-size: var(--fs-lg);
+}
+.s44 {
+  width: 44px;
+  height: 44px;
+  font-size: var(--fs-lg);
+}
+.s56 {
+  width: 56px;
+  height: 56px;
+  font-size: var(--fs-xl);
+}
+.s72 {
+  width: 72px;
+  height: 72px;
+  font-size: var(--fs-2xl);
 }
 .s88 {
   width: 88px;
