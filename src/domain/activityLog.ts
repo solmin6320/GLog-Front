@@ -23,6 +23,8 @@ export type ActivityLogInput = {
   /** 1월 ~ 이번 달. THIS_WEEK면 빈 목록 */
   months: readonly ActivityMonthInput[];
   grassStatus: ActivityGrassStatus;
+  /** GitHub 가입일 'yyyy-MM-dd'. 모르면 null — 가입 전을 나누지 않는다 */
+  joinedOn: string | null;
   grassUpdatedAt: string | null;
 };
 
@@ -81,6 +83,9 @@ const PERIOD_COPY: Record<ActivityPeriod, PeriodCopy> = {
   },
 };
 
+/** 표에서 좁으면 두 조각 사이에서만 꺾인다. 1년 잔디와 같은 말 (사용자 결정 2026-12-27) */
+const BEFORE_JOIN = ['GitHub', '가입 전'] as const;
+
 /** 문구 (흐름문구 28-5 · 28-15 · 33절 W3 · W4) */
 export const ACTIVITY_COPY = {
   period: PERIOD_COPY,
@@ -96,6 +101,8 @@ export const ACTIVITY_COPY = {
   more: '자세히',
   moreSuffix: (period: ActivityPeriod) => `, ${PERIOD_COPY[period].title}`,
   unknown: '잔디 못 불러옴',
+  beforeJoin: BEFORE_JOIN.join(' '),
+  beforeJoinParts: BEFORE_JOIN,
   detailNote: ['오늘까지의 활동이에요.', '지운 글 · 댓글은 세지 않아요.'] as const,
   future: '아직 오지 않은 날',
   /** 28-6 기여를 모를 때 그 자리 */
@@ -113,6 +120,8 @@ export type SlotView = {
   isFuture: boolean;
   /** 기여를 모르는 칸(잔디 못 불러옴). 오늘 뒤는 false */
   contributionUnknown: boolean;
+  /** GitHub 가입 전인 날 · 가입한 달보다 앞선 달이고 기여가 0. 가입한 달은 평소대로다 */
+  beforeJoin: boolean;
   /** 기여를 아는 달에서 빼고 센 날 수. 아직 캐시에 없는 오늘은 세지 않는다. 하루면 0 */
   unknownDays: number;
   values: Record<ActivityKind, number | null>;
@@ -135,19 +144,25 @@ export type ActivityView = {
   nowIndex: number;
 };
 
+/** 칸 이름은 'yyyy-MM-dd' 또는 'yyyy-MM' — 가입일을 같은 길이로 잘라 견준다. 모르는 날이 남은 달은 못 불러온 것이 먼저다 */
+const isBeforeJoin = (key: string, contribution: number | null, unknownDays: number, joinedOn: string | null) =>
+  joinedOn !== null && contribution === 0 && unknownDays === 0 && key < joinedOn.slice(0, key.length);
+
 function daySlots(log: ActivityLogInput, known: boolean): SlotView[] {
   return log.days.map((d) => {
     const isFuture = d.date > log.today;
     const contributionUnknown = !isFuture && (!known || d.contributionCount === null);
+    const contribution = isFuture || contributionUnknown ? null : d.contributionCount;
     return {
       key: d.date,
       period: 'THIS_WEEK',
       isNow: d.date === log.today,
       isFuture,
       contributionUnknown,
+      beforeJoin: isBeforeJoin(d.date, contribution, 0, log.joinedOn),
       unknownDays: 0,
       values: {
-        contribution: isFuture || contributionUnknown ? null : d.contributionCount,
+        contribution,
         record: isFuture ? null : d.recordCount,
         comment: isFuture ? null : d.commentCount,
       },
@@ -166,14 +181,17 @@ function unknownBeforeToday(m: ActivityMonthInput, log: ActivityLogInput): numbe
 function monthSlots(log: ActivityLogInput, known: boolean): SlotView[] {
   return log.months.map((m) => {
     const contributionUnknown = !known || m.contributionCount === null;
+    const contribution = contributionUnknown ? null : m.contributionCount;
+    const unknownDays = contributionUnknown ? 0 : unknownBeforeToday(m, log);
     return {
       key: m.month,
       period: 'THIS_YEAR',
       isNow: m.month === log.today.slice(0, 7),
       isFuture: false,
       contributionUnknown,
-      unknownDays: contributionUnknown ? 0 : unknownBeforeToday(m, log),
-      values: { contribution: contributionUnknown ? null : m.contributionCount, record: m.recordCount, comment: m.commentCount },
+      beforeJoin: isBeforeJoin(m.month, contribution, unknownDays, log.joinedOn),
+      unknownDays,
+      values: { contribution, record: m.recordCount, comment: m.commentCount },
     };
   });
 }
@@ -244,12 +262,13 @@ const monthName = (month: string) => `${monthNumber(month)}월`;
 const slotName = (slot: SlotView) => (slot.period === 'THIS_WEEK' ? longDate(slot.key) : monthName(slot.key));
 
 /**
- * 말풍선 · 화면 읽기에서 한 종류 (28-5 · 33절 W8): '기여 1회' · '기록글 없음' · 모르는 기여 '잔디 못 불러옴'.
+ * 말풍선 · 화면 읽기에서 한 종류 (28-5 · 33절 W8): '기여 1회' · '기록글 없음' · 모르는 기여 '잔디 못 불러옴' · 'GitHub 가입 전'.
  * 모르는 날이 남은 달의 0은 '기여 없음'이 아니라 '기여 0회' — 추정을 사실로 말하지 않는다 (28-15 ③)
  */
 export function slotKindText(kind: ActivityKind, slot: SlotView): string {
   const k = kindOf(kind);
   if (kind === 'contribution' && slot.contributionUnknown) return ACTIVITY_COPY.unknown;
+  if (kind === 'contribution' && slot.beforeJoin) return ACTIVITY_COPY.beforeJoin;
   const v = slot.values[kind] ?? 0;
   return v > 0 || (kind === 'contribution' && slot.unknownDays > 0) ? `${k.short} ${countText(v)}${k.unit}` : `${k.short} 없음`;
 }

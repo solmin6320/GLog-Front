@@ -24,6 +24,7 @@ export const ProfileQuery = graphql(`
         updatedAt
         grassRefreshing
         from
+        joinedOn
         totalContributions
         days {
           date

@@ -99,6 +99,22 @@
   outline: none;
   box-shadow: inset 0 0 0 1px var(--line);
 }
+/* GitHub 가입 전: 칸 없이 가운데 점 3 */
+.beforeJoin {
+  position: relative;
+  background: none;
+  outline: none;
+}
+.beforeJoin::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 3px;
+  height: 3px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--ink-4);
+}
 .pad {
   display: block;
   width: var(--cell);
@@ -109,7 +125,7 @@
   outline-offset: 1px;
 }
 
-/* 적음 → 많음 범례 (오른쪽 아래) */
+/* 적음 → 많음 범례 (오른쪽 아래). 좁으면 항목 사이에서만 꺾인다 */
 .legend {
   display: flex;
   width: max-content;
@@ -117,21 +133,27 @@
   margin-left: auto;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 6px 14px;
   font-size: var(--fs-xs);
   color: var(--ink-3);
 }
-.legend > span:first-child {
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.less {
   margin-right: 4px;
 }
-.legend > .more {
+.more {
   margin-left: 4px;
 }
 /* 잔디 못 불러옴 견본: 주간 범례와 같은 12 × 12, 채움 없음 + 안쪽 1px 실선 (design-a visual 6-1절) */
 .missingSwatch {
   width: 12px;
   height: 12px;
-  margin-left: 10px;
   border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);

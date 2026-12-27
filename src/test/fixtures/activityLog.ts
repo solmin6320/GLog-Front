@@ -19,6 +19,8 @@ type LogOptions = {
   comments?: number[];
   grassStatus?: BackendActivityStatus;
   contributionsHidden?: boolean;
+  /** GitHub 가입일. 없으면 null(모름) */
+  joinedOn?: string | null;
   grassFetchedAt?: string | null;
 };
 
@@ -44,6 +46,7 @@ function buildWeek(o: Required<Pick<LogOptions, 'from' | 'to' | 'today'>> & LogO
     months: [],
     grassStatus: o.grassStatus ?? 'OK',
     contributionsHidden: o.contributionsHidden ?? false,
+    joinedOn: o.joinedOn ?? null,
     grassFetchedAt: o.grassFetchedAt === undefined ? GRASS_FETCHED_AT : o.grassFetchedAt,
     grassRefreshing: false,
   };
@@ -92,6 +95,7 @@ export function yearLog(o: YearOptions = {}) {
     })),
     grassStatus: o.grassStatus ?? 'OK',
     contributionsHidden: o.contributionsHidden ?? false,
+    joinedOn: o.joinedOn ?? null,
     grassFetchedAt: o.grassFetchedAt === undefined ? GRASS_FETCHED_AT : o.grassFetchedAt,
     grassRefreshing: false,
   };

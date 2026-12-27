@@ -741,6 +741,13 @@ function Row({ kind, view }: { kind: ActivityKind; view: ActivityView }) {
               </span>
             );
           }
+          if (kind === 'contribution' && d.beforeJoin) {
+            return (
+              <span key={d.key} className={cls}>
+                <i className={s.beforeJoin} />
+              </span>
+            );
+          }
           const v = d.values[kind] ?? 0;
           if (v <= 0 || max <= 0) {
             return (
@@ -847,6 +854,14 @@ function Detail({ log, view }: { log: Log; view: ActivityView }) {
                     return (
                       <td key={k.key} className={s.unknownCell}>
                         {ACTIVITY_COPY.unknown}
+                      </td>
+                    );
+                  }
+                  if (k.key === 'contribution' && d.beforeJoin) {
+                    const [what, when] = ACTIVITY_COPY.beforeJoinParts;
+                    return (
+                      <td key={k.key} className={s.unknownCell}>
+                        {what} <span className={s.keep}>{when}</span>
                       </td>
                     );
                   }

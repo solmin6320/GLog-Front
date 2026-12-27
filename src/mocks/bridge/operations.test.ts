@@ -878,7 +878,7 @@ describe('프로필 (ProfileQuery)', () => {
           profileImageUrl: null,
           postCount: 4,
           commentCount: 7,
-          grass: { from: '2026-09-29', to: '2026-10-01', fetchedAt: '2026-10-01T09:00:00+09:00', totalContributions: 13, days: [{ date: '2026-09-29', count: 0 }, { date: '2026-09-30', count: 3 }, { date: '2026-10-01', count: 10 }] },
+          grass: { from: '2026-09-29', to: '2026-10-01', joinedOn: null, fetchedAt: '2026-10-01T09:00:00+09:00', totalContributions: 13, days: [{ date: '2026-09-29', count: 0 }, { date: '2026-09-30', count: 3 }, { date: '2026-10-01', count: 10 }] },
           warning: { onHold: false, warningCount: 2, penaltyTarget: false },
           teams: [
             { id: '3', name: '알고리즘', description: '하루 한 문제', memberCount: 4, isLeader: true },
@@ -901,6 +901,7 @@ describe('프로필 (ProfileQuery)', () => {
       status: 'OK',
       updatedAt: '2026-10-01T09:00:00+09:00',
       from: '2026-09-29', // 받은 범위의 첫 날 — 총 기여 줄 기간에 쓴다 (1-4 짧은 범위)
+      joinedOn: null, // 전체 이력 캐시가 없어 가입일을 모른다
       totalContributions: 13,
       days: [
         { __typename: 'GrassDay', date: '2026-09-29', count: 0, level: 0 },
@@ -983,7 +984,7 @@ describe('프로필 (ProfileQuery)', () => {
       ok({
         profile: {
           id: '2', nickname: '김철수', githubLogin: 'kim', profileImageUrl: null, postCount: 0, commentCount: 0,
-          grass: { from: '2024-10-02', to: '2026-10-01', fetchedAt: '2026-10-01T06:00:00+09:00', days },
+          grass: { from: '2024-10-02', to: '2026-10-01', joinedOn: '2024-10-02', fetchedAt: '2026-10-01T06:00:00+09:00', days },
           warning: { onHold: false, warningCount: 0, penaltyTarget: false },
           teams: [],
           teamWarnings: { onHold: false, teams: [] },
@@ -993,7 +994,9 @@ describe('프로필 (ProfileQuery)', () => {
     onMe({ id: '1', role: 'MEMBER' });
     on('notices', ok({ notices: { items: [], nextCursor: null } }));
     const r = await runBridged('ProfileQuery', { id: '2' }, AUTH);
-    const g = (r.data as { member: { grassCalendar: { from: string; totalContributions: number; days: { date: string }[] } } }).member.grassCalendar;
+    const g = (r.data as { member: { grassCalendar: { from: string; joinedOn: string | null; totalContributions: number; days: { date: string }[] } } }).member.grassCalendar;
+    // 가입일은 자르지 않고 서버 값 그대로
+    expect(g.joinedOn).toBe('2024-10-02');
     expect(g.days).toHaveLength(365);
     expect(g.days[0]!.date).toBe('2025-10-02');
     expect(g.from).toBe('2025-10-02');

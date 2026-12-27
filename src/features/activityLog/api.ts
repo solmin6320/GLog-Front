@@ -32,6 +32,7 @@ export const ActivityLogQuery = graphql(`
       }
       grassStatus
       contributionsHidden
+      joinedOn
       grassUpdatedAt
       grassRefreshing
     }
@@ -61,6 +62,7 @@ export const MemberActivityLogQuery = graphql(`
       }
       grassStatus
       contributionsHidden
+      joinedOn
       grassUpdatedAt
     }
   }

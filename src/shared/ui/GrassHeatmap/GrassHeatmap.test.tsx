@@ -27,6 +27,58 @@ describe('GrassHeatmap', () => {
     expect(container.querySelector('.legend')).toHaveTextContent('잔디 못 불러옴');
   });
 
+  describe('GitHub 가입 전 (사용자 결정 2026-12-27)', () => {
+    const last = '2026-10-01';
+    /** from ~ 10/1. counts에 적은 날만 기여가 있다 */
+    const daysFrom = (from: string, counts: Record<string, number> = {}) => {
+      const out = [];
+      for (let date = from; date <= last; date = addDays(date, 1)) out.push({ date, count: counts[date] ?? 0, level: counts[date] ? 1 : 0 });
+      return out;
+    };
+    const cellOf = (root: HTMLElement, label: string) => [...root.querySelectorAll('li[data-tip]')].find((c) => c.getAttribute('data-tip')?.startsWith(label))!;
+    const legendItems = (root: HTMLElement) => [...root.querySelectorAll('.legend > *')].map((e) => e.textContent);
+
+    it('가입일보다 앞이고 기여가 없으면 GitHub 가입 전 — 가입한 날부터는 기여 없음', () => {
+      const { container } = render(<GrassHeatmap days={daysFrom('2026-03-12')} joinedOn="2026-03-12" />);
+      const before = cellOf(container, '3월 11일');
+      expect(before).toHaveAttribute('data-tip', '3월 11일 수요일 · GitHub 가입 전');
+      expect(before).toHaveTextContent('3월 11일 수요일, GitHub 가입 전');
+      expect(before).toHaveClass('beforeJoin');
+      expect(before).not.toHaveClass('missing');
+      expect(before).not.toHaveAttribute('data-level');
+      const joined = cellOf(container, '3월 12일');
+      expect(joined).toHaveAttribute('data-tip', '3월 12일 목요일 · 기여 없음');
+      expect(joined).toHaveAttribute('data-level', '0');
+      expect(legendItems(container)).toEqual(['적음많음', 'GitHub 가입 전']);
+    });
+
+    it('서버가 가입 전 날을 0으로 주어도 같다. 가입 전 날에 기여가 있으면 그 수를 그린다', () => {
+      const { container } = render(<GrassHeatmap days={daysFrom('2025-10-02', { '2026-01-05': 4 })} joinedOn="2026-03-12" />);
+      expect(cellOf(container, '1월 4일')).toHaveTextContent('GitHub 가입 전');
+      expect(cellOf(container, '1월 5일')).toHaveTextContent('기여 4회');
+      expect(cellOf(container, '1월 5일')).toHaveAttribute('data-level', '1');
+    });
+
+    it('가입한 뒤인데 받지 못한 날은 잔디 못 불러옴. 범례는 적음~많음 → GitHub 가입 전 → 잔디 못 불러옴', () => {
+      const { container } = render(<GrassHeatmap days={daysFrom('2026-09-21')} joinedOn="2026-03-12" />);
+      expect(cellOf(container, '3월 11일')).toHaveTextContent('GitHub 가입 전');
+      expect(cellOf(container, '3월 12일')).toHaveTextContent('잔디 못 불러옴');
+      expect(legendItems(container)).toEqual(['적음많음', 'GitHub 가입 전', '잔디 못 불러옴']);
+    });
+
+    it.each([
+      ['모르면(null)', null],
+      ['1년보다 오래전이면', '2019-05-01'],
+    ])('가입일을 %s 지금과 똑같다 — 칸도 범례도', (_label, joinedOn) => {
+      const days = daysFrom('2026-09-21', { '2026-09-22': 3 });
+      const now = render(<GrassHeatmap days={days} />).container.innerHTML;
+      const { container } = render(<GrassHeatmap days={days} joinedOn={joinedOn} />);
+      expect(container.innerHTML).toBe(now);
+      expect(container).not.toHaveTextContent('GitHub 가입 전');
+      expect(container).toHaveTextContent('잔디 못 불러옴');
+    });
+  });
+
   it('왼쪽 요일 라벨은 7칸에 위에서부터 월~일, 화면 읽기에서는 숨긴다 (사용자 결정 2026-12-12, design-a 10-8절 §2)', () => {
     const days = Array.from({ length: 365 }, (_, i) => ({ date: addDays('2025-10-01', i), count: 0, level: 0 }));
     const { container } = render(<GrassHeatmap days={days} />);
