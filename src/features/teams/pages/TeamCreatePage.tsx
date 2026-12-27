@@ -3,13 +3,14 @@ import { useMutation } from '@apollo/client/react';
 import type { CreateTeamInput } from '@/gql/graphql';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useWriteField } from '@/session';
+import { Sentences } from '@/features/Sentences';
 import { useAction } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
 import { isBlankText, LIMITS, trimBlank, validateTeamName } from '@/shared/lib/validators';
 import { Button, Card, LinkButton, PageContainer, PageTitle, RadioCard, SectionHeader, TextArea, TextField } from '@/shared/ui';
 import { REFRESH_SESSION, TeamCreateMutation } from '../api';
 import { forgetMyWeek } from '../hooks';
-import { validateTeamDescription } from '../lib';
+import { TEAM_COPY, validateTeamDescription } from '../lib';
 import { InviteCodeBox } from '../components/InviteCodeBox';
 import s from './TeamPages.module.css';
 
@@ -101,7 +102,7 @@ function CreateForm({ onCreated }: { onCreated: (c: Created) => void }) {
                 checked={isPublic}
                 onChange={() => setIsPublic(true)}
                 title="공개"
-                description="프로필과 게시글에 팀 이름이 보여요."
+                description={<Sentences items={TEAM_COPY.publicChoice} />}
               />
               <RadioCard
                 name="team-visibility"
@@ -109,7 +110,7 @@ function CreateForm({ onCreated }: { onCreated: (c: Created) => void }) {
                 checked={!isPublic}
                 onChange={() => setIsPublic(false)}
                 title="비공개"
-                description="팀 이름을 숨겨요. 글은 그대로 전체 공개예요."
+                description={<Sentences items={TEAM_COPY.privateChoice} />}
               />
             </div>
           </fieldset>

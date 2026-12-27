@@ -298,8 +298,13 @@ type Member {
   "PR-01 ⑩ · AC-01 ⑤ 확정·보류된 주차 이력, 최신순. 기본 8주(PR-01 ⑩ 제안) [Q-06]"
   judgmentHistory(first: Int = 8, after: String): WeeklyJudgmentConnection!
 
-  "PR-01 ⑫ 공개 팀만. 비공개 팀은 항목째 뺀다(기능명세서 2장, PR-01 비고)"
-  publicTeams: [Team!]!
+  "PR-01 ⑦ 소속 팀 카드(흐름문구 47절). 공개 팀만, 참가한 순서. 비공개 팀은 항목째 뺀다(기능명세서 2장, PR-01 비고)"
+  publicTeams: [ProfileTeam!]!
+  """
+  소속 팀 카드의 '이번 주 통과'. publicTeams와 같은 팀이고 다른 조회(ProfileTeamWeeksQuery)로 부른다 —
+  이 값만 못 받아도 프로필과 카드는 보여야 한다(흐름문구 47-2)
+  """
+  publicTeamWeeks: [ProfileTeamWeek!]!
 
   """
   PR-01 ② [팀에 초대] · [초대 취소] (흐름문구 29-3 · 29-12). 보는 사람(나)의 팀마다 이 회원을 초대할 수 있는지, 내 팀 순서.
@@ -312,6 +317,19 @@ type Member {
   백엔드는 조회 하나의 복잡도를 50까지만 받아(QUERY_TOO_COMPLEX) 프로필 조회에 함께 넣으면 프로필이 통째로 거절된다
   """
   github: ProfileGitHub!
+}
+
+"소속 팀 카드 한 장. isLeader가 보는 사람이 아니라 프로필 주인 기준이라 Team에 두지 않는다 — 두면 다른 회원의 프로필과 섞인다"
+type ProfileTeam {
+  "이름 · 설명 · 팀원 수"
+  team: Team!
+  isLeader: Boolean!
+}
+
+type ProfileTeamWeek {
+  teamId: ID!
+  "이번 주 통과 인원. 팀 현황판과 같은 기준"
+  passCount: Int!
 }
 
 type ProfileGitHub {
@@ -667,7 +685,7 @@ type Team {
   description: String
   isPublic: Boolean!
   memberCount: Int!
-  "조회자의 이 팀 역할. 비소속이면 null(팀원이 아닌 관리자 포함, Q-18). TM-01 ⑤ · TM-05 ③④ 노출 조건"
+  "조회자의 이 팀 역할. 비소속이면 null(팀원이 아닌 관리자 Q-18, 공개 팀을 보는 회원 흐름문구 45절). TM-01 ⑤ · TM-05 ③④ 노출 조건"
   viewerRole: TeamRole
   leader: Member!
   """
@@ -680,7 +698,7 @@ type Team {
 
   "TM-01 ⑧ 이번 주 요약. 소속자만"
   currentWeekSummary: TeamWeekSummary!
-  "TM-05 ⑤⑥ 이번 주 현황표. 소속자만(E-09)"
+  "TM-05 ⑤⑥ 이번 주 현황표. 공개 팀은 회원 누구나, 비공개 팀은 소속자 · 관리자만(E-09)"
   currentWeekBoard: TeamWeekBoard!
   "TM-05 ⑦ 이 팀에 연결된 글 최신순. 5건(제안)"
   recentPosts(first: Int = 5): [Post!]!
@@ -1286,7 +1304,7 @@ type Query {
   myTeams: [Team!]!
   "TM-04"
   myInvitations: [ReceivedInvitation!]!
-  "TM-05 · TM-06 · TM-08. 없는 팀 → null(E-53, 관리자도), 비소속 → FORBIDDEN(E-09). 관리자는 모든 팀을 본다(Q-18)"
+  "TM-05 · TM-06 · TM-08. 없는 팀 → null(E-53, 관리자도), 비공개 팀의 비소속 → FORBIDDEN(E-09). 관리자는 모든 팀을, 회원은 공개 팀을 본다(Q-18, 흐름문구 45절)"
   team(id: ID!): Team
 
   # --- 프로필 (PR-01) ------------------------------------------------

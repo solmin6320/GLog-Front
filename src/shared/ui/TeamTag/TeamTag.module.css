@@ -1,15 +1,42 @@
-/* 목업 .team-tag */
+/* 팀 이름 칩 (시각규격 31절 3항). 높이는 옆의 Tag와 같고, 네모난 흰 바탕이라 둥근 회색 태그와 구별된다 */
 .teamTag {
+  composes: chip from '../../styles/lift.module.css';
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
   font-size: var(--fs-xs);
   font-weight: 500;
   color: var(--ink-2);
-  min-width: 0;
+}
+.teamTag svg {
+  flex: none;
 }
 .name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 767 이하: 보이는 높이 32, 누름 영역 44 (Tag와 같은 규칙) */
+@media (max-width: 767px) {
+  .teamTag {
+    height: 32px;
+  }
+  .teamTag::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, var(--tap));
+    height: max(100%, var(--tap));
+    transform: translate(-50%, -50%);
+  }
 }

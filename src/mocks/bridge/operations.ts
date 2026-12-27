@@ -590,7 +590,8 @@ type BackendProfile = {
   /** 백엔드 ProfileGrassStatus. 화면은 IDENTITY_MISMATCH(E-08)만 따로 본다 — 나머지는 grass 유무로 OK · FAILED */
   grassStatus?: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
-  teams: { id: string; name: string }[];
+  /** isLeader는 이 프로필의 회원 기준 (profile.graphqls ProfileTeam) */
+  teams: { id: string; name: string; description: string | null; memberCount: number; isLeader: boolean }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
   /** 내 프로필이면 null (profile.graphqls inviteOptions) */
   inviteOptions?: { teamId: string; teamName: string; invited: boolean; myInvitationId: string | null }[] | null;
@@ -620,20 +621,19 @@ function lastYearGrass(g: { from: string; to: string; days: { date: string; coun
 }
 
 const profileQuery: Op = async ({ id }, auth) => {
-  const [d, v, notices] = await Promise.all([
+  const [d, notices] = await Promise.all([
     ask<{ profile: BackendProfile }>(
       `query($id: ID!) { profile(memberId: $id) {
         id nickname githubLogin profileImageUrl postCount commentCount
         grass { from to fetchedAt days { date count } }
         grassStatus grassRefreshing
         warning { onHold warningCount penaltyTarget }
-        teams { id name }
+        teams { id name description memberCount isLeader }
         teamWarnings { onHold teams { name count } }
         inviteOptions { teamId teamName invited myInvitationId } } }`,
       { id },
       auth,
     ),
-    loadViewer(auth),
     loadNotices(auth),
   ]);
   const p = d.profile;
@@ -677,14 +677,29 @@ const profileQuery: Op = async ({ id }, auth) => {
         })),
       },
       publicTeams: p.teams.map((t) => ({
-        __typename: 'Team',
-        id: t.id,
-        name: t.name,
-        viewerRole: v.leaderTeamIds.has(t.id) ? 'LEADER' : v.teamIds.has(t.id) ? 'MEMBER' : null,
+        __typename: 'ProfileTeam',
+        isLeader: t.isLeader,
+        team: { __typename: 'Team', id: t.id, name: t.name, description: t.description, memberCount: t.memberCount },
       })),
       inviteOptions: p.inviteOptions?.map((o) => ({ __typename: 'ProfileInviteOption', ...o })) ?? null,
     },
     grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null,
+  };
+};
+
+/** 소속 팀 카드의 '이번 주 통과'. 서버의 weekSummary는 비울 수 없는 칸이라 프로필과 한 조회에 넣으면 실패가 프로필 전체로 번진다 (흐름문구 47-2) */
+const profileTeamWeeksQuery: Op = async ({ id }, auth) => {
+  const { profile } = await ask<{ profile: { id: string; teams: { id: string; weekSummary: { passCount: number } }[] } }>(
+    `query($id: ID!) { profile(memberId: $id) { id teams { id weekSummary { passCount } } } }`,
+    { id },
+    auth,
+  );
+  return {
+    member: {
+      __typename: 'Member',
+      id: profile.id,
+      publicTeamWeeks: profile.teams.map((t) => ({ __typename: 'ProfileTeamWeek', teamId: t.id, passCount: t.weekSummary.passCount })),
+    },
   };
 };
 
@@ -1005,14 +1020,39 @@ const teamJoinByInviteCode: Op = async ({ code }, auth) => {
 
 /* ---------------- 팀 범위 · 팀 현황판 ---------------- */
 
-/** 팀 기본 정보. 없는 팀은 화면 계약대로 team: null(E-53), 비소속은 FORBIDDEN 그대로 */
+/**
+ * 팀원이 아닌 회원이 보는 공개 팀. 서버는 이때 team을 FORBIDDEN으로 막고 teamBoard만 연다(백엔드 #144, 흐름문구 45-1).
+ * teamBoard로 같은 기본 정보를 채우고 내 역할은 비소속(null)이다. 비공개 팀이면 teamBoard도 FORBIDDEN이라 그대로 던진다.
+ */
+async function publicTeamForOutsider(id: unknown, auth: Auth) {
+  const r = await callBackend<{
+    teamBoard: { teamName: string; teamDescription: string | null; teamIsPublic: boolean; members: { memberId: string }[] };
+  }>(`query($id: ID!) { teamBoard(teamId: $id) { teamName teamDescription teamIsPublic members { memberId } } }`, { id }, auth);
+  if (r.errors?.[0]?.extensions?.code === 'NOT_FOUND') return null;
+  if (r.errors?.length || !r.data) throw new BridgeError(r.errors ?? []);
+  const b = r.data.teamBoard;
+  return {
+    __typename: 'Team',
+    id,
+    name: b.teamName,
+    description: b.teamDescription,
+    isPublic: b.teamIsPublic,
+    viewerRole: null,
+    memberCount: b.members.length,
+    nextLeader: null,
+  };
+}
+
+/** 팀 기본 정보. 없는 팀은 화면 계약대로 team: null(E-53). FORBIDDEN일 때만 공개 팀인지 한 번 더 묻는다 — 다른 오류에는 묻지 않는다 */
 const teamScopeQuery: Op = async ({ id }, auth) => {
   const r = await callBackend<{ team: BackendTeam & { nextLeader: BackendNextLeader | null } }>(
     `query($id: ID!) { team(id: $id) { ${TEAM_FIELDS} ${NEXT_LEADER} } }`,
     { id },
     auth,
   );
-  if (r.errors?.[0]?.extensions?.code === 'NOT_FOUND') return { team: null };
+  const code = r.errors?.[0]?.extensions?.code;
+  if (code === 'NOT_FOUND') return { team: null };
+  if (code === 'FORBIDDEN') return { team: await publicTeamForOutsider(id, auth) };
   if (r.errors?.length || !r.data) throw new BridgeError(r.errors ?? []);
   return { team: { ...toTeam(r.data.team), nextLeader: toNextLeader(r.data.team.nextLeader) } };
 };
@@ -2076,6 +2116,7 @@ export const BRIDGED: Record<string, Op> = {
   PostUpdateComment: commentWrite('update'),
   PostDeleteComment: commentDelete,
   ProfileQuery: profileQuery,
+  ProfileTeamWeeksQuery: profileTeamWeeksQuery,
   ProfileGitHubQuery: profileGitHubQuery,
   ProfileHistoryQuery: profileHistoryQuery,
   HeaderMemberSearchQuery: headerMemberSearchQuery,

@@ -3,10 +3,12 @@ import { useQuery } from '@apollo/client/react';
 import { Link } from 'react-router';
 import type { TeamBoardQueryQuery } from '@/gql/graphql';
 import { GRASS_RELOAD_DAILY, TEAM_GRASS_TODAY_NOTE_SENTENCES } from '@/domain/banner';
+import { MSG } from '@/domain/messages';
 import { useTeamScope } from '@/guards';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock } from '@/session';
 import { Sentences } from '@/features/Sentences';
+import { normalizeError } from '@/shared/api';
 import { asOfLabel, formatDateTimeMD, formatWeekRange } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
 import { trimBlank } from '@/shared/lib/validators';
@@ -18,6 +20,7 @@ import {
   DataTable,
   EmptyState,
   Foot,
+  FullState,
   InfoBox,
   LinkButton,
   PageContainer,
@@ -86,7 +89,7 @@ const COLUMNS: Column<Row>[] = [
 
 /**
  * ⑤ 이번 주 현황표 (+ ⑨ 빈 상태).
- * canWrite = 이 팀으로 글을 쓸 수 있는 사람(팀원 · 팀장). 팀원이 아닌 관리자는 글을 이 팀에 연결할 수 없어 [기록 쓰러 가기]를 숨긴다 (흐름문구 25-2 ④)
+ * canWrite = 이 팀으로 글을 쓸 수 있는 사람(팀원 · 팀장). 팀원이 아니면 글을 이 팀에 연결할 수 없어 [기록 쓰러 가기]를 숨긴다 (흐름문구 25-2 ④ · 45-3)
  */
 function WeekBoard({ board, teamId, canWrite }: { board: Board; teamId: string; canWrite: boolean }) {
   const clock = useClock();
@@ -243,15 +246,25 @@ export default function TeamBoardPage() {
   useDocumentTitle(team.name);
   const q = useQuery(TeamBoardQuery, { variables: { id: team.id } });
   const isLeader = team.viewerRole === 'LEADER';
-  // 팀원이 아니면서 이 화면에 들어온 사람은 시스템 관리자뿐이다(서버가 다른 비소속은 FORBIDDEN). 같은 머리를 보되
-  // 글 연결 · 팀장 보조 메뉴 · 팀 나가기는 관리자 예외가 없어 숨긴다 (Q-18, 흐름문구 25-2 ④)
-  const isMember = team.viewerRole != null;
+  // 팀원이 아닌 사람(시스템 관리자, 공개 팀을 보는 회원)은 같은 머리를 보되 글 연결 · 팀장 보조 메뉴 · 팀 나가기가 없다
+  // (Q-18, 흐름문구 25-2 ④ · 45-3). 현황판에 지금 팀원이 모두 오므로 내 줄이 없으면 캐시의 옛 역할을 믿지 않는다
+  const board = q.data?.team?.currentWeekBoard;
+  const isMember = team.viewerRole != null && (!board || board.rows.some((r) => r.isViewer));
   // 소개가 없거나 보이지 않는 글자뿐이면 줄을 두지 않는다 — 대체 문구도 쓰지 않는다 (흐름문구 25-2 ⑥ · 21-3 ①)
   const description = trimBlank(team.description) || undefined;
 
+  // 보는 사이 비공개로 바뀌었다 — 가드(TeamScope)가 막을 때와 같은 화면 (흐름문구 45-6)
+  if (q.error && normalizeError(q.error).category === 'forbidden') {
+    return (
+      <PageContainer>
+        <FullState kind="forbidden" body={MSG.privateTeamBoard} />
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer>
-      {/* ① 볼 수 있는 사람(팀원 · 팀장 · 관리자)만 들어오므로 비공개여도 실제 이름 · 공개 설정 배지 · h1 아래 팀 소개 */}
+      {/* ① 볼 수 있는 사람만 들어오므로 비공개여도 실제 이름 · 공개 설정 배지 · h1 아래 팀 소개 */}
       <PageTitle
         title={team.name}
         // 소개 길이가 버튼 자리를 바꾸지 않게 폭 0 · 최소 100% 블록 (시각규격 10-7 2항). 말줄임 없음
@@ -272,6 +285,12 @@ export default function TeamBoardPage() {
           <>
             <WeekBoard board={t.currentWeekBoard} teamId={team.id} canWrite={isMember} />
             <RecentPosts posts={t.recentPosts} />
+            {/* 공개 팀이면 보는 사람 모두에게, 표나 목록이 비어 있어도 (흐름문구 45-7) */}
+            {team.isPublic ? (
+              <div className={s.publicNote}>
+                <Foot>{TEAM_COPY.publicBoardNote}</Foot>
+              </div>
+            ) : null}
           </>
         )}
       </QueryBoundary>

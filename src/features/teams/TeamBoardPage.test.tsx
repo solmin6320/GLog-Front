@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { backend, backendError } from '@/test/backend';
-import { findTeam, leaveTeamAs, PEOPLE, serveTeams, teamAs, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
+import { findTeam, leaveTeamAs, PEOPLE, postId, serveTeams, teamAs, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
 import { PERSONAS } from '@/test/personas';
 import { renderRoute } from '@/test/render';
 import { sentences } from '@/test/sentences';
@@ -247,13 +247,7 @@ describe('TM-05 팀 현황판', () => {
     expect(screen.getByRole('table', { name: '이번 주 팀원 현황' })).toBeInTheDocument();
   });
 
-  it('ACC-TM05-01 비소속 회원 · 관리자도 403 (URL 그대로)', async () => {
-    const { router } = renderRoute('/teams/1', { as: 'penalty', bridge: true });
-    expect(await screen.findByText('이 페이지에 들어올 권한이 없어요.')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/teams/1');
-  });
-
-  // Q-18: 관리자는 소속과 상관없이 모든 팀 현황판을 본다 (흐름문구 25-2 ④, 화면정의서 3-1). 일반 비소속은 위 403 그대로
+  // Q-18: 관리자는 소속과 상관없이 모든 팀 현황판을 본다 (흐름문구 25-2 ④, 화면정의서 3-1)
   it('T4 팀원이 아닌 관리자의 TM-05: 경로 "홈 › 팀 › {팀 이름}" · 이름 · 공개 배지 · 소개, 글쓰기 · 팀장 메뉴 · 나가기 없음, "나" 없음', async () => {
     findTeam(world, '3')!.description = '프론트 · 백엔드가 함께 만드는 웹 프로젝트';
     renderRoute('/teams/3', { bridge: true });
@@ -511,5 +505,213 @@ describe('TM-08 개인 면제 요청 [취소]', () => {
     await user.click(within(target.closest('form') as HTMLFormElement).getByRole('button', { name: '면제 요청하기' }));
     expect(await screen.findByText('요청을 보냈어요.')).toBeInTheDocument();
     expect(within(await list()).getByRole('button', { name: PENDING })).toBeInTheDocument();
+  });
+});
+
+/* ---------- 공개 팀 현황판을 회원 누구나 (흐름문구 45-10 P1 ~ P12). 김철수(plain)는 A팀만 팀원이다 ---------- */
+
+describe('TM-05 팀원이 아닌 회원', () => {
+  const PRIVATE_NOTE = '비공개 팀은 팀원과 관리자만 볼 수 있어요.';
+  const PUBLIC_NOTE = '공개 팀이라 회원 누구나 이 현황판을 볼 수 있어요.';
+  const FORBIDDEN = '이 페이지에 들어올 권한이 없어요.';
+  const kick = (teamId: string, memberId: string) => {
+    const t = findTeam(world, teamId)!;
+    t.memberIds = t.memberIds.filter((id) => id !== memberId);
+    t.board!.rows = t.board!.rows.filter((r) => r.memberId !== memberId);
+  };
+  /** 팀원 · 팀장만 쓰는 버튼이 하나도 없다 */
+  const expectNoMemberActions = () => {
+    for (const name of ['이 팀으로 글쓰기', '팀 관리', '개인 면제 요청', '팀 나가기', '기록 쓰러 가기']) {
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole('group', { name: '팀장 전용' })).not.toBeInTheDocument();
+  };
+
+  beforeEach(() => {
+    world = teamWorld();
+    serveTeams(world);
+  });
+
+  it('P1 · P3 공개 팀: 이름 · 공개 · 설명 · 현황표 · 기록글이 보이고 버튼과 "나"가 없다. 경로는 "홈 › 팀 › {팀 이름}"', async () => {
+    const b = findTeam(world, '3')!;
+    b.description = '함께 만드는 웹';
+    b.board!.recentPosts = [{ id: postId(9), type: 'DEVLOG', title: '웹 소켓 붙이기', authorId: '8', createdAt: '2026-09-30T21:10:00+09:00' }];
+    renderRoute('/teams/3', { as: 'plain', bridge: true });
+    const h1 = await screen.findByRole('heading', { level: 1, name: '웹 프로젝트 B팀' });
+    expect(titleSub(h1)).toHaveTextContent('함께 만드는 웹');
+    expect(screen.getByText('공개')).toBeInTheDocument();
+    expect(await boardRows()).toEqual([
+      ['강민호', '3일', '1개', '0', '통과'],
+      ['박지훈', '1일', '0개', '1', '아직'],
+    ]);
+    expect(screen.getByRole('link', { name: /웹 소켓 붙이기/ })).toHaveAttribute('href', `/posts/${postId(9)}`);
+    expectNoMemberActions();
+    await waitFor(() => expect(crumbText()).toEqual(['홈', '팀', '웹 프로젝트 B팀']));
+    expect(document.title).toBe('웹 프로젝트 B팀 · 잔디로그');
+  });
+
+  it('P2 · P9 활동이 없는 주: 빈 상태에 [기록 쓰러 가기]가 없고, 공개 팀 각주는 그대로 있다', async () => {
+    const b = findTeam(world, '3')!;
+    b.board!.rows = b.board!.rows.map((r) => ({ ...r, verifiedDays: 0, recordCount: 0, status: 'NOT_YET' as const }));
+    renderRoute('/teams/3', { as: 'plain', bridge: true });
+    expect(await screen.findByText('이번 주 활동이 아직 없어요.')).toBeInTheDocument();
+    expectNoMemberActions();
+    expect(screen.getByText(PUBLIC_NOTE)).toBeInTheDocument();
+  });
+
+  it('P9 각주는 공개 팀이면 팀원에게도 맨 아래에 있고, 비공개 팀에는 없다', async () => {
+    const { router } = renderRoute('/teams/1', { as: 'member', bridge: true });
+    const note = await screen.findByText(PUBLIC_NOTE);
+    const posts = screen.getByRole('heading', { name: '이 팀의 기록글' });
+    expect(posts.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await router.navigate('/teams/2');
+    expect(await screen.findByRole('heading', { level: 1, name: '알고리즘 스터디' })).toBeInTheDocument();
+    await screen.findByRole('heading', { name: '이 팀의 기록글' });
+    expect(screen.queryByText(PUBLIC_NOTE)).not.toBeInTheDocument();
+  });
+
+  it('P4 비공개 팀: 권한 없음 + 까닭 한 줄 + [홈으로]. 주소는 그대로다', async () => {
+    const { router } = renderRoute('/teams/6', { as: 'plain', bridge: true });
+    expect(await screen.findByRole('heading', { level: 1, name: FORBIDDEN })).toBeInTheDocument();
+    expect(screen.getByText(PRIVATE_NOTE)).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByRole('link', { name: '홈으로' })).toHaveAttribute('href', '/');
+    expect(screen.queryByText('클라우드 인프라 스터디')).not.toBeInTheDocument();
+    expect(document.title).toBe('권한 없음 · 잔디로그');
+    expect(router.state.location.pathname).toBe('/teams/6');
+  });
+
+  it.each(['/teams/3/manage', '/teams/3/exemption', '/teams/6/manage', '/teams/6/exemption'])(
+    'P6 %s: 권한 없음, 현황판의 까닭 문장은 없다',
+    async (path) => {
+      const { router } = renderRoute(path, { as: 'plain', bridge: true });
+      expect(await screen.findByRole('heading', { level: 1, name: FORBIDDEN })).toBeInTheDocument();
+      expect(screen.queryByText(PRIVATE_NOTE)).not.toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(path);
+      // 팀장 · 관리자만 쓰는 조회를 부르지 않는다
+      for (const field of ['teamMembers', 'teamInviteCode', 'sentTeamInvitations', 'teamPosts', 'personalExemptionRequests']) {
+        expect(backend.calls(field)).toHaveLength(0);
+      }
+    },
+  );
+
+  it('P11 공개 팀을 보다가 추방됨 → 다시 들어오면 팀원이 아닌 회원의 화면이다. 옛 버튼이 남지 않는다', async () => {
+    const { router } = renderRoute('/teams/1', { as: 'plain', bridge: true });
+    expect(await screen.findByRole('button', { name: '팀 나가기' })).toBeInTheDocument();
+    kick('1', '2');
+    await router.navigate('/teams');
+    await screen.findByRole('heading', { level: 1, name: '내 팀' });
+    await router.navigate('/teams/1');
+    await waitFor(async () => expect((await boardRows()).map((r) => r[0])).toEqual(['한동관', '이영희', '박민수']));
+    await waitFor(() => expect(crumbText()).toEqual(['홈', '팀', '사이드 프로젝트 A팀']));
+    expectNoMemberActions();
+  });
+
+  it('보다가 비공개로 바뀜(팀원 아님) → 다시 들어오면 권한 없음 + 까닭', async () => {
+    const { router } = renderRoute('/teams/3', { as: 'plain', bridge: true });
+    expect(await screen.findByRole('heading', { level: 1, name: '웹 프로젝트 B팀' })).toBeInTheDocument();
+    findTeam(world, '3')!.isPublic = false;
+    await router.navigate('/teams');
+    await screen.findByRole('heading', { level: 1, name: '내 팀' });
+    await router.navigate('/teams/3');
+    // 현황판의 답과 가드의 답이 차례로 같은 화면을 그린다 — 먼저 찾은 제목이 바뀔 수 있어 요소를 잡아 두지 않는다
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: FORBIDDEN })).toBeInTheDocument());
+    await waitFor(() => expect(backend.calls('teamBoard')).toHaveLength(4));
+    expect(screen.getByRole('heading', { level: 1, name: FORBIDDEN })).toBeInTheDocument();
+    expect(screen.getByText(PRIVATE_NOTE)).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: '이번 주 팀원 현황' })).not.toBeInTheDocument();
+  });
+
+  // 팀 관리 → 현황판은 같은 가드(TeamScope) 아래라 팀 기본 정보를 다시 묻지 않고 현황판만 다시 받는다
+  describe('팀 관리를 보던 팀장이 추방된 뒤 현황판으로 돌아온다', () => {
+    const leaveBehind = async () => {
+      findTeam(world, '1')!.leaderId = '2';
+      const { router } = renderRoute('/teams/1', { as: 'plain', bridge: true });
+      expect(await screen.findByRole('link', { name: '팀 관리' })).toBeInTheDocument();
+      await boardRows();
+      await router.navigate('/teams/1/manage');
+      expect(await screen.findByRole('heading', { level: 1, name: '팀 관리' })).toBeInTheDocument();
+      findTeam(world, '1')!.leaderId = '1';
+      kick('1', '2');
+      return router;
+    };
+
+    it('공개 팀: 내 줄이 없는 답을 받으면 버튼이 사라진다', async () => {
+      const router = await leaveBehind();
+      await router.navigate('/teams/1');
+      await waitFor(async () => expect((await boardRows()).map((r) => r[0])).toEqual(['한동관', '이영희', '박민수']));
+      expectNoMemberActions();
+    });
+
+    it('비공개로 바뀐 팀: 보던 현황판 대신 권한 없음 + 까닭', async () => {
+      const router = await leaveBehind();
+      findTeam(world, '1')!.isPublic = false;
+      await router.navigate('/teams/1');
+      expect(await screen.findByRole('heading', { level: 1, name: FORBIDDEN })).toBeInTheDocument();
+      expect(screen.getByText(PRIVATE_NOTE)).toBeInTheDocument();
+      expectNoMemberActions();
+    });
+  });
+
+  // 받아 둔 값으로는 팀장이라 화면이 먼저 열리고, 곧 온 답에서 역할이 바뀐다. 현황판으로 보내는 것은 아직 팀원일 때뿐이다
+  describe.each([
+    ['/teams/1/manage', '팀 관리'],
+    ['/teams/1/exemption', '개인 면제 요청'],
+  ])('팀장이던 사람이 %s에 있는 사이 바뀐다', (path, title) => {
+    const comeBackAfter = async (change: () => void) => {
+      findTeam(world, '1')!.leaderId = '2';
+      backend.on('myPersonalExemptionRequests', { items: [] });
+      const { router } = renderRoute(path, { as: 'plain', bridge: true });
+      expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+      await router.navigate('/notices');
+      await waitFor(() => expect(screen.queryByRole('heading', { level: 1, name: title })).not.toBeInTheDocument());
+      change();
+      const asked = backend.calls('team').length;
+      await router.navigate(path);
+      await waitFor(() => expect(backend.calls('team').length).toBeGreaterThan(asked));
+      return router;
+    };
+
+    it.each([
+      ['공개 팀에서 추방', true],
+      ['비공개로 바뀌고 추방', false],
+    ])('%s → 현황판으로 보내지 않고 그 자리에서 권한 없음. 현황판의 까닭 문장은 없다', async (_what, isPublic) => {
+      const router = await comeBackAfter(() => {
+        const t = findTeam(world, '1')!;
+        t.leaderId = '1';
+        t.isPublic = isPublic;
+        kick('1', '2');
+      });
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: FORBIDDEN })).toBeInTheDocument());
+      expect(screen.queryByText(PRIVATE_NOTE)).not.toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(path);
+    });
+
+    it('팀장을 넘겨 팀원이 됨 → 현황판으로(replace), 팀장 전용 버튼은 없다', async () => {
+      const router = await comeBackAfter(() => {
+        findTeam(world, '1')!.leaderId = '1';
+      });
+      await waitFor(() => expect(router.state.location.pathname).toBe('/teams/1'));
+      expect(router.state.historyAction).toBe('REPLACE');
+      expect(await screen.findByRole('button', { name: '팀 나가기' })).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: '팀장 전용' })).not.toBeInTheDocument();
+    });
+
+    it('비공개로 바뀌었어도 아직 팀장이면 그 화면에 남는다', async () => {
+      const router = await comeBackAfter(() => {
+        findTeam(world, '1')!.isPublic = false;
+      });
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument());
+      expect(router.state.location.pathname).toBe(path);
+      expect(screen.queryByRole('heading', { level: 1, name: FORBIDDEN })).not.toBeInTheDocument();
+    });
+  });
+
+  it('백엔드 #144가 나가기 전(공개 팀도 teamBoard가 FORBIDDEN)에는 지금처럼 권한 없음이다', async () => {
+    backend.on('teamBoard', () => {
+      throw backendError('FORBIDDEN');
+    });
+    renderRoute('/teams/3', { as: 'plain', bridge: true });
+    expect(await screen.findByRole('heading', { level: 1, name: FORBIDDEN })).toBeInTheDocument();
   });
 });

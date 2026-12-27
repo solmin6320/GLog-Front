@@ -33,7 +33,7 @@ export type ProfileFx = {
   /** 내 잔디를 뒤에서 새로 받는 중 (백엔드 #135). 없으면 false */
   grassRefreshing?: boolean;
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
-  teams: { id: string; name: string }[];
+  teams: ProfileTeamFx[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
   history: ProfileWeek[];
   /** 보는 사람의 팀마다 초대 상태 (흐름문구 29-3 ①). 없으면 빈 목록, 내 프로필이면 서버가 null */
@@ -41,6 +41,8 @@ export type ProfileFx = {
   /** GitHub 구역 (백엔드 #126). 없으면 OK · 빈 목록 */
   github?: GitHubFx;
 };
+/** 소속 팀 카드 (백엔드 profile.graphqls ProfileTeam). isLeader는 이 프로필의 회원 기준 */
+export type ProfileTeamFx = { id: string; name: string; description: string | null; memberCount: number; isLeader: boolean; weekSummary: { passCount: number } };
 export type InviteOptionFx = { teamId: string; teamName: string; invited: boolean; myInvitationId: string | null };
 
 const week = (weekStart: string, result: ProfileWeek['result'], verifiedDays: number | null, recordCount: number | null, skipReason: ProfileWeek['skipReason'] = null): ProfileWeek => ({
@@ -72,6 +74,17 @@ export const grassShort = () => ({
   days: Array.from({ length: 11 }, (_, i) => ({ date: addDays('2026-09-21', i), count: i === 1 ? 3 : i === 8 ? 8 : 0 })),
 });
 
+/** 소속 팀 하나. 값을 주지 않으면 팀장이 아닌 4명 팀, 이번 주 통과 3명 */
+export const profileTeam = (id: string, name: string, o: Partial<ProfileTeamFx> = {}): ProfileTeamFx => ({
+  id,
+  name,
+  description: '매주 하나씩 만들고 함께 돌아봐요.',
+  memberCount: 4,
+  isLeader: false,
+  weekSummary: { passCount: 3 },
+  ...o,
+});
+
 const base = (p: TestPersona) => ({ id: p.id, nickname: p.nickname, githubLogin: p.githubLogin, profileImageUrl: p.profileImageUrl });
 
 /** 한동관(1) · 김철수(2) · 서연(5) · 박지훈(6) — 목업 W-14 값 (서연은 Q-04 팀 잃음) */
@@ -83,7 +96,7 @@ export function profiles(): Record<string, ProfileFx> {
       commentCount: 34,
       grass: grassYear(),
       warning: { onHold: false, warningCount: 1, penaltyTarget: false },
-      teams: [{ id: '1', name: '사이드 프로젝트 A팀' }],
+      teams: [profileTeam('1', '사이드 프로젝트 A팀', { isLeader: true })],
       teamWarnings: { onHold: false, teams: [{ name: '사이드 프로젝트 A팀', count: 1 }, { name: '비공개 팀', count: 1 }] },
       history: [
         week('2026-09-28', 'IN_PROGRESS', 2, 1),
@@ -100,7 +113,7 @@ export function profiles(): Record<string, ProfileFx> {
       commentCount: 8,
       grass: grassYear(),
       warning: { onHold: false, warningCount: 0, penaltyTarget: false },
-      teams: [{ id: '1', name: '사이드 프로젝트 A팀' }],
+      teams: [profileTeam('1', '사이드 프로젝트 A팀')],
       teamWarnings: { onHold: false, teams: [] },
       history: [week('2026-09-28', 'IN_PROGRESS', 3, 1), week('2026-09-21', 'PASS', 4, 2), week('2026-09-14', 'PASS', 3, 1)],
     },
@@ -131,9 +144,13 @@ export function profiles(): Record<string, ProfileFx> {
 
 export { week as profileWeek, heldWeek as profileHeldWeek };
 
-/** profile(memberId) — 없는 회원은 NOT_FOUND. 판정 이력은 20개씩(첫 페이지 맨 위 이번 주 IN_PROGRESS는 세지 않음, 보류 주는 센다) */
-export function installProfiles(all: Record<string, ProfileFx> = profiles()) {
-  backend.on('profile', ({ memberId }: Record<string, unknown>, ctx: BackendCtx) => {
+/**
+ * profile(memberId) — 없는 회원은 NOT_FOUND. 판정 이력은 20개씩(첫 페이지 맨 위 이번 주 IN_PROGRESS는 세지 않음, 보류 주는 센다)
+ * onTeamWeeks: 소속 팀의 이번 주 요약을 묻는 조회(프로필 본문과 따로 온다)에 답하기 전에 부른다 — 늦추거나 실패시킬 때
+ */
+export function installProfiles(all: Record<string, ProfileFx> = profiles(), onTeamWeeks?: () => void | Promise<void>) {
+  backend.on('profile', async ({ memberId }: Record<string, unknown>, ctx: BackendCtx) => {
+    if (ctx.query.includes('weekSummary')) await onTeamWeeks?.();
     const p = all[String(memberId)];
     if (!p) throw backendError('NOT_FOUND');
     const after = typeof ctx.vars.after === 'string' ? Number(ctx.vars.after) : 0;

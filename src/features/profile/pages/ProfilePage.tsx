@@ -16,10 +16,10 @@ import {
   HistorySection,
   ProfileHeader,
   ProfileSkeleton,
-  TeamsSection,
   WarningSection,
 } from '../components/ProfileSections';
 import { GitHubSection } from '../components/GitHubSection';
+import { TeamsSection } from '../components/TeamCards';
 import { PROFILE_COPY } from '../copy';
 import s from '../profile.module.css';
 

@@ -284,3 +284,7 @@
   width: 0;
   min-width: 100%;
 }
+/* TM-05 맨 아래 공개 팀 각주 — 각주의 위 여백 10과 겹쳐 28이 된다 (시각규격 31절 2항) */
+.publicNote {
+  margin-top: 28px;
+}

@@ -69,6 +69,16 @@ describe('TM-02 팀 생성', () => {
     expect(backend.calls('createTeam')[0]?.args).toMatchObject({ input: { name: '스터디' } });
   });
 
+  it('P10 공개 설정: 고르기 전에 무엇이 보이는지 말한다 (흐름문구 45-7)', async () => {
+    renderRoute('/teams/new', { as: 'noteam', bridge: true });
+    expect(await screen.findByRole('radio', { name: '공개' })).toHaveAccessibleDescription(
+      '프로필과 게시글에 팀 이름이 보여요. 회원 누구나 팀 현황판에서 팀원의 인증 상태와 경고 수를 볼 수 있어요.',
+    );
+    expect(screen.getByRole('radio', { name: '비공개' })).toHaveAccessibleDescription(
+      '팀 이름을 숨겨요. 현황판은 팀원과 관리자만 볼 수 있어요. 글은 그대로 전체 공개예요.',
+    );
+  });
+
   it('ACC-TM02-02 생성 성공: 초대코드 + 재발급 불가 안내 + [복사](토스트) + [팀 보러 가기] → TM-05', async () => {
     const { user, router } = renderRoute('/teams/new', { as: 'noteam', bridge: true });
     await user.type(await screen.findByRole('textbox', { name: /팀 이름/ }), '스터디 C팀');

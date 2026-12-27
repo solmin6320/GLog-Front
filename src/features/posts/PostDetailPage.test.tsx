@@ -36,7 +36,7 @@ describe('BD-03 글 상세', () => {
     expect(screen.getByText('9/29 14:20')).toBeInTheDocument();
     // 서버는 태그를 소문자로 정규화해 준다 (post.graphqls Post.tags)
     expect(screen.getByRole('link', { name: '#redis' })).toHaveAttribute('href', '/posts?type=troubleshooting&tag=redis');
-    expect(screen.getByText('사이드 프로젝트 A팀')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '소속 팀 사이드 프로젝트 A팀' })).toHaveAttribute('href', '/teams/1');
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['문제', '원인', '해결', '댓글 3']);
     expect(screen.queryByText('인증 미포함')).not.toBeInTheDocument();
     expect(within(commentList()).getAllByRole('listitem')).toHaveLength(3);

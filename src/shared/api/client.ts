@@ -23,6 +23,8 @@ const VALUE_OBJECTS = [
   'CategoryWarningCount',
   'TagCount',
   'ProfileInviteOption',
+  'ProfileTeam', // isLeader가 프로필 주인 기준이다 — 팀으로 묶으면 다른 회원의 값이 섞인다
+  'ProfileTeamWeek',
   'RepositoryView',
   'RepositoryEntry',
   'RepositoryReadme',
@@ -65,6 +67,9 @@ export function createTypePolicies(): TypePolicies {
         judgmentHistory: nodesConnection(['first']),
         // 초대 · 취소 뒤 다시 받은 목록으로 통째로 바꾼다(줄 수가 달라진다)
         inviteOptions: { merge: false },
+        // 다시 받은 소속 팀으로 통째로 바꾼다(그새 나가거나 비공개가 된 팀이 빠진다)
+        publicTeams: { merge: false },
+        publicTeamWeeks: { merge: false },
         // 이 값을 묻지 않는 조회(초대 · 글쓴이 이름 등)는 null · ''로 온다. 모르는 값으로 아는 값을 지우지 않는다 —
         // 지우면 헤더 사진까지 첫 글자로 바뀐다. 서버도 한 번 저장한 사진은 비우지 않는다(Member.changeProfileImage)
         profileImageUrl: { merge: keepKnown },

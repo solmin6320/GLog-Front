@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import type { ProfileHistoryQueryQuery, ProfileQueryQuery } from '@/gql/graphql';
 import { GRASS_REFRESH_HINT, GRASS_RELOAD_DAILY } from '@/domain/banner';
 import { FAIL_UNLOADED_NOTE, isUnloadedFail } from '@/domain/weekly';
@@ -16,7 +16,6 @@ import {
   BigStat,
   Button,
   Card,
-  CategoryChip,
   DataTable,
   EmptyState,
   ExternalLinkButton,
@@ -398,35 +397,6 @@ export function HistorySection({ list }: { list: PagedList<ProfileHistoryQueryQu
     <section aria-labelledby="profile-history-title">
       <SectionHeader id="profile-history-title" title="주간 판정 이력" />
       {body}
-    </section>
-  );
-}
-
-/** ⑫ 소속 팀 — 공개 팀만(서버가 비공개를 빼서 준다). 본인이 그 팀 소속일 때만 현황판 링크 */
-export function TeamsSection({ member }: { member: Member }) {
-  const teams = member.publicTeams;
-  return (
-    <section className={s.section} aria-labelledby="profile-teams-title">
-      <SectionHeader id="profile-teams-title" title="소속 팀" />
-      {teams.length > 0 ? (
-        <Card>
-          <ul className={s.teams}>
-          {teams.map((t) => (
-            <li key={t.id}>
-              {t.viewerRole ? (
-                <Link to={paths.team(t.id)} className={s.teamLink}>
-                  <CategoryChip icon="users">{t.name}</CategoryChip>
-                </Link>
-              ) : (
-                <CategoryChip icon="users">{t.name}</CategoryChip>
-              )}
-            </li>
-          ))}
-          </ul>
-        </Card>
-      ) : (
-        <EmptyState size="sm" title={PROFILE_COPY.noPublicTeams} />
-      )}
     </section>
   );
 }
