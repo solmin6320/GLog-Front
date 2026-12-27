@@ -23,19 +23,21 @@ describe('내 프로필 · 남의 프로필', () => {
       expect(screen.getByRole('table', { name: HISTORY })).toBeInTheDocument();
       expect(within(region(/활동 내역$/)).getByRole('group', { name: '달별 활동' })).toBeInTheDocument();
     });
-  /** ProfileQuery · ProfileHistoryQuery · ProfileGitHubQuery는 백엔드에서 같은 profile이다 — 묻는 필드로 가른다 */
+  /** ProfileQuery · ProfileHistoryQuery · ProfileGitHubQuery · ProfileTeamWeeksQuery는 백엔드에서 같은 profile이다 — 묻는 필드로 가른다 */
   function countProfile() {
-    const n = { profile: 0, history: 0, github: 0 };
+    const n = { profile: 0, history: 0, github: 0, teamWeeks: 0 };
     const install = installProfiles(all);
     const spy = vi.spyOn(globalThis, 'fetch');
     const read = () => {
       n.profile = 0;
       n.history = 0;
       n.github = 0;
+      n.teamWeeks = 0;
       for (const [, init] of spy.mock.calls) {
         const q = String((init as RequestInit | undefined)?.body ?? '');
         if (q.includes('judgmentHistory')) n.history += 1;
         else if (q.includes('github {')) n.github += 1;
+        else if (q.includes('weekSummary')) n.teamWeeks += 1;
         else if (q.includes('profile(memberId')) n.profile += 1;
       }
       return { ...n };
@@ -59,7 +61,7 @@ describe('내 프로필 · 남의 프로필', () => {
     await profileReady(NEW);
     // GitHub 구역은 새 값을 기다리며 되풀이해 묻지 않는다 (38-4)
     expect(before.github).toBe(1);
-    expect(read()).toEqual({ profile: before.profile + 1, history: before.history, github: 1 });
+    expect(read()).toEqual({ profile: before.profile + 1, history: before.history, github: 1, teamWeeks: before.teamWeeks });
     expect(count('myActivityLog')).toBe(2);
     expect(rows()).toBe(27);
     expect(skeleton()).toBe(false);

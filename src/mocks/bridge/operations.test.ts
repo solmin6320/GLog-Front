@@ -848,7 +848,10 @@ describe('프로필 (ProfileQuery)', () => {
           commentCount: 7,
           grass: { from: '2026-09-29', to: '2026-10-01', fetchedAt: '2026-10-01T09:00:00+09:00', totalContributions: 13, days: [{ date: '2026-09-29', count: 0 }, { date: '2026-09-30', count: 3 }, { date: '2026-10-01', count: 10 }] },
           warning: { onHold: false, warningCount: 2, penaltyTarget: false },
-          teams: [{ id: '3', name: '알고리즘' }, { id: '4', name: '웹' }, { id: '5', name: '남의 팀' }],
+          teams: [
+            { id: '3', name: '알고리즘', description: '하루 한 문제', memberCount: 4, isLeader: true },
+            { id: '5', name: '남의 팀', description: null, memberCount: 1, isLeader: false },
+          ],
           teamWarnings: { onHold: false, teams: [{ name: '알고리즘', count: 1 }, { name: '비공개 팀', count: 1 }] },
         },
       }),
@@ -887,11 +890,30 @@ describe('프로필 (ProfileQuery)', () => {
       ],
     });
     expect(m.publicTeams).toEqual([
-      { __typename: 'Team', id: '3', name: '알고리즘' },
-      { __typename: 'Team', id: '4', name: '웹' },
-      { __typename: 'Team', id: '5', name: '남의 팀' },
+      { __typename: 'ProfileTeam', isLeader: true, team: { __typename: 'Team', id: '3', name: '알고리즘', description: '하루 한 문제', memberCount: 4 } },
+      { __typename: 'ProfileTeam', isLeader: false, team: { __typename: 'Team', id: '5', name: '남의 팀', description: null, memberCount: 1 } },
     ]);
     expect((r.data as { grassRuleNotice: unknown }).grassRuleNotice).toEqual({ __typename: 'Notice', id: 'rule' });
+    // 이번 주 요약은 비울 수 없는 칸이라 함께 물으면 실패가 프로필 전체로 번진다 (흐름문구 47-2)
+    expect(c.query).not.toContain('weekSummary');
+  });
+
+  it('소속 팀의 이번 주 통과는 따로 묻는다 (ProfileTeamWeeksQuery)', async () => {
+    on('profile', ok({ profile: { id: '2', teams: [{ id: '3', weekSummary: { passCount: 0 } }, { id: '5', weekSummary: { passCount: 2 } }] } }));
+    const r = await runBridged('ProfileTeamWeeksQuery', { id: '2' }, AUTH);
+    expect(callsOf('profile')[0]!.vars).toEqual({ id: '2' });
+    expect(r).toEqual({
+      data: {
+        member: {
+          __typename: 'Member',
+          id: '2',
+          publicTeamWeeks: [
+            { __typename: 'ProfileTeamWeek', teamId: '3', passCount: 0 },
+            { __typename: 'ProfileTeamWeek', teamId: '5', passCount: 2 },
+          ],
+        },
+      },
+    });
   });
 
   it('잔디를 못 받았으면(grass null) FAILED · 빈 달력, 보류 중 경고 수는 0', async () => {

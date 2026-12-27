@@ -1,0 +1,62 @@
+/* PR-01 '소속 팀' 카드 (시각규격 32절 2항). 격자 · 카드 · 올림 · 초점은 고정한 레포 카드와 같은 것을 쓴다 */
+.cards {
+  composes: pins from './github.module.css';
+}
+.card {
+  composes: pin pinLift from './github.module.css';
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* 두 줄(42)이 표시(44)보다 낮아 이름이 길어도 카드 높이가 같다 */
+.name {
+  min-width: 0;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  line-height: 21px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+/* 카드 전체가 누름 영역 */
+.link {
+  composes: link from './github.module.css';
+}
+.desc {
+  margin: 10px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+/* 같은 줄의 카드 높이가 달라도 바닥에 붙는다 */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: auto 0 0;
+  padding-top: 12px;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  color: var(--ink-3);
+}
+.meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.meta b {
+  font-weight: 700;
+  color: var(--ink);
+}

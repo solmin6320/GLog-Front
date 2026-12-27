@@ -31,7 +31,6 @@ import {
   Skeleton,
   StatusBadge,
   TableSkeleton,
-  TeamTag,
   VisuallyHidden,
   WarningGauge,
   type Column,
@@ -398,29 +397,6 @@ export function HistorySection({ list }: { list: PagedList<ProfileHistoryQueryQu
     <section aria-labelledby="profile-history-title">
       <SectionHeader id="profile-history-title" title="주간 판정 이력" />
       {body}
-    </section>
-  );
-}
-
-/** ⑫ 소속 팀 — 공개 팀만(서버가 비공개를 빼서 준다). 내가 팀원인지와 상관없이 현황판 링크 (흐름문구 45-5) */
-export function TeamsSection({ member }: { member: Member }) {
-  const teams = member.publicTeams;
-  return (
-    <section className={s.section} aria-labelledby="profile-teams-title">
-      <SectionHeader id="profile-teams-title" title="소속 팀" />
-      {teams.length > 0 ? (
-        <Card>
-          <ul className={s.teams}>
-          {teams.map((t) => (
-            <li key={t.id}>
-              <TeamTag team={t} />
-            </li>
-          ))}
-          </ul>
-        </Card>
-      ) : (
-        <EmptyState size="sm" title={PROFILE_COPY.noPublicTeams} />
-      )}
     </section>
   );
 }

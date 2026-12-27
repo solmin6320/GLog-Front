@@ -590,7 +590,8 @@ type BackendProfile = {
   /** 백엔드 ProfileGrassStatus. 화면은 IDENTITY_MISMATCH(E-08)만 따로 본다 — 나머지는 grass 유무로 OK · FAILED */
   grassStatus?: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
-  teams: { id: string; name: string }[];
+  /** isLeader는 이 프로필의 회원 기준 (profile.graphqls ProfileTeam) */
+  teams: { id: string; name: string; description: string | null; memberCount: number; isLeader: boolean }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
   /** 내 프로필이면 null (profile.graphqls inviteOptions) */
   inviteOptions?: { teamId: string; teamName: string; invited: boolean; myInvitationId: string | null }[] | null;
@@ -627,7 +628,7 @@ const profileQuery: Op = async ({ id }, auth) => {
         grass { from to fetchedAt days { date count } }
         grassStatus grassRefreshing
         warning { onHold warningCount penaltyTarget }
-        teams { id name }
+        teams { id name description memberCount isLeader }
         teamWarnings { onHold teams { name count } }
         inviteOptions { teamId teamName invited myInvitationId } } }`,
       { id },
@@ -676,13 +677,29 @@ const profileQuery: Op = async ({ id }, auth) => {
         })),
       },
       publicTeams: p.teams.map((t) => ({
-        __typename: 'Team',
-        id: t.id,
-        name: t.name,
+        __typename: 'ProfileTeam',
+        isLeader: t.isLeader,
+        team: { __typename: 'Team', id: t.id, name: t.name, description: t.description, memberCount: t.memberCount },
       })),
       inviteOptions: p.inviteOptions?.map((o) => ({ __typename: 'ProfileInviteOption', ...o })) ?? null,
     },
     grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null,
+  };
+};
+
+/** 소속 팀 카드의 '이번 주 통과'. 서버의 weekSummary는 비울 수 없는 칸이라 프로필과 한 조회에 넣으면 실패가 프로필 전체로 번진다 (흐름문구 47-2) */
+const profileTeamWeeksQuery: Op = async ({ id }, auth) => {
+  const { profile } = await ask<{ profile: { id: string; teams: { id: string; weekSummary: { passCount: number } }[] } }>(
+    `query($id: ID!) { profile(memberId: $id) { id teams { id weekSummary { passCount } } } }`,
+    { id },
+    auth,
+  );
+  return {
+    member: {
+      __typename: 'Member',
+      id: profile.id,
+      publicTeamWeeks: profile.teams.map((t) => ({ __typename: 'ProfileTeamWeek', teamId: t.id, passCount: t.weekSummary.passCount })),
+    },
   };
 };
 
@@ -2099,6 +2116,7 @@ export const BRIDGED: Record<string, Op> = {
   PostUpdateComment: commentWrite('update'),
   PostDeleteComment: commentDelete,
   ProfileQuery: profileQuery,
+  ProfileTeamWeeksQuery: profileTeamWeeksQuery,
   ProfileGitHubQuery: profileGitHubQuery,
   ProfileHistoryQuery: profileHistoryQuery,
   HeaderMemberSearchQuery: headerMemberSearchQuery,

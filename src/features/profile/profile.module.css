@@ -140,19 +140,6 @@
   margin-top: 10px;
 }
 
-/* ⑫ 소속 팀 */
-.teams {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-/* 긴 팀 이름은 줄 폭 안에서 칩이 말줄임한다 */
-.teams > li {
-  display: flex;
-  min-width: 0;
-  max-width: 100%;
-}
-
 /* ---------- PR-02 ---------- */
 .editCard {
   display: flex;
@@ -237,13 +224,6 @@
   font-size: var(--fs-xl);
   font-weight: 700;
   color: var(--ink);
-}
-
-/* 3-4 (767 이하): 위아래 줄 칩의 누름 영역 44가 겹치지 않게 줄 간격만 넓힌다. 열 간격 8은 그대로 (design-a visual.md 5절) */
-@media (max-width: 767px) {
-  .teams {
-    row-gap: 12px;
-  }
 }
 
 /* QA 2026-12-08 U3 (design-a visual.md 10-2 e28ef7f) */

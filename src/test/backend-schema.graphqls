@@ -1,4 +1,4 @@
-# 배포 백엔드 GraphQL 스키마 사본 (GLog-Backend main 9701ab6의 src/main/resources/graphql/*.graphqls를 이어 붙임).
+# 배포 백엔드 GraphQL 스키마 사본 (GLog-Backend feature/profile-team-card 8e66e59의 src/main/resources/graphql/*.graphqls를 이어 붙임).
 # 테스트용 가짜 백엔드(src/test/backend.ts)가 bridge 요청을 이 스키마로 검사한다 — 서버에 없는 필드를 쓰면 테스트가 실패한다.
 # 백엔드 스키마가 바뀌면 다시 만든다: GLog-Backend에서 git show origin/main:<각 .graphqls> 를 이어 붙인다.
 
@@ -1323,9 +1323,18 @@ type ProfileWarning {
     streak: Int
 }
 
+"소속 팀 카드. 공개 팀 값만 담는다"
 type ProfileTeam {
     id: ID!
     name: String!
+    "팀 소개. 없으면 null"
+    description: String
+    "지금 팀원 수 (팀장 포함)"
+    memberCount: Int!
+    "이 프로필의 회원이 그 팀의 팀장인가 (보는 사람 기준이 아니다)"
+    isLeader: Boolean!
+    "이번 주 요약. 팀 현황판과 같은 기준이고 잔디는 캐시만 읽는다. 팀이 여러 개여도 쿼리가 팀 수만큼 늘지 않는다"
+    weekSummary: TeamWeekSummary!
 }
 
 # 프로필 GitHub 공개 정보 (2026-12-12 사용자 결정, 2026-12-14 PM 계약). 본인 · 타인이 같은 모양이다.

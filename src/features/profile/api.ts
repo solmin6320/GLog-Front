@@ -45,8 +45,13 @@ export const ProfileQuery = graphql(`
         }
       }
       publicTeams {
-        id
-        name
+        isLeader
+        team {
+          id
+          name
+          description
+          memberCount
+        }
       }
       inviteOptions {
         teamId
@@ -57,6 +62,19 @@ export const ProfileQuery = graphql(`
     }
     grassRuleNotice {
       id
+    }
+  }
+`);
+
+/** PR-01 ⑦ 소속 팀 카드의 '이번 주 통과'. ProfileQuery와 나눈 까닭: 이 값만 느리거나 실패해도 프로필과 카드는 보인다 (흐름문구 47-2) */
+export const ProfileTeamWeeksQuery = graphql(`
+  query ProfileTeamWeeksQuery($id: ID!) {
+    member(id: $id) {
+      id
+      publicTeamWeeks {
+        teamId
+        passCount
+      }
     }
   }
 `);
