@@ -71,6 +71,8 @@ const memberRoutes: RouteObject[] = [
   // PR-04 · PR-05. 회원 id 아래에 둔다 — 그 프로필에 나온 조직 · 프로젝트만 연다 (기능명세서 8장)
   { path: 'profile/:userId/orgs/:login', lazy: page(() => import('@/features/orgView/pages/OrgPage')) },
   { path: 'profile/:userId/orgs/:login/repos/:repoName/*', lazy: page(() => import('@/features/orgView/pages/OrgRepoPage')) },
+  { path: 'profile/:userId/orgs/:login/projects/:no', lazy: page(() => import('@/features/orgView/pages/ProjectPage')) },
+  { path: 'profile/:userId/projects/:no', lazy: page(() => import('@/features/orgView/pages/ProjectPage')) },
 
   {
     path: 'admin',
