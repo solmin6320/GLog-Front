@@ -85,12 +85,14 @@ export const ProfileTeamWeeksQuery = graphql(`
  * PR-01 ⑧ GitHub 구역 (흐름문구 38절). ProfileQuery와 나눈 까닭은 둘이다.
  * - 백엔드는 조회 하나의 복잡도를 50까지만 받는다(GraphQlLimitConfig). 프로필 33 + 이 구역 41이라 함께 부르면 프로필이 통째로 거절된다
  * - ProfileQuery는 저절로 다시 받는다(43-4). 이 구역은 새 값을 기다리며 되풀이해 묻지 않는다(38-4) — 그래서 grassRefreshing이 없다
+ * 조직 · 프로젝트 보기(PR-04 · PR-05)도 이것으로 '프로필에 나온 것인가'를 먼저 확인한다. nickname은 그 화면들의 경로 표시용이다.
  * 잔디 [새로고침]이 성공하면 ProfileQuery와 함께 한 번 다시 받는다(GRASS_QUERY_NAMES).
  */
 export const ProfileGitHubQuery = graphql(`
   query ProfileGitHubQuery($id: ID!) {
     member(id: $id) {
       id
+      nickname
       github {
         status
         fetchedAt
@@ -117,6 +119,7 @@ export const ProfileGitHubQuery = graphql(`
           stargazerCount
           forkCount
           isFork
+          ownerIsOrganization
         }
         organizationsStatus
         organizations {
