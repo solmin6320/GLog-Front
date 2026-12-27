@@ -936,6 +936,7 @@ const TEAM_ERROR_ALIASES: Record<string, string> = {
   INVITEE_ALREADY_MEMBER: 'ALREADY_TEAM_MEMBER',
   LEADER_LAST_MEMBER: 'LAST_MEMBER',
   EXEMPTION_REQUEST_DUPLICATE: 'EXEMPTION_DUPLICATE',
+  ALREADY_HANDLED: 'CONFLICT',
 };
 async function askTeam<T>(query: string, vars: Record<string, unknown>, auth: Auth): Promise<T> {
   try {
@@ -1310,9 +1311,10 @@ type BackendExemption = {
   status: string;
   rejectReason: string | null;
   overlapsExemptionPeriod: boolean;
+  canCancel: boolean;
   createdAt: string;
 };
-const EXEMPTION_FIELDS = 'id member { id nickname } weekStart weekEnd status rejectReason overlapsExemptionPeriod createdAt';
+const EXEMPTION_FIELDS = 'id member { id nickname } weekStart weekEnd status rejectReason overlapsExemptionPeriod canCancel createdAt';
 const toExemption = (e: BackendExemption) => ({ __typename: 'PersonalExemptionRequest', ...e, member: { __typename: 'Member', ...e.member } });
 
 const teamExemptionQuery: Op = async ({ id }, auth) => {
@@ -1340,6 +1342,12 @@ const teamRequestExemption: Op = async ({ input }, auth) => {
     auth,
   );
   return { requestPersonalExemption: toExemption(d.requestPersonalExemption) };
+};
+
+/** 그새 거절됐거나 판정이 확정됨(ALREADY_HANDLED) → CONFLICT */
+const teamCancelExemption: Op = async ({ id }, auth) => {
+  await askTeam(`mutation($id: ID!) { cancelPersonalExemption(id: $id) }`, { id }, auth);
+  return { cancelPersonalExemption: id };
 };
 
 /* ---------------- 관리자: 대시보드 · 경고 · 면제 · 게시물 ---------------- */
@@ -1998,6 +2006,7 @@ export const BRIDGED: Record<string, Op> = {
   TeamLeave: teamLeave,
   TeamExemptionQuery: teamExemptionQuery,
   TeamRequestExemption: teamRequestExemption,
+  TeamCancelExemption: teamCancelExemption,
   TeamScopeQuery: teamScopeQuery,
   TeamBoardQuery: teamBoardQuery,
   TeamRespondInvitation: teamRespondInvitation,

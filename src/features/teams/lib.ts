@@ -66,6 +66,18 @@ export const TEAM_COPY = {
   visibilityChanged: '공개 설정을 바꿨어요.',
   deleted: '팀을 삭제했어요.',
   requested: '요청을 보냈어요.',
+  /** TM-08 [취소] (흐름문구 46-2 · 46-3). 승인된 것은 취소하면 그 주 판정을 받으므로 창이 다르다 */
+  exemptionCancelLabel: (nickname: string, week: string) => `취소: ${nickname} ${week} 면제 요청`,
+  cancelPending: { title: '면제 요청을 취소할까요?', body: '요청이 목록에서 사라져요.', confirm: '요청 취소', done: '요청을 취소했어요.' },
+  cancelApproved: { title: '승인된 면제를 취소할까요?', confirm: '면제 취소', done: '면제를 취소했어요.' },
+  /** 전체 면제 기간과 겹치면 취소해도 판정에서 빠지므로 앞 문장을 뺀다 */
+  cancelApprovedBody: (nickname: string, week: string, overlaps: boolean) => [
+    ...(overlaps ? [] : [`취소하면 ${nickname}님은 그 주(${week}) 판정을 받아요.`]),
+    '요청은 목록에서 사라져요.',
+  ],
+  cancelGone: '이미 취소된 요청이에요.',
+  cancelTooLate: '판정이 끝났거나 거절된 요청은 취소할 수 없어요.',
+  cancelNotMine: '요청한 사람만 취소할 수 있어요.',
   /** E-16 (TM-06에서 ALREADY_TEAM_MEMBER) */
   alreadyInTeam: '이미 팀에 있는 회원이에요.',
   /** E-17 (TM-04에서 ALREADY_TEAM_MEMBER) */

@@ -4,6 +4,7 @@ import type { TeamExemptionQueryQuery } from '@/gql/graphql';
 import { useTeamScope } from '@/guards';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock, useViewer, useWriteField } from '@/session';
+import { Sentences } from '@/features/Sentences';
 import { useAction } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
 import { addDays } from '@/shared/lib/kst';
@@ -23,8 +24,10 @@ import {
   SectionHeader,
   Select,
   TextArea,
+  useConfirm,
 } from '@/shared/ui';
 import { TeamExemptionQuery, TeamRequestExemptionMutation } from '../api';
+import { useCancelExemption } from '../hooks';
 import { requestStatusBadge, TEAM_COPY } from '../lib';
 import s from './TeamPages.module.css';
 
@@ -167,8 +170,13 @@ function RequestForm({ team }: { team: ExemptionTeam }) {
   );
 }
 
-/** ⑤ 요청 한 줄: "{대상} · {주차} · {상태}" — 거절이면 "거절됨 · 사유: …" */
-function RequestRow({ request }: { request: ExemptionRequest }) {
+type CancelState = { busy: boolean; loading: boolean; onCancel: () => void };
+
+/**
+ * ⑤ 요청 한 줄: "{대상} · {주차} · {상태}". 거절 사유 · 안내는 늘 새 줄이다 (시각규격 31절 4항).
+ * [취소]는 서버가 취소할 수 있다고 한 줄(canCancel)에만 — 화면이 상태나 날짜로 따로 계산하지 않는다 (흐름문구 46-2)
+ */
+function RequestRow({ request, cancel }: { request: ExemptionRequest; cancel: CancelState }) {
   const badge = requestStatusBadge(request.status);
   const dot = (
     <span className={s.dot} aria-hidden="true">
@@ -176,10 +184,26 @@ function RequestRow({ request }: { request: ExemptionRequest }) {
     </span>
   );
   return (
-    <RowItem alignTop>
+    <RowItem
+      alignTop
+      right={
+        request.canCancel ? (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={cancel.busy && !cancel.loading}
+            loading={cancel.loading}
+            aria-label={TEAM_COPY.exemptionCancelLabel(request.member.nickname, formatWeekRange(request.weekStart))}
+            onClick={cancel.onCancel}
+          >
+            취소
+          </Button>
+        ) : undefined
+      }
+    >
       <div className={s.requestBody}>
         <p className={s.requestLine}>
-          <b>{request.member.nickname}</b>
+          <b className={s.requestName}>{request.member.nickname}</b>
           {dot}
           <span>{formatWeekRange(request.weekStart)}</span>
           {badge ? (
@@ -190,17 +214,78 @@ function RequestRow({ request }: { request: ExemptionRequest }) {
               </Pill>
             </>
           ) : null}
-          {/* E-48 거절 사유 (관리자 입력) */}
-          {request.rejectReason ? (
-            <>
-              {dot}
-              <span>사유: {request.rejectReason}</span>
-            </>
-          ) : null}
         </p>
+        {/* E-48 거절 사유 (관리자 입력) */}
+        {request.rejectReason ? <p className={s.requestReason}>사유: {request.rejectReason}</p> : null}
         {request.overlapsExemptionPeriod ? <p className={s.requestNote}>{TEAM_COPY.overlapsExemptionPeriod}</p> : null}
       </div>
     </RowItem>
+  );
+}
+
+/** ⑤ 요청 목록 + [취소] (흐름문구 46절) */
+function RequestList({ requests, refresh }: { requests: ExemptionRequest[]; refresh: () => Promise<unknown> }) {
+  const confirm = useConfirm();
+  const cancel = useCancelExemption(refresh);
+  const titleRef = useRef<HTMLSpanElement>(null);
+
+  const onCancel = async (r: ExemptionRequest) => {
+    const approved = r.status === 'APPROVED';
+    const copy = approved ? TEAM_COPY.cancelApproved : TEAM_COPY.cancelPending;
+    const ok = await confirm({
+      title: copy.title,
+      body: approved ? (
+        <Sentences items={TEAM_COPY.cancelApprovedBody(r.member.nickname, formatWeekRange(r.weekStart), r.overlapsExemptionPeriod)} />
+      ) : (
+        TEAM_COPY.cancelPending.body
+      ),
+      describeBody: true,
+      confirmLabel: copy.confirm,
+      // [취소] 옆의 [요청 취소]와 헷갈리지 않게 왼쪽은 '닫기'
+      cancelLabel: '닫기',
+      tone: approved ? 'danger' : 'primary',
+    });
+    if (!ok) return;
+    await cancel.run(r.id, copy.done);
+    // 누른 [취소]가 사라졌으면 커서를 구역 제목에 둔다. 연결 오류로 남아 있으면 그 버튼 그대로다
+    requestAnimationFrame(() => {
+      const at = document.activeElement;
+      if (!at || at === document.body) titleRef.current?.focus();
+    });
+  };
+
+  return (
+    <section className={s.section} aria-labelledby="exemption-list-heading">
+      <SectionHeader
+        id="exemption-list-heading"
+        title={
+          <span ref={titleRef} tabIndex={-1} className={s.focusTarget}>
+            요청 목록
+          </span>
+        }
+      />
+      {requests.length === 0 ? (
+        <EmptyState
+          icon="calendar"
+          title="요청한 면제가 없어요."
+          action={
+            <Button variant="outline" onClick={() => document.getElementById(MEMBER_SELECT_ID)?.focus()}>
+              면제 요청하기
+            </Button>
+          }
+        />
+      ) : (
+        <RowList ariaLabel="요청 목록">
+          {requests.map((r) => (
+            <RequestRow
+              key={r.id}
+              request={r}
+              cancel={{ busy: cancel.pending, loading: cancel.pendingId === r.id, onCancel: () => void onCancel(r) }}
+            />
+          ))}
+        </RowList>
+      )}
+    </section>
   );
 }
 
@@ -225,26 +310,7 @@ export default function TeamExemptionPage() {
         {(t) => (
           <>
             <RequestForm team={t} />
-            <section className={s.section} aria-labelledby="exemption-list-heading">
-              <SectionHeader id="exemption-list-heading" title="요청 목록" />
-              {t.exemptionRequests.length === 0 ? (
-                <EmptyState
-                  icon="calendar"
-                  title="요청한 면제가 없어요."
-                  action={
-                    <Button variant="outline" onClick={() => document.getElementById(MEMBER_SELECT_ID)?.focus()}>
-                      면제 요청하기
-                    </Button>
-                  }
-                />
-              ) : (
-                <RowList ariaLabel="요청 목록">
-                  {t.exemptionRequests.map((r) => (
-                    <RequestRow key={r.id} request={r} />
-                  ))}
-                </RowList>
-              )}
-            </section>
+            <RequestList requests={t.exemptionRequests} refresh={() => q.refetch().catch(() => undefined)} />
           </>
         )}
       </QueryBoundary>

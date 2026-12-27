@@ -343,6 +343,7 @@ export const TeamExemptionQuery = graphql(`
         status
         rejectReason
         overlapsExemptionPeriod
+        canCancel
         createdAt
         member {
           id
@@ -362,11 +363,18 @@ export const TeamRequestExemptionMutation = graphql(`
       status
       rejectReason
       overlapsExemptionPeriod
+      canCancel
       createdAt
       member {
         id
         nickname
       }
     }
+  }
+`);
+
+export const TeamCancelExemptionMutation = graphql(`
+  mutation TeamCancelExemption($id: ID!) {
+    cancelPersonalExemption(id: $id)
   }
 `);

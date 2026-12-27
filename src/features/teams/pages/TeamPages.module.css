@@ -199,7 +199,16 @@
 
 /* ---------- TM-08 요청 목록 ---------- */
 .requestBody {
+  flex: 1 1 auto;
   min-width: 0;
+  padding-block: 4px; /* 첫 줄 가운데 = 오른쪽 [취소](32) 가운데. 버튼이 없는 줄도 높이가 같다 */
+}
+.requestName {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .requestLine {
   display: flex;
@@ -207,6 +216,17 @@
   flex-wrap: wrap;
   gap: 4px 8px;
   font-size: var(--fs-md);
+}
+.requestReason {
+  margin-top: 4px;
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+/* 줄이 나뉠 때 가운뎃점만 줄 끝에 남지 않게 (시각규격 31절 4항) */
+@media (max-width: 767px) {
+  .requestLine .dot {
+    display: none;
+  }
 }
 .requestNote {
   margin-top: 4px;

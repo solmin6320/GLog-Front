@@ -3,7 +3,7 @@ import type { ApolloCache, Reference } from '@apollo/client';
 import { useApolloClient, useMutation } from '@apollo/client/react';
 import { normalizeError, useAction } from '@/shared/api';
 import { useToast } from '@/shared/ui';
-import { TeamCancelInvitationMutation } from './api';
+import { TeamCancelExemptionMutation, TeamCancelInvitationMutation } from './api';
 import { TEAM_COPY } from './lib';
 
 /**
@@ -34,6 +34,45 @@ export function useCancelInvitation(refresh: () => Promise<unknown>): {
   const run = async (invitationId: string) => {
     setLastId(invitationId);
     await act(invitationId);
+  };
+  return { run, pending, pendingId: pending ? lastId : null };
+}
+
+/**
+ * TM-08 개인 면제 요청 [취소] (흐름문구 46-3). 확인은 부르는 쪽이 한다. 성공하면 그 줄을 캐시에서 바로 뺀다.
+ * 그새 끝났거나 내 요청이 아니면 까닭을 말하고 목록을 다시 받는다(refresh는 던지지 않아야 한다). 연결 · 서버 오류는 공용 처리라 다시 누를 수 있다.
+ */
+export function useCancelExemption(refresh: () => Promise<unknown>): {
+  run: (id: string, doneText: string) => Promise<void>;
+  pending: boolean;
+  /** 지금 취소하는 중인 요청 */
+  pendingId: string | null;
+} {
+  const toast = useToast();
+  const [cancelExemption] = useMutation(TeamCancelExemptionMutation);
+  const [lastId, setLastId] = useState<string | null>(null);
+  const { run: act, pending } = useAction(async (id: string, doneText: string) => {
+    try {
+      await cancelExemption({
+        variables: { id },
+        update: (cache) => {
+          cache.evict({ id: cache.identify({ __typename: 'PersonalExemptionRequest', id }) });
+          cache.gc();
+        },
+      });
+      toast.success(doneText);
+    } catch (err) {
+      const { code } = normalizeError(err);
+      if (code === 'NOT_FOUND') toast.info(TEAM_COPY.cancelGone);
+      else if (code === 'CONFLICT') toast.info(TEAM_COPY.cancelTooLate);
+      else if (code === 'FORBIDDEN') toast.error(TEAM_COPY.cancelNotMine);
+      else throw err;
+      await refresh();
+    }
+  });
+  const run = async (id: string, doneText: string) => {
+    setLastId(id);
+    await act(id, doneText);
   };
   return { run, pending, pendingId: pending ? lastId : null };
 }
