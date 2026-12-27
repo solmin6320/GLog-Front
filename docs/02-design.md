@@ -62,6 +62,7 @@ src/
       tokenStore.ts       get/set/clear (localStorage 'glog.token')
       rest.ts             uploadProfileImage(file) — 우리 서버 REST 유일
       github.ts           GitHub 공개 내용 조회(PR-03) — GitHub를 부르는 곳은 여기 하나. 토큰 · 쿠키를 싣지 않는다. 배럴(index.ts)로 내보내지 않는다
+      teamImageStorage.ts 팀 이미지를 저장소(S3)에 PUT(TM-06) — S3로 보내는 곳은 여기 하나. 출처를 확인하고 토큰 · 쿠키를 싣지 않는다
       usePagedList.ts     커서 목록 훅 (더 보기)
       pagination.ts       nodesConnection() 타입 정책
     lib/
@@ -138,7 +139,7 @@ domain → React · Apollo · shared/ui  금지 (앱 재사용)
 mocks → features  금지 (mocks는 schema · domain · shared/lib만)
 ```
 
-`eslint.config.js`의 `no-restricted-imports` · `no-restricted-globals(fetch)`로 건다. 예외는 `shared/api/rest.ts`(우리 서버) · `shared/api/github.ts`(GitHub 공개 내용) 두 파일.
+`eslint.config.js`의 `no-restricted-imports` · `no-restricted-globals(fetch)`로 건다. 예외는 `shared/api/rest.ts`(우리 서버) · `shared/api/github.ts`(GitHub 공개 내용) · `shared/api/teamImageStorage.ts`(팀 이미지 저장소) 세 파일.
 
 ---
 
@@ -272,7 +273,7 @@ type Session = { status; viewer?: { id; nickname; githubLogin; profileImageUrl; 
 | `WarningGauge` | `count` · `max=3` | `.wbar` |
 | `BigStat` | `label` · `value` · `unit` · `check?` | `.kl .big` |
 | `SectionHeader` | `title` · `right?` | `.sh` |
-| `PageTitle` | `title` · `sub?` · `actions?` | `.pt .pt-sub` |
+| `PageTitle` | `title` · `sub?` · `actions?` · `meta?` · `mark?`(제목 왼쪽 56 표시, TM-05) | `.pt .pt-sub` |
 | `Card` | `padding` | `.card` |
 | `InfoBox` | `tone: 'blue' \| 'mute' \| 'red'` · `icon` · `action?` | `.box .box-blue .box-mute` |
 | `Segmented` | `items: {value,label,count?}[]` · `value` · `onChange` (role=tablist) | `.seg` |
@@ -352,7 +353,7 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 | TM-03 | `features/teams/pages/TeamJoinPage.tsx` | — | `joinTeamByInviteCode` |
 | TM-04 | `features/teams/pages/InvitationsPage.tsx` | `myInvitations` | `respondInvitation` |
 | TM-05 | `features/teams/pages/TeamBoardPage.tsx` | `team(id){ currentWeekBoard recentPosts }` | — |
-| TM-06 | `features/teams/pages/TeamManagePage.tsx` | `team(id){ members pendingInvitations managedContents inviteCode }` | `inviteMember` · `cancelInvitation` · `kickMember` · `transferLeadership` · `setTeamVisibility` · `leaveTeam` · `deleteTeam` |
+| TM-06 | `features/teams/pages/TeamManagePage.tsx` | `team(id){ members pendingInvitations managedContents inviteCode }` | `inviteMember` · `cancelInvitation` · `kickMember` · `transferLeadership` · `setTeamVisibility` · `createTeamImageUpload` → `shared/api/teamImageStorage.ts` → `setTeamImage` · `removeTeamImage` · `leaveTeam` · `deleteTeam` |
 | TM-08 | `features/teams/pages/TeamExemptionPage.tsx` | `team(id){ members exemptionRequests }` | `requestPersonalExemption` |
 | BD-01 | `features/posts/pages/PostListPage.tsx` | `posts` · `postTypeCounts` · `popularTags` | — |
 | BD-03 | `features/posts/pages/PostDetailPage.tsx` | `post(id)` | `deletePost` · `addComment` · `updateComment` · `deleteComment` |
@@ -399,6 +400,7 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 - **Vercel**(`vercel.json`): 빌드 `npm run build`, 게시 `dist`. 리라이트는 SPA용 하나(모든 경로 → `/index.html`)뿐이다. 보안 헤더(CSP 등)도 여기서 준다.
 - 운영 브라우저는 백엔드 GraphQL을 **직접** 부른다(CORS, 2026-12-12 사용자 결정). (지움) ~~리라이트 `/__backend/*` → 백엔드~~ — 백엔드 앞단 Caddy가 접속 IP마다 빈도를 제한해서(로그인 600/분 · 비로그인 30/분), 프록시를 거치면 모든 사용자가 Vercel IP 하나의 한도를 나눠 쓴다.
   - Vercel 환경 변수 `VITE_BRIDGE_ORIGIN`이 운영 백엔드 출처다(`https://15-165-194-139.sslip.io`). CSP `connect-src`에도 같은 출처를 둔다. 채팅의 `wss://`는 채팅을 붙일 때 더한다.
+  - 팀 이미지: 올리기는 브라우저가 S3로 직접 보낸다(`connect-src`에 `https://jandilog-chat-a5be93.s3.ap-northeast-2.amazonaws.com`, `src/shared/api/teamImageStorage.ts`의 `STORAGE_ORIGIN`과 같은 값). 보이기는 백엔드 `/team-images/…`를 쓴다(`img-src`에 운영 백엔드 출처).
   - 레포 보기(PR-03)는 브라우저가 GitHub를 직접 부른다: `connect-src`에 `api.github.com` · `raw.githubusercontent.com`. `img-src`의 GitHub · `img.shields.io` 출처는 `src/features/repoView/lib/links.ts`의 `IMAGE_ORIGINS`와 함께 고친다(`links.test.ts`가 맞는지 본다). `github.com/user-attachments`로 올린 이미지는 `github-production-user-asset-6210df.s3.amazonaws.com`으로 넘어간다(2026-12-26 공개 이미지 5개로 확인).
   - 운영 백엔드 CORS는 `https://glog-front.vercel.app` 하나만 허용한다(프리뷰 도메인은 막힘). 허용 헤더 `Authorization` · `Content-Type`, 메서드 GET · POST · OPTIONS.
 - 로컬 개발은 `vite.config.ts`의 `/__backend` 프록시를 그대로 쓴다(로컬 백엔드 CORS가 `WEB_BASE_URL` 하나만 허용, 프록시가 `Origin`을 맞춘다).

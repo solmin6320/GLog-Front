@@ -654,20 +654,52 @@ describe('팀 목록 (TeamListQuery)', () => {
     onMe(
       { id: '1' },
       [
-        { id: '3', name: '알고리즘', isPublic: true, isLeader: true, memberCount: 5, weekSummary: { passCount: 2, notYetCount: 3 } },
-        { id: '4', name: '비밀', isPublic: false, isLeader: false, memberCount: 2, weekSummary: { passCount: 0, notYetCount: 2 } },
+        { id: '3', name: '알고리즘', imageUrl: 'https://img/3', isPublic: true, isLeader: true, memberCount: 5, weekSummary: { passCount: 2, notYetCount: 3 } },
+        { id: '4', name: '비밀', imageUrl: null, isPublic: false, isLeader: false, memberCount: 2, weekSummary: { passCount: 0, notYetCount: 2 } },
       ],
       [{ id: 'i1' }],
     );
     const r = await runBridged('TeamListQuery', {}, AUTH);
-    expect(callsOf('me')[0]!.query).toEqual(expect.stringContaining('myTeams { id name isPublic isLeader memberCount weekSummary { passCount notYetCount } }'));
+    expect(callsOf('me')[0]!.query).toEqual(expect.stringContaining('myTeams { id name imageUrl isPublic isLeader memberCount weekSummary { passCount notYetCount } }'));
     expect(r.data).toEqual({
       me: { __typename: 'Me', id: '1', pendingInvitationCount: 1 },
       myTeams: [
-        { __typename: 'Team', id: '3', name: '알고리즘', isPublic: true, viewerRole: 'LEADER', memberCount: 5, currentWeekSummary: { __typename: 'TeamWeekSummary', passCount: 2, notYetCount: 3 } },
-        { __typename: 'Team', id: '4', name: '비밀', isPublic: false, viewerRole: 'MEMBER', memberCount: 2, currentWeekSummary: { __typename: 'TeamWeekSummary', passCount: 0, notYetCount: 2 } },
+        { __typename: 'Team', id: '3', name: '알고리즘', imageUrl: 'https://img/3', isPublic: true, viewerRole: 'LEADER', memberCount: 5, currentWeekSummary: { __typename: 'TeamWeekSummary', passCount: 2, notYetCount: 3 } },
+        { __typename: 'Team', id: '4', name: '비밀', imageUrl: null, isPublic: false, viewerRole: 'MEMBER', memberCount: 2, currentWeekSummary: { __typename: 'TeamWeekSummary', passCount: 0, notYetCount: 2 } },
       ],
     });
+  });
+});
+
+describe('팀 이미지 (흐름문구 47-1)', () => {
+  it('TeamCreateImageUpload: 형식 · 크기를 보내고 주소와 헤더를 그대로 돌려준다', async () => {
+    const headers = [{ name: 'content-type', value: 'image/png' }, { name: 'if-none-match', value: '*' }];
+    on('createTeamImageUpload', ok({ createTeamImageUpload: { uploadId: 'u1', uploadUrl: 'https://s3/a?X=1', requiredHeaders: headers } }));
+    const r = await runBridged('TeamCreateImageUpload', { teamId: '3', contentType: 'image/png', size: 700 }, AUTH);
+    expect(callsOf('createTeamImageUpload')[0]!.vars).toEqual({ t: '3', c: 'image/png', s: 700 });
+    expect(r.data).toEqual({
+      createTeamImageUpload: {
+        __typename: 'TeamImageUpload',
+        uploadId: 'u1',
+        uploadUrl: 'https://s3/a?X=1',
+        requiredHeaders: headers.map((h) => ({ __typename: 'TeamImageUploadHeader', ...h })),
+      },
+    });
+  });
+
+  it('TeamSetImage · TeamRemoveImage는 바뀐 주소만 돌려준다', async () => {
+    on('setTeamImage', ok({ setTeamImage: { id: '3', imageUrl: 'https://img/new' } }));
+    on('removeTeamImage', ok({ removeTeamImage: { id: '3', imageUrl: null } }));
+    expect((await runBridged('TeamSetImage', { teamId: '3', uploadId: 'u1' }, AUTH)).data).toEqual({ setTeamImage: { __typename: 'Team', id: '3', imageUrl: 'https://img/new' } });
+    expect(callsOf('setTeamImage')[0]!.vars).toEqual({ t: '3', u: 'u1' });
+    expect((await runBridged('TeamRemoveImage', { teamId: '3' }, AUTH)).data).toEqual({ removeTeamImage: { __typename: 'Team', id: '3', imageUrl: null } });
+  });
+
+  it.each(['TEAM_IMAGE_INVALID', 'TEAM_IMAGE_UPLOAD_EXPIRED', 'TEAM_IMAGE_UNAVAILABLE'])('%s는 코드 그대로 지나간다', async (code) => {
+    on('setTeamImage', fail(code));
+    const r = await runBridged('TeamSetImage', { teamId: '3', uploadId: 'u1' }, AUTH);
+    expect(r.data).toBeNull();
+    expect(r.errors?.[0]?.extensions?.code).toBe(code);
   });
 });
 

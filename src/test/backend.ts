@@ -46,6 +46,7 @@ const CLASSIFICATION: Record<string, string> = {
   TEAM_MEMBER_NOT_FOUND: 'NOT_FOUND',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   GRASS_FETCH_FAILED: 'INTERNAL_ERROR',
+  TEAM_IMAGE_UNAVAILABLE: 'INTERNAL_ERROR',
 };
 
 /** 실서버가 함께 보내는 사용자 문구 (GLog-Backend common/exception/ErrorCode.java 그대로) */
@@ -99,6 +100,9 @@ const SERVER_MESSAGES: Record<string, string> = {
   GRASS_FETCH_FAILED: "GitHub 잔디를 불러오지 못했어요.",
   GRASS_IDENTITY_MISMATCH: "GitHub 아이디가 바뀌었어요. 다시 로그인하면 잔디가 연결돼요.",
   RATE_LIMITED: "요청이 너무 잦아요. 잠시 뒤에 다시 시도해 주세요.",
+  TEAM_IMAGE_UNAVAILABLE: "지금은 이미지를 올릴 수 없어요. 잠시 뒤에 다시 시도해 주세요.",
+  TEAM_IMAGE_INVALID: "이미지를 확인하지 못했어요. 다시 올려 주세요.",
+  TEAM_IMAGE_UPLOAD_EXPIRED: "이미지를 올릴 수 있는 시간이 지났어요. 다시 올려 주세요.",
   TEAM_REPO_LIMIT_EXCEEDED: "레포는 팀당 20개까지 연결할 수 있어요.",
 };
 

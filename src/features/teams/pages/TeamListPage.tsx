@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import type { TeamListQueryQuery } from '@/gql/graphql';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { paths } from '@/shared/lib/paths';
-import { CardSkeleton, EmptyState, Icon, InfoBox, LinkButton, PageContainer, PageTitle, QueryBoundary, StatusBadge } from '@/shared/ui';
+import { Avatar, CardSkeleton, EmptyState, Icon, InfoBox, LinkButton, PageContainer, PageTitle, QueryBoundary, StatusBadge } from '@/shared/ui';
 import { TeamlessActions } from '../components/Teamless';
 import { TeamListQuery } from '../api';
 import s from './TeamPages.module.css';
@@ -55,6 +55,7 @@ function TeamCard({ team }: { team: TeamItem }) {
   return (
     <li>
       <Link to={paths.team(team.id)} className={s.teamCard}>
+        <Avatar name={team.name} imageUrl={team.imageUrl} size={44} shape="square" />
         <div className={s.teamMain}>
           <div className={s.teamHead}>
             <h2 className={s.teamName}>{team.name}</h2>

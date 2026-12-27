@@ -108,6 +108,7 @@ describe('쓰기 빈도 제한 문구 (흐름문구 35-2 · 35-3 · 29-12 ③, 3
     ['createPost', '글을 너무 자주 등록했어요. 잠시 뒤에 다시 등록해 주세요.', '오늘은 글을 더 등록할 수 없어요. 내일 다시 등록해 주세요.'],
     ['createComment', '댓글을 너무 자주 등록했어요. 잠시 뒤에 다시 등록해 주세요.', '오늘은 댓글을 더 등록할 수 없어요. 내일 다시 등록해 주세요.'],
     ['sendChatMessage', '메시지를 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.', '오늘은 메시지를 더 보낼 수 없어요. 내일 다시 보내 주세요.'],
+    ['createTeamImageUpload', '팀 이미지를 너무 자주 올렸어요. 잠시 뒤에 다시 올려 주세요.', '오늘은 팀 이미지를 더 올릴 수 없어요. 내일 다시 올려 주세요.'],
     ['inviteToTeam', '초대를 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.', '오늘은 초대를 더 보낼 수 없어요. 내일 다시 보내 주세요.'],
   ];
   const MINUTE_ONLY: [WriteKind, string][] = [
@@ -136,13 +137,24 @@ describe('쓰기 빈도 제한 문구 (흐름문구 35-2 · 35-3 · 29-12 ③, 3
   });
 
   it('모든 문구가 규칙을 지키고 숫자(남은 때)를 보이지 않는다', () => {
-    expect(Object.keys(RATE_LIMIT_COPY)).toHaveLength(12);
+    expect(Object.keys(RATE_LIMIT_COPY)).toHaveLength(13);
     for (const { minute, day } of Object.values(RATE_LIMIT_COPY)) {
       for (const text of [minute, day].filter((x): x is string => !!x)) {
         expectFriendly(text);
         expect(text).not.toMatch(/\d/);
       }
     }
+  });
+
+  it.each([
+    ['TEAM_IMAGE_UNREADABLE', '이미지를 열지 못했어요. 다른 이미지를 골라 주세요.'],
+    ['TEAM_IMAGE_INVALID', '올릴 수 없는 이미지예요. 다른 이미지를 골라 주세요.'],
+    ['TEAM_IMAGE_UPLOAD_FAILED', '이미지를 올리지 못했어요. 다시 올려 주세요.'],
+    ['TEAM_IMAGE_UPLOAD_EXPIRED', '이미지를 올리지 못했어요. 다시 올려 주세요.'],
+    ['TEAM_IMAGE_UNAVAILABLE', '지금은 이미지를 올릴 수 없어요. 조금 뒤에 다시 시도해 주세요.'],
+  ])('팀 이미지 (47-5): %s', (code, text) => {
+    expect(messageFor({ code })).toBe(text);
+    expectFriendly(text);
   });
 
   it('팀 레포 연결 20개 (35-4): 서버 문구와 같은 글자 · 해제 안내 · {n}/20', () => {

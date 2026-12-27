@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { Avatar } from './Avatar';
 
 // vitest는 CSS를 처리하지 않아 파일을 직접 읽는다 (hover.test와 같은 방식)
@@ -36,6 +36,26 @@ describe('Avatar', () => {
     expect(rule(`s${size}`)).toContain(`var(${font})`);
     expect(el).toHaveTextContent(/^W$/);
     expect(el).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('팀 이미지: 바탕과 안쪽 테두리가 있고, 못 불러오면 같은 크기의 첫 글자로 돌아간다. 새 주소는 다시 부른다', () => {
+    const view = render(<Avatar name="web 팀" imageUrl="https://img.test/1" size={44} shape="square" />);
+    const el = view.container.firstElementChild as HTMLElement;
+    expect(el.className.split(' ')).toEqual(['av', 's44', 'squareLg', 'pic']);
+    expect(rule('pic')).toContain('background: var(--mute-bg)');
+    expect(rule('pic::after')).toContain('inset 0 0 0 1px var(--hover-veil)');
+    expect(rule('img')).toContain('object-fit: cover');
+    fireEvent.error(el.querySelector('img')!);
+    expect(el.querySelector('img')).toBeNull();
+    expect(el.className.split(' ')).toEqual(['av', 's44', 'squareLg']);
+    expect(el).toHaveTextContent(/^W$/);
+    view.rerender(<Avatar name="web 팀" imageUrl="https://img.test/2" size={44} shape="square" />);
+    expect(el.querySelector('img')).toHaveAttribute('src', 'https://img.test/2');
+  });
+
+  it('회원 사진과 조직 칩의 이미지에는 바탕도 테두리도 붙지 않는다', () => {
+    expect(mark(<Avatar name="kim" imageUrl="https://img.test/1" size={88} />).className.split(' ')).toEqual(['av', 's88']);
+    expect(mark(<Avatar name="jandi" imageUrl="https://img.test/1" size={20} shape="square" />).className.split(' ')).toEqual(['av', 's20', 'square']);
   });
 
   it('같은 이름이면 크기와 모양이 달라도 색이 같다', () => {

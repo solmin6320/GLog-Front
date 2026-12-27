@@ -292,10 +292,10 @@ const weeklyHistoryQuery: Op = async ({ memberId, after }, auth) => {
 const teamListQuery: Op = async (_v, auth) => {
   const d = await ask<{
     me: { id: string };
-    myTeams: { id: string; name: string; isPublic: boolean; isLeader: boolean; memberCount: number; weekSummary: { passCount: number; notYetCount: number } }[];
+    myTeams: { id: string; name: string; imageUrl: string | null; isPublic: boolean; isLeader: boolean; memberCount: number; weekSummary: { passCount: number; notYetCount: number } }[];
     receivedTeamInvitations: { items: { id: string }[] };
   }>(
-    `{ me { id } myTeams { id name isPublic isLeader memberCount weekSummary { passCount notYetCount } } receivedTeamInvitations { items { id } } }`,
+    `{ me { id } myTeams { id name imageUrl isPublic isLeader memberCount weekSummary { passCount notYetCount } } receivedTeamInvitations { items { id } } }`,
     {},
     auth,
   );
@@ -305,6 +305,7 @@ const teamListQuery: Op = async (_v, auth) => {
       __typename: 'Team',
       id: t.id,
       name: t.name,
+      imageUrl: t.imageUrl,
       isPublic: t.isPublic,
       viewerRole: t.isLeader ? 'LEADER' : 'MEMBER',
       memberCount: t.memberCount,
@@ -591,7 +592,7 @@ type BackendProfile = {
   grassStatus?: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH' | 'CONTRIBUTIONS_HIDDEN';
   warning: { onHold: boolean; warningCount: number | null; penaltyTarget: boolean | null };
   /** isLeader는 이 프로필의 회원 기준 (profile.graphqls ProfileTeam) */
-  teams: { id: string; name: string; description: string | null; memberCount: number; isLeader: boolean }[];
+  teams: { id: string; name: string; description: string | null; imageUrl: string | null; memberCount: number; isLeader: boolean }[];
   teamWarnings: { onHold: boolean; teams: { name: string; count: number }[] };
   /** 내 프로필이면 null (profile.graphqls inviteOptions) */
   inviteOptions?: { teamId: string; teamName: string; invited: boolean; myInvitationId: string | null }[] | null;
@@ -628,7 +629,7 @@ const profileQuery: Op = async ({ id }, auth) => {
         grass { from to fetchedAt days { date count } }
         grassStatus grassRefreshing
         warning { onHold warningCount penaltyTarget }
-        teams { id name description memberCount isLeader }
+        teams { id name description imageUrl memberCount isLeader }
         teamWarnings { onHold teams { name count } }
         inviteOptions { teamId teamName invited myInvitationId } } }`,
       { id },
@@ -679,7 +680,7 @@ const profileQuery: Op = async ({ id }, auth) => {
       publicTeams: p.teams.map((t) => ({
         __typename: 'ProfileTeam',
         isLeader: t.isLeader,
-        team: { __typename: 'Team', id: t.id, name: t.name, description: t.description, memberCount: t.memberCount },
+        team: { __typename: 'Team', id: t.id, name: t.name, description: t.description, imageUrl: t.imageUrl, memberCount: t.memberCount },
       })),
       inviteOptions: p.inviteOptions?.map((o) => ({ __typename: 'ProfileInviteOption', ...o })) ?? null,
     },
@@ -917,12 +918,13 @@ type BackendTeam = {
   id: string;
   name: string;
   description: string | null;
+  imageUrl: string | null;
   isPublic: boolean;
   isLeader: boolean;
   memberCount: number;
   joinedAt: string | null;
 };
-const TEAM_FIELDS = 'id name description isPublic isLeader memberCount joinedAt';
+const TEAM_FIELDS = 'id name description imageUrl isPublic isLeader memberCount joinedAt';
 type BackendNextLeader = { id: string; nickname: string; githubLogin: string; profileImageUrl: string | null };
 /** 팀장이 나가면 이어받을 사람 (흐름문구 30-2). 순서는 서버만 정한다 */
 const NEXT_LEADER = 'nextLeader { id nickname githubLogin profileImageUrl }';
@@ -938,6 +940,7 @@ const toTeam = (t: BackendTeam) => ({
   id: t.id,
   name: t.name,
   description: t.description,
+  imageUrl: t.imageUrl,
   isPublic: t.isPublic,
   viewerRole: viewerRoleOf(t),
   memberCount: t.memberCount,
@@ -1026,8 +1029,8 @@ const teamJoinByInviteCode: Op = async ({ code }, auth) => {
  */
 async function publicTeamForOutsider(id: unknown, auth: Auth) {
   const r = await callBackend<{
-    teamBoard: { teamName: string; teamDescription: string | null; teamIsPublic: boolean; members: { memberId: string }[] };
-  }>(`query($id: ID!) { teamBoard(teamId: $id) { teamName teamDescription teamIsPublic members { memberId } } }`, { id }, auth);
+    teamBoard: { teamName: string; teamDescription: string | null; teamIsPublic: boolean; imageUrl: string | null; members: { memberId: string }[] };
+  }>(`query($id: ID!) { teamBoard(teamId: $id) { teamName teamDescription teamIsPublic imageUrl members { memberId } } }`, { id }, auth);
   if (r.errors?.[0]?.extensions?.code === 'NOT_FOUND') return null;
   if (r.errors?.length || !r.data) throw new BridgeError(r.errors ?? []);
   const b = r.data.teamBoard;
@@ -1036,6 +1039,7 @@ async function publicTeamForOutsider(id: unknown, auth: Auth) {
     id,
     name: b.teamName,
     description: b.teamDescription,
+    imageUrl: b.imageUrl,
     isPublic: b.teamIsPublic,
     viewerRole: null,
     memberCount: b.members.length,
@@ -1076,6 +1080,7 @@ const teamBoardQuery: Op = async ({ id }, auth) => {
       teamName: string;
       teamDescription: string | null;
       teamIsPublic: boolean;
+      imageUrl: string | null;
       weekStart: string;
       weekEnd: string;
       grassFetchedAt: string | null;
@@ -1084,7 +1089,7 @@ const teamBoardQuery: Op = async ({ id }, auth) => {
     };
   }>(
     `query($id: ID!) { teamBoard(teamId: $id) {
-      teamName teamDescription teamIsPublic weekStart weekEnd grassFetchedAt
+      teamName teamDescription teamIsPublic imageUrl weekStart weekEnd grassFetchedAt
       members { memberId nickname profileImageUrl isMe verifiedDays recordCount warningCount status days { date hasGrass hasRecord verified } }
       recentPosts { id type title createdAt author { id nickname } } } }`,
     { id },
@@ -1102,6 +1107,7 @@ const teamBoardQuery: Op = async ({ id }, auth) => {
       name: b.teamName,
       isPublic: b.teamIsPublic,
       description: b.teamDescription,
+      imageUrl: b.imageUrl,
       currentWeekBoard: {
         __typename: 'TeamWeekBoard',
         weekStart: b.weekStart,
@@ -1305,7 +1311,45 @@ const teamSetVisibility: Op = async ({ teamId, isPublic }, auth) => {
     { t: teamId, p: isPublic },
     auth,
   );
-  return { setTeamVisibility: { __typename: 'Team', id: d.updateTeam.id, isPublic: d.updateTeam.isPublic } };
+  // 비공개로 바꾸면 이미지 주소가 새로 생긴다 — 함께 받지 않으면 끊긴 옛 주소가 남는다 (흐름문구 47-6)
+  return { setTeamVisibility: { __typename: 'Team', id: d.updateTeam.id, isPublic: d.updateTeam.isPublic, imageUrl: d.updateTeam.imageUrl } };
+};
+
+/* 팀 이미지 (흐름문구 47-1). 오류 코드는 이름이 화면과 같아 그대로 지나간다 */
+
+const teamCreateImageUpload: Op = async ({ teamId, contentType, size }, auth) => {
+  const d = await askTeam<{ createTeamImageUpload: { uploadId: string; uploadUrl: string; requiredHeaders: { name: string; value: string }[] } }>(
+    `mutation($t: ID!, $c: String!, $s: Int!) { createTeamImageUpload(teamId: $t, contentType: $c, size: $s) { uploadId uploadUrl requiredHeaders { name value } } }`,
+    { t: teamId, c: contentType, s: size },
+    auth,
+  );
+  const u = d.createTeamImageUpload;
+  return {
+    createTeamImageUpload: {
+      __typename: 'TeamImageUpload',
+      uploadId: u.uploadId,
+      uploadUrl: u.uploadUrl,
+      requiredHeaders: u.requiredHeaders.map((h) => ({ __typename: 'TeamImageUploadHeader', name: h.name, value: h.value })),
+    },
+  };
+};
+
+const teamSetImage: Op = async ({ teamId, uploadId }, auth) => {
+  const d = await askTeam<{ setTeamImage: Pick<BackendTeam, 'id' | 'imageUrl'> }>(
+    `mutation($t: ID!, $u: ID!) { setTeamImage(teamId: $t, uploadId: $u) { id imageUrl } }`,
+    { t: teamId, u: uploadId },
+    auth,
+  );
+  return { setTeamImage: { __typename: 'Team', id: d.setTeamImage.id, imageUrl: d.setTeamImage.imageUrl } };
+};
+
+const teamRemoveImage: Op = async ({ teamId }, auth) => {
+  const d = await askTeam<{ removeTeamImage: Pick<BackendTeam, 'id' | 'imageUrl'> }>(
+    `mutation($t: ID!) { removeTeamImage(teamId: $t) { id imageUrl } }`,
+    { t: teamId },
+    auth,
+  );
+  return { removeTeamImage: { __typename: 'Team', id: d.removeTeamImage.id, imageUrl: d.removeTeamImage.imageUrl } };
 };
 
 /**
@@ -2093,6 +2137,9 @@ export const BRIDGED: Record<string, Op> = {
   TeamTransferLeadership: teamTransferLeadership,
   TeamSetVisibility: teamSetVisibility,
   TeamUpdateInfo: teamUpdateInfo,
+  TeamCreateImageUpload: teamCreateImageUpload,
+  TeamSetImage: teamSetImage,
+  TeamRemoveImage: teamRemoveImage,
   TeamDelete: teamDelete,
   TeamLeave: teamLeave,
   TeamExemptionQuery: teamExemptionQuery,

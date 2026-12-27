@@ -236,6 +236,7 @@
 
 @media (max-width: 767px) {
   .teamCard {
+    gap: 12px; /* 시각규격 32절 5항 */
     padding: 16px;
   }
   .radioGroup {

@@ -9,6 +9,8 @@ export type TeamScopeTeam = {
   isPublic: boolean;
   /** 팀 소개. 없으면 null (TM-05 h1 아래 줄, 흐름문구 25-2 ⑥) */
   description: string | null;
+  /** 팀 이미지 주소. 없으면 null — 첫 글자로 보인다 (흐름문구 47-3) */
+  imageUrl: string | null;
   /** null = 팀원이 아니다(관리자이거나, 공개 팀을 보는 회원) */
   viewerRole: 'LEADER' | 'MEMBER' | null;
   memberCount: number;

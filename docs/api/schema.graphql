@@ -321,7 +321,7 @@ type Member {
 
 "소속 팀 카드 한 장. isLeader가 보는 사람이 아니라 프로필 주인 기준이라 Team에 두지 않는다 — 두면 다른 회원의 프로필과 섞인다"
 type ProfileTeam {
-  "이름 · 설명 · 팀원 수"
+  "이름 · 설명 · 이미지 · 팀원 수"
   team: Team!
   isLeader: Boolean!
 }
@@ -683,6 +683,8 @@ type Team {
   id: ID!
   name: String!
   description: String
+  "팀 이미지 주소(흐름문구 47-6). 로그인 없이 열리고, 바꾸거나 비공개로 바꾸면 새 주소가 된다. 없으면 null"
+  imageUrl: String
   isPublic: Boolean!
   memberCount: Int!
   "조회자의 이 팀 역할. 비소속이면 null(팀원이 아닌 관리자 Q-18, 공개 팀을 보는 회원 흐름문구 45절). TM-01 ⑤ · TM-05 ③④ 노출 조건"
@@ -722,6 +724,19 @@ type TeamPerson {
   nickname: String!
   githubLogin: String!
   profileImageUrl: String
+}
+
+type TeamImageUpload {
+  uploadId: ID!
+  "저장소(S3) 주소. 이 주소로 그림을 PUT한다. 5분"
+  uploadUrl: String!
+  "PUT에 그대로 실어야 하는 헤더"
+  requiredHeaders: [TeamImageUploadHeader!]!
+}
+
+type TeamImageUploadHeader {
+  name: String!
+  value: String!
 }
 
 type TeamMembership {
@@ -1430,6 +1445,15 @@ type Mutation {
   이름이 비면 VALIDATION_FAILED(field: name), 그 밖의 입력 거절은 field 없이 VALIDATION_FAILED
   """
   updateTeamInfo(teamId: ID!, name: String!, description: String!): Team!
+  """
+  TM-06 '팀 이미지' 올리기 1단계(흐름문구 47-1). 팀장 · 관리자. contentType은 image/png · image/jpeg, size는 1MB까지(아니면 TEAM_IMAGE_INVALID).
+  저장소가 꺼져 있으면 TEAM_IMAGE_UNAVAILABLE. 회원당 1분 10번 · 하루 30번, 넘으면 RATE_LIMITED(retryAfterSeconds)
+  """
+  createTeamImageUpload(teamId: ID!, contentType: String!, size: Int!): TeamImageUpload!
+  "올린 파일을 확정한다. uploadId는 한 번만 쓸 수 있고 실패해도 다시 쓸 수 없다. TEAM_IMAGE_UPLOAD_EXPIRED · TEAM_IMAGE_INVALID"
+  setTeamImage(teamId: ID!, uploadId: ID!): Team!
+  "TM-06 '팀 이미지' [지우기]. 팀장 · 관리자"
+  removeTeamImage(teamId: ID!): Team!
   "TM-06 ⑨. 글은 남고 팀 연결만 해제(E-21), 카테고리 제거(E-22). 혼자 남은 팀장은 나가기 없이 이것만(흐름문구 30-3)"
   deleteTeam(teamId: ID!): ID!
   "TM-08 ④. E-44 · E-47"

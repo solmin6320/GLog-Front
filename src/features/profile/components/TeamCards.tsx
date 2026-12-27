@@ -44,7 +44,7 @@ function TeamCard({ team, isLeader, passCount }: ProfileTeam & { passCount: numb
   return (
     <li className={t.card}>
       <div className={t.head}>
-        <Avatar name={team.name} size={44} shape="square" />
+        <Avatar name={team.name} imageUrl={team.imageUrl} size={44} shape="square" />
         <span className={t.name}>
           <Link to={paths.team(team.id)} className={t.link}>
             {team.name}

@@ -42,7 +42,7 @@ export type ProfileFx = {
   github?: GitHubFx;
 };
 /** 소속 팀 카드 (백엔드 profile.graphqls ProfileTeam). isLeader는 이 프로필의 회원 기준 */
-export type ProfileTeamFx = { id: string; name: string; description: string | null; memberCount: number; isLeader: boolean; weekSummary: { passCount: number } };
+export type ProfileTeamFx = { id: string; name: string; description: string | null; imageUrl: string | null; memberCount: number; isLeader: boolean; weekSummary: { passCount: number } };
 export type InviteOptionFx = { teamId: string; teamName: string; invited: boolean; myInvitationId: string | null };
 
 const week = (weekStart: string, result: ProfileWeek['result'], verifiedDays: number | null, recordCount: number | null, skipReason: ProfileWeek['skipReason'] = null): ProfileWeek => ({
@@ -79,6 +79,7 @@ export const profileTeam = (id: string, name: string, o: Partial<ProfileTeamFx> 
   id,
   name,
   description: '매주 하나씩 만들고 함께 돌아봐요.',
+  imageUrl: null,
   memberCount: 4,
   isLeader: false,
   weekSummary: { passCount: 3 },
