@@ -51,6 +51,8 @@
 .gutter { position: sticky; left: 0; z-index: 1; margin: 0; padding: 12px 10px 12px 14px; font: inherit; text-align: right; color: var(--ink-3);
   background: var(--surface-2); border-right: 1px solid var(--line-2); user-select: none; -webkit-user-select: none; }
 .source { margin: 0; padding: 12px 16px; width: max-content; min-width: 100%; font: inherit; white-space: pre; overflow-wrap: normal; word-break: normal; }
+/* 브라우저가 code에 거는 monospace를 되돌린다 — 두면 윈도우에서 굴림체로 넘어가고 \가 ₩로 보인다 (28절 5항) */
+.source code { font: inherit; }
 
 /* 색칠 — 파일 화면과 README가 같은 이름을 쓴다. 이름은 highlight.js, 여기 없는 종류는 모두 --ink (28절 5항) */
 .paint :global(:is(.hljs-keyword, .hljs-meta, .hljs-name, .hljs-selector-tag)) { color: var(--blue); }
@@ -58,6 +60,8 @@
 .paint :global(:is(.hljs-number, .hljs-literal, .hljs-symbol)) { color: var(--amber); }
 .paint :global(:is(.hljs-comment, .hljs-quote, .hljs-doctag)) { color: var(--ink-3); }
 .paint :global(.hljs-deletion) { color: var(--red); }
+/* JSON의 true · false · null은 한 겹 더 싸여 온다 */
+.paint :global(.hljs-literal .hljs-keyword) { color: var(--amber); }
 /* 글자 안에 끼운 식(`${…}`)은 문자열이 아니다 */
 .paint :global(.hljs-subst) { color: var(--ink); }
 /* 선언하는 자리만. 부르는 곳(invoke__) · 물려받는 곳(inherited__)은 뺀다 */
@@ -142,5 +146,5 @@
   .image { padding: 12px; }
   .md summary { padding: 8px 0; }
 }
-/* 가로로 미는 상자가 있는 화면: 상자 끝에서 더 밀어도 뒤로 가지 않게. 상자가 아니라 html에 준다(28절 7항) */
+/* 가로로 미는 상자가 있는 화면: 상자 끝에서 더 밀어도 뒤로 가지 않게. 상자가 아니라 html에 준다(28절 8항) */
 html:has(.code, .md [data-scroll]) { overscroll-behavior-x: contain; }
