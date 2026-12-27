@@ -52,6 +52,25 @@ function timed() {
   };
 }
 
+/**
+ * 그리는 동안 한 메서드를 부른 횟수. 테스트용 DOM은 제 스스로 제곱으로 느려져 시간으로는 우리 코드가 느려진 것을 가리지 못한다.
+ * 횟수는 PC가 바빠도 같다
+ */
+function callsWhile<K extends string>(target: Record<K, (...args: never[]) => unknown>, name: K, work: () => void): number {
+  const original = target[name];
+  let calls = 0;
+  target[name] = function counted(this: unknown, ...args: never[]) {
+    calls += 1;
+    return Reflect.apply(original, this, args);
+  };
+  try {
+    work();
+  } finally {
+    target[name] = original;
+  }
+  return calls;
+}
+
 describe('공격 (흐름문구 41-10 HTML, RV19)', () => {
   it.each([
     ['script', '<script>alert(1)</script>\n\nx<script src=//evil.example></script>'],
@@ -114,6 +133,14 @@ describe('공격 (흐름문구 41-10 HTML, RV19)', () => {
     expect(box.querySelector('a')).toHaveAttribute('href', '/profile/9/repos/moim/blob/a.md');
     expect(box.querySelectorAll('[id]')).toHaveLength(1500);
     expect(clock.ms()).toBeLessThan(12_000);
+  });
+
+  it('속성 · 같은 제목이 늘어도 하나마다 처음부터 다시 훑지 않는다', () => {
+    const many = Array.from({ length: 2000 }, (_, i) => `x${i}=1`).join(' ');
+    // 하나씩 떼면 2000번이고, 한 번 뗄 때마다 남은 속성을 훑는다
+    expect(callsWhile(Element.prototype, 'removeAttribute', () => draw(`<a href="a.md" ${many}>a</a>`))).toBeLessThan(100);
+    // 제목마다 -1부터 다시 찾으면 500 × 500 ÷ 2 = 12만 5천 번이다
+    expect(callsWhile(Map.prototype, 'has', () => draw('# a\n'.repeat(500)))).toBeLessThan(10_000);
   });
 
   it('아주 큰 표 · 깊게 겹친 목록 · 인용에서 멈추지 않는다', () => {
