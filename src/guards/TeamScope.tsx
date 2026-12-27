@@ -47,6 +47,7 @@ export function TeamScope() {
             name: raw.name,
             isPublic: raw.isPublic,
             description: raw.description ?? null,
+            imageUrl: raw.imageUrl ?? null,
             viewerRole: raw.viewerRole ?? null,
             memberCount: raw.memberCount,
             nextLeader: raw.nextLeader ?? null,

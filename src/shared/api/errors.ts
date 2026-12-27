@@ -35,6 +35,11 @@ export type ErrorCode =
   | 'GRASS_IDENTITY_MISMATCH'
   | 'RATE_LIMITED'
   | 'TEAM_REPO_LIMIT_EXCEEDED'
+  | 'TEAM_IMAGE_INVALID'
+  | 'TEAM_IMAGE_UPLOAD_EXPIRED'
+  | 'TEAM_IMAGE_UNAVAILABLE'
+  | 'TEAM_IMAGE_UNREADABLE'
+  | 'TEAM_IMAGE_UPLOAD_FAILED'
   | 'INTERNAL'
   | 'NOT_AVAILABLE'
   | 'NETWORK';
@@ -93,6 +98,16 @@ const CATEGORY: Record<ErrorCode, ErrorCategory> = {
   RATE_LIMITED: 'conflict',
   /** classification BAD_REQUEST — 팀당 레포 연결 20개(흐름문구 35-4). 입력 오류가 아니다 */
   TEAM_REPO_LIMIT_EXCEEDED: 'conflict',
+  /** 400 — 주소 받기 · 확정에서 거절된 그림(team-image.graphqls). 칸이 있는 입력 오류가 아니다 */
+  TEAM_IMAGE_INVALID: 'validation',
+  /** 400 — 만료 · 이미 쓴 업로드. 새로 올려야 한다(흐름문구 47-5) */
+  TEAM_IMAGE_UPLOAD_EXPIRED: 'conflict',
+  /** 503 — 저장소가 꺼져 있거나 응답하지 않음 */
+  TEAM_IMAGE_UNAVAILABLE: 'server',
+  /** 서버 코드가 아니다 — 고른 파일을 브라우저가 그림으로 열지 못함(features/teams/squareImage.ts) */
+  TEAM_IMAGE_UNREADABLE: 'validation',
+  /** 서버 코드가 아니다 — 저장소(S3)에 올리지 못함(teamImageStorage.ts) */
+  TEAM_IMAGE_UPLOAD_FAILED: 'server',
   INTERNAL: 'server',
   NOT_AVAILABLE: 'server',
   NETWORK: 'network',

@@ -48,6 +48,8 @@ export type TeamFx = {
   name: string;
   /** 팀 소개. 없으면 null */
   description?: string | null;
+  /** 팀 이미지 주소. 없으면 null */
+  imageUrl?: string | null;
   isPublic: boolean;
   leaderId: string;
   /** 참가 순서. 팀장도 포함 */
@@ -194,6 +196,7 @@ export const toBackendTeam = (t: TeamFx, viewer: string, admin = false) => ({
   id: t.id,
   name: t.name,
   description: t.description ?? null,
+  imageUrl: t.imageUrl ?? null,
   isPublic: t.isPublic,
   leader: person(t.leaderId),
   isLeader: t.leaderId === viewer,
@@ -226,6 +229,7 @@ function toBoard(t: TeamFx, viewer: string) {
     teamName: t.name,
     teamDescription: t.description ?? null,
     teamIsPublic: t.isPublic,
+    imageUrl: t.imageUrl ?? null,
     weekStart: WEEK_START,
     weekEnd: WEEK[6],
     grassFetchedAt: board.grassFetchedAt,

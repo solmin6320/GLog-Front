@@ -1,0 +1,17 @@
+/* TM-06 '팀 이미지' (시각규격 32절 4항). 767 이하에서는 버튼이 표시 아래 줄 왼쪽으로 내려간다 */
+.image {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.hint {
+  flex: 1 1 140px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.buttons {
+  display: flex;
+  gap: 8px;
+}

@@ -24,6 +24,7 @@ export const TeamListQuery = graphql(`
     myTeams {
       id
       name
+      imageUrl
       isPublic
       viewerRole
       memberCount
@@ -114,10 +115,11 @@ export const TeamBoardQuery = graphql(`
   query TeamBoardQuery($id: ID!) {
     team(id: $id) {
       id
-      # 머리(이름 · 공개 · 소개)를 현황판 응답(teamBoard.teamName · teamIsPublic · teamDescription)으로도 맞춘다 — 같은 Team 캐시 칸 (흐름문구 25-2 ⑥)
+      # 머리(이름 · 공개 · 소개 · 이미지)를 현황판 응답(teamBoard.teamName · teamIsPublic · teamDescription · imageUrl)으로도 맞춘다 — 같은 Team 캐시 칸 (흐름문구 25-2 ⑥ · 47-6)
       name
       isPublic
       description
+      imageUrl
       currentWeekBoard {
         weekStart
         weekEnd
@@ -300,6 +302,41 @@ export const TeamSetVisibilityMutation = graphql(`
     setTeamVisibility(teamId: $teamId, isPublic: $isPublic) {
       id
       isPublic
+      # 비공개로 바꾸면 새 주소가 된다 (흐름문구 47-6)
+      imageUrl
+    }
+  }
+`);
+
+/** 팀 이미지 올리기 (흐름문구 47-1): 주소 받기 → 저장소에 PUT(shared/api/teamImageStorage.ts) → 확정 */
+export const TeamCreateImageUploadMutation = graphql(`
+  mutation TeamCreateImageUpload($teamId: ID!, $contentType: String!, $size: Int!) {
+    createTeamImageUpload(teamId: $teamId, contentType: $contentType, size: $size) {
+      uploadId
+      uploadUrl
+      requiredHeaders {
+        name
+        value
+      }
+    }
+  }
+`);
+
+/** 답의 imageUrl이 같은 Team 캐시 칸을 바꿔 TM-05 머리 · 내 팀 · 프로필 카드도 새 이미지가 된다 (흐름문구 47-6) */
+export const TeamSetImageMutation = graphql(`
+  mutation TeamSetImage($teamId: ID!, $uploadId: ID!) {
+    setTeamImage(teamId: $teamId, uploadId: $uploadId) {
+      id
+      imageUrl
+    }
+  }
+`);
+
+export const TeamRemoveImageMutation = graphql(`
+  mutation TeamRemoveImage($teamId: ID!) {
+    removeTeamImage(teamId: $teamId) {
+      id
+      imageUrl
     }
   }
 `);
