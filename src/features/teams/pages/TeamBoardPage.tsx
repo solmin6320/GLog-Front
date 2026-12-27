@@ -15,10 +15,8 @@ import { trimBlank } from '@/shared/lib/validators';
 import {
   Avatar,
   Button,
-  Card,
   CategoryChip,
   DataTable,
-  EmptyState,
   Foot,
   FullState,
   InfoBox,
@@ -88,7 +86,7 @@ const COLUMNS: Column<Row>[] = [
 ];
 
 /**
- * ⑤ 이번 주 현황표 (+ ⑨ 빈 상태).
+ * ⑤ 이번 주 현황표 (+ ⑨ 활동이 없는 주의 안내). 표는 활동이 없어도 늘 보인다 (사용자 결정 2026-12-27).
  * canWrite = 이 팀으로 글을 쓸 수 있는 사람(팀원 · 팀장). 팀원이 아니면 글을 이 팀에 연결할 수 없어 [기록 쓰러 가기]를 숨긴다 (흐름문구 25-2 ④ · 45-3)
  */
 function WeekBoard({ board, teamId, canWrite }: { board: Board; teamId: string; canWrite: boolean }) {
@@ -118,46 +116,42 @@ function WeekBoard({ board, teamId, canWrite }: { board: Board; teamId: string; 
           </InfoBox>
         </div>
       ) : null}
-      {noActivity ? (
-        <>
-          <Card>
-            <EmptyState
-              icon="calendar"
-              title="이번 주 활동이 아직 없어요."
-              action={
-                canWrite ? (
-                  <LinkButton to={paths.postNew({ type: 'devlog', team: teamId })} variant="outline" icon="pencil">
-                    기록 쓰러 가기
-                  </LinkButton>
-                ) : undefined
-              }
-            />
-          </Card>
-          {/* 빈 상태 카드일 때도 같은 자리 (H-01) */}
-          <Foot>
-            <Sentences items={TEAM_GRASS_TODAY_NOTE_SENTENCES} />
-          </Foot>
-        </>
-      ) : (
-        <DataTable
-          caption="이번 주 팀원 현황"
-          columns={COLUMNS}
-          rows={board.rows}
-          rowKey={(r) => r.member.id}
-          rowTone={(r) => (r.isViewer ? 'me' : undefined)}
-          footer={
-            <>
-              <Foot>
-                <Sentences items={TEAM_GRASS_TODAY_NOTE_SENTENCES} />
-              </Foot>
-              {/* 경고 '확인 중' 행이 있을 때만 같은 문단 끝에 한 문장을 덧붙인다 (흐름문구 20-3, 시각규격 10-5 4항) */}
-              <Foot>
-                <Sentences items={warningOnHold ? [...TEAM_COPY.boardNote, TEAM_COPY.warningOnHoldNote] : TEAM_COPY.boardNote} />
-              </Foot>
-            </>
-          }
-        />
-      )}
+      {/* 잔디를 모르는 팀원이 있으면 활동이 없다고 말할 수 없다 — 위의 안내만 둔다 */}
+      {noActivity && !grassMissing ? (
+        <div className={s.block}>
+          <InfoBox
+            tone="mute"
+            icon="calendar"
+            action={
+              canWrite ? (
+                <LinkButton to={paths.postNew({ type: 'devlog', team: teamId })} variant="outline" size="sm" icon="pencil">
+                  기록 쓰러 가기
+                </LinkButton>
+              ) : undefined
+            }
+          >
+            이번 주 활동이 아직 없어요.
+          </InfoBox>
+        </div>
+      ) : null}
+      <DataTable
+        caption="이번 주 팀원 현황"
+        columns={COLUMNS}
+        rows={board.rows}
+        rowKey={(r) => r.member.id}
+        rowTone={(r) => (r.isViewer ? 'me' : undefined)}
+        footer={
+          <>
+            <Foot>
+              <Sentences items={TEAM_GRASS_TODAY_NOTE_SENTENCES} />
+            </Foot>
+            {/* 경고 '확인 중' 행이 있을 때만 같은 문단 끝에 한 문장을 덧붙인다 (흐름문구 20-3, 시각규격 10-5 4항) */}
+            <Foot>
+              <Sentences items={warningOnHold ? [...TEAM_COPY.boardNote, TEAM_COPY.warningOnHoldNote] : TEAM_COPY.boardNote} />
+            </Foot>
+          </>
+        }
+      />
     </section>
   );
 }

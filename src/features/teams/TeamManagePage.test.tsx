@@ -527,6 +527,9 @@ describe('TM-06 ⑦ 팀 나가기 · 삭제', () => {
     ).toBeInTheDocument();
     expect(within(leave).getByRole('button', { name: '팀 나가기' })).toHaveClass('danger');
     expect(leave).not.toHaveClass('zoneOff');
+    // 두 상자 모두 연한 빨강 (사용자 결정 2026-12-27)
+    expect(leave).toHaveClass('zoneDanger');
+    expect(box(danger, '팀 삭제')).toHaveClass('zoneDanger');
     expect(screen.queryByText(/팀장을 넘긴 뒤에 나갈 수 있어요|나가고 삭제/)).not.toBeInTheDocument();
   });
 
@@ -544,6 +547,7 @@ describe('TM-06 ⑦ 팀 나가기 · 삭제', () => {
     expect(within(danger).getAllByRole('button').map((b) => b.textContent)).toEqual(['팀 삭제']);
     expect(within(box(danger, '팀 나가기')).getByText(sentences(ALONE))).toBeInTheDocument();
     expect(box(danger, '팀 나가기')).toHaveClass('zoneOff');
+    expect(box(danger, '팀 나가기')).not.toHaveClass('zoneDanger');
   });
 
   it('30-3 팀원은 있는데 이어받을 사람이 없으면(모두 이용 정지) 버튼 없이 까닭만 — 정지라고 말하지 않는다', async () => {
