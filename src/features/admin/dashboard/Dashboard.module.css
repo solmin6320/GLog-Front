@@ -97,9 +97,12 @@
   flex: 0 0 112px;
 }
 @media (max-width: 767px) {
-  .weekSelect,
+  /* 글자가 16이라 '12/21 ~ 12/27 (이번 주)'가 다 보이는 폭에서 시작한다. 좁으면 두 줄이 된다 (시각규격 31절 5항) */
+  .weekSelect {
+    flex: 1 1 216px;
+  }
   .resultSelect {
-    flex: 1 1 140px;
+    flex: 1 1 96px;
   }
   .search {
     flex-basis: 100%;
