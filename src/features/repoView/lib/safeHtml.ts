@@ -6,13 +6,11 @@
 import createDOMPurify, { type Config, type WindowLike } from 'dompurify';
 import { blockedImageText } from '../copy';
 import { IMAGE_ORIGINS, type LinkContext, resolveImage, resolveLink } from './links';
+import { HEADING_ID } from './marks';
 import type { RenderResult } from './render';
 
 declare const safe: unique symbol;
 export type SafeHtmlString = string & { readonly [safe]: true };
-
-/** 제목 id 앞에 붙인다 — 화면의 다른 id와 겹치지 않는다 */
-export const HEADING_ID = 'md-';
 
 /* ---------- 허용 목록 ---------- */
 

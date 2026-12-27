@@ -34,12 +34,12 @@ export function InsideTitle({ name, size = null }: { name: string; size?: number
 export function RepoFolder({ context, path, href, githubFile }: InsideProps) {
   const state = useGithub(folder(context.nameWithOwner, context.sha, path));
   const name = path.at(-1)!;
-  if (state.status === 'error' && state.error.kind === 'notFound') return <Gone userId={context.userId} repo={context.repo} />;
+  if (state.status === 'error' && state.error.kind === 'notFound') return <Gone place={context.place} repo={context.repo} />;
   return (
     <>
       <InsideTitle name={name} />
       {state.status === 'ok' ? (
-        <EntryList entries={state.data.entries} truncated={state.data.truncated} label={name} userId={context.userId} repo={context.repo} dir={path} githubFile={githubFile} />
+        <EntryList entries={state.data.entries} truncated={state.data.truncated} label={name} place={context.place} repo={context.repo} dir={path} githubFile={githubFile} />
       ) : state.status === 'error' ? (
         <Failure error={state.error} href={href} onRetry={state.retry} />
       ) : (
@@ -56,7 +56,7 @@ export function RepoFile(props: InsideProps) {
   const known = knownEntry(context.nameWithOwner, context.sha, path);
   const view = fileViewOf(name);
   const size = known?.size ?? null;
-  if (known?.type === 'DIRECTORY') return <Navigate to={paths.profileRepoFolder(context.userId, context.repo, path)} replace />;
+  if (known?.type === 'DIRECTORY') return <Navigate to={paths.profileRepoFolder(context.place, context.repo, path)} replace />;
   if (view.kind === 'image') return <ImageFile {...props} name={name} knownSize={size} />;
   const refused = view.kind === 'binary' ? REPO_COPY.binary : size !== null && size > TEXT_MAX_BYTES ? REPO_COPY.tooBig : null;
   if (refused) {
@@ -73,8 +73,8 @@ export function RepoFile(props: InsideProps) {
 /** `blob` 주소가 404면 폴더인지 한 번 묻는다 — README의 `[문서](docs)`는 누르기 전에 알 수 없다 (41-7) */
 function MissingFile({ context, path, href, name }: InsideProps & { name: string }) {
   const asFolder = useGithub(folder(context.nameWithOwner, context.sha, path));
-  if (asFolder.status === 'ok') return <Navigate to={paths.profileRepoFolder(context.userId, context.repo, path)} replace />;
-  if (asFolder.status === 'error' && asFolder.error.kind === 'notFound') return <Gone userId={context.userId} repo={context.repo} />;
+  if (asFolder.status === 'ok') return <Navigate to={paths.profileRepoFolder(context.place, context.repo, path)} replace />;
+  if (asFolder.status === 'error' && asFolder.error.kind === 'notFound') return <Gone place={context.place} repo={context.repo} />;
   return (
     <>
       <InsideTitle name={name} />

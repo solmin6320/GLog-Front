@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { Link } from 'react-router';
 import type { ProfileQueryQuery } from '@/gql/graphql';
+import { useArrival } from '@/features/repoView/lib/useArrival';
 import { useClock } from '@/session';
 import { asOfLabel } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
-import { Avatar, Card, EmptyState, ExternalLinkButton, Icon, InfoBox, LoadMore, Pill, SectionHeader, Skeleton, VisuallyHidden } from '@/shared/ui';
+import { Avatar, Card, EmptyState, InfoBox, SectionHeader, Skeleton, VisuallyHidden } from '@/shared/ui';
 import { cx } from '@/shared/ui/cx';
 import { ProfileGitHubQuery } from '../api';
 import { PROFILE_COPY } from '../copy';
-import { dateLabel, dotColor, FIRST_SHOWN, githubTarget, moreProjectsUrl, moreRepositoriesUrl, pinnedName, pinnedTarget, type GitHub, type GitHubRepo, type Target } from '../github';
+import { dateLabel, moreProjectsUrl, moreRepositoriesUrl, pinnedName, pinnedTarget, projectTarget, type GitHub, type Target } from '../github';
 import g from '../github.module.css';
 import s from '../profile.module.css';
+import { Item, RepoMeta, Rows } from './GitHubRows';
 import { ReloginButton } from './ProfileSections';
 
 type Member = NonNullable<ProfileQueryQuery['member']>;
@@ -27,6 +29,9 @@ const count = (n: number) => n.toLocaleString('ko-KR');
  */
 export function GitHubSection({ member, isOwn }: { member: Member; isOwn: boolean }) {
   const clock = useClock();
+  // 줄을 눌러 들어갔다가 뒤로 오면 커서를 그 줄로 돌려놓는다
+  const box = useRef<HTMLElement>(null);
+  const remember = useArrival(box);
   const q = useQuery(ProfileGitHubQuery, { variables: { id: member.id } });
   // 다시 받기가 실패해도 보이던 목록을 지우지 않는다 (38-4 '이전 목록 · 이전 기준 시각 그대로')
   const github = (q.data ?? q.previousData)?.member?.github;
@@ -76,7 +81,7 @@ export function GitHubSection({ member, isOwn }: { member: Member; isOwn: boolea
   }
 
   return (
-    <section className={s.section} aria-labelledby={TITLE_ID}>
+    <section ref={box} className={s.section} aria-labelledby={TITLE_ID} onClickCapture={(e) => remember(e.target)}>
       <SectionHeader id={TITLE_ID} title={PROFILE_COPY.github} right={asOfLabel(listed?.fetchedAt, clock.now) ?? undefined} />
       {body}
     </section>
@@ -155,7 +160,7 @@ function Lists({ github, member, isOwn, linked }: ListsProps & { linked: boolean
               <ul className={g.orgs} aria-labelledby="profile-github-orgs">
                 {organizations.map((o) => (
                   <li key={o.login}>
-                    <Organization org={o} to={target(githubTarget(o.url))} />
+                    <Organization org={o} to={target({ to: paths.profileOrg(member.id, o.login) })} />
                   </li>
                 ))}
               </ul>
@@ -173,7 +178,7 @@ function Lists({ github, member, isOwn, linked }: ListsProps & { linked: boolean
               labelledBy="profile-github-projects"
               items={projects}
               keyOf={(p) => p.url}
-              targetOf={(p) => target(githubTarget(p.url))}
+              targetOf={(p) => target(projectTarget(p, member.id))}
               moreUrl={linked ? moreProjectsUrl(github, member.githubLogin) : null}
               empty={<EmptyState size="sm" title={PROFILE_COPY.noProjects} />}
             >
@@ -202,123 +207,6 @@ function Sub({ id, title, right, children }: { id: string; title: string; right?
   );
 }
 
-/** 전체 레포 · 프로젝트 — 처음 6줄, [더 보기]로 받은 것 모두 (38-6). 서버를 다시 부르지 않는다 */
-function Rows<T>({
-  labelledBy,
-  items,
-  keyOf,
-  targetOf,
-  moreUrl,
-  empty,
-  children,
-}: {
-  labelledBy: string;
-  items: readonly T[];
-  keyOf: (item: T) => string;
-  targetOf: (item: T) => Target;
-  moreUrl: string | null;
-  empty: ReactNode;
-  children: (item: T, to: Target) => ReactNode;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const listRef = useRef<HTMLUListElement>(null);
-  // 누른 [더 보기]가 사라지므로 커서를 새로 펼친 첫 줄로 옮긴다. 링크가 없는 줄이면 줄 자체로
-  useEffect(() => {
-    if (!expanded) return;
-    const row = listRef.current?.children[FIRST_SHOWN];
-    (row?.querySelector('a') ?? (row as HTMLElement | undefined))?.focus();
-  }, [expanded]);
-
-  if (items.length === 0) return <>{empty}</>;
-  const hasMore = !expanded && items.length > FIRST_SHOWN;
-  return (
-    <>
-      <ul ref={listRef} className={g.list} aria-labelledby={labelledBy}>
-        {(hasMore ? items.slice(0, FIRST_SHOWN) : items).map((item) => {
-          const to = targetOf(item);
-          return (
-            <li key={keyOf(item)} className={cx(g.row, to && g.rowLift)} tabIndex={to ? undefined : -1}>
-              {children(item, to)}
-            </li>
-          );
-        })}
-      </ul>
-      <LoadMore hasMore={hasMore} loading={false} onLoadMore={() => setExpanded(true)} endText={null} />
-      {moreUrl ? (
-        <div className={cx(g.more, hasMore && g.moreAfterLoad)}>
-          <ExternalLinkButton href={moreUrl} variant="outline" size="xs">
-            {PROFILE_COPY.moreOnGithub}
-          </ExternalLinkButton>
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-/** 이름(링크) · '포크' · '닫힘' 표시 · 설명. 링크 이름은 이름뿐이고 누름 영역만 카드 · 줄 전체다 (38-5) */
-function Item({ name, to, mark, linked, desc }: { name: string; to: Target; mark: string | null; linked: boolean; desc: string | null | undefined }) {
-  return (
-    <>
-      <div className={g.nameLine}>
-        {!to ? (
-          <span className={g.name}>{name}</span>
-        ) : 'to' in to ? (
-          <Link to={to.to} className={cx(g.name, g.link)}>
-            {name}
-          </Link>
-        ) : (
-          <a href={to.href} target="_blank" rel="noopener noreferrer" className={cx(g.name, g.link)}>
-            {name}
-            <NewTab />
-          </a>
-        )}
-        {mark ? <Pill tone={linked ? 'mute' : 'line'}>{mark}</Pill> : null}
-      </div>
-      {/* 평문 그대로 — HTML · 마크다운 · 주소로 해석하지 않는다 */}
-      {desc ? <p className={g.desc}>{desc}</p> : null}
-    </>
-  );
-}
-
-function NewTab() {
-  return (
-    <>
-      <Icon name="ext" size={12} />
-      <VisuallyHidden>, 새 탭에서 열려요</VisuallyHidden>
-    </>
-  );
-}
-
-/** 언어 · 별 · 포크 · 날짜. 없는 칸 · 0은 빼고, 하나도 없으면 줄째 없다 (38-3) */
-function RepoMeta({ repo, date }: { repo: GitHubRepo; date?: string | null }) {
-  const { primaryLanguage: language, stargazerCount: stars, forkCount: forks } = repo;
-  if (!language && !stars && !forks && !date) return null;
-  const color = dotColor(repo.languageColor);
-  return (
-    <p className={g.meta}>
-      {language ? (
-        <span>
-          {color ? <i className={g.dot} style={{ background: color }} aria-hidden="true" /> : null}
-          {language}
-        </span>
-      ) : null}
-      {stars ? <Stat icon="star" label="별" value={stars} /> : null}
-      {forks ? <Stat icon="fork" label="포크" value={forks} /> : null}
-      {date ? <span>{date}</span> : null}
-    </p>
-  );
-}
-
-function Stat({ icon, label, value }: { icon: 'star' | 'fork'; label: string; value: number }) {
-  return (
-    <span>
-      <Icon name={icon} size={13} />
-      <span aria-hidden="true">{count(value)}</span>
-      <VisuallyHidden>{`${label} ${count(value)}개`}</VisuallyHidden>
-    </span>
-  );
-}
-
 function Organization({ org, to }: { org: GitHub['organizations'][number]; to: Target }) {
   const inner = (
     <>
@@ -328,11 +216,10 @@ function Organization({ org, to }: { org: GitHub['organizations'][number]; to: T
       <span className={g.login}>{org.login}</span>
     </>
   );
-  return to && 'href' in to ? (
-    <a href={to.href} target="_blank" rel="noopener noreferrer" className={cx(g.org, g.orgLift)}>
+  return to && 'to' in to ? (
+    <Link to={to.to} className={cx(g.org, g.orgLift)}>
       {inner}
-      <NewTab />
-    </a>
+    </Link>
   ) : (
     <span className={g.org}>{inner}</span>
   );

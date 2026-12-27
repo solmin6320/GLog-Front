@@ -382,6 +382,8 @@ type GitHubRepository {
   forkCount: Int!
   isFork: Boolean!
   pushedAt: DateTime
+  "주인이 조직이면 true. 모르면 false(이 값이 생기기 전 캐시 포함) — 그때는 GitHub로 보낸다. 조회 복잡도 때문에 pinnedRepositories에서만 고른다"
+  ownerIsOrganization: Boolean!
 }
 
 type GitHubOrganization {

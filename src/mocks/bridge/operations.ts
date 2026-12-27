@@ -720,6 +720,8 @@ type BackendGitHubRepo = {
   isFork: boolean;
   /** 전체 레포에만 고른다 — 고정한 레포에는 날짜를 보이지 않는다(38-3) */
   pushedAt?: string | null;
+  /** 고정한 레포에만 고른다 — 조직 레포면 사이트 안에서 연다 (백엔드 #151) */
+  ownerIsOrganization?: boolean;
 };
 type BackendGitHub = {
   status: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH';
@@ -737,11 +739,11 @@ const GITHUB_REPO = 'nameWithOwner name url description primaryLanguage language
 
 /** 프로필 조회와 따로 부른다 — 한 요청으로 묶으면 백엔드 복잡도 한도(50)를 넘는다. 값은 서버 차례 그대로 */
 const profileGitHubQuery: Op = async ({ id }, auth) => {
-  const { profile } = await ask<{ profile: { id: string; github: BackendGitHub } }>(
-    `query($id: ID!) { profile(memberId: $id) { id github {
+  const { profile } = await ask<{ profile: { id: string; nickname: string; github: BackendGitHub } }>(
+    `query($id: ID!) { profile(memberId: $id) { id nickname github {
       status fetchedAt repositoryCount
       repositories { ${GITHUB_REPO} pushedAt }
-      pinnedRepositories { ${GITHUB_REPO} }
+      pinnedRepositories { ${GITHUB_REPO} ownerIsOrganization }
       organizationsStatus organizations { login url avatarUrl }
       projectsStatus projectCount projects { title url shortDescription closed updatedAt } } } }`,
     { id },
@@ -752,6 +754,7 @@ const profileGitHubQuery: Op = async ({ id }, auth) => {
     member: {
       __typename: 'Member',
       id: profile.id,
+      nickname: profile.nickname,
       github: {
         __typename: 'ProfileGitHub',
         ...g,

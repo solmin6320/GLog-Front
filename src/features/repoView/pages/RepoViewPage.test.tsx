@@ -483,6 +483,15 @@ describe('폴더 · 파일 (RV8 ~ RV18 · RV22)', () => {
     expect(await screen.findByRole('link', { name: 'a.ts' })).toBeInTheDocument();
   });
 
+  it('401: GitHub가 막으면 GitHub로만 보낸다. [다시 시도] 없음', async () => {
+    install(view(), { api: { [tree('src')]: () => new HttpResponse('{}', { status: 401 }) } });
+    renderRoute(`${HOME}/tree/src`);
+    expect(await screen.findByText('지금은 GitHub에서만 볼 수 있어요.')).toBeInTheDocument();
+    expect(screen.getByText('GitHub에서 불러오지 못했어요.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
+    expect(screen.getAllByRole('link', { name: /GitHub에서 보기/ })).toHaveLength(2);
+  });
+
   it('RV17: 글 안의 링크로 옮긴다. #제목은 그 제목으로 커서가 간다', async () => {
     install(view({ readme: { path: 'docs/README.md', text: '[안내](guide.md#설치) [소스](../src/) [밖](../../x)\n\n## 여기\n\n[아래](#여기)', truncated: false } }), {
       raw: { [raw('docs/guide.md')]: () => new HttpResponse('# 안내\n\n## 설치\n\n글') },

@@ -3,10 +3,10 @@
  * 남이 쓴 글자라 '되는 것'만 고르고 나머지는 모두 null(링크를 떼고 글자만)이다.
  */
 import { rawFileUrl } from '@/shared/api/github';
-import { paths } from '@/shared/lib/paths';
+import { paths, type ProfilePlace } from '@/shared/lib/paths';
 
 export type LinkContext = {
-  userId: string;
+  place: ProfilePlace;
   /** 사이트 주소에 쓰는 레포 이름 */
   repo: string;
   nameWithOwner: string;
@@ -78,7 +78,7 @@ function splitHash(s: string): [string, string] {
 const withoutQuery = (s: string) => s.split('?', 1)[0]!;
 
 function insideUrl(ctx: LinkContext, { path, folder }: RepoPath, hash: string): string {
-  const to = path.length === 0 ? paths.profileRepo(ctx.userId, ctx.repo) : folder ? paths.profileRepoFolder(ctx.userId, ctx.repo, path) : paths.profileRepoFile(ctx.userId, ctx.repo, path);
+  const to = path.length === 0 ? paths.profileRepo(ctx.place, ctx.repo) : folder ? paths.profileRepoFolder(ctx.place, ctx.repo, path) : paths.profileRepoFile(ctx.place, ctx.repo, path);
   return hash ? `${to}#${encodeURIComponent(decode(hash) ?? hash)}` : to;
 }
 

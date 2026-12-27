@@ -48,6 +48,24 @@
           "value": "noindex"
         }
       ]
+    },
+    {
+      "source": "/profile/:userId/orgs/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/profile/:userId/projects/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ]
 }

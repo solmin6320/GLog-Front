@@ -101,6 +101,7 @@ src/
     notices/              NT-01 · NT-02
     profile/              PR-01 · PR-02
     repoView/             PR-03
+    orgView/              PR-04 · PR-05 (조직 · 프로젝트 · 조직 레포)
     admin/                AD-01 탭 6
       각 feature/
         pages/            라우트가 부르는 화면 (기본 export)
@@ -363,6 +364,9 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 | PR-01 | `features/profile/pages/ProfilePage.tsx` (me · :userId 공용) | `member(id)` | — |
 | ~~PR-02~~ | (없앰 — QA 2026-12-05 1-3. `/profile/edit` → `/profile/me`) | — | — |
 | PR-03 | `features/repoView/pages/RepoViewPage.tsx` (첫 화면 · tree · blob 공용) | `repositoryView(memberId, name)` · `repositoryAbout` · `repositoryCopyrightNotice` · GitHub(`shared/api/github.ts`) | — |
+| PR-03 조직 레포 | `features/orgView/pages/OrgRepoPage.tsx` (본문은 `repoView`의 것) | `ProfileGitHub`로 먼저 확인 · GitHub(`shared/api/github.ts`) | — |
+| PR-04 | `features/orgView/pages/OrgPage.tsx` | `ProfileGitHub`로 먼저 확인 · GitHub(`shared/api/github.ts`) | — |
+| PR-05 | `features/orgView/pages/ProjectPage.tsx` (조직 · 개인 공용) | `ProfileGitHub`로 먼저 확인 · GitHub(`shared/api/github.ts`) | — |
 | AD 대시보드 | `features/admin/pages/AdminDashboardPage.tsx` | `adminDashboardSummary` · `adminJudgmentWeek` · `heldJudgments` · `judgmentCorrectionPreview` | `correctJudgment` · `rerunHeldJudgments` |
 | AD 경고 · 벌칙 | `features/admin/pages/AdminWarningsPage.tsx` | `penaltyTargets` · `deletedWarnings` · `restoreWarningPreview` | `fulfillPenalty` · `restoreWarning` |
 | AD 면제 | `features/admin/pages/AdminExemptionsPage.tsx` | `exemptionPeriods` · `exemptionPeriodPreview` · `personalExemptionRequests` · `personalExemptionApprovalPreview` | 면제 5종 |
@@ -401,7 +405,7 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 - 운영 브라우저는 백엔드 GraphQL을 **직접** 부른다(CORS, 2026-12-12 사용자 결정). (지움) ~~리라이트 `/__backend/*` → 백엔드~~ — 백엔드 앞단 Caddy가 접속 IP마다 빈도를 제한해서(로그인 600/분 · 비로그인 30/분), 프록시를 거치면 모든 사용자가 Vercel IP 하나의 한도를 나눠 쓴다.
   - Vercel 환경 변수 `VITE_BRIDGE_ORIGIN`이 운영 백엔드 출처다(`https://15-165-194-139.sslip.io`). CSP `connect-src`에도 같은 출처를 둔다. 채팅의 `wss://`는 채팅을 붙일 때 더한다.
   - 팀 이미지: 올리기는 브라우저가 S3로 직접 보낸다(`connect-src`에 `https://jandilog-chat-a5be93.s3.ap-northeast-2.amazonaws.com`, `src/shared/api/teamImageStorage.ts`의 `STORAGE_ORIGIN`과 같은 값). 보이기는 백엔드 `/team-images/…`를 쓴다(`img-src`에 운영 백엔드 출처).
-  - 레포 보기(PR-03)는 브라우저가 GitHub를 직접 부른다: `connect-src`에 `api.github.com` · `raw.githubusercontent.com`. `img-src`의 GitHub · `img.shields.io` 출처는 `src/features/repoView/lib/links.ts`의 `IMAGE_ORIGINS`와 함께 고친다(`links.test.ts`가 맞는지 본다). `github.com/user-attachments`로 올린 이미지는 `github-production-user-asset-6210df.s3.amazonaws.com`으로 넘어간다(2026-12-26 공개 이미지 5개로 확인).
+  - 레포 · 조직 · 프로젝트 보기(PR-03 · PR-04 · PR-05)는 브라우저가 GitHub를 직접 부른다: `connect-src`에 `api.github.com` · `raw.githubusercontent.com`. `img-src`의 GitHub · `img.shields.io` 출처는 `src/features/repoView/lib/links.ts`의 `IMAGE_ORIGINS`와 함께 고친다(`links.test.ts`가 맞는지 본다). `github.com/user-attachments`로 올린 이미지는 `github-production-user-asset-6210df.s3.amazonaws.com`으로 넘어간다(2026-12-26 공개 이미지 5개로 확인).
   - 운영 백엔드 CORS는 `https://glog-front.vercel.app` 하나만 허용한다(프리뷰 도메인은 막힘). 허용 헤더 `Authorization` · `Content-Type`, 메서드 GET · POST · OPTIONS.
 - 로컬 개발은 `vite.config.ts`의 `/__backend` 프록시를 그대로 쓴다(로컬 백엔드 CORS가 `WEB_BASE_URL` 하나만 허용, 프록시가 `Origin`을 맞춘다).
 - (지움) ~~Render Static Site · Render에도 `mock`으로 올린다 · `public/mockServiceWorker.js`~~ — 배포는 Vercel로 옮겼고 목 워커는 지웠다.

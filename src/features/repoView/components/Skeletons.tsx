@@ -4,7 +4,7 @@ import { REPO_COPY } from '../copy';
 import s from '../repoView.module.css';
 
 /** 불러오는 중은 한 번만 읽는다 (흐름문구 41-11). 문장은 공용 뼈대와 같다 */
-function Busy({ children }: { children: ReactNode }) {
+export function Busy({ children }: { children: ReactNode }) {
   return (
     <div role="status" aria-busy="true">
       <VisuallyHidden>불러오는 중이에요.</VisuallyHidden>

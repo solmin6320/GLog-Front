@@ -1,0 +1,108 @@
+/* PR-04 조직 · PR-05 프로젝트 (모양.md 2 · 3절). 머리 · 줄 · 표는 레포 보기 · 프로필 · DataTable의 것을 그대로 쓴다 */
+
+/* 공개된 것만 — 레포 보기의 기준 시각 줄과 같은 자리 · 같은 값 */
+.note {
+  margin-bottom: 22px;
+  font-size: var(--fs-sm);
+  line-height: 20px;
+  color: var(--ink-3);
+}
+.section {
+  margin-top: 44px;
+}
+.cut {
+  margin-bottom: 12px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+
+/* 제목 칸: 종류 28 + 사이 8 — 제목 시작선이 줄마다 같다 */
+.item {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+}
+.kind {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.name {
+  justify-self: start;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.link {
+  composes: tap from '../tapTarget.module.css';
+}
+@media (hover: hover) {
+  .link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.link svg {
+  margin-left: 5px;
+  vertical-align: -1px;
+  color: var(--ink-3);
+}
+.draft {
+  min-width: 0;
+  font-weight: 400;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+/* 배지로 그리지 않는다 — 사이트의 판정 배지(색 바탕 + 아이콘)와 헷갈리지 않게 */
+.status {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.none {
+  color: var(--ink-4);
+}
+.who {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+/* 아이디 중간보다 아이디 사이에서 먼저 꺾인다 */
+.who > span {
+  display: inline-block;
+  max-width: 100%;
+  margin-right: 4px;
+}
+/* DataTable의 `.table td`보다 한 단계 높다 — 같으면 빌드 순서에 따라 위 맞춤이 풀린다 */
+.items table td {
+  vertical-align: top;
+  line-height: 21px;
+}
+
+.skDesc {
+  margin-top: 6px;
+}
+.skTable {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.skTable > div {
+  padding: 15px 16px;
+}
+.skTable > div + div {
+  border-top: 1px solid var(--line-2);
+}
+
+@media (max-width: 767px) {
+  .section {
+    margin-top: 32px;
+  }
+  /* 여러 줄 값에서도 이름표가 첫 줄 옆에 있다 */
+  .items table td[data-label]:not(:first-child) {
+    align-items: start;
+  }
+  .items table td[data-label]:not(:first-child)::before {
+    line-height: 21px;
+  }
+}

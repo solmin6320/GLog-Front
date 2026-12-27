@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useClock } from '@/session';
 import type { GithubFolder, GithubReadme } from '@/shared/api/github';
 import { asOfLabel } from '@/shared/lib/format';
-import { paths } from '@/shared/lib/paths';
+import { paths, type ProfilePlace } from '@/shared/lib/paths';
 import { Card, EmptyState, LinkButton, SectionHeader } from '@/shared/ui';
 import { branchText, REPO_COPY } from '../copy';
 import { fileViewOf } from '../lib/files';
@@ -26,11 +26,11 @@ export function Stamp({ branch, fetchedAt }: { branch: string | null; fetchedAt:
 
 type GithubLink = (path: readonly string[]) => string | null;
 
-export function RootFiles({ root, userId, repo, githubFile }: { root: GithubFolder; userId: string; repo: string; githubFile: GithubLink }) {
+export function RootFiles({ root, place, repo, githubFile }: { root: GithubFolder; place: ProfilePlace; repo: string; githubFile: GithubLink }) {
   return (
     <>
       <SectionHeader title={REPO_COPY.files} focusTarget />
-      <EntryList entries={root.entries} truncated={root.truncated} label={REPO_COPY.files} fold userId={userId} repo={repo} dir={[]} githubFile={githubFile} />
+      <EntryList entries={root.entries} truncated={root.truncated} label={REPO_COPY.files} fold place={place} repo={repo} dir={[]} githubFile={githubFile} />
     </>
   );
 }
@@ -76,7 +76,7 @@ export function Readme({ readme, docKey, context, githubFile }: { readme: Github
         {readme.truncated ? (
           <div className={s.foot}>
             <span>{REPO_COPY.readmeCut}</span>
-            <LinkButton to={paths.profileRepoFile(context.userId, context.repo, path)} variant="outline" size="xs">
+            <LinkButton to={paths.profileRepoFile(context.place, context.repo, path)} variant="outline" size="xs">
               {REPO_COPY.readmeAll}
             </LinkButton>
           </div>

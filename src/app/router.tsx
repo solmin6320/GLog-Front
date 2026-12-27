@@ -68,6 +68,11 @@ const memberRoutes: RouteObject[] = [
   { path: 'profile/:userId', lazy: page(() => import('@/features/profile/pages/ProfilePage')) },
   // PR-03. 첫 화면 · tree · blob이 한 라우트다 — 레포 안에서 옮겨도 화면이 떠 있어 같은 커밋을 쓴다 (흐름문구 41-8)
   { path: 'profile/:userId/repos/:repoName/*', lazy: page(() => import('@/features/repoView/pages/RepoViewPage')) },
+  // PR-04 · PR-05. 회원 id 아래에 둔다 — 그 프로필에 나온 조직 · 프로젝트만 연다 (기능명세서 8장)
+  { path: 'profile/:userId/orgs/:login', lazy: page(() => import('@/features/orgView/pages/OrgPage')) },
+  { path: 'profile/:userId/orgs/:login/repos/:repoName/*', lazy: page(() => import('@/features/orgView/pages/OrgRepoPage')) },
+  { path: 'profile/:userId/orgs/:login/projects/:no', lazy: page(() => import('@/features/orgView/pages/ProjectPage')) },
+  { path: 'profile/:userId/projects/:no', lazy: page(() => import('@/features/orgView/pages/ProjectPage')) },
 
   {
     path: 'admin',

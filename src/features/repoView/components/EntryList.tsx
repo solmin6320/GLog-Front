@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { GithubEntry } from '@/shared/api/github';
-import { paths } from '@/shared/lib/paths';
+import { paths, type ProfilePlace } from '@/shared/lib/paths';
 import { Icon, LoadMore, Pill, VisuallyHidden } from '@/shared/ui';
 import { REPO_COPY } from '../copy';
 import { sizeLabel } from '../lib/files';
@@ -11,9 +11,9 @@ import s from '../repoView.module.css';
 /** 첫 화면에서 처음 보이는 개수 (U-RV1) */
 const FIRST = 10;
 
-type RowProps = { entry: GithubEntry; userId: string; repo: string; dir: readonly string[]; githubFile: (path: readonly string[]) => string | null };
+type RowProps = { entry: GithubEntry; place: ProfilePlace; repo: string; dir: readonly string[]; githubFile: (path: readonly string[]) => string | null };
 
-function Row({ entry: { name, type, size }, userId, repo, dir, githubFile }: RowProps) {
+function Row({ entry: { name, type, size }, place, repo, dir, githubFile }: RowProps) {
   const path = [...dir, name];
   // 서브모듈은 GitHub 주소도 404라 링크를 만들지 않는다. 심볼릭 링크는 안에서 열면 가리키는 경로 글자만 나와 GitHub로 보낸다 (41-5)
   const outside = type === 'SYMLINK' ? githubFile(path) : null;
@@ -35,7 +35,7 @@ function Row({ entry: { name, type, size }, userId, repo, dir, githubFile }: Row
                 <VisuallyHidden>, 새 탭에서 열려요</VisuallyHidden>
               </a>
             ) : (
-              <Link className={s.link} to={type === 'DIRECTORY' ? paths.profileRepoFolder(userId, repo, path) : paths.profileRepoFile(userId, repo, path)}>
+              <Link className={s.link} to={type === 'DIRECTORY' ? paths.profileRepoFolder(place, repo, path) : paths.profileRepoFile(place, repo, path)}>
                 {name}
                 {type === 'DIRECTORY' ? <VisuallyHidden>, 폴더</VisuallyHidden> : null}
               </Link>

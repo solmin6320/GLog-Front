@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { paths } from '@/shared/lib/paths';
+import { paths, type ProfilePlace } from '@/shared/lib/paths';
 import { LinkButton, PageTitle, Pill } from '@/shared/ui';
 import { originText, REPO_COPY } from '../copy';
 import { GithubButton } from './Failure';
@@ -10,7 +10,7 @@ import s from '../repoView.module.css';
  * license: 이름 = [라이선스 보기] · null = '맨 위 폴더에 라이선스 파일이 없어요.' · undefined = 목록을 모르거나 빈 레포(줄째 뺀다)
  */
 export function Head({
-  userId,
+  place,
   repo,
   isFork,
   description,
@@ -19,7 +19,7 @@ export function Head({
   githubHref,
   noticeId,
 }: {
-  userId: string;
+  place: ProfilePlace;
   repo: string;
   isFork: boolean;
   description?: string | null;
@@ -48,7 +48,7 @@ export function Head({
         hasActions ? (
           <div className={s.acts}>
             {license ? (
-              <LinkButton to={paths.profileRepoFile(userId, repo, [license])} variant="outline" size="xs">
+              <LinkButton to={paths.profileRepoFile(place, repo, [license])} variant="outline" size="xs">
                 {REPO_COPY.license}
               </LinkButton>
             ) : null}
@@ -66,16 +66,16 @@ export function Head({
 }
 
 /** 레포 안 위치 (41-2). `/`는 앞 칸 끝에 붙는 CSS 글자다 */
-export function RepoPath({ userId, repo, path }: { userId: string; repo: string; path: readonly string[] }) {
+export function RepoPath({ place, repo, path }: { place: ProfilePlace; repo: string; path: readonly string[] }) {
   return (
     <nav aria-label={REPO_COPY.pathNav}>
       <ol className={s.path}>
         <li>
-          <Link to={paths.profileRepo(userId, repo)}>{repo}</Link>
+          <Link to={paths.profileRepo(place, repo)}>{repo}</Link>
         </li>
         {path.map((name, i) => (
           <li key={i}>
-            {i === path.length - 1 ? <span aria-current="page">{name}</span> : <Link to={paths.profileRepoFolder(userId, repo, path.slice(0, i + 1))}>{name}</Link>}
+            {i === path.length - 1 ? <span aria-current="page">{name}</span> : <Link to={paths.profileRepoFolder(place, repo, path.slice(0, i + 1))}>{name}</Link>}
           </li>
         ))}
       </ol>
