@@ -3,7 +3,7 @@
  * 순수 함수라 화면 없이 테스트한다.
  */
 import type { IconName } from '@/shared/ui';
-import { parsePostsSearch, paths } from '@/shared/lib/paths';
+import { parseInsideProfile, parsePostsSearch, paths } from '@/shared/lib/paths';
 
 export type DrawerGroupKey = 'home' | 'activity' | 'teams' | 'posts' | 'notices' | 'profile' | 'admin';
 
@@ -165,8 +165,8 @@ export function drawerActive(pathname: string, search = ''): DrawerActive | null
       return seg.length <= 2 ? { group: 'notices', item: 'noticeList' } : null;
 
     case 'profile':
-      // 레포 보기 /profile/:userId/repos/:name/** 는 그 프로필 아래다 (흐름문구 41-2)
-      if (third === 'repos' && seg.length >= 4) return { group: 'profile', item: second === 'me' ? 'profileMe' : null };
+      // 레포 · 조직 · 프로젝트 보기는 그 프로필 아래다 (흐름문구 41-2)
+      if (parseInsideProfile(pathname)) return { group: 'profile', item: second === 'me' ? 'profileMe' : null };
       if (seg.length !== 2) return null;
       if (second === 'me') return { group: 'profile', item: 'profileMe' };
       if (second === 'edit') return null;

@@ -58,8 +58,19 @@ export function memberTermOf(value: string | null | undefined): string {
   return codePointLength(term) >= SEARCH_MIN ? term : '';
 }
 
-function repoInner(userId: string | number, repoName: string, kind: 'tree' | 'blob', path: readonly string[]): string {
-  return `/profile/${userId}/repos/${encodeURIComponent(repoName)}/${kind}/${path.map(encodeURIComponent).join('/')}`;
+/**
+ * 레포 · 프로젝트가 놓인 자리. org가 있으면 그 회원 프로필에 나온 조직 아래다 (PR-04 · PR-05).
+ * 회원 id 아래에 두는 까닭: 프로필에 나온 조직만 연다 — 아무 조직이나 여는 주소를 만들지 않는다
+ */
+export type ProfilePlace = { userId: string; org: string | null };
+
+function placeBase(place: string | number | ProfilePlace): string {
+  if (typeof place !== 'object') return `/profile/${place}`;
+  return place.org === null ? `/profile/${place.userId}` : `/profile/${place.userId}/orgs/${encodeURIComponent(place.org)}`;
+}
+
+function repoInner(place: string | number | ProfilePlace, repoName: string, kind: 'tree' | 'blob', path: readonly string[]): string {
+  return `${placeBase(place)}/repos/${encodeURIComponent(repoName)}/${kind}/${path.map(encodeURIComponent).join('/')}`;
 }
 
 export const paths = {
@@ -93,10 +104,14 @@ export const paths = {
   profileEdit: () => '/profile/edit',
   profile: (userId: string | number) => `/profile/${userId}`,
   /** PR-03 레포 보기 첫 화면. 회원 id를 쓴다 — 본인 레포도 /profile/me가 아니다 (흐름문구 41-2) */
-  profileRepo: (userId: string | number, repoName: string) => `/profile/${userId}/repos/${encodeURIComponent(repoName)}`,
+  profileRepo: (place: string | number | ProfilePlace, repoName: string) => `${placeBase(place)}/repos/${encodeURIComponent(repoName)}`,
   /** 레포 안 폴더 · 파일. 경로는 칸마다 인코딩한다 — `#` · `?` · `%` · 빈 칸이 든 이름도 열린다 (흐름문구 41-2) */
-  profileRepoFolder: (userId: string | number, repoName: string, path: readonly string[]) => repoInner(userId, repoName, 'tree', path),
-  profileRepoFile: (userId: string | number, repoName: string, path: readonly string[]) => repoInner(userId, repoName, 'blob', path),
+  profileRepoFolder: (place: string | number | ProfilePlace, repoName: string, path: readonly string[]) => repoInner(place, repoName, 'tree', path),
+  profileRepoFile: (place: string | number | ProfilePlace, repoName: string, path: readonly string[]) => repoInner(place, repoName, 'blob', path),
+  /** PR-04 조직 보기 */
+  profileOrg: (userId: string, org: string) => placeBase({ userId, org }),
+  /** PR-05 프로젝트 보기 — 조직 프로젝트와 개인 프로젝트가 같은 화면이다 */
+  profileProject: (place: ProfilePlace, no: string | number) => `${placeBase(place)}/projects/${no}`,
 
   admin: (q: { week?: string; q?: string; result?: AdminResultParam; fix?: string } = {}) =>
     withQuery('/admin', { week: q.week, q: q.q, result: q.result === 'all' ? undefined : q.result, fix: q.fix }),
@@ -112,7 +127,7 @@ export const paths = {
 /* ---------- 레포 보기 주소 (PR-03, 흐름문구 41-2) ---------- */
 
 /** view: root 첫 화면 · folder(tree) · file(blob) · unknown(그 밖의 주소). path는 풀어 놓은 칸들 */
-export type RepoLocation = { userId: string; repo: string; view: 'root' | 'folder' | 'file' | 'unknown'; path: string[] };
+export type RepoLocation = ProfilePlace & { repo: string; view: 'root' | 'folder' | 'file' | 'unknown'; path: string[] };
 
 /** 주소 한 칸 풀기. 잘못된 % 글자이거나 칸 안에 `/` · NUL이 숨어 있거나 `.` · `..`면 null */
 function decodeSegment(raw: string): string | null {
@@ -125,16 +140,17 @@ function decodeSegment(raw: string): string | null {
 }
 
 /**
- * /profile/:userId/repos/:name/** 을 읽는다. 아니면 null.
+ * /profile/:userId/repos/:name/** 과 /profile/:userId/orgs/:org/repos/:name/** 을 읽는다. 아니면 null.
  * 라우터의 params를 쓰지 않는다 — 라우터는 `%2F` 글자가 든 이름을 `/`로 바꿔 다른 경로가 된다.
  */
 export function parseRepoLocation(pathname: string): RepoLocation | null {
-  const m = /^\/profile\/([^/]+)\/repos\/([^/]+)(?:\/(.*))?$/.exec(pathname);
+  const m = /^\/profile\/([^/]+)(?:\/orgs\/([^/]+))?\/repos\/([^/]+)(?:\/(.*))?$/.exec(pathname);
   if (!m) return null;
-  const repo = decodeSegment(m[2]!);
-  const base = { userId: m[1]!, repo: repo ?? '', path: [] };
-  if (repo === null) return { ...base, view: 'unknown' };
-  const [kind = '', ...rest] = (m[3] ?? '').split('/');
+  const org = m[2] === undefined ? null : decodeSegment(m[2]);
+  const repo = decodeSegment(m[3]!);
+  const base = { userId: m[1]!, org, repo: repo ?? '', path: [] };
+  if (repo === null || (org === null && m[2] !== undefined)) return { ...base, view: 'unknown' };
+  const [kind = '', ...rest] = (m[4] ?? '').split('/');
   // 끝의 `/`는 뗀다
   while (rest.at(-1) === '') rest.pop();
   if (kind === '') return { ...base, view: 'root' };
@@ -143,6 +159,24 @@ export function parseRepoLocation(pathname: string): RepoLocation | null {
   if (path.some((s) => s === null)) return { ...base, view: 'unknown' };
   // /tree · /blob만 있으면 맨 위 폴더 = 첫 화면
   return path.length ? { ...base, view: kind === 'tree' ? 'folder' : 'file', path: path as string[] } : { ...base, view: 'root' };
+}
+
+/** `/tree` · `/blob`만 있는 주소 — 맨 위 폴더라 첫 화면 주소로 바꾼다 */
+export const isBareInside = (at: RepoLocation, pathname: string): boolean => at.view === 'root' && !/^\/profile\/[^/]+(?:\/orgs\/[^/]+)?\/repos\/[^/]+\/?$/.test(pathname);
+
+/* ---------- 프로필 아래 화면 (PR-03 레포 · PR-04 조직 · PR-05 프로젝트) ---------- */
+
+/** name: 조직 아이디 · 프로젝트 번호 · 레포 이름. 읽을 수 없는 칸이면 '' (없는 것으로 보인다) */
+export type InsideProfile = ProfilePlace & { view: 'repo' | 'org' | 'project'; name: string };
+
+/** 프로필 자체이거나 다른 화면이면 null */
+export function parseInsideProfile(pathname: string): InsideProfile | null {
+  const repo = parseRepoLocation(pathname);
+  if (repo) return { userId: repo.userId, org: repo.org, view: 'repo', name: repo.repo };
+  const m = /^\/profile\/([^/]+)(?:\/orgs\/([^/]+))?(?:\/projects\/([^/]+))?\/?$/.exec(pathname);
+  if (!m || (m[2] === undefined && m[3] === undefined)) return null;
+  const org = m[2] === undefined ? null : (decodeSegment(m[2]) ?? '');
+  return m[3] === undefined ? { userId: m[1]!, org, view: 'org', name: org ?? '' } : { userId: m[1]!, org, view: 'project', name: decodeSegment(m[3]) ?? '' };
 }
 
 /* ---------- 쿼리 파서 — 잘못된 값은 기본값으로 ---------- */

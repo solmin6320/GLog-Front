@@ -17,8 +17,12 @@ export const REPO_COPY = {
   readmeNone: 'README가 없어요.',
   emptyRepo: '아직 파일이 없는 레포예요.',
   pathNav: '레포 안 위치',
-  notLoaded: '레포를 아직 불러오지 못했어요.',
-  notFound: '없는 레포이거나 지금은 볼 수 없는 레포예요.',
+  notLoaded: { repo: '레포를 아직 불러오지 못했어요.', org: '조직을 아직 불러오지 못했어요.', project: '프로젝트를 아직 불러오지 못했어요.' },
+  notFound: {
+    repo: '없는 레포이거나 지금은 볼 수 없는 레포예요.',
+    org: '없는 조직이거나 지금은 볼 수 없는 조직이에요.',
+    project: '없는 프로젝트이거나 지금은 볼 수 없는 프로젝트예요.',
+  },
   identityOwn: 'GitHub 아이디가 바뀌었어요.',
   identityOwnBody: '다시 로그인하면 새로 불러와요.',
   identityOther: 'GitHub 정보를 불러오지 못했어요.',
@@ -38,6 +42,8 @@ export const REPO_COPY = {
   offline: '인터넷 연결을 확인해 주세요.',
   offlineBody: '연결된 뒤 다시 시도해 주세요.',
   failed: 'GitHub에서 불러오지 못했어요.',
+  /** GitHub가 로그인 없이 보는 것을 막은 때(401) */
+  blocked: '지금은 GitHub에서만 볼 수 있어요.',
   blockedImage: '이미지 보기',
 } as const;
 

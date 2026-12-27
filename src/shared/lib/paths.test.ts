@@ -6,6 +6,8 @@ import {
   parseAdminPostsSearch,
   parsePostNewSearch,
   parsePostsSearch,
+  isBareInside,
+  parseInsideProfile,
   parseRepoLocation,
   parseWeekParam,
   paths,
@@ -280,9 +282,9 @@ describe('레포 보기 주소 (PR-03, 흐름문구 41-2)', () => {
   it('칸마다 인코딩하고 다시 읽으면 같다', () => {
     const path = ['문서', 'a #?%25.md', "it's (1).txt"];
     expect(paths.profileRepoFile('9', 'moim', path)).toBe("/profile/9/repos/moim/blob/%EB%AC%B8%EC%84%9C/a%20%23%3F%2525.md/it's%20(1).txt");
-    expect(parseRepoLocation(paths.profileRepoFile('9', 'moim', path))).toEqual({ userId: '9', repo: 'moim', view: 'file', path });
-    expect(parseRepoLocation(paths.profileRepoFolder('9', 'moim', ['src', 'a']))).toEqual({ userId: '9', repo: 'moim', view: 'folder', path: ['src', 'a'] });
-    expect(parseRepoLocation(paths.profileRepo('9', 'moim'))).toEqual({ userId: '9', repo: 'moim', view: 'root', path: [] });
+    expect(parseRepoLocation(paths.profileRepoFile('9', 'moim', path))).toEqual({ userId: '9', org: null, repo: 'moim', view: 'file', path });
+    expect(parseRepoLocation(paths.profileRepoFolder('9', 'moim', ['src', 'a']))).toEqual({ userId: '9', org: null, repo: 'moim', view: 'folder', path: ['src', 'a'] });
+    expect(parseRepoLocation(paths.profileRepo('9', 'moim'))).toEqual({ userId: '9', org: null, repo: 'moim', view: 'root', path: [] });
   });
 
   it.each([
@@ -309,5 +311,39 @@ describe('레포 보기 주소 (PR-03, 흐름문구 41-2)', () => {
 
   it('다른 화면이면 null', () => {
     expect(['/profile/9', '/profile/9/repos', '/profile/9/repos/', '/posts/1'].map(parseRepoLocation)).toEqual([null, null, null, null]);
+  });
+});
+
+describe('조직 · 프로젝트 보기 주소 (PR-04 · PR-05)', () => {
+  const acme = { userId: '9', org: 'acme' };
+
+  it('만든 주소를 다시 읽으면 같다', () => {
+    expect(paths.profileOrg('9', 'acme')).toBe('/profile/9/orgs/acme');
+    expect(paths.profileProject(acme, 7)).toBe('/profile/9/orgs/acme/projects/7');
+    expect(paths.profileProject({ userId: '9', org: null }, '7')).toBe('/profile/9/projects/7');
+    expect(paths.profileRepo(acme, 'kit')).toBe('/profile/9/orgs/acme/repos/kit');
+    expect(parseInsideProfile('/profile/9/orgs/acme')).toEqual({ ...acme, view: 'org', name: 'acme' });
+    expect(parseInsideProfile('/profile/9/orgs/acme/projects/7/')).toEqual({ ...acme, view: 'project', name: '7' });
+    expect(parseInsideProfile('/profile/9/projects/7')).toEqual({ userId: '9', org: null, view: 'project', name: '7' });
+    expect(parseInsideProfile(paths.profileRepoFile(acme, 'kit', ['a b']))).toEqual({ ...acme, view: 'repo', name: 'kit' });
+    expect(parseRepoLocation(paths.profileRepoFile(acme, 'kit', ['a b']))).toEqual({ ...acme, repo: 'kit', view: 'file', path: ['a b'] });
+    expect(parseInsideProfile('/profile/9/repos/moim')).toEqual({ userId: '9', org: null, view: 'repo', name: 'moim' });
+  });
+
+  it('읽을 수 없는 칸은 빈 이름, 다른 화면이면 null', () => {
+    expect(parseInsideProfile('/profile/9/orgs/a%2Fb')).toMatchObject({ org: '', name: '' });
+    expect(parseRepoLocation('/profile/9/orgs/%E0%A4%A/repos/kit')?.view).toBe('unknown');
+    expect(['/profile/9', '/profile/9/orgs', '/profile/9/projects', '/profile/9/orgs/a/b', '/profile/9/orgs/a/projects', '/profile/9/orgs/a/repos', '/posts/1'].map(parseInsideProfile)).toEqual(Array(7).fill(null));
+  });
+
+  it.each([
+    ['/profile/9/repos/moim', false],
+    ['/profile/9/repos/tree/', false],
+    ['/profile/9/repos/repos/blob', true],
+    ['/profile/9/orgs/acme/repos/tree', false],
+    ['/profile/9/orgs/acme/repos/kit/tree/', true],
+    ['/profile/9/orgs/acme/repos/kit/tree/src', false],
+  ])('isBareInside %s → %s', (pathname, bare) => {
+    expect(isBareInside(parseRepoLocation(pathname)!, pathname)).toBe(bare);
   });
 });

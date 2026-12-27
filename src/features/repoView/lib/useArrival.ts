@@ -1,7 +1,6 @@
 import { type RefObject, useEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
-import { markOf, setMark } from './marks';
-import { HEADING_ID } from './safeHtml';
+import { HEADING_ID, markOf, setMark } from './marks';
 
 /**
  * 레포 안에서 옮길 때의 커서 (흐름문구 41-11): 새로 옮기면 그 화면의 h2로, 뒤로 가면 눌렀던 링크로.

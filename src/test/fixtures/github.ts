@@ -10,6 +10,7 @@ export type RepoFx = {
   forkCount: number;
   isFork: boolean;
   pushedAt: string | null;
+  ownerIsOrganization: boolean;
 };
 export type SectionStatusFx = 'OK' | 'NO_PERMISSION' | 'ERROR' | 'NOT_LOADED';
 export type GitHubFx = {
@@ -36,13 +37,16 @@ export const repoFx = (nameWithOwner: string, o: Partial<RepoFx> = {}): RepoFx =
   forkCount: 0,
   isFork: false,
   pushedAt: '2026-09-30T21:00:00',
+  ownerIsOrganization: false,
   ...o,
 });
 export const reposFx = (owner: string, n: number) => Array.from({ length: n }, (_, i) => repoFx(`${owner}/repo-${i + 1}`));
 export const orgFx = (login: string, avatarUrl: string | null = null) => ({ login, url: `https://github.com/${login}`, avatarUrl });
+let projectNo = 100;
+/** 번호는 부를 때마다 다르다. 번호가 중요하면 url을 준다 */
 export const projectFx = (title: string, o: Partial<GitHubFx['projects'][number]> = {}): GitHubFx['projects'][number] => ({
   title,
-  url: `https://github.com/users/x/projects/${encodeURIComponent(title)}`,
+  url: `https://github.com/users/x/projects/${(projectNo += 1)}`,
   shortDescription: null,
   closed: false,
   updatedAt: '2026-09-20T10:00:00',
