@@ -1485,3 +1485,76 @@ type Mutation {
   "AD-01 ②-4 ⑥ 고정 ON/OFF 즉시 토글"
   setNoticePinned(id: ID!, pinned: Boolean!): Notice!
 }
+
+# --- 레포 보기 (PR-03, 흐름문구 41절) -----------------------------------------
+# 서버 캐시의 첫 화면만 여기서 온다. 하위 폴더 · 파일은 브라우저가 GitHub를 직접 부른다(src/shared/api/github.ts).
+
+extend type Query {
+  """
+  레포 보기 첫 화면. 회원 본인 소유 공개 레포(최근 푸시순 30개)만. 서버 캐시만 읽는다.
+  없는 회원 · 활성이 아닌 회원 · 그 목록에 없는 레포는 NOT_FOUND
+  """
+  repositoryView(memberId: ID!, name: String!): RepositoryView!
+  "레포 머리 · 경로 표시에 쓰는 프로필 값. repositoryView와 따로 부른다 — 이 조회가 실패해도 레포는 보인다(41-16)"
+  repositoryAbout(memberId: ID!, name: String!): RepositoryAbout!
+  "고정 공지 '레포 보기와 저작권'. 서버가 아직 만들지 못했으면 null(41-4)"
+  repositoryCopyrightNotice: Notice
+}
+
+type RepositoryView {
+  status: RepositoryViewStatus!
+  name: String!
+  "owner/name. IDENTITY_MISMATCH이거나 주소를 모르면 null — null이면 브라우저도 GitHub를 부르지 않는다(41-6)"
+  nameWithOwner: String
+  "https://github.com/ 으로 시작한다. nameWithOwner가 null이면 null"
+  url: String
+  "마지막으로 받은 때. 새 푸시가 없으면 오래된 시각 그대로다(41-1 S3). OK가 아니면 null"
+  fetchedAt: DateTime
+  defaultBranch: String
+  "entries · readme를 받은 커밋. OK인데 null이면 빈 레포"
+  commitSha: String
+  "맨 위 폴더 한 단계. 폴더 먼저, 이름순(대소문자 무시), 최대 500개"
+  entries: [RepositoryEntry!]!
+  entriesTruncated: Boolean!
+  readme: RepositoryReadme
+  "맨 위 폴더의 라이선스 파일 이름. 500개로 자르기 전에 찾는다. 없으면 null"
+  licenseFileName: String
+}
+
+"겹치면 IDENTITY_MISMATCH > NOT_LOADED > OK"
+enum RepositoryViewStatus {
+  OK
+  NOT_LOADED
+  IDENTITY_MISMATCH
+}
+
+type RepositoryEntry {
+  name: String!
+  type: RepositoryEntryType!
+  "바이트. FILE만"
+  size: Int
+}
+
+enum RepositoryEntryType {
+  FILE
+  DIRECTORY
+  SYMLINK
+  SUBMODULE
+}
+
+type RepositoryReadme {
+  "레포 안 경로. .github · docs의 README일 수도 있다"
+  path: String!
+  "정리하지 않은 원문. 화면이 허용 목록으로 정리한다(41-10)"
+  text: String!
+  "앞부분만 왔다. text가 비어 있으면 너무 커서 받지 못한 것"
+  truncated: Boolean!
+}
+
+type RepositoryAbout {
+  nickname: String!
+  "평문. 프로필 GitHub 정보를 모르거나 설명이 없으면 null"
+  description: String
+  "프로필 GitHub 정보를 모르면 null — 화면은 '포크' 표시를 뺀다(41-4)"
+  isFork: Boolean
+}

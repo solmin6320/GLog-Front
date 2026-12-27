@@ -26,6 +26,10 @@ describe('drawerActive — A1 3-2 활성 항목 매핑', () => {
     // 남의 프로필 · 없는 회원 · 잘못된 주소는 대메뉴 '프로필'만 (흐름문구 18절 M8-3 T1)
     ['/profile/2', '', { group: 'profile', item: null }],
     ['/profile/abc', '', { group: 'profile', item: null }],
+    // 레포 보기는 그 프로필 아래 (흐름문구 41-2)
+    ['/profile/2/repos/moim', '', { group: 'profile', item: null }],
+    ['/profile/2/repos/moim/blob/src/a.ts', '', { group: 'profile', item: null }],
+    ['/profile/me/repos/moim', '', { group: 'profile', item: 'profileMe' }],
     ['/admin', '?week=2026-09-21&fix=4', { group: 'admin', item: 'adminDashboard' }],
     ['/admin/warnings', '', { group: 'admin', item: 'adminWarnings' }],
     ['/admin/members', '?status=suspended', { group: 'admin', item: 'adminMembers' }],
@@ -37,7 +41,7 @@ describe('drawerActive — A1 3-2 활성 항목 매핑', () => {
     expect(drawerActive(path, search)).toEqual(expected);
   });
 
-  it.each(['/profile/edit', '/profile/2/extra', '/nope', '/weekly/extra', '/teams/new/extra', '/login', '/pending'])(
+  it.each(['/profile/edit', '/profile/2/extra', '/profile/2/repos', '/nope', '/weekly/extra', '/teams/new/extra', '/login', '/pending'])(
     '%s → 강조 없음',
     (path) => {
       expect(drawerActive(path)).toBeNull();

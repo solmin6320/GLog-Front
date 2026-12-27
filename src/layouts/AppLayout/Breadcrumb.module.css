@@ -64,7 +64,13 @@
   flex: 0 1000 auto;
   min-width: var(--tap);
 }
+/* 레포 보기의 닉네임 칸 — 줄이지 않되 폭을 막는다 (시각규격 28절 2항). 마지막 칸 규칙보다 뒤 */
+.list > li.nick {
+  flex: 0 0 auto;
+  max-width: 200px;
+}
 .list > li:last-child > *,
+.list > li.nick > *,
 .list > li.fit > * {
   display: block;
   overflow: hidden;
@@ -72,6 +78,7 @@
 }
 /* 줄이는 칸의 링크는 block이 되므로 글자를 세로 가운데에 두려고 줄 높이를 링크 최소 높이와 같게 */
 .list > li:last-child > .link,
+.list > li.nick > .link,
 .list > li.fit > .link {
   line-height: 32px;
 }
@@ -93,8 +100,12 @@
     min-height: var(--tap);
   }
   .list > li:last-child > .link,
+  .list > li.nick > .link,
   .list > li.fit > .link {
     line-height: var(--tap);
+  }
+  .list > li.nick {
+    max-width: 68px;
   }
   /* 폭이 44보다 좁은 링크('홈' · '팀')는 누름 영역만 44로 넓힌다. 이웃 링크와는 꺾쇠(14) + gap(4 × 2)만큼 떨어져 겹치지 않는다 */
   .link::after {
