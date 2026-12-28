@@ -13,6 +13,7 @@ export const AdminNoticesQuery = graphql(`
         title
         isPinned
         isSystem
+        systemKey
         createdAt
         updatedAt
       }
@@ -33,6 +34,7 @@ export const AdminNoticesEditorQuery = graphql(`
       content
       isPinned
       isSystem
+      systemKey
     }
   }
 `);
@@ -45,6 +47,7 @@ export const AdminNoticesCreate = graphql(`
       content
       isPinned
       isSystem
+      systemKey
       createdAt
       updatedAt
     }
@@ -59,6 +62,7 @@ export const AdminNoticesUpdate = graphql(`
       content
       isPinned
       isSystem
+      systemKey
       createdAt
       updatedAt
     }

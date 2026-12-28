@@ -20,6 +20,7 @@ const notice = (id: string, title: string, at: string, isPinned = false): Backen
   content: `${title} 본문`,
   isPinned,
   isSystem: false,
+  systemKey: null,
   createdAt: at,
   updatedAt: null,
 });

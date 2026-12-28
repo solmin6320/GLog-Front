@@ -6,7 +6,7 @@ import { THIS_WEEK } from '@/test/fixtures/activity';
 import { installHome, myTeam } from '@/test/fixtures/home';
 import { boardFixture, installBoard } from '@/test/fixtures/posts';
 import { installProfiles, profiles, profileWeek, type ProfileFx } from '@/test/fixtures/profile';
-import { count, NEW, NEW_AT, OLD, open, pass, pings, quiet, region, S, settle, spoken, SPOKEN, startVisible, toasts, watchSkeleton } from '@/test/grassLive';
+import { count, NEW, NEW_AT, OLD, open, pass, pings, quiet, region, S, settle, spoken, SPOKEN, startVisible, toasts, watchRequests, watchSkeleton } from '@/test/grassLive';
 
 let all: Record<string, ProfileFx>;
 beforeEach(() => {
@@ -66,6 +66,20 @@ describe('내 프로필 · 남의 프로필', () => {
     expect(rows()).toBe(27);
     expect(skeleton()).toBe(false);
     expect(toasts()).toEqual([]);
+  });
+
+  it('저절로 하는 조회 한 번에 백엔드 요청 2개. 그사이 나간 팀은 그 조회로 카드에서 사라진다', async () => {
+    open('/profile/me');
+    await profileReady();
+    await quiet();
+    const team = all['1']!.teams[0]!.name;
+    expect(within(region('소속 팀')).getByText(team)).toBeInTheDocument();
+    all['1']!.teams = all['1']!.teams.slice(1);
+    const requests = watchRequests();
+    await pass(131 * S);
+    expect(requests()).toBe(2);
+    expect(count('notices')).toBe(0);
+    expect(region('소속 팀')).toHaveTextContent('공개된 소속 팀이 없어요.');
   });
 
   it('G1 · G10: 내 프로필 — true면 2초 뒤 새 값, 한 번 읽는다', async () => {

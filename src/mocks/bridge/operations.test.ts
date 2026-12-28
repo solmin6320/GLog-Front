@@ -794,11 +794,12 @@ describe('게시판 목록 (PostListQuery)', () => {
 
 describe('공지 목록 (NoticeListQuery)', () => {
   it('after를 보내고 Notice · pageInfo로 바꾼다', async () => {
-    const n = { id: 'n1', title: '규칙', content: '본문', isPinned: true, isSystem: true, createdAt: '2026-09-01T00:00:00+09:00', updatedAt: null };
+    const n = { id: 'n1', title: '규칙', content: '본문', isPinned: true, isSystem: true, systemKey: 'GRASS_RULES', createdAt: '2026-09-01T00:00:00+09:00', updatedAt: null };
     on('notices', ok({ notices: { items: [n], nextCursor: 'c2' } }));
     const r = await runBridged('NoticeListQuery', { after: 'c1' }, AUTH);
     const c = callsOf('notices')[0]!;
     expect(c.query).toEqual(expect.stringContaining('notices(after: $after)'));
+    expect(c.query).toEqual(expect.stringContaining('isSystem systemKey'));
     expect(c.vars).toEqual({ after: 'c1' });
     expect(r.data).toEqual({
       notices: { __typename: 'NoticeConnection', nodes: [{ __typename: 'Notice', ...n }], pageInfo: { __typename: 'PageInfo', hasNextPage: true, endCursor: 'c2' } },
@@ -866,6 +867,67 @@ describe('내 경고 (WarningsQuery)', () => {
   });
 });
 
+describe('잔디 인정 규칙 공지 번호 (HomeQuery · WeeklyQuery · ProfileQuery)', () => {
+  const WEEK = { weekStart: '2026-09-28', weekEnd: '2026-10-04', currentWeek: true, inTeam: true, days: [], verifiedDays: 0, recordCount: 0, requiredVerifiedDays: 3, requiredRecordCount: 1, passExpected: false, grassAvailable: true, grassFetchedAt: null, grassRefreshing: false, banner: null, judgment: null };
+  const PROFILE = { id: '1', nickname: '한동관', githubLogin: 'hdg', profileImageUrl: null, postCount: 0, commentCount: 0, grass: null, grassRefreshing: false, warning: { onHold: false, warningCount: 0, penaltyTarget: false }, teams: [], teamWarnings: { onHold: false, teams: [] }, inviteOptions: null };
+  const noticeError = (code: string) => ({ message: code, path: ['systemNotice'], extensions: { code, classification: 'INTERNAL_ERROR' } });
+  const ruleOf = (r: { data: unknown }) => (r.data as { grassRuleNotice: unknown }).grassRuleNotice;
+
+  describe.each([
+    ['HomeQuery', {}, 'myWeeklyActivity', { myWeeklyActivity: WEEK }, 2],
+    ['WeeklyQuery', { weekStart: '2026-09-28' }, 'myWeeklyActivity', { myWeeklyActivity: WEEK }, 1],
+    ['ProfileQuery', { id: '1' }, 'profile', { profile: PROFILE }, 1],
+  ] as const)('%s', (op, vars, field, main, requests) => {
+    beforeEach(() => on('myWarningSummary', ok({ myWarningSummary: { onHold: false, warningCount: 0, streak: 0, penaltyTarget: false } })));
+
+    it('본 조회와 한 요청에 키로 묻는다 — 공지 목록을 따로 부르지 않는다', async () => {
+      on(field, ok({ ...main, systemNotice: { id: '2' } }));
+      expect(ruleOf(await runBridged(op, vars, AUTH))).toEqual({ __typename: 'Notice', id: '2' });
+      expect(callsOf(field)[0]!.query).toContain('systemNotice(key: GRASS_RULES) { id }');
+      expect(fake.calls).toHaveLength(requests);
+    });
+
+    it('아직 없거나(null) 번호만 실패하면 번호 없이 준다. 실패를 기억하지 않아 다음에는 받는다', async () => {
+      on(field, ok({ ...main, systemNotice: null }));
+      expect(ruleOf(await runBridged(op, vars, AUTH))).toBeNull();
+      on(field, { data: { ...main, systemNotice: null }, errors: [noticeError('INTERNAL_ERROR')] });
+      const failed = await runBridged(op, vars, AUTH);
+      expect(failed.errors).toBeUndefined();
+      expect(ruleOf(failed)).toBeNull();
+      on(field, ok({ ...main, systemNotice: { id: '2' } }));
+      expect(ruleOf(await runBridged(op, vars, AUTH))).toEqual({ __typename: 'Notice', id: '2' });
+    });
+
+    it.each(['UNAUTHENTICATED', 'ACCOUNT_SUSPENDED'])('%s는 번호 자리에서 나도 전체 실패로 올린다 → 세션이 다룬다', async (code) => {
+      on(field, { data: { ...main, systemNotice: null }, errors: [noticeError(code)] });
+      const r = await runBridged(op, vars, AUTH);
+      expect(r.data).toBeNull();
+      expect(r.errors?.[0]?.extensions?.code).toBe(code);
+    });
+
+    it('본 조회의 실패 · path 없는 오류(429 등)는 전체 실패, 연결 끊김은 던진다', async () => {
+      const mainError = { message: 'x', path: [field], extensions: { code: 'INTERNAL_ERROR' } };
+      on(field, { data: null, errors: [noticeError('INTERNAL_ERROR'), mainError] });
+      expect(await runBridged(op, vars, AUTH)).toEqual({ data: null, errors: [noticeError('INTERNAL_ERROR'), mainError] });
+      on(field, fail('RATE_LIMITED'));
+      expect((await runBridged(op, vars, AUTH)).errors?.[0]?.extensions?.code).toBe('RATE_LIMITED');
+      const { BackendUnreachable } = await import('./backend');
+      on(field, () => {
+        throw new BackendUnreachable('Failed to fetch');
+      });
+      await expect(runBridged(op, vars, AUTH)).rejects.toBeInstanceOf(BackendUnreachable);
+    });
+
+    it('부를 때마다 그 요청의 토큰으로 새로 묻는다 — 앞 회원의 답을 쓰지 않는다', async () => {
+      on(field, ok({ ...main, systemNotice: { id: '2' } }));
+      await runBridged(op, vars, AUTH);
+      on(field, ok({ ...main, systemNotice: { id: '9' } }));
+      expect(ruleOf(await runBridged(op, vars, 'Bearer other'))).toEqual({ __typename: 'Notice', id: '9' });
+      expect(callsOf(field).map((c) => c.auth)).toEqual([AUTH, 'Bearer other']);
+    });
+  });
+});
+
 describe('프로필 (ProfileQuery)', () => {
   it('memberId로 묻고 잔디 단계 · 팀별 경고 라벨 · 보는 사람 기준 팀 역할로 바꾼다', async () => {
     on(
@@ -886,10 +948,10 @@ describe('프로필 (ProfileQuery)', () => {
           ],
           teamWarnings: { onHold: false, teams: [{ name: '알고리즘', count: 1 }, { name: '비공개 팀', count: 1 }] },
         },
+        systemNotice: { id: 'rule' },
       }),
     );
     onMe({ id: '1', role: 'MEMBER' }, [{ id: '3', isLeader: true }, { id: '4', isLeader: false }]);
-    on('notices', ok({ notices: { items: [{ id: 'rule', isSystem: true }], nextCursor: null } }));
     const r = await runBridged('ProfileQuery', { id: '2' }, AUTH);
     const c = callsOf('profile')[0]!;
     expect(c.query).toEqual(expect.stringContaining('profile(memberId: $id)'));
@@ -968,7 +1030,6 @@ describe('프로필 (ProfileQuery)', () => {
       }),
     );
     onMe({ id: '1', role: 'MEMBER' });
-    on('notices', ok({ notices: { items: [], nextCursor: null } }));
     const r = await runBridged('ProfileQuery', { id: '6' }, AUTH);
     const m = (r.data as { member: Record<string, unknown> }).member;
     expect(m.grassCalendar).toMatchObject({ status: 'FAILED', updatedAt: null, totalContributions: 0, days: [] });
@@ -992,7 +1053,6 @@ describe('프로필 (ProfileQuery)', () => {
       }),
     );
     onMe({ id: '1', role: 'MEMBER' });
-    on('notices', ok({ notices: { items: [], nextCursor: null } }));
     const r = await runBridged('ProfileQuery', { id: '2' }, AUTH);
     const g = (r.data as { member: { grassCalendar: { from: string; joinedOn: string | null; totalContributions: number; days: { date: string }[] } } }).member.grassCalendar;
     // 가입일은 자르지 않고 서버 값 그대로
@@ -1034,7 +1094,6 @@ describe('잔디 [새로고침] (GrassRefresh · 흐름문구 27절 · 백엔드
     });
     const grass = { from: '2026-09-29', to: '2026-10-01', fetchedAt: '2026-10-01T06:00:00', days: [{ date: '2026-09-29', count: 1 }] };
     onMe({ id: '1', role: 'MEMBER' });
-    on('notices', ok({ notices: { items: [], nextCursor: null } }));
     const statusOf = async (grassStatus: string, g: unknown) => {
       on('profile', ok(profile(grassStatus, g)));
       const r = await runBridged('ProfileQuery', { id: '1' }, AUTH);
@@ -1194,7 +1253,6 @@ describe('이번 주 판정 상태 (toWeek · Q-04)', () => {
   });
   const liveOf = async (o: Record<string, unknown>) => {
     on('myWeeklyActivity', ok({ myWeeklyActivity: week(o) }));
-    on('notices', ok({ notices: { items: [], nextCursor: null } }));
     const r = await runBridged('WeeklyQuery', { weekStart: null }, AUTH);
     return (r.data as { myWeek: { live: { status: string; skipReason: string | null } } }).myWeek.live;
   };
@@ -1351,7 +1409,6 @@ describe('백엔드 #110: 관리자 경로 · 초대한 사람 · 기한 지난 
       warning: { onHold: false, warningCount: 0, penaltyTarget: false }, teams: [], teamWarnings: { onHold: false, teams: [] },
     };
     onMe();
-    on('notices', ok({ notices: { items: [], nextCursor: null } }));
     const options = [{ teamId: '3', teamName: '알고리즘', invited: true, myInvitationId: '41' }, { teamId: '4', teamName: '웹', invited: false, myInvitationId: null }];
     on('profile', ok({ profile: { ...base, inviteOptions: options } }));
     const other = await runBridged('ProfileQuery', { id: '2' }, AUTH);

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { backend, backendError, rateLimited, type BackendCtx } from '@/test/backend';
 import { dropInvitation, findTeam, serveTeams, teamAs, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
 import { currentWeek, NO_WARNINGS } from '@/test/fixtures/activity';
-import { noticePage } from '@/test/fixtures/home';
+import { noticePage, systemNotice } from '@/test/fixtures/home';
 import { renderRoute } from '@/test/render';
 
 let world: TeamWorld;
@@ -284,7 +284,8 @@ describe('Q-04 T14 팀이 생긴 뒤 홈은 이번 주를 서버에서 다시 �
         return currentWeek(inTeam ? {} : { inTeam: false, passExpected: null });
       })
       .on('myWarningSummary', NO_WARNINGS)
-      .on('notices', noticePage());
+      .on('notices', noticePage())
+      .on('systemNotice', systemNotice);
   });
 
   /** 홈(C)을 한 번 그려 캐시에 옛 myWeek를 넣고, 팀을 얻은 뒤 홈으로 돌아온다 */

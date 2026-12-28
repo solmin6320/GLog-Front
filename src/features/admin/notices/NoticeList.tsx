@@ -8,10 +8,20 @@ import { formatDotDate } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
 import { Button, DataTable, EmptyState, Icon, LoadMore, Pill, QueryBoundary, TableSkeleton, useConfirm, type Column } from '@/shared/ui';
 import { AdminNoticesDelete, AdminNoticesQuery, AdminNoticesSetPinned } from './api';
-import { SYSTEM_NOTICE_HINT, sortNotices } from './order';
+import { SYSTEM_NOTICE_HINT, sortNotices, systemNoticeName } from './order';
 import s from './Notices.module.css';
 
 type Notice = AdminNoticesQueryQuery['notices']['nodes'][number];
+
+/** 어느 고정 공지인지 — 일반 공지와 모르는 키는 이름표가 없다 */
+function SystemNoticePill({ systemKey }: { systemKey: Notice['systemKey'] }) {
+  const name = systemNoticeName(systemKey);
+  return name ? (
+    <Pill tone="info" icon="shield">
+      {name}
+    </Pill>
+  ) : null;
+}
 
 /** ⑥ 공지 목록. 행마다 고정 토글 · [수정] · [삭제] */
 export function NoticeList() {
@@ -32,11 +42,7 @@ export function NoticeList() {
           <Link to={paths.notice(n.id)} className={s.noticeLink}>
             {n.title}
           </Link>
-          {n.isSystem ? (
-            <Pill tone="info" icon="shield">
-              잔디 인정 규칙
-            </Pill>
-          ) : null}
+          <SystemNoticePill systemKey={n.systemKey} />
           {n.isSystem ? <span className={s.sysHint}>{SYSTEM_NOTICE_HINT}</span> : null}
         </span>
       ),
@@ -120,7 +126,7 @@ function PinToggle({ notice }: { notice: Notice }) {
   );
 }
 
-/** ⑥ [수정] → ⑦ 에디터 · [삭제] → 단순 확인형(danger). 잔디 인정 규칙 공지는 [삭제]를 두지 않는다(EX-AD01-02) */
+/** ⑥ [수정] → ⑦ 에디터 · [삭제] → 단순 확인형(danger). 시스템 고정 공지는 [삭제]를 두지 않는다(EX-AD01-02) */
 function NoticeActions({ notice }: { notice: Notice }) {
   const navigate = useNavigate();
   const confirm = useConfirm();

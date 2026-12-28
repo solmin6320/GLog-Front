@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { backend } from '@/test/backend';
-import { adminBaseline, installAdminPosts, installNotices } from '@/test/fixtures/admin';
+import { adminBaseline, installAdminPosts, installNotices, notice, seedNotices } from '@/test/fixtures/admin';
 import { renderRoute } from '@/test/render';
 
 const RULES = '잔디 인정 규칙 안내';
@@ -34,6 +34,42 @@ describe('AD-01 ②-4 공지 관리 탭', () => {
     expect(screen.queryByRole('button', { name: `${RULES} 삭제` })).not.toBeInTheDocument();
     expect(screen.getByText('고정 공지는 삭제할 수 없어요.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: `${MEETING} 삭제` })).toBeInTheDocument();
+  });
+
+  /** 고정 공지 둘 + 이 화면이 아직 모르는 고정 공지 */
+  const withSystemNotices = () => [
+    ...seedNotices(),
+    notice('7', '레포를 볼 때 알아 둘 것', '레포의 권리는 올린 사람에게 있어요.', '2026-09-20T09:00:00+09:00', { pinned: true, systemKey: 'REPO_COPYRIGHT' }),
+    notice('8', '새 고정 공지', '본문', '2026-09-21T09:00:00+09:00', { pinned: true, systemKey: 'SOMETHING_NEW' }),
+  ];
+
+  it('고정 공지 이름표는 어느 공지인지(systemKey)로 고른다 — 제목은 관리자가 고칠 수 있다. 모르는 키는 이름표가 없다', async () => {
+    installNotices(withSystemNotices());
+    renderRoute('/admin/notices', { bridge: true });
+    const row = (title: string) => screen.getByRole('link', { name: title }).closest('tr')!;
+    await screen.findByRole('table');
+    expect(within(row(RULES)).getByText('잔디 인정 규칙')).toBeInTheDocument();
+    expect(within(row('레포를 볼 때 알아 둘 것')).getByText('레포 보기와 저작권')).toBeInTheDocument();
+    expect(screen.getAllByText('잔디 인정 규칙')).toHaveLength(1);
+    expect(screen.getAllByText('레포 보기와 저작권')).toHaveLength(1);
+    // [삭제]는 셋 다 없고 이유가 보인다
+    for (const title of [RULES, '레포를 볼 때 알아 둘 것', '새 고정 공지']) {
+      expect(within(row(title)).getByText('고정 공지는 삭제할 수 없어요.')).toBeInTheDocument();
+      expect(within(row(title)).queryByRole('button', { name: `${title} 삭제` })).not.toBeInTheDocument();
+    }
+  });
+
+  it.each([
+    ['2', '잔디 인정 규칙 공지예요. 고친 내용이 회원 화면에 바로 보여요.'],
+    ['7', '레포 보기와 저작권 공지예요. 고친 내용이 회원 화면에 바로 보여요.'],
+    ['8', null],
+    ['4', null],
+  ])('수정 화면 안내도 그 공지의 이름으로 (%s)', async (id, text) => {
+    installNotices(withSystemNotices());
+    renderRoute(`/admin/notices?editor=${id}`, { bridge: true });
+    expect(await screen.findByRole('textbox', { name: /제목/ })).toBeInTheDocument();
+    if (text) expect(screen.getByText(text)).toBeInTheDocument();
+    else expect(screen.queryByText(/고친 내용이 회원 화면에 바로 보여요/)).not.toBeInTheDocument();
   });
 
   it('ACC-ADM-03 [공지 작성] → 목록 자리에 에디터 · 빈 값은 인라인 오류 · 저장하면 목록으로 + "저장했어요."', async () => {

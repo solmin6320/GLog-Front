@@ -4,7 +4,7 @@ import { addDays } from '@/shared/lib/kst';
 import { backend, backendError } from '@/test/backend';
 import { currentWeek, THIS_WEEK, weeklyActivity } from '@/test/fixtures/activity';
 import { installHome } from '@/test/fixtures/home';
-import { count, inTurn, NEW, newWeek, OLD, oldWeek, open, pass, pings, quiet, region, S, settle, spoken, SPOKEN, startVisible, toasts, watchSkeleton } from '@/test/grassLive';
+import { count, inTurn, NEW, newWeek, OLD, oldWeek, open, pass, pings, quiet, region, S, settle, spoken, SPOKEN, startVisible, toasts, watchRequests, watchSkeleton } from '@/test/grassLive';
 
 beforeEach(() => {
   startVisible();
@@ -31,6 +31,17 @@ describe('주간 활동', () => {
     expect(count('profile') + count('myJudgmentHistory')).toBe(history);
     expect(pings()).toBe(before);
     expect(skeleton()).toBe(false);
+  });
+
+  it('저절로 하는 조회 한 번에 백엔드 요청 1개', async () => {
+    open('/weekly');
+    await weekReady();
+    await quiet();
+    const requests = watchRequests();
+    await pass(131 * S);
+    expect(requests()).toBe(1);
+    expect(count('myWeeklyActivity')).toBe(2);
+    expect(count('notices')).toBe(0);
   });
 
   it('43-4: 지난 주를 보면 가벼운 조회만, 이번 주로 돌아오면 새로 받는다', async () => {

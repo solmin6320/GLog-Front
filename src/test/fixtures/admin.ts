@@ -132,14 +132,15 @@ export function installAdminPosts(initial: AdminPostItem[]) {
 
 /* ---------------- 공지 관리 (notices) ---------------- */
 
-export type BackendNotice = { id: string; title: string; content: string; isPinned: boolean; isSystem: boolean; createdAt: string; updatedAt: string | null };
+export type BackendNotice = { id: string; title: string; content: string; isPinned: boolean; isSystem: boolean; systemKey: string | null; createdAt: string; updatedAt: string | null };
 
-const notice = (id: string, title: string, content: string, createdAt: string, o: { pinned?: boolean; system?: boolean } = {}): BackendNotice => ({
+export const notice = (id: string, title: string, content: string, createdAt: string, o: { pinned?: boolean; systemKey?: string } = {}): BackendNotice => ({
   id,
   title,
   content,
   isPinned: !!o.pinned,
-  isSystem: !!o.system,
+  isSystem: !!o.systemKey,
+  systemKey: o.systemKey ?? null,
   createdAt,
   updatedAt: null,
 });
@@ -147,7 +148,7 @@ const notice = (id: string, title: string, content: string, createdAt: string, o
 /** 목업과 같은 공지 6개. 2번(잔디 인정 규칙)은 고정 · 시스템 공지 */
 export const seedNotices = (): BackendNotice[] => [
   notice('1', '잔디로그 정식 오픈', '오늘부터 잔디로그를 정식으로 써요.', '2026-08-20T10:00:00+09:00'),
-  notice('2', '잔디 인정 규칙 안내', '매주 월요일 오전에 지난 한 주(월~일)를 개인 단위로 판정해요.', '2026-09-01T09:00:00+09:00', { pinned: true, system: true }),
+  notice('2', '잔디 인정 규칙 안내', '매주 월요일 오전에 지난 한 주(월~일)를 개인 단위로 판정해요.', '2026-09-01T09:00:00+09:00', { pinned: true, systemKey: 'GRASS_RULES' }),
   notice('3', 'GitHub 비공개 기여 설정 확인해 주세요', '비공개 저장소에서 작업했다면 비공개 기여 표시를 켜 주세요.', '2026-09-10T10:00:00+09:00'),
   notice('4', '추석 연휴에도 판정은 그대로 진행돼요', '연휴 주간(9/21 ~ 9/27)도 평소처럼 판정해요.\n사정이 있으면 팀장에게 개인 면제를 요청해 주세요.', '2026-09-18T15:00:00+09:00'),
   notice('5', '2학기 스터디 팀 모집', '2학기에 새로 만들 스터디 팀을 모집해요.', '2026-09-22T12:00:00+09:00'),

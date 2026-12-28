@@ -3,7 +3,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { backend, backendError } from '@/test/backend';
 import { installActivityLog, weekLog, yearLog } from '@/test/fixtures/activityLog';
 import { installHome, installTeamless } from '@/test/fixtures/home';
-import { count, inTurn, NEW, NEW_AT, NEW_YEAR, newWeek, OLD, oldWeek, open, pass, pings, quiet, region, S, settle, setVisible, spoken, SPOKEN, startVisible, toasts, watchSkeleton } from '@/test/grassLive';
+import { count, inTurn, NEW, NEW_AT, NEW_YEAR, newWeek, OLD, oldWeek, open, pass, pings, quiet, region, S, settle, setVisible, spoken, SPOKEN, startVisible, toasts, watchRequests, watchSkeleton } from '@/test/grassLive';
 
 beforeEach(() => {
   startVisible();
@@ -49,6 +49,18 @@ describe('홈', () => {
     expect([count('myWeeklyActivity'), count('myActivityLog')]).toEqual([2, 2]);
     expect({ pings: pings(), invites: count('receivedTeamInvitations') }).toEqual(before);
     expect(backend.calls('myActivityLog').map((c) => c.args.period)).toEqual(['THIS_YEAR', 'THIS_YEAR']);
+  });
+
+  it('저절로 하는 조회 한 번에 백엔드 요청 3개 — 공지 목록은 다시 부르지 않는다', async () => {
+    open('/');
+    await homeReady();
+    await quiet();
+    const notices = count('notices');
+    const requests = watchRequests();
+    await pass(131 * S);
+    expect(requests()).toBe(3);
+    expect([count('myWeeklyActivity'), count('myWarningSummary'), count('myActivityLog')]).toEqual([2, 2, 2]);
+    expect(count('notices')).toBe(notices);
   });
 
   it('G5: 활동 내역만 true여도 둘 다 다시 묻고, 합쳐 5번에서 그친다', async () => {
