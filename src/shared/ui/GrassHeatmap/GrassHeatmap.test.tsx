@@ -97,4 +97,17 @@ describe('GrassHeatmap', () => {
     // 끝에 오는 라벨은 9월 — 2026년 10월(마지막 열) 라벨은 없다
     expect(labels.filter(Boolean).at(-1)).toBe('9월');
   });
+
+  // jsdom은 레이아웃을 계산하지 않아 잘리는지 잴 수 없다. 그래서 테두리가 나가는 만큼 자리를 두는 규칙이 있는지만 본다(파일을 읽는 방법은 Toast.test.tsx와 같다).
+  it('가장자리 칸의 hover 테두리(두께 + 띄움)가 잘리지 않게 오른쪽 · 아래에 자리를 두고, 맨 왼쪽 열은 요일 라벨 앞에 둔다', async () => {
+    const fsModule = 'node:fs';
+    const { readFileSync } = (await import(/* @vite-ignore */ fsModule)) as { readFileSync: (path: string, encoding: 'utf8') => string };
+    const css = readFileSync('src/shared/ui/GrassHeatmap/GrassHeatmap.module.css', 'utf8').replaceAll('\r\n', '\n');
+    const ruleOf = (selector: string) => css.split(`\n${selector} {`)[1]?.split('}')[0] ?? '';
+    const px = (text: string, re: RegExp) => Number(re.exec(text)?.[1]);
+    const hover = ruleOf('.cell:hover');
+    expect(px(ruleOf('.wrap'), /--ring:\s*(\d+)px/)).toBe(px(hover, /outline:\s*(\d+)px/) + px(hover, /outline-offset:\s*(\d+)px/));
+    expect(ruleOf('.scroll')).toMatch(/[^-]padding:\s*0 var\(--ring\) var\(--ring\) 0;/);
+    expect(px(ruleOf('.cell:nth-child(-n + 7):hover'), /z-index:\s*(\d+)/)).toBeGreaterThan(px(ruleOf('.rows'), /z-index:\s*(\d+)/));
+  });
 });

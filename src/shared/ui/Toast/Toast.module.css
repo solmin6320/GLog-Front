@@ -61,3 +61,7 @@
     bottom: calc(56px + env(safe-area-inset-bottom) + 12px);
   }
 }
+/* 창이 열려 있으면 창이 비워 둔 아래 자리에 뜬다(Modal.module.css .overlay). 화면 키보드가 열린 때의 위쪽 자리(useKeyboardTop)가 이보다 먼저다 */
+:global(body.modal-open) .region {
+  bottom: var(--toast-over-modal);
+}
