@@ -69,8 +69,19 @@
   gap: 8px;
   padding: 20px 24px;
 }
+/* 본문이 아래로 더 남아 있다는 선. 테두리가 아니라 안쪽 그림자라 자리를 밀지 않는다 */
+.more {
+  box-shadow: inset 0 1px 0 var(--line);
+}
 .noFooter {
   padding-bottom: 24px;
+}
+
+/* 높이 374 이하(눕힌 작은 폰)는 아래 자리를 비우지 않는다. 비우면 본문이 147(높이 375일 때)보다 낮아져 사유 칸(120)과 그 이름표가 한 번에 보이지 않는다 */
+@media (max-height: 374px) {
+  .overlay {
+    --room: 16px;
+  }
 }
 
 @media (max-width: 767px) {
