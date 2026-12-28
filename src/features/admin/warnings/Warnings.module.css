@@ -26,6 +26,12 @@
     text-decoration: underline;
   }
 }
+/* 카드에서는 긴 닉네임이 끝에 잘리지 않고 줄을 바꾼다 */
+@media (max-width: 767px) {
+  .member {
+    white-space: normal;
+  }
+}
 .warn {
   display: inline-flex;
   align-items: center;

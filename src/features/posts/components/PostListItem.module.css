@@ -71,6 +71,10 @@
 .meta + .by {
   margin-top: 0;
 }
+/* 긴 닉네임 옆에서 날짜 · 댓글 수가 쪼개지지 않게 */
+.by > span {
+  flex: none;
+}
 .author {
   composes: tap from '../../tapTarget.module.css';
   color: var(--ink-2);

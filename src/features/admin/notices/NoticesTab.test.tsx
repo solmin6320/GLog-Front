@@ -59,6 +59,19 @@ describe('AD-01 ②-4 공지 관리 탭', () => {
     }
   });
 
+  it('긴 제목은 한 줄로 줄이므로 링크의 title로도 다 보인다. 이름표와 이유는 줄어드는 줄 밖에 둔다', async () => {
+    const long = '레포를 볼 때 알아 둘 것 '.repeat(14).slice(0, 200).trim();
+    installNotices([notice('7', long, '본문', '2026-09-20T09:00:00+09:00', { pinned: true, systemKey: 'REPO_COPYRIGHT' })]);
+    renderRoute('/admin/notices', { bridge: true });
+    const link = await screen.findByRole('link', { name: long });
+    expect(link).toHaveAttribute('title', long);
+    expect(link).toHaveAttribute('href', '/notices/7');
+    const line = link.parentElement!;
+    expect(within(line).getByTitle('고정됨')).toBeInTheDocument();
+    expect(within(line).queryByText('레포 보기와 저작권')).not.toBeInTheDocument();
+    expect(within(line).queryByText('고정 공지는 삭제할 수 없어요.')).not.toBeInTheDocument();
+  });
+
   it.each([
     ['2', '잔디 인정 규칙 공지예요. 고친 내용이 회원 화면에 바로 보여요.'],
     ['7', '레포 보기와 저작권 공지예요. 고친 내용이 회원 화면에 바로 보여요.'],

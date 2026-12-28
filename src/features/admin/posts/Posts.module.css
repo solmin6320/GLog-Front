@@ -100,7 +100,10 @@
     margin-left: 0;
   }
   .titleLink {
-    max-width: 28ch;
+    max-width: 100%;
+  }
+  .author {
+    white-space: normal;
   }
 }
 
