@@ -1,5 +1,6 @@
 /* 목업 .ib */
 .ib {
+  composes: tap from '../../styles/tapTarget.module.css';
   border: 0;
   background: transparent;
   width: var(--control-md);
@@ -32,18 +33,5 @@
   .ib:not(.sm) {
     width: var(--tap);
     height: var(--tap);
-  }
-  /* xs(28)는 모양은 두고 누름 영역만 44 (QA 3-4, design-a visual 5절) */
-  .sm {
-    position: relative;
-  }
-  .sm::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: max(100%, var(--tap));
-    height: max(100%, var(--tap));
-    transform: translate(-50%, -50%);
   }
 }

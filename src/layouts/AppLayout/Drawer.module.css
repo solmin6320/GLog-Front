@@ -31,6 +31,7 @@
 }
 
 .logoLink {
+  composes: tap from '../../shared/styles/tapTarget.module.css';
   display: inline-flex;
   border-radius: var(--radius-sm);
 }
@@ -200,18 +201,5 @@ a.top[aria-current]:active,
 @media (max-width: 767px) {
   .subLink {
     min-height: var(--tap);
-  }
-  /* 드로어 머리의 로고 링크는 모양은 두고 누름 영역만 44 (헤더 로고와 같은 방식) */
-  .logoLink {
-    position: relative;
-  }
-  .logoLink::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: max(100%, var(--tap));
-    height: max(100%, var(--tap));
-    transform: translate(-50%, -50%);
   }
 }

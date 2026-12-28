@@ -29,6 +29,7 @@
 }
 
 .trigger {
+  composes: tap from '../../shared/styles/tapTarget.module.css';
   margin: 0;
   font: inherit;
   font-size: var(--fs-sm);
@@ -439,6 +440,14 @@
   .open .field,
   .open .pop {
     animation: none;
+  }
+}
+
+/* 손가락 태블릿: 칸은 34 그대로 두고 입력칸의 누르는 높이만 44 — 위아래로 넘친 만큼 margin으로 되돌린다 */
+@media screen and (min-width: 768px) and (pointer: coarse) {
+  .input {
+    height: var(--tap);
+    margin-block: -6px;
   }
 }
 

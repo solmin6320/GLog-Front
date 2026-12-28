@@ -1,5 +1,6 @@
 /* 목업 .btn .btn-p .btn-o .btn-dg .btn-dark */
 .btn {
+  composes: tap from '../../styles/tapTarget.module.css';
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -161,20 +162,6 @@
 @media (max-width: 767px) {
   .btn:not(.xs):not(.sm):not(.lg) {
     height: var(--tap);
-  }
-  .xs,
-  .sm {
-    position: relative;
-  }
-  .xs::after,
-  .sm::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: max(100%, var(--tap));
-    height: max(100%, var(--tap));
-    transform: translate(-50%, -50%);
   }
 }
 
