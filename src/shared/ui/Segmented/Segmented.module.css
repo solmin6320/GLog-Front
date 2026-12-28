@@ -6,7 +6,7 @@
   /* 칸(32) + 위아래 여백(4) — 바깥 높이가 버튼 md(40)와 같다 */
   border-radius: var(--radius-lg);
 }
-/* 탭이 많으면 가로로 스크롤한다. 세로로는 넘치지 않는다(아래 767 이하 참고) */
+/* 탭이 많으면 가로로 스크롤한다. 세로로는 넘치지 않는다(아래 누름 영역 44 참고) */
 .track {
   display: flex;
   min-width: 0;
@@ -17,6 +17,7 @@
   border-radius: inherit;
 }
 .item {
+  composes: tap from '../../styles/tapTarget.module.css';
   flex: none;
   height: var(--control-sm);
   padding: 0 16px;
@@ -52,7 +53,7 @@
   color: var(--green);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   /* 칸의 누름 영역(44)이 .track 안에 들어가게 위아래 여백을 6으로 늘리고,
      바깥 여백 -2로 되돌려 보이는 높이 40은 그대로 둔다.
      .track이 44보다 낮으면 가로 스크롤(overflow-x: auto) 때문에 세로도 스크롤 상자가 되어
@@ -61,19 +62,9 @@
     padding-block: 6px;
     margin-block: -2px;
   }
+}
+@media (max-width: 767px) {
   .item {
-    position: relative;
     padding: 0 14px;
-    font-size: var(--fs-md);
-  }
-  /* 칸 모양(32)은 두고 누름 영역만 44 (QA 3-4, design-a visual 5절) */
-  .item::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: max(100%, var(--tap));
-    height: max(100%, var(--tap));
-    transform: translate(-50%, -50%);
   }
 }

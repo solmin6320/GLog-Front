@@ -1,6 +1,7 @@
 /* 팀 이름 칩 (시각규격 31절 3항). 높이는 옆의 Tag와 같고, 네모난 흰 바탕이라 둥근 회색 태그와 구별된다 */
 .teamTag {
   composes: chip from '../../styles/lift.module.css';
+  composes: tap from '../../styles/tapTarget.module.css';
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -25,18 +26,9 @@
   white-space: nowrap;
 }
 
-/* 767 이하: 보이는 높이 32, 누름 영역 44 (Tag와 같은 규칙) */
+/* 767 이하: 보이는 높이 32 (Tag와 같은 규칙) */
 @media (max-width: 767px) {
   .teamTag {
     height: 32px;
-  }
-  .teamTag::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: max(100%, var(--tap));
-    height: max(100%, var(--tap));
-    transform: translate(-50%, -50%);
   }
 }

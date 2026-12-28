@@ -101,6 +101,7 @@
 /* 헤더의 채워진 초록 버튼은 이것 하나라 가장 먼저 눈에 들어온다. 모든 폭에서 헤더에 있다
    (본문의 [팀 만들기]도 채움이다 — 그 화면의 주 동작, design-a visual 10-8절) */
 .write {
+  composes: tap from '../../shared/styles/tapTarget.module.css';
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -160,6 +161,17 @@
   }
   .item {
     padding: 0 10px;
+  }
+}
+
+/* 손가락 태블릿: 아이콘만 남은 메뉴(38)를 44로 넓히고 붙인다 — 메뉴 사이는 40 → 44 */
+@media screen and (min-width: 768px) and (max-width: 1279px) and (pointer: coarse) {
+  .list {
+    gap: 0;
+  }
+  .item {
+    min-width: var(--tap);
+    justify-content: center;
   }
 }
 

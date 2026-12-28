@@ -50,6 +50,7 @@
 }
 
 .me {
+  composes: tap from '../../shared/styles/tapTarget.module.css';
   flex: none;
   display: flex;
   align-items: center;
