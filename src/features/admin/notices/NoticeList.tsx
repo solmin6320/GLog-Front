@@ -34,14 +34,16 @@ export function NoticeList() {
       header: '제목',
       render: (n) => (
         <span className={s.titleCell}>
-          {n.isPinned ? (
-            <span className={s.pin}>
-              <Icon name="pin" size={15} title="고정됨" />
-            </span>
-          ) : null}
-          <Link to={paths.notice(n.id)} className={s.noticeLink}>
-            {n.title}
-          </Link>
+          <span className={s.titleLine}>
+            {n.isPinned ? (
+              <span className={s.pin}>
+                <Icon name="pin" size={15} title="고정됨" />
+              </span>
+            ) : null}
+            <Link to={paths.notice(n.id)} className={s.noticeLink} title={n.title}>
+              {n.title}
+            </Link>
+          </span>
           <SystemNoticePill systemKey={n.systemKey} />
           {n.isSystem ? <span className={s.sysHint}>{SYSTEM_NOTICE_HINT}</span> : null}
         </span>

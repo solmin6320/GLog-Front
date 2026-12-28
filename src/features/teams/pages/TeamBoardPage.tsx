@@ -171,8 +171,8 @@ function RecentPosts({ posts }: { posts: RecentPost[] }) {
               to={paths.post(p.id)}
               right={
                 <>
-                  <span>{p.author.nickname}</span>
-                  <span>{formatDateTimeMD(p.createdAt)}</span>
+                  <span className={s.postBy}>{p.author.nickname}</span>
+                  <span className={s.postDate}>{formatDateTimeMD(p.createdAt)}</span>
                 </>
               }
             >

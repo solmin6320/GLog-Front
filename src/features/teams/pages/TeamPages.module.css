@@ -258,6 +258,17 @@
   font-size: var(--fs-xs);
 }
 
+/* '이 팀의 기록글' 오른쪽: 긴 닉네임이 줄고 날짜는 줄지 않는다 */
+.postBy {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.postDate {
+  flex: none;
+}
+
 /* 현황판 제목 오른쪽: 이 팀으로 글쓰기 + 팀장 메뉴 / 팀 나가기 */
 .titleActions {
   display: flex;

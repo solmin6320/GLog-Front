@@ -207,6 +207,9 @@
   .row {
     padding: 14px 16px;
   }
+}
+/* 높이 32인 칩의 누름 44가 위아래로 맞닿고 겹치지 않게 */
+@media (max-width: 767px), (pointer: coarse) {
   .orgs {
     row-gap: 12px;
   }

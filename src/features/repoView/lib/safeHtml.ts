@@ -5,7 +5,7 @@
  */
 import createDOMPurify, { type Config, type WindowLike } from 'dompurify';
 import { blockedImageText } from '../copy';
-import { IMAGE_ORIGINS, type LinkContext, resolveImage, resolveLink } from './links';
+import { isShownImage, type LinkContext, resolveImage, resolveLink } from './links';
 import { HEADING_ID } from './marks';
 import type { RenderResult } from './render';
 
@@ -53,7 +53,7 @@ const VALUE_RULES: Record<string, (value: string, el: Element) => boolean> = {
   class: (v) => CODE_CLASS.test(v),
   id: (v) => v.startsWith(HEADING_ID),
   href: (v) => /^(?:#|https?:\/\/|mailto:|\/profile\/\d+\/repos\/)/i.test(v),
-  src: (v, el) => el.nodeName === 'IMG' && Object.values(IMAGE_ORIGINS).some((origin) => v.startsWith(`${origin}/`)),
+  src: (v, el) => el.nodeName === 'IMG' && isShownImage(v),
   target: (v) => v === '_blank',
   width: (v) => /^\d{1,5}%?$/.test(v),
   height: (v) => /^\d{1,5}%?$/.test(v),

@@ -100,7 +100,10 @@
     margin-left: 0;
   }
   .titleLink {
-    max-width: 28ch;
+    max-width: 100%;
+  }
+  .author {
+    white-space: normal;
   }
 }
 
@@ -108,7 +111,20 @@
 /* 767 이하 검색 입력 44 · 16px — 셀렉트 .compact 44, 공용 입력 16과 짝 */
 @media (max-width: 767px) {
   .search input[type='search'] {
-    height: var(--tap);
     font-size: var(--fs-lg);
+  }
+  /* 제목 링크의 누름이 위아래 줄로 넘치지 않게 */
+  .table td:has(.titleLink) {
+    min-height: var(--tap);
+  }
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .search input[type='search'] {
+    height: var(--tap);
+  }
+  /* 말줄임의 overflow: hidden이 ::after를 자르므로 안쪽 여백으로 넓힌다. 줄 모양은 그대로다 */
+  .titleLink {
+    padding-block: 12px;
+    margin-block: -12px;
   }
 }

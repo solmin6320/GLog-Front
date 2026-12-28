@@ -140,7 +140,7 @@ export function MembersSection({
               <Link to={paths.profile(x.member.id)} className={m.memberName}>
                 {x.member.nickname}
               </Link>
-              <span className={m.mutedXs}>@{x.member.githubLogin}</span>
+              <span className={`${m.mutedXs} ${m.memberId}`}>@{x.member.githubLogin}</span>
               <StatusBadge kind="teamRole" role={x.role} />
             </RowItem>
           );

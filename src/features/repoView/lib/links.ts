@@ -133,6 +133,9 @@ export const IMAGE_ORIGINS = {
   badge: 'https://img.shields.io',
 } as const;
 
+/** 우리가 만든 이미지 주소인가 — 정리(safeHtml.ts)와 크기 읽기(imageSizes.ts)가 같은 규칙을 쓴다 */
+export const isShownImage = (src: string): boolean => Object.values(IMAGE_ORIGINS).some((origin) => src.startsWith(`${origin}/`));
+
 export function resolveImage(raw: string, ctx: LinkContext): ImageTarget {
   const [src, hash] = splitHash(clean(raw));
   if (/^gh-dark-mode-only$/i.test(hash)) return { kind: 'dark' };
