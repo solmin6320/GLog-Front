@@ -57,6 +57,12 @@
 .editForm {
   margin-top: 8px;
 }
+/* 위의 작성자 링크 누름(44)과 겹치지 않게 */
+@media (max-width: 767px), (pointer: coarse) {
+  .editForm {
+    margin-top: 10px;
+  }
+}
 .editInput {
   display: block;
   width: 100%;

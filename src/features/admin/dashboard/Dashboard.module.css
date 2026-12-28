@@ -148,9 +148,17 @@
   gap: 2px 8px;
   color: var(--ink-2);
 }
-.heldItem a {
+.heldName {
+  composes: tap from '../../tapTarget.module.css';
   color: inherit;
   font-weight: 600;
+}
+/* 위아래 줄 회원의 누름 44가 맞닿고 겹치지 않게 */
+@media (max-width: 767px), (pointer: coarse) {
+  .heldItem {
+    min-height: var(--tap);
+    align-items: center;
+  }
 }
 .heldWeek {
   color: var(--ink-3);
@@ -344,8 +352,12 @@
 /* 767 이하 검색 입력 44 · 16px — 셀렉트 .compact 44, 공용 입력 16과 짝 */
 @media (max-width: 767px) {
   .search input {
-    height: var(--tap);
     font-size: var(--fs-lg);
+  }
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .search input {
+    height: var(--tap);
   }
 }
 

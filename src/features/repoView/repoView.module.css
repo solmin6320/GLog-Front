@@ -139,19 +139,25 @@
 .skCode { padding: 15px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: 6px; }
 
 @media (max-width: 767px) {
-  .acts { row-gap: 16px; }
   .row { padding: 11px 14px; }
   .readme { margin-top: 32px; }
   .moreShown + .readme { margin-top: 24px; }
+  .gutter { position: static; padding: 12px 6px 12px 8px; }
+  .source { padding: 12px; }
+  .image { padding: 12px; }
+}
+/* 누름 44 (5절 · 5-1) */
+@media (max-width: 767px), (pointer: coarse) {
+  .acts { row-gap: 16px; }
   .path { gap: 0 6px; margin: -10px 0 4px; }
   .path a { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: var(--tap); }
   .path a::after { content: ''; position: absolute; top: 0; left: 50%; width: max(100%, var(--tap)); height: 100%; transform: translateX(-50%); }
   .path [aria-current] { padding: 10px 0; }
   .path li:not(:last-child)::after { line-height: var(--tap); }
-  .gutter { position: static; padding: 12px 6px 12px 8px; }
-  .source { padding: 12px; }
-  .image { padding: 12px; }
   .md summary { padding: 8px 0; }
+}
+@media (min-width: 768px) and (pointer: coarse) {
+  .row { padding-block: 11px; }
 }
 /* 가로로 미는 상자가 있는 화면: 상자 끝에서 더 밀어도 뒤로 가지 않게. 상자가 아니라 html에 준다(28절 8항) */
 html:has(.code, .md [data-scroll]) { overscroll-behavior-x: contain; }

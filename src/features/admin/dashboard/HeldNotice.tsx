@@ -43,7 +43,7 @@ export function HeldNotice({
         <ul className={s.heldList} aria-label="보류 회원">
           {shown.map((h) => (
             <li key={h.judgment.id} className={s.heldItem}>
-              <Link to={paths.admin({ week: h.judgment.weekStart, result: 'hold' })}>{h.member.nickname}</Link>
+              <Link to={paths.admin({ week: h.judgment.weekStart, result: 'hold' })} className={s.heldName}>{h.member.nickname}</Link>
               <span className={s.heldWeek}>{formatWeekRange(h.judgment.weekStart)}</span>
               <span>{h.canRetry ? 'GitHub 응답 실패' : COPY.heldIdentity}</span>
             </li>

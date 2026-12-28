@@ -27,3 +27,14 @@
     height: 32px;
   }
 }
+/* 손가락 태블릿: 칩의 보이는 높이가 26이라 줄 사이를 18로, 아래 글 제목과도 겹치지 않게 (시각규격 5-1) */
+@media (min-width: 768px) and (pointer: coarse) {
+  .row {
+    row-gap: 18px;
+    padding-bottom: 2px;
+  }
+  /* 칩 26 + 위의 아래 여백 2 */
+  .skRow {
+    height: 28px;
+  }
+}
