@@ -62,9 +62,14 @@ input.input {
   right: 4px;
 }
 
-@media (max-width: 767px) {
+/* 입력칸에는 ::after를 붙일 수 없어 보이는 크기를 44로 키운다 */
+@media (max-width: 767px), (pointer: coarse) {
   .sm .input {
     height: var(--tap);
+  }
+}
+@media (max-width: 767px) {
+  .sm .input {
     font-size: var(--fs-lg);
   }
 }
