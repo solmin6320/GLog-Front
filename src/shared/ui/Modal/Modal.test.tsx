@@ -45,6 +45,36 @@ describe('Modal', () => {
     expect(document.body).not.toHaveClass('scroll-locked');
   });
 
+  it('열려 있는 동안만 body에 modal-open을 둔다 — 겹친 창은 마지막 것이 닫힐 때 뺀다', () => {
+    const two = (a: boolean, b: boolean) => (
+      <>
+        <Modal open={a} title="하나" onClose={() => undefined}>
+          본문
+        </Modal>
+        <Modal open={b} title="둘" onClose={() => undefined}>
+          본문
+        </Modal>
+      </>
+    );
+    const { rerender } = render(two(true, true));
+    expect(document.body).toHaveClass('modal-open');
+    rerender(two(true, false));
+    expect(document.body).toHaveClass('modal-open');
+    rerender(two(false, false));
+    expect(document.body).not.toHaveClass('modal-open');
+  });
+
+  // jsdom은 레이아웃을 계산하지 않는다. 창이 비우는 자리와 토스트가 뜨는 자리가 같은 값을 쓰는지만 본다(파일을 읽는 방법은 Toast.test.tsx와 같다).
+  it('창이 아래에 비우는 자리와 창이 열린 때의 토스트 자리는 같은 토큰을 쓴다', async () => {
+    const fsModule = 'node:fs';
+    const { readFileSync } = (await import(/* @vite-ignore */ fsModule)) as { readFileSync: (path: string, encoding: 'utf8') => string };
+    const modalCss = readFileSync('src/shared/ui/Modal/Modal.module.css', 'utf8');
+    const toastCss = readFileSync('src/shared/ui/Toast/Toast.module.css', 'utf8');
+    expect(modalCss).toMatch(/--room:\s*calc\(var\(--toast-over-modal\) \+ 42px \+ 8px\)/);
+    expect(modalCss).toMatch(/max-height:\s*calc\(100dvh - 16px - var\(--room\)\)/);
+    expect(toastCss).toMatch(/:global\(body\.modal-open\) \.region\s*\{\s*bottom:\s*var\(--toast-over-modal\);/);
+  });
+
   it('Tab은 대화상자 안에서만 돈다', async () => {
     render(<Harness />);
     await userEvent.click(screen.getByRole('button', { name: '열기' }));

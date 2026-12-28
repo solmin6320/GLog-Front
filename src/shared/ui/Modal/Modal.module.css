@@ -1,17 +1,22 @@
+/* 창 아래에 토스트 한 줄(42)과 간격 8의 자리를 늘 비운다 — 토스트가 창의 버튼 · 입력칸을 덮지 않게.
+   낮은 창은 지금처럼 화면 가운데이고, 이 자리에 닿는 키 큰 창만 위로 붙고 본문이 스크롤된다 */
 .overlay {
+  --room: calc(var(--toast-over-modal) + 42px + 8px);
   position: fixed;
   inset: 0;
   z-index: 100;
   background: var(--overlay);
   display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(calc(var(--room) - 16px), 1fr);
   place-items: center;
   padding: 16px;
   overflow-y: auto;
 }
 .dialog {
+  grid-row: 2;
   position: relative;
   width: 100%;
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 16px - var(--room));
   display: flex;
   flex-direction: column;
   background: var(--surface);

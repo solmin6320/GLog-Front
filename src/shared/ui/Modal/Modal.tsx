@@ -5,6 +5,8 @@ import { IconButton } from '../IconButton';
 import { focusables } from './focusable';
 import styles from './Modal.module.css';
 
+/** 창이 하나라도 열려 있는 동안 body에 둔다: scroll-locked = 뒤 화면 스크롤 잠금, modal-open = 토스트가 창 아래 자리로 간다(Toast.module.css) */
+const OPEN_CLASSES = ['scroll-locked', 'modal-open'];
 /** 열린 대화상자 스택 — Esc는 맨 위 것만 닫는다 */
 const stack: symbol[] = [];
 let lockCount = 0;
@@ -89,7 +91,7 @@ function ModalDialog({
     const token = Symbol('modal');
     stack.push(token);
     lockCount += 1;
-    document.body.classList.add('scroll-locked');
+    document.body.classList.add(...OPEN_CLASSES);
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape' || stack[stack.length - 1] !== token) return;
       e.preventDefault();
@@ -103,7 +105,7 @@ function ModalDialog({
       lockCount -= 1;
       if (lockCount <= 0) {
         lockCount = 0;
-        document.body.classList.remove('scroll-locked');
+        document.body.classList.remove(...OPEN_CLASSES);
       }
     };
   }, []);
