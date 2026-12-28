@@ -50,4 +50,8 @@
     flex-wrap: wrap;
     row-gap: 4px;
   }
+  /* 긴 닉네임이 오면 화면이 옆으로 밀리지 않고 이 칸 안에서 줄어든다 */
+  .right {
+    max-width: 100%;
+  }
 }
