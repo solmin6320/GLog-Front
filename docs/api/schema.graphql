@@ -942,10 +942,20 @@ type Notice {
   "줄바꿈 유지, 댓글 없음(NT-02 ④)"
   content: String!
   isPinned: Boolean!
-  "잔디 인정 규칙 공지. 삭제 불가(EX-AD01-02)"
+  "서버가 만든 고정 공지(잔디 인정 규칙 · 레포 보기와 저작권). 삭제 불가(EX-AD01-02)"
   isSystem: Boolean!
+  "어느 고정 공지인지. 일반 공지는 null. 화면이 모르는 값이면 이름표를 내지 않는다"
+  systemKey: SystemNoticeKey
   createdAt: DateTime!
   updatedAt: DateTime
+}
+
+"서버가 만드는 고정 공지"
+enum SystemNoticeKey {
+  "잔디 인정 규칙"
+  GRASS_RULES
+  "레포 보기와 저작권"
+  REPO_COPYRIGHT
 }
 
 type NoticeConnection {

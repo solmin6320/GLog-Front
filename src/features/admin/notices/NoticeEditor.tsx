@@ -9,6 +9,7 @@ import { paths } from '@/shared/lib/paths';
 import { trimBlank, validateRequiredText } from '@/shared/lib/validators';
 import { Button, Card, CardSkeleton, InfoBox, Modal, QueryBoundary, Switch, TextArea, TextField } from '@/shared/ui';
 import { AdminNoticesCreate, AdminNoticesEditorQuery, AdminNoticesQuery, AdminNoticesUpdate } from './api';
+import { systemNoticeName } from './order';
 import s from './Notices.module.css';
 
 /** notice.title VARCHAR(200) (DB 1-15) */
@@ -39,12 +40,12 @@ function ExistingNotice({ id }: { id: string }) {
       skeleton={<CardSkeleton height={420} />}
       onRetry={() => void q.refetch()}
     >
-      {(n) => <NoticeForm key={n.id} id={n.id} isSystem={n.isSystem} initial={{ title: n.title, content: n.content, isPinned: n.isPinned }} />}
+      {(n) => <NoticeForm key={n.id} id={n.id} systemName={systemNoticeName(n.systemKey)} initial={{ title: n.title, content: n.content, isPinned: n.isPinned }} />}
     </QueryBoundary>
   );
 }
 
-function NoticeForm({ id, isSystem = false, initial }: { id?: string; isSystem?: boolean; initial: Values }) {
+function NoticeForm({ id, systemName = null, initial }: { id?: string; systemName?: string | null; initial: Values }) {
   const navigate = useNavigate();
   const headingId = useId();
   const [values, setValues] = useState(initial);
@@ -110,9 +111,9 @@ function NoticeForm({ id, isSystem = false, initial }: { id?: string; isSystem?:
       <h3 id={headingId} className={s.editorTitle}>
         {id ? '공지 수정' : '공지 작성'}
       </h3>
-      {isSystem ? (
+      {systemName ? (
         <InfoBox tone="blue" icon="shield">
-          잔디 인정 규칙 공지예요. 고친 내용이 회원 화면에 바로 보여요.
+          {systemName} 공지예요. 고친 내용이 회원 화면에 바로 보여요.
         </InfoBox>
       ) : null}
       <form

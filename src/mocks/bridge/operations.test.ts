@@ -794,11 +794,12 @@ describe('게시판 목록 (PostListQuery)', () => {
 
 describe('공지 목록 (NoticeListQuery)', () => {
   it('after를 보내고 Notice · pageInfo로 바꾼다', async () => {
-    const n = { id: 'n1', title: '규칙', content: '본문', isPinned: true, isSystem: true, createdAt: '2026-09-01T00:00:00+09:00', updatedAt: null };
+    const n = { id: 'n1', title: '규칙', content: '본문', isPinned: true, isSystem: true, systemKey: 'GRASS_RULES', createdAt: '2026-09-01T00:00:00+09:00', updatedAt: null };
     on('notices', ok({ notices: { items: [n], nextCursor: 'c2' } }));
     const r = await runBridged('NoticeListQuery', { after: 'c1' }, AUTH);
     const c = callsOf('notices')[0]!;
     expect(c.query).toEqual(expect.stringContaining('notices(after: $after)'));
+    expect(c.query).toEqual(expect.stringContaining('isSystem systemKey'));
     expect(c.vars).toEqual({ after: 'c1' });
     expect(r.data).toEqual({
       notices: { __typename: 'NoticeConnection', nodes: [{ __typename: 'Notice', ...n }], pageInfo: { __typename: 'PageInfo', hasNextPage: true, endCursor: 'c2' } },

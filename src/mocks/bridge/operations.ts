@@ -1966,8 +1966,8 @@ const memberAction =
 
 /* ---------------- 공지 · 내 경고 ---------------- */
 
-type BackendNotice = { id: string; title: string; content: string; isPinned: boolean; isSystem: boolean; createdAt: string; updatedAt: string | null };
-const NOTICE_FIELDS = 'id title content isPinned isSystem createdAt updatedAt';
+type BackendNotice = { id: string; title: string; content: string; isPinned: boolean; isSystem: boolean; systemKey: 'GRASS_RULES' | 'REPO_COPYRIGHT' | null; createdAt: string; updatedAt: string | null };
+const NOTICE_FIELDS = 'id title content isPinned isSystem systemKey createdAt updatedAt';
 
 /** 공지 목록 (고정 먼저 · 최신순, 서버 정렬 그대로) */
 const noticeListQuery: Op = async ({ after }, auth) => {
