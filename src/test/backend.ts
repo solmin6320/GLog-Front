@@ -2,13 +2,14 @@
  * 테스트용 가짜 백엔드 (F18). 화면 테스트는 bridge 전송을 그대로 타고, 백엔드 GraphQL 요청만 여기서 받는다.
  * - 요청의 루트 필드(별칭 포함)마다 등록한 응답 함수를 부르고 { data } 로 묶어 돌려준다.
  * - 응답은 **백엔드 스키마 모양**(GLog-Backend *.graphqls)으로 준다. 화면 계약 모양으로 바꾸는 일은 bridge가 한다.
- * - 오류는 `throw backendError('TEAM_GONE')`. 하나라도 있으면 실서버처럼 { data: null, errors } 가 된다.
+ * - 오류는 `throw backendError('TEAM_GONE')`. 실서버(GraphQL 규칙)처럼 비울 수 없는 필드가 실패하면 { data: null, errors },
+ *   비울 수 있는 필드(예: systemNotice)만 실패하면 그 필드만 null이고 나머지는 그대로 온다. 오류의 path로 어느 필드인지 가른다.
  *
  *   backend.on('myTeams', () => [teamFixture()]);
  *   backend.on('inviteToTeam', ({ githubLogin }) => { throw backendError('INVITEE_NOT_FOUND'); });
  *   expect(backend.calls('kickTeamMember')[0]?.args).toEqual({ teamId: '1', memberId: '2' });
  */
-import { buildSchema, Kind, parse, validate, valueFromASTUntyped, visit, type DocumentNode, type FieldNode, type OperationDefinitionNode } from 'graphql';
+import { buildSchema, isNonNullType, Kind, parse, validate, valueFromASTUntyped, visit, type DocumentNode, type FieldNode, type OperationDefinitionNode } from 'graphql';
 import { http, HttpResponse } from 'msw';
 import { personaByToken, type TestPersona } from './personas';
 import schemaSource from './backend-schema.graphqls?raw';
@@ -182,6 +183,12 @@ export const backend: Backend = {
 
 backend.reset();
 
+/** 비울 수 있는 루트 필드인가 — 실패해도 그 필드만 null이 된다 */
+const isNullableRoot = (name: string) => {
+  const field = schema.getQueryType()?.getFields()[name] ?? schema.getMutationType()?.getFields()[name];
+  return !!field && !isNonNullType(field.type);
+};
+
 function rootFields(query: string, operationName?: string | null): FieldNode[] {
   const doc = parse(query);
   const op = doc.definitions.find(
@@ -200,6 +207,7 @@ export const backendHandler = http.post('*/__backend/graphql', async ({ request 
   const ctx: BackendCtx = { auth, viewer: personaByToken(auth), query: body.query, vars };
   const data: Record<string, unknown> = {};
   const errors: { message: string; path: string[]; extensions: Record<string, unknown> }[] = [];
+  let dataLost = false;
 
   const invalid = validate(schema, parse(body.query));
   if (invalid.length) throw new Error(`test backend: 배포 백엔드 스키마에 맞지 않는 요청 — ${invalid.map((e) => e.message).join(' / ')}\n${body.query}`);
@@ -219,7 +227,9 @@ export const backendHandler = http.post('*/__backend/graphql', async ({ request 
     } catch (e) {
       if (!(e instanceof BackendFailure)) throw e;
       errors.push({ message: e.message, path: [key], extensions: { ...e.extra, code: e.code, classification: CLASSIFICATION[e.code] ?? 'BAD_REQUEST' } });
+      if (isNullableRoot(name)) data[key] = null;
+      else dataLost = true;
     }
   }
-  return HttpResponse.json(errors.length ? { data: null, errors } : { data });
+  return HttpResponse.json(errors.length ? { data: dataLost ? null : data, errors } : { data });
 });
