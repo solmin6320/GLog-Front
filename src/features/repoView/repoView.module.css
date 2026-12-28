@@ -112,6 +112,13 @@
 .md th { background: var(--surface-2); font-weight: 700; color: var(--ink); white-space: nowrap; }
 .md hr { height: 1px; margin: 28px 0; border: 0; background: var(--line); }
 .md img { max-width: 100%; height: auto; vertical-align: middle; }
+/* 이미지 자리 (28절, lib/imageSizes.ts). data-wait: 크기를 모르는 그림의 어림 자리 · data-blank: 받는 동안 · data-failed: 못 받음 */
+.md img[data-blank] { background: var(--line-2); border-radius: var(--radius-sm); }
+.md img[data-wait='badge'] { width: 90px; height: 20px; }
+.md img[data-wait='badge-lg'] { width: 110px; height: 28px; }
+.md img[data-wait='ratio'] { aspect-ratio: 2 / 1; }
+.md img[data-wait='line'] { width: min(100%, 240px); height: 120px; }
+.md img[data-failed] { display: inline-block; overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--fs-xs); color: var(--ink-3); }
 .md kbd { padding: 1px 6px; border: 1px solid var(--ink-4); border-bottom-width: 2px; border-radius: var(--radius-sm); font: 500 12px/1.5 var(--mono); }
 .md :is(sub, sup) { font-size: 0.75em; line-height: 0; }
 .md summary { padding: 4px 0; font-weight: 600; color: var(--ink); cursor: pointer; }

@@ -1,6 +1,7 @@
-import { type MouseEvent, useEffect, useRef } from 'react';
+import { type MouseEvent, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { contentLabel } from '../copy';
+import { reservePlaces, useImageSizes } from '../lib/imageSizes';
 import type { LinkContext } from '../lib/links';
 import { HEADING_ID, markOf, setMark } from '../lib/marks';
 import { render } from '../lib/renderClient';
@@ -26,7 +27,9 @@ export function Markdown({ docKey, text, context, fileName }: { docKey: string; 
     const mark = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16)).join('');
     return safeMarkdown(await render({ kind: 'markdown', text, mark }), mark, context);
   });
-  if (html === null) return <ArticleSkeleton />;
+  // 그림의 크기를 읽는 동안(0.5초까지)도 뼈대를 둔다 — 그림이 온 뒤 글이 밀리지 않게
+  const sized = useImageSizes(html === 'plain' ? null : html);
+  if (html === null || !sized) return <ArticleSkeleton />;
   if (html === 'plain') return <PlainText text={text} />;
   return <Article html={html} fileName={fileName} />;
 }
@@ -66,6 +69,8 @@ function Article({ html, fileName }: { html: SafeHtmlString; fileName: string })
   const navigate = useNavigate();
   const { hash, key } = useLocation();
   useScrollableBoxes(root, html, contentLabel(fileName));
+  // 그리기 전에 자리를 잡는다. 아래 `#제목` 옮기기보다도 먼저다
+  useLayoutEffect(() => (root.current ? reservePlaces(root.current) : undefined), [html]);
 
   // `#제목`으로 온 때 한 번만 옮긴다. 뒤로 가기로 돌아온 칸은 보던 자리 그대로 둔다
   useEffect(() => {
