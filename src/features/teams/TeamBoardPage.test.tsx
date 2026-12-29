@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { backend, backendError } from '@/test/backend';
 import { findTeam, leaveTeamAs, PEOPLE, postId, serveTeams, teamAs, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
@@ -216,6 +216,58 @@ describe('TM-05 팀 현황판', () => {
     });
   });
 
+  describe('[팀 채팅] (흐름문구 49-4)', () => {
+    /** 안 읽은 수를 묻는 조회에만 answer로 답한다 — 세션 · 역할 확인도 myTeams를 묻는다 */
+    const onUnread = (answer: () => unknown) =>
+      backend.on('myTeams', (_args, ctx) =>
+        ctx.query.includes('unreadChatCount') ? answer() : world.teams.filter((t) => t.memberIds.includes(ctx.viewer?.id ?? '')).map((t) => teamAs(world, t.id, ctx)),
+      );
+    const unread = (n: number | null) => onUnread(() => [{ id: '1', name: '사이드 프로젝트 A팀', imageUrl: null, unreadChatCount: n }]);
+
+    it.each([
+      ['팀장', 'member', ['팀 채팅', '이 팀으로 글쓰기', '팀 관리', '개인 면제 요청', '팀 나가기']],
+      ['팀원', 'plain', ['팀 채팅', '이 팀으로 글쓰기', '팀 나가기']],
+    ] as const)('%s: 버튼 줄의 맨 앞이고 뒤의 차례는 그대로다', async (_who, as, names) => {
+      unread(0);
+      renderRoute('/teams/1', { as, bridge: true });
+      await screen.findByRole('button', { name: '팀 나가기' });
+      const chat = screen.getByRole('link', { name: '팀 채팅' });
+      expect(chat).toHaveAttribute('href', '/teams/1/chat');
+      const row = chat.parentElement as HTMLElement;
+      expect([...row.querySelectorAll('a, button')].map((e) => e.textContent)).toEqual(names);
+    });
+
+    it('안 읽은 수는 이름이 아니라 설명으로 읽고, 다시 들어올 때마다 새로 받는다', async () => {
+      unread(137);
+      const { router } = renderRoute('/teams/1', { bridge: true });
+      const chat = await screen.findByRole('link', { name: '팀 채팅' });
+      await waitFor(() => expect(chat).toHaveAccessibleDescription('안 읽은 메시지 137개'));
+      expect(chat).toHaveTextContent('팀 채팅99+');
+      // 채팅을 읽고 돌아왔다
+      unread(2);
+      await act(() => router.navigate('/notices'));
+      await waitFor(() => expect(screen.queryByRole('link', { name: '팀 채팅' })).not.toBeInTheDocument());
+      await act(() => router.navigate('/teams/1'));
+      const again = await screen.findByRole('link', { name: '팀 채팅' });
+      await waitFor(() => expect(again).toHaveAccessibleDescription('안 읽은 메시지 2개'));
+    });
+
+    it('받지 못해도 현황판은 그대로고 숫자만 없다', async () => {
+      let asked = 0;
+      onUnread(() => {
+        asked += 1;
+        throw backendError('INTERNAL_ERROR');
+      });
+      renderRoute('/teams/1', { bridge: true });
+      await boardRows();
+      await waitFor(() => expect(asked).toBe(1));
+      const chat = screen.getByRole('link', { name: '팀 채팅' });
+      expect(chat.textContent).toBe('팀 채팅');
+      expect(chat).not.toHaveAttribute('aria-describedby');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
   it('ACC-TM05-08 · 09 팀원: 보조 메뉴 없음 · [팀 나가기] → 확인 → /teams + 토스트', async () => {
     backend.on('leaveTeam', ({ teamId }) => {
       const t = findTeam(world, teamId)!;
@@ -263,7 +315,7 @@ describe('TM-05 팀 현황판', () => {
       ['강민호', '3일', '1개', '0', '통과'],
       ['박지훈', '1일', '0개', '1', '아직'],
     ]);
-    for (const name of ['이 팀으로 글쓰기', '팀 관리', '개인 면제 요청', '팀 나가기', '기록 쓰러 가기']) {
+    for (const name of ['팀 채팅', '이 팀으로 글쓰기', '팀 관리', '개인 면제 요청', '팀 나가기', '기록 쓰러 가기']) {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
@@ -554,7 +606,7 @@ describe('TM-05 팀원이 아닌 회원', () => {
   };
   /** 팀원 · 팀장만 쓰는 버튼이 하나도 없다 */
   const expectNoMemberActions = () => {
-    for (const name of ['이 팀으로 글쓰기', '팀 관리', '개인 면제 요청', '팀 나가기', '기록 쓰러 가기']) {
+    for (const name of ['팀 채팅', '이 팀으로 글쓰기', '팀 관리', '개인 면제 요청', '팀 나가기', '기록 쓰러 가기']) {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
