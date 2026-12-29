@@ -34,7 +34,12 @@
 .removable {
   padding-right: 4px;
 }
+/* 링크인 칩만 누름 영역 44 */
+.link {
+  composes: tap from '../../styles/tapTarget.module.css';
+}
 .remove {
+  composes: tap from '../../styles/tapTarget.module.css';
   display: inline-grid;
   place-items: center;
   width: 20px;
@@ -54,25 +59,10 @@
   }
 }
 
-/* 767 이하 누름 영역 (QA 3-4, design-a visual 5절 질문 4 → B)
-   - 모든 칩의 보이는 높이 26 → 32(링크가 아닌 칩도 같게, 동일성 ①)
-   - 링크 칩 · 지우기 버튼만 ::after로 누름 영역 44. 칩이 감기는 목록은 row-gap 12로 위아래 영역이 맞닿게 둔다 */
+/* 767 이하: 모든 칩의 보이는 높이 26 → 32(링크가 아닌 칩도 같게, 동일성 ①). 손가락 태블릿은 26 그대로다.
+   링크 칩 · 지우기 버튼은 누름 영역이 44라, 칩이 감기는 목록은 위아래 영역이 맞닿게 row-gap을 767 이하 12, 손가락 태블릿 18로 둔다 */
 @media (max-width: 767px) {
   .tag {
     height: 32px;
-  }
-  a.tag,
-  .remove {
-    position: relative;
-  }
-  a.tag::after,
-  .remove::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: max(100%, var(--tap));
-    height: max(100%, var(--tap));
-    transform: translate(-50%, -50%);
   }
 }

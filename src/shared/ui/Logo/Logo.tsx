@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { cx } from '../cx';
 import styles from './Logo.module.css';
 
 /** 2×2 잔디 마크 + '잔디로그'. to가 있으면 링크 */
@@ -15,7 +16,7 @@ export function Logo({ to }: { to?: string }) {
     </>
   );
   return to ? (
-    <Link to={to} className={styles.logo}>
+    <Link to={to} className={cx(styles.logo, styles.link)}>
       {inner}
     </Link>
   ) : (

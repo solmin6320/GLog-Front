@@ -19,6 +19,7 @@
   margin-top: 2px;
 }
 .switch {
+  composes: tap from '../../styles/tapTarget.module.css';
   position: relative;
   flex: none;
   width: 44px;
@@ -50,18 +51,6 @@
 }
 .on .thumb {
   transform: translateX(18px);
-}
-/* 767 이하 누름 영역 44: 보이는 크기(44×26)는 두고 ::after로 넓힌다 (QA 2026-12-08 U3, design-a visual 5 · 10-2절) */
-@media (max-width: 767px) {
-  .switch::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: max(100%, var(--tap));
-    height: max(100%, var(--tap));
-    transform: translate(-50%, -50%);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .switch,

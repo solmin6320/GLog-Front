@@ -29,18 +29,7 @@
   background: var(--h1);
 }
 
-/* 링크인 로고: 767 이하에서 모양은 두고 누름 영역만 44 (QA 3-4, design-a visual 5절) */
-@media (max-width: 767px) {
-  a.logo {
-    position: relative;
-  }
-  a.logo::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: max(100%, var(--tap));
-    height: max(100%, var(--tap));
-    transform: translate(-50%, -50%);
-  }
+/* 링크인 로고만 누름 영역 44 */
+.link {
+  composes: tap from '../../styles/tapTarget.module.css';
 }

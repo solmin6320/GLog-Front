@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { backend, backendError } from '@/test/backend';
 import { currentWeek, MEMBER_WARNINGS, NO_WARNINGS, PENALTY_WARNINGS, weeklyActivity } from '@/test/fixtures/activity';
-import { installHome, installTeamless, installTeamLost, invitations, noticePage } from '@/test/fixtures/home';
+import { COPYRIGHT_NOTICE, installHome, installTeamless, installTeamLost, invitations, noticePage, NOTICES } from '@/test/fixtures/home';
 import { TEAMLESS_COPY } from '@/features/teams/components/Teamless';
 import { TEAM_LOST_COPY } from '@/features/teams/lib';
 import { renderRoute } from '@/test/render';
@@ -200,7 +200,22 @@ describe('CM-01 홈', () => {
     expect(screen.getAllByText(sentences(E40))).toHaveLength(1);
   });
 
-  // bridge의 HomeQuery도 잔디 규칙 공지 id를 위해 notices를 묻지만, 그 실패는 홈 전체 실패로 만들지 않는다 → 공지 영역만 바뀐다
+  it('E-39 [설정 방법]은 잔디 인정 규칙 공지로 간다 — 고정 공지가 둘이고 저작권 공지가 목록에서 먼저여도', async () => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'CONTRIBUTIONS_HIDDEN' }))).on('notices', noticePage([COPYRIGHT_NOTICE, ...NOTICES]));
+    renderRoute('/', { bridge: true });
+    await progressRegion();
+    expect(screen.getByRole('link', { name: '설정 방법' })).toHaveAttribute('href', '/notices/2');
+  });
+
+  it('잔디 규칙 공지 번호만 못 받으면 홈은 그대로고 [설정 방법]은 공지 목록으로 간다', async () => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'CONTRIBUTIONS_HIDDEN' }))).on('systemNotice', () => {
+      throw backendError('INTERNAL_ERROR');
+    });
+    renderRoute('/', { bridge: true });
+    await progressRegion();
+    expect(screen.getByRole('link', { name: '설정 방법' })).toHaveAttribute('href', '/notices');
+  });
+
   it('공지만 실패하면 그 영역만 [다시 시도] — 화면 전체를 비우지 않는다 (팀 미소속)', async () => {
     let fail = true;
     installTeamless();

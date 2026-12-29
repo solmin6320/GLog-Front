@@ -25,13 +25,24 @@
   gap: 6px 8px;
   min-width: 0;
 }
+/* 핀 + 제목은 늘 한 줄. 긴 제목은 말줄임하고, 다 보는 곳은 공지 상세다 */
+.titleLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
 .pin {
   display: inline-flex;
   color: var(--amber);
   flex: none;
 }
 .noticeLink {
-  composes: tap from '../../tapTarget.module.css'; /* U3 */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
   color: var(--ink);
 }
@@ -92,11 +103,37 @@
   .table td:first-child,
   .table th:first-child {
     left: 0;
-    max-width: 60vw;
-    white-space: normal;
   }
   .table td:last-child,
   .table th:last-child {
     right: 0;
+  }
+}
+
+/* 이름표는 제목 바로 오른쪽에 붙고, 제목이 남은 폭에서 줄어든다. 767 이하는 자리가 없으면 이름표가 아랫줄로 간다(.titleCell의 flex-wrap) */
+@media (min-width: 768px) {
+  .titleCell {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) auto;
+    justify-content: start;
+  }
+  .sysHint {
+    grid-column: 1 / -1;
+  }
+  .table :is(th, td):first-child {
+    width: 100%;
+    max-width: 0;
+  }
+  .table :is(th, td):not(:first-child) {
+    white-space: nowrap;
+  }
+}
+/* 누름 44 — 말줄임의 overflow: hidden이 ::after를 자르므로 안쪽 여백으로 넓힌다. 줄 높이는 그대로다 */
+@media (max-width: 767px), (pointer: coarse) {
+  .noticeLink {
+    position: relative;
+    min-width: var(--tap);
+    padding-block: 12px;
+    margin-block: -12px;
   }
 }

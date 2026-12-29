@@ -14,8 +14,8 @@ async function readAllCss(): Promise<[path: string, css: string][]> {
     .map((f) => [f, fs.readFileSync(`src/${f}`, 'utf8')]);
 }
 
-/** 일부러 밖에 둔 것: 흐린 [등록]은 올려도 그대로라는 규칙, 잔디 칸 테두리는 말풍선이 가리키는 칸 표시(터치에서도 뜬다) */
-const ALLOWED = [".primary[aria-disabled='true']:not(.busy):hover", '.cell:hover'];
+/** 일부러 밖에 둔 것: 흐린 [등록]은 올려도 그대로라는 규칙, 잔디 칸 테두리는 말풍선이 가리키는 칸 표시(터치에서도 뜬다. 맨 왼쪽 열은 요일 라벨에 가리지 않게 앞에 둔다) */
+const ALLOWED = [".primary[aria-disabled='true']:not(.busy):hover", '.cell:hover', '.cell:nth-child(-n + 7):hover'];
 
 /** (hover: hover) 밖에 있는 :hover 선택자 */
 function bareHovers(css: string): string[] {

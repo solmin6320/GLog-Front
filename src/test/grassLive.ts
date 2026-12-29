@@ -49,6 +49,12 @@ export const pass = async (ms: number) => {
 
 export const open = (path: string, o: RenderRouteOptions = {}) => renderRoute(path, { ...o, fakeTimers: true });
 export const count = (field: string) => backend.calls(field).length;
+/** 백엔드로 나간 HTTP 요청 수(필드 수가 아니다 — 한 요청에 여러 필드를 묶는다). 부른 때부터 센다 */
+export function watchRequests() {
+  const spy = vi.spyOn(globalThis, 'fetch');
+  const before = spy.mock.calls.length;
+  return () => spy.mock.calls.length - before;
+}
 export const pings = () => count('me');
 export const spoken = () => Array.from(document.querySelectorAll('[aria-live="polite"]')).map((e) => e.textContent).filter((t) => t?.startsWith('잔디를 새로'));
 /** 떠 있는 토스트의 글자 (안내 상자도 data-tone을 쓰므로 토스트 자리 안에서만 찾는다) */

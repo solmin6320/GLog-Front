@@ -187,23 +187,34 @@ function toWeek(w: BackendWeek) {
   };
 }
 
+/**
+ * 잔디 인정 규칙 공지의 번호 — E-39 [설정 방법]이 갈 곳. 본 조회와 **한 요청에** 묶어 묻는다(askWithGrassRule):
+ * 저절로 하는 조회(흐름문구 43-4)마다 나가므로 따로 부르면 요청이 하나씩 는다.
+ * 공지 목록에서 isSystem으로 찾지 않는다 — 고정 공지가 둘(레포 보기와 저작권)이라 다른 공지가 먼저 잡힌다.
+ */
+const GRASS_RULE_NOTICE = 'systemNotice(key: GRASS_RULES) { id }';
+/** 이 코드는 공지 번호만의 실패가 아니라 회원의 상태다 — 세션이 다루게 그대로 올린다 */
+const SESSION_CODES = new Set(['UNAUTHENTICATED', 'ACCOUNT_SUSPENDED']);
+
+/**
+ * GRASS_RULE_NOTICE를 묶은 조회. 공지 번호만 실패하면 번호 없이(null) 돌려준다 — [설정 방법]이 공지 목록으로 간다.
+ * 본 조회의 실패 · 세션 오류 · 연결 끊김은 ask와 같이 던진다
+ */
+async function askWithGrassRule<T>(query: string, variables: Vars, auth: Auth) {
+  const r = await callBackend<T & { systemNotice?: { id: string } | null }>(query, variables, auth);
+  const fatal = r.errors?.some((e) => !Array.isArray(e.path) || e.path[0] !== 'systemNotice' || SESSION_CODES.has(e.extensions?.code ?? ''));
+  if (!r.data || fatal) throw new BridgeError(r.errors ?? [{ message: 'empty response', extensions: { code: 'INTERNAL' } }]);
+  const rule = r.data.systemNotice;
+  return { data: r.data as T, grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null };
+}
+
 async function loadWeek(weekStart: unknown, auth: Auth) {
-  const { myWeeklyActivity } = await ask<{ myWeeklyActivity: BackendWeek }>(
-    `query($weekStart: String) { myWeeklyActivity(weekStart: $weekStart) { ${WEEK_FIELDS} } }`,
+  const { data, grassRuleNotice } = await askWithGrassRule<{ myWeeklyActivity: BackendWeek }>(
+    `query($weekStart: String) { myWeeklyActivity(weekStart: $weekStart) { ${WEEK_FIELDS} } ${GRASS_RULE_NOTICE} }`,
     { weekStart: weekStart ?? null },
     auth,
   );
-  return toWeek(myWeeklyActivity);
-}
-
-type BackendNotice = { id: string; title: string; content: string; isPinned: boolean; isSystem: boolean; createdAt: string; updatedAt: string | null };
-async function loadNotices(auth: Auth) {
-  const { notices } = await ask<{ notices: { items: BackendNotice[]; nextCursor: string | null } }>(
-    `{ notices { items { id title content isPinned isSystem createdAt updatedAt } nextCursor } }`,
-    {},
-    auth,
-  );
-  return notices.items.map((n) => ({ __typename: 'Notice', ...n }));
+  return { myWeek: toWeek(data.myWeeklyActivity), grassRuleNotice };
 }
 
 type BackendWarning = { warningCount: number | null; streak: number | null; penaltyTarget: boolean | null };
@@ -230,27 +241,18 @@ async function loadWarningState(auth: Auth) {
 }
 
 const homeQuery: Op = async (_v, auth) => {
-  // 공지는 잔디 규칙 공지 id(E-39 [설정 방법])를 찾으려고만 묻는다. 실패해도 홈 전체를 실패로 만들지 않는다 —
-  // id가 없으면 [설정 방법]이 공지 목록으로 간다. 공지 영역 실패는 HomeNoticesQuery가 따로 보여 준다(CM-01 ⑦)
-  const [myWeek, state, notices] = await Promise.all([
-    loadWeek(null, auth),
-    loadWarningState(auth),
-    loadNotices(auth).catch((e: unknown) => {
-      if (e instanceof BackendUnreachable) throw e;
-      return [];
-    }),
-  ]);
-  const rule = notices.find((n) => n.isSystem);
+  const [{ myWeek, grassRuleNotice }, state] = await Promise.all([loadWeek(null, auth), loadWarningState(auth)]);
   return {
     clock: clock(),
     myWeek,
     myWarnings: { __typename: 'MyWarnings', state, history: [] },
-    grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null,
+    grassRuleNotice,
   };
 };
 
 const homeNoticesQuery: Op = async (_v, auth) => {
-  const items = await loadNotices(auth);
+  const { notices } = await ask<{ notices: { items: BackendNotice[] } }>(`{ notices { items { ${NOTICE_FIELDS} } } }`, {}, auth);
+  const items = notices.items.map((n) => ({ __typename: 'Notice', ...n }));
   return {
     notices: {
       __typename: 'NoticeConnection',
@@ -261,9 +263,8 @@ const homeNoticesQuery: Op = async (_v, auth) => {
 };
 
 const weeklyQuery: Op = async ({ weekStart }, auth) => {
-  const [myWeek, notices] = await Promise.all([loadWeek(weekStart, auth), loadNotices(auth)]);
-  const rule = notices.find((n) => n.isSystem);
-  return { clock: clock(), myWeek, grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null };
+  const { myWeek, grassRuleNotice } = await loadWeek(weekStart, auth);
+  return { clock: clock(), myWeek, grassRuleNotice };
 };
 
 const weeklyHistoryQuery: Op = async ({ memberId, after }, auth) => {
@@ -623,23 +624,20 @@ function lastYearGrass(g: { from: string; to: string; days: { date: string; coun
 }
 
 const profileQuery: Op = async ({ id }, auth) => {
-  const [d, notices] = await Promise.all([
-    ask<{ profile: BackendProfile }>(
-      `query($id: ID!) { profile(memberId: $id) {
-        id nickname githubLogin profileImageUrl postCount commentCount
-        grass { from to joinedOn fetchedAt days { date count } }
-        grassStatus grassRefreshing
-        warning { onHold warningCount penaltyTarget }
-        teams { id name description imageUrl memberCount isLeader }
-        teamWarnings { onHold teams { name count } }
-        inviteOptions { teamId teamName invited myInvitationId } } }`,
-      { id },
-      auth,
-    ),
-    loadNotices(auth),
-  ]);
-  const p = d.profile;
-  const rule = notices.find((n) => n.isSystem);
+  const { data, grassRuleNotice } = await askWithGrassRule<{ profile: BackendProfile }>(
+    `query($id: ID!) { profile(memberId: $id) {
+      id nickname githubLogin profileImageUrl postCount commentCount
+      grass { from to joinedOn fetchedAt days { date count } }
+      grassStatus grassRefreshing
+      warning { onHold warningCount penaltyTarget }
+      teams { id name description imageUrl memberCount isLeader }
+      teamWarnings { onHold teams { name count } }
+      inviteOptions { teamId teamName invited myInvitationId } }
+      ${GRASS_RULE_NOTICE} }`,
+    { id },
+    auth,
+  );
+  const p = data.profile;
   const year = p.grass ? lastYearGrass(p.grass) : null;
   return {
     clock: clock(),
@@ -686,7 +684,7 @@ const profileQuery: Op = async ({ id }, auth) => {
       })),
       inviteOptions: p.inviteOptions?.map((o) => ({ __typename: 'ProfileInviteOption', ...o })) ?? null,
     },
-    grassRuleNotice: rule ? { __typename: 'Notice', id: rule.id } : null,
+    grassRuleNotice,
   };
 };
 
@@ -1968,7 +1966,8 @@ const memberAction =
 
 /* ---------------- 공지 · 내 경고 ---------------- */
 
-const NOTICE_FIELDS = 'id title content isPinned isSystem createdAt updatedAt';
+type BackendNotice = { id: string; title: string; content: string; isPinned: boolean; isSystem: boolean; systemKey: 'GRASS_RULES' | 'REPO_COPYRIGHT' | null; createdAt: string; updatedAt: string | null };
+const NOTICE_FIELDS = 'id title content isPinned isSystem systemKey createdAt updatedAt';
 
 /** 공지 목록 (고정 먼저 · 최신순, 서버 정렬 그대로) */
 const noticeListQuery: Op = async ({ after }, auth) => {

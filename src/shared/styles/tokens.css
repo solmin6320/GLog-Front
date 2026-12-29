@@ -98,4 +98,13 @@
   --av-4: var(--ink-2);
   --av-5: var(--amber);
   --av-6: var(--ink-3);
+
+  /* 창이 열린 동안 토스트가 뜨는 자리(화면 아래에서). Toast와 Modal이 함께 쓴다 — 창은 그 위에서 끝난다 */
+  --toast-over-modal: 24px;
+}
+/* 하단 탭은 창의 덮개 뒤에 있어 비킬 까닭이 없다 */
+@media (max-width: 767px) {
+  :root {
+    --toast-over-modal: calc(12px + env(safe-area-inset-bottom));
+  }
 }

@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach } from 'vitest';
-import { backend } from '@/test/backend';
+import { backend, backendError } from '@/test/backend';
 import { currentWeek, judgmentHistory, weeklyActivity } from '@/test/fixtures/activity';
-import { installHome, installTeamLost } from '@/test/fixtures/home';
+import { COPYRIGHT_NOTICE, installHome, installTeamLost, noticePage, NOTICES } from '@/test/fixtures/home';
 import { TEAM_LOST_COPY, teamLostLines } from '@/features/teams/lib';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
 import { sentences } from '@/test/sentences';
@@ -24,6 +24,21 @@ function rowOf(table: HTMLElement, date: string): HTMLElement {
 }
 
 describe('AC-01 주간 활동', () => {
+  it('E-39 [설정 방법]은 잔디 인정 규칙 공지로 간다 — 고정 공지가 둘이고 저작권 공지가 목록에서 먼저여도', async () => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'CONTRIBUTIONS_HIDDEN' }))).on('notices', noticePage([COPYRIGHT_NOTICE, ...NOTICES]));
+    renderRoute('/weekly');
+    expect(await screen.findByRole('link', { name: '설정 방법' })).toHaveAttribute('href', '/notices/2');
+  });
+
+  it('잔디 규칙 공지 번호만 못 받으면 표는 그대로고 [설정 방법]은 공지 목록으로 간다', async () => {
+    backend.on('myWeeklyActivity', weeklyActivity(currentWeek({ banner: 'CONTRIBUTIONS_HIDDEN' }))).on('systemNotice', () => {
+      throw backendError('INTERNAL_ERROR');
+    });
+    renderRoute('/weekly');
+    expect(await screen.findByRole('table', { name: '날짜별 인증' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '설정 방법' })).toHaveAttribute('href', '/notices');
+  });
+
   it('ACC-AC01-01: 날짜별 7행 — 미래 "아직 오지 않은 날이에요" · 오늘 "오늘" · 잔디+기록글도 인증일 1일', async () => {
     renderRoute('/weekly');
     const table = await screen.findByRole('table', { name: '날짜별 인증' });

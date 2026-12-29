@@ -5,23 +5,30 @@ import { backend } from '../backend';
 import { currentWeek, judgmentHistory, MEMBER_WARNINGS, NO_WARNINGS, warningHistory, weeklyActivity } from './activity';
 import { installActivityLog } from './activityLog';
 
-const notice = (id: string, title: string, createdAt: string, o: { isPinned?: boolean; isSystem?: boolean } = {}) => ({
+const notice = (id: string, title: string, createdAt: string, o: { isPinned?: boolean; systemKey?: 'GRASS_RULES' | 'REPO_COPYRIGHT' } = {}) => ({
   id,
   title,
   content: `${title} 본문`,
   isPinned: o.isPinned ?? false,
-  isSystem: o.isSystem ?? false,
+  isSystem: !!o.systemKey,
+  systemKey: o.systemKey ?? null,
   createdAt,
   updatedAt: null,
 });
 
 /** 잔디 인정 규칙(시스템 · 고정) → 정기 모임 → 스터디 모집 → 오래된 공지 (홈은 앞 3건만) */
 export const NOTICES = [
-  notice('2', '잔디 인정 규칙 안내', '2026-09-01T09:00:00+09:00', { isPinned: true, isSystem: true }),
+  notice('2', '잔디 인정 규칙 안내', '2026-09-01T09:00:00+09:00', { isPinned: true, systemKey: 'GRASS_RULES' }),
   notice('4', '10월 정기 모임은 10/8(목) 저녁 7시예요', '2026-09-29T18:00:00+09:00'),
   notice('3', '2학기 스터디 팀 모집', '2026-09-15T12:00:00+09:00'),
   notice('1', '잔디로그를 시작해요', '2026-08-20T10:00:00+09:00'),
 ];
+
+/** 레포 보기와 저작권(시스템 · 고정). 잔디 인정 규칙보다 나중에 생겨 서버 목록에서 맨 위에 온다 */
+export const COPYRIGHT_NOTICE = notice('5', '레포 보기와 저작권', '2026-09-20T09:00:00+09:00', { isPinned: true, systemKey: 'REPO_COPYRIGHT' });
+
+/** systemNotice(key) — 고정 공지 하나. 없으면 null */
+export const systemNotice = ({ key }: Record<string, unknown>) => [COPYRIGHT_NOTICE, ...NOTICES].find((n) => n.systemKey === key) ?? null;
 
 export const noticePage = (items = NOTICES) => ({ items, nextCursor: null });
 
@@ -45,7 +52,8 @@ export function installHome() {
     .on('myJudgmentHistory', judgmentHistory())
     .on('myWarningSummary', MEMBER_WARNINGS)
     .on('myWarningHistory', warningHistory())
-    .on('notices', noticePage());
+    .on('notices', noticePage())
+    .on('systemNotice', systemNotice);
   // ⑥ 활동 내역 (흐름문구 28절) — 이번 주 값은 위 myWeeklyActivity와 같다
   installActivityLog();
 }

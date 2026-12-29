@@ -4,7 +4,10 @@ import { cx } from '../cx';
 import { IconButton } from '../IconButton';
 import { focusables } from './focusable';
 import styles from './Modal.module.css';
+import { useMoreBelow } from './useMoreBelow';
 
+/** 창이 하나라도 열려 있는 동안 body에 둔다: scroll-locked = 뒤 화면 스크롤 잠금, modal-open = 토스트가 창 아래 자리로 간다(Toast.module.css) */
+const OPEN_CLASSES = ['scroll-locked', 'modal-open'];
 /** 열린 대화상자 스택 — Esc는 맨 위 것만 닫는다 */
 const stack: symbol[] = [];
 let lockCount = 0;
@@ -64,6 +67,8 @@ function ModalDialog({
   const bodyId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  // 본문이 아래로 더 남은 동안 버튼 줄 위에 선을 보인다. 버튼 줄이 없는 창은 재지 않는다
+  const { scrollRef, innerRef, more } = useMoreBelow(Boolean(footer));
   const downOnOverlay = useRef(false);
   const requestClose = () => {
     if (!locked) onClose();
@@ -89,7 +94,7 @@ function ModalDialog({
     const token = Symbol('modal');
     stack.push(token);
     lockCount += 1;
-    document.body.classList.add('scroll-locked');
+    document.body.classList.add(...OPEN_CLASSES);
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape' || stack[stack.length - 1] !== token) return;
       e.preventDefault();
@@ -103,7 +108,7 @@ function ModalDialog({
       lockCount -= 1;
       if (lockCount <= 0) {
         lockCount = 0;
-        document.body.classList.remove('scroll-locked');
+        document.body.classList.remove(...OPEN_CLASSES);
       }
     };
   }, []);
@@ -154,8 +159,10 @@ function ModalDialog({
           <IconButton label="닫기" icon="x" disabled={locked} onClick={requestClose} />
         </div>
         <div ref={contentRef} className={styles.content}>
-          <div id={describeBody ? bodyId : undefined} className={cx(styles.body, !footer && styles.noFooter)}>{children}</div>
-          {footer ? <div className={styles.footer}>{footer}</div> : null}
+          <div ref={scrollRef} id={describeBody ? bodyId : undefined} className={cx(styles.body, !footer && styles.noFooter)}>
+            <div ref={innerRef}>{children}</div>
+          </div>
+          {footer ? <div className={cx(styles.footer, more && styles.more)}>{footer}</div> : null}
         </div>
       </div>
     </div>,

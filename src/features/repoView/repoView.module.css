@@ -112,6 +112,13 @@
 .md th { background: var(--surface-2); font-weight: 700; color: var(--ink); white-space: nowrap; }
 .md hr { height: 1px; margin: 28px 0; border: 0; background: var(--line); }
 .md img { max-width: 100%; height: auto; vertical-align: middle; }
+/* 이미지 자리 (28절, lib/imageSizes.ts). data-wait: 크기를 모르는 그림의 어림 자리 · data-blank: 받는 동안 · data-failed: 못 받음 */
+.md img[data-blank] { background: var(--line-2); border-radius: var(--radius-sm); }
+.md img[data-wait='badge'] { width: 90px; height: 20px; }
+.md img[data-wait='badge-lg'] { width: 110px; height: 28px; }
+.md img[data-wait='ratio'] { aspect-ratio: 2 / 1; }
+.md img[data-wait='line'] { width: min(100%, 240px); height: 120px; }
+.md img[data-failed] { display: inline-block; overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--fs-xs); color: var(--ink-3); }
 .md kbd { padding: 1px 6px; border: 1px solid var(--ink-4); border-bottom-width: 2px; border-radius: var(--radius-sm); font: 500 12px/1.5 var(--mono); }
 .md :is(sub, sup) { font-size: 0.75em; line-height: 0; }
 .md summary { padding: 4px 0; font-weight: 600; color: var(--ink); cursor: pointer; }
@@ -132,19 +139,25 @@
 .skCode { padding: 15px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: 6px; }
 
 @media (max-width: 767px) {
-  .acts { row-gap: 16px; }
   .row { padding: 11px 14px; }
   .readme { margin-top: 32px; }
   .moreShown + .readme { margin-top: 24px; }
+  .gutter { position: static; padding: 12px 6px 12px 8px; }
+  .source { padding: 12px; }
+  .image { padding: 12px; }
+}
+/* 누름 44 (5절 · 5-1) */
+@media (max-width: 767px), (pointer: coarse) {
+  .acts { row-gap: 16px; }
   .path { gap: 0 6px; margin: -10px 0 4px; }
   .path a { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: var(--tap); }
   .path a::after { content: ''; position: absolute; top: 0; left: 50%; width: max(100%, var(--tap)); height: 100%; transform: translateX(-50%); }
   .path [aria-current] { padding: 10px 0; }
   .path li:not(:last-child)::after { line-height: var(--tap); }
-  .gutter { position: static; padding: 12px 6px 12px 8px; }
-  .source { padding: 12px; }
-  .image { padding: 12px; }
   .md summary { padding: 8px 0; }
+}
+@media (min-width: 768px) and (pointer: coarse) {
+  .row { padding-block: 11px; }
 }
 /* 가로로 미는 상자가 있는 화면: 상자 끝에서 더 밀어도 뒤로 가지 않게. 상자가 아니라 html에 준다(28절 8항) */
 html:has(.code, .md [data-scroll]) { overscroll-behavior-x: contain; }

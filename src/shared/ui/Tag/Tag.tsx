@@ -19,7 +19,7 @@ export function Tag({ label, to, onRemove, active }: { label: string; to?: strin
   }
   if (to) {
     return (
-      <Link to={to} className={cls} aria-current={active ? 'true' : undefined}>
+      <Link to={to} className={cx(cls, styles.link)} aria-current={active ? 'true' : undefined}>
         {text}
       </Link>
     );

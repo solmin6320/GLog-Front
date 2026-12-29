@@ -134,3 +134,33 @@
     transform: translateX(-50%);
   }
 }
+
+/* 손가락 태블릿: 바 40 · 링크 32는 그대로 두고 누름 영역만 44.
+   .list가 가로 스크롤 상자라 넘친 ::after가 잘리므로, 상자를 아래로 4 늘리고 margin으로 되돌린다. 링크 가운데가 상자 가운데보다 2 위라 ::after를 2 내린다 */
+@media screen and (min-width: 768px) and (pointer: coarse) {
+  .list {
+    min-height: var(--tap);
+    padding-bottom: 4px;
+    margin-bottom: -4px;
+  }
+  .link {
+    position: relative;
+  }
+  .link::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: calc(50% + 2px);
+    width: max(100%, var(--tap));
+    height: max(100%, var(--tap));
+    transform: translate(-50%, -50%);
+  }
+  /* 줄이는 칸은 overflow: hidden이라 ::after가 잘린다 — 링크 자체를 위아래로 늘린다 */
+  .list > li:last-child > .link,
+  .list > li.nick > .link,
+  .list > li.org > .link,
+  .list > li.fit > .link {
+    padding-block: 4px 8px;
+    margin-block: -4px -8px;
+  }
+}

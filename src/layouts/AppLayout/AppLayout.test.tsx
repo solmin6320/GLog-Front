@@ -32,7 +32,8 @@ describe('M9-2 헤더 · 드로어 읽기 이름', () => {
       .on('adminJudgmentHolds', { items: [], nextCursor: null, totalCount: 0, identityMismatchCount: 0 })
       .on('adminPenaltyTargets', { items: [], nextCursor: null, totalCount: 2 })
       .on('personalExemptionRequests', { items: [{ id: '1' }, { id: '2' }], nextCursor: null })
-      .on('notices', { items: [], nextCursor: null, totalCount: 0 });
+      .on('notices', { items: [], nextCursor: null, totalCount: 0 })
+      .on('systemNotice', null);
   });
 
   const coreNav = () => screen.getByRole('navigation', { name: '핵심 메뉴' });

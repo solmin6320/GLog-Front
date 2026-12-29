@@ -1,10 +1,11 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { delay, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetGithubForTest } from '@/shared/api/github';
 import { backend, backendError } from '@/test/backend';
 import { installGithub, limited, treeOf } from '@/test/github';
 import { renderRoute, TEST_NOW } from '@/test/render';
+import { resetImageSizesForTest } from '../lib/imageSizes';
 import { resetMarksForTest } from '../lib/marks';
 import { resetRenderedForTest } from '../lib/useRendered';
 
@@ -40,6 +41,7 @@ const back = (router: { navigate: (n: number) => Promise<void> }) => act(() => r
 
 beforeEach(() => {
   resetGithubForTest();
+  resetImageSizesForTest();
   resetMarksForTest();
   resetRenderedForTest();
 });
@@ -545,5 +547,51 @@ describe('폴더 · 파일 (RV8 ~ RV18 · RV22)', () => {
     expect(main.querySelector('script, iframe, [onerror], .md [style]')).toBeNull();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect((window as { hit?: number }).hit).toBeUndefined();
+  });
+});
+
+describe('README 이미지 자리 (시각규격 28절 RV-8)', () => {
+  /** 크기를 읽으려고 만든 그림. jsdom은 그림을 받지 않으므로 오지 않는 그림과 같다 */
+  let made: HTMLImageElement[] = [];
+  beforeEach(() => {
+    made = [];
+    vi.stubGlobal('Image', function FakeImage() {
+      const img = document.createElement('img');
+      made.push(img);
+      return img;
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const readme = { path: 'README.md', text: '# 모임\n\n![화면](a.png)\n\n아래 글', truncated: false };
+
+  it('크기를 읽는 동안은 뼈대, 알면 맞는 자리와 함께 글이 나온다', async () => {
+    install(view({ readme }));
+    renderRoute(HOME);
+    await waitFor(() => expect(made).toHaveLength(1));
+    expect(screen.queryByText('아래 글')).not.toBeInTheDocument();
+    Object.defineProperty(made[0], 'naturalWidth', { value: 640 });
+    Object.defineProperty(made[0], 'naturalHeight', { value: 320 });
+    fireEvent.load(made[0]!);
+    expect(screen.getByText('아래 글')).toBeInTheDocument();
+    const img = screen.getByRole('img', { name: '화면' });
+    expect(img.style.aspectRatio).toBe('640 / 320');
+    expect(img.getAttribute('src')).toBe(made[0]!.getAttribute('src'));
+  });
+
+  it('오지 않는 그림은 어림 자리로 두고 글을 보인다', async () => {
+    install(view({ readme }));
+    renderRoute(HOME);
+    expect(await screen.findByText('아래 글')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '화면' })).toHaveAttribute('data-wait', 'line');
+  });
+
+  it('README가 아닌 마크다운 파일도 같다. 읽는 중에 다른 곳으로 가면 그만둔다', async () => {
+    install(view(), { raw: { [`/${NWO}/${SHA}/docs/a.md`]: () => new HttpResponse('![화면](a.png)\n\n아래 글') } });
+    const { router } = renderRoute(`${HOME}/blob/docs/a.md`);
+    await waitFor(() => expect(made).toHaveLength(1));
+    expect(made[0]).toHaveAttribute('src', `https://raw.githubusercontent.com/${NWO}/${SHA}/docs/a.png`);
+    await act(() => router.navigate(HOME));
+    expect(made[0]).not.toHaveAttribute('src');
   });
 });

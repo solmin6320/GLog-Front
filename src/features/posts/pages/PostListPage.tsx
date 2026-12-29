@@ -122,7 +122,11 @@ export default function PostListPage() {
         error={list.error}
         data={tagsLoading ? undefined : list.data}
         onRetry={list.refetch}
-        skeleton={board(<PostListSkeleton />)}
+        skeleton={board(
+          <div className={s.list}>
+            <PostListSkeleton />
+          </div>,
+        )}
       >
         {() =>
           board(
