@@ -67,7 +67,7 @@ export { QueryBoundary } from './QueryBoundary';
 export { LoadMore } from './LoadMore';
 
 // 오버레이
-export { ToastProvider, useToast } from './Toast';
+export { ToastProvider, useToast, useToastAbove } from './Toast';
 export { ConfirmProvider, useConfirm } from './Confirm';
 export type { ConfirmOptions } from './Confirm';
 export { Modal } from './Modal';
