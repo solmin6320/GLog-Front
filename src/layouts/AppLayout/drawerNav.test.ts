@@ -13,6 +13,8 @@ describe('drawerActive — A1 3-2 활성 항목 매핑', () => {
     ['/teams/12', '', { group: 'teams', item: 'teamList' }],
     ['/teams/12/manage', '', { group: 'teams', item: 'teamList' }],
     ['/teams/12/exemption', '', { group: 'teams', item: 'teamList' }],
+    ['/teams/12/chat', '', { group: 'teams', item: 'teamList' }],
+    ['/teams/12/chat/7', '', { group: 'teams', item: 'teamList' }],
     ['/posts', '', { group: 'posts', item: 'troubleshooting' }],
     ['/posts', '?type=devlog&q=리액트', { group: 'posts', item: 'devlog' }],
     ['/posts', '?type=nope', { group: 'posts', item: 'troubleshooting' }],
