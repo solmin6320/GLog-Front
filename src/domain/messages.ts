@@ -171,6 +171,9 @@ export const CHAT_MSG = {
   messageEdited: '메시지를 수정했어요.',
   messageGone: '이미 삭제된 메시지예요.',
   lost: '연결이 끊겨 새 메시지가 늦을 수 있어요.',
+  reconnected: '다시 연결됐어요.',
+  /** 채널이나 팀이 없어져 보낼 곳이 없는 글 — [글 복사] 상자(49-10) */
+  keepCopy: '쓴 글은 보낼 수 없으니 필요하면 복사해 두세요.',
   channelCreated: '채널을 만들었어요.',
   channelDeleted: '채널을 삭제했어요.',
   channelGone: '이미 삭제된 채널이에요.',

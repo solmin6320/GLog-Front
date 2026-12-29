@@ -50,6 +50,8 @@ export type ChannelView = {
   /** 바뀌면 맨 아래로 간다(내가 보냄 · 이어 읽지 못해 목록을 바꿈) */
   jump: number;
   older: 'more' | 'loading' | 'failed' | 'end';
+  /** 연 뒤 아직 새로 읽지 못했다. false가 되면 unreadLine이 정해졌다 — 화면이 처음 자리를 잡고 setAtBottom으로 알린다 */
+  opening: boolean;
 };
 
 export type TeamChatState = {
@@ -97,6 +99,8 @@ type Look = {
   /** 안 읽은 자리까지 더 세어야 하는 수 */
   unreadLeft: number;
   atBottom: boolean;
+  /** 안 읽은 줄에서 열었는데 화면이 아직 자리를 알리지 않았다 — 맨 아래를 본 것으로 치지 않는다 */
+  placing: boolean;
   /** 맨 아래를 떠날 때의 가장 새 메시지 */
   bottomId: string | null;
   jump: number;
@@ -149,7 +153,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     const messages = log?.messages ?? [];
     const newBelow = l.atBottom ? 0 : messages.filter((m) => !m.deleted && !isMine(m, me) && (l.bottomId === null || m.id > l.bottomId)).length;
     const older = log && log.cursor !== null ? (l.older === 'idle' ? 'more' : l.older) : 'end';
-    return { id: l.id, name: l.name, stage: l.stage, error: l.error, messages, unreadLine: l.unreadLine, unreadAbove: l.unreadAbove, newBelow, jump: l.jump, older };
+    return { id: l.id, name: l.name, stage: l.stage, error: l.error, messages, unreadLine: l.unreadLine, unreadAbove: l.unreadAbove, newBelow, jump: l.jump, older, opening: l.opening };
   };
   const set = (patch: Partial<TeamChatState> = {}) => {
     state = { ...state, ...patch, channel: viewOf(look) };
@@ -171,7 +175,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
   /* ---------- 읽음과 안 읽은 자리 ---------- */
 
   const readIfSeen = () => {
-    if (!look || look.stage !== 'ready' || look.opening || !look.atBottom || paused || !isVisible()) return;
+    if (!look || look.stage !== 'ready' || look.opening || look.placing || !look.atBottom || paused || !isVisible()) return;
     const { id } = look;
     const channel = state.channels.find((c) => c.id === id);
     const newest = newestId(logs.get(id)?.messages ?? []);
@@ -365,6 +369,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
         const count = state.channels.find((c) => c.id === channelId)?.unread ?? 0;
         seekUnread(look, log.messages, count);
         look.unreadAbove = look.unreadLeft > 0 ? count : 0;
+        look.placing = look.unreadLine !== null;
       }
       if (isVisible() && page) look.away = null;
     }
@@ -399,6 +404,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
       unreadAbove: 0,
       unreadLeft: 0,
       atBottom: true,
+      placing: false,
       bottomId: null,
       jump: 0,
       older: 'idle',
@@ -543,13 +549,14 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     else readIfSeen();
   };
 
+  let member = true;
   /** 거절당한 쓰기 — 아직 팀원인지 확인한 뒤에 화면에 알린다 */
   const change = async <T>(work: Promise<T>): Promise<T> => {
     try {
       return await work;
     } catch (err) {
       const e = normalizeError(err);
-      if (e.code === 'FORBIDDEN') await readChannels();
+      if (e.code === 'FORBIDDEN') member = (await readChannels()) === null;
       throw e;
     }
   };
@@ -639,8 +646,8 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     },
     /** 맨 아래의 가장 새 메시지가 화면에 들어왔나 — 스크롤할 때마다 알린다 */
     setAtBottom(atBottom: boolean) {
-      if (!look || look.atBottom === atBottom) return;
-      Object.assign(look, { atBottom, bottomId: atBottom ? null : newestId(logs.get(look.id)?.messages ?? []) });
+      if (!look || (look.atBottom === atBottom && !look.placing)) return;
+      Object.assign(look, { atBottom, placing: false, bottomId: atBottom ? null : newestId(logs.get(look.id)?.messages ?? []) });
       set();
       readIfSeen();
     },
@@ -675,7 +682,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
       if (!look || look.stage !== 'ready' || paused) return 'empty';
       const result = desk.send({ id: look.id, name: look.name });
       if (result === 'sent') {
-        Object.assign(look, { atBottom: true, bottomId: null, jump: look.jump + 1 });
+        Object.assign(look, { atBottom: true, placing: false, bottomId: null, jump: look.jump + 1 });
         set();
       }
       return result;
@@ -706,6 +713,13 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
         return 'gone';
       }
     },
+    /** 고치는 중에 그 메시지가 삭제됐다는 소식이 왔다 — 고치던 글을 입력칸 앞에 옮긴다(49-9) */
+    putBack(channelId: string, text: string) {
+      const content = normalizeMessage(text);
+      if (content) desk.putBack(channelId, content);
+    },
+    /** 마지막 FORBIDDEN 뒤에 물어 아직 팀원인 것을 확인했나 — 팀을 다시 받아도 되는지(49-12) */
+    isStillMember: () => member && state.stage === 'ready',
     /** 내 메시지 삭제. gone = 이미 삭제됨 */
     async remove(message: ChatMessage): Promise<'deleted' | 'gone'> {
       let result: 'deleted' | 'gone' = 'deleted';
