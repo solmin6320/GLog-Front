@@ -66,3 +66,10 @@
     height: 32px;
   }
 }
+/* 한 글자 칩(35 ~ 36)끼리 누름이 좌우로 겹치지 않게: 칩 36 + 열 간격 8 = 44. 누름을 넓히는 곳(tapTarget.module.css)과 같은 조건 */
+@media (max-width: 767px), (pointer: coarse) {
+  .link {
+    min-width: 36px;
+    justify-content: center;
+  }
+}
