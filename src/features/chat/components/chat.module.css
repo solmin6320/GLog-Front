@@ -1,0 +1,708 @@
+/* 팀 채팅 (시각규격 37절). 값은 모두 tokens.css에서 쓴다. 창 높이에 맞추는 것 · 경로 표시와 하단 탭을 없애는 것은 AppLayout.module.css가 한다.
+   스크롤되는 칸까지 모든 조상에 min-height: 0이 있어야 목록만 스크롤된다 */
+
+/* ---------- 틀 (4항) ---------- */
+.page {
+  width: 100%;
+  max-width: calc(var(--w-xl) + 48px);
+  height: 100%;
+  margin: 0 auto;
+  padding: 16px 24px 20px;
+  display: flex;
+  flex-direction: column;
+}
+.panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.panel[data-split] {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+@media (max-width: 1279px) {
+  .panel[data-split] {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+}
+@media (max-width: 1023px) {
+  .panel[data-split] {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+}
+.nonePanel {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- 채널 칸 (5항) ---------- */
+.side {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-2);
+  border-right: 1px solid var(--line);
+}
+.team {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 60px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line-2);
+  background: none;
+  text-align: left;
+  color: var(--ink);
+}
+.teamBtn {
+  cursor: pointer;
+}
+.teamBtn > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.teamName {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.sideHead {
+  flex: none;
+  box-sizing: content-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  padding: 14px 12px 6px 16px;
+}
+.sideTitle {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.sideNote {
+  flex: none;
+  padding: 0 16px 6px;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  text-wrap: balance;
+}
+.channels {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 8px 12px;
+}
+.channel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  font-size: var(--fs-md);
+  color: var(--ink-2);
+}
+@media (pointer: coarse) {
+  .channel {
+    min-height: var(--tap);
+  }
+}
+@media (hover: hover) {
+  .channel:not(.on):hover {
+    background: var(--hover-veil);
+    color: var(--ink);
+  }
+}
+.chName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chChev {
+  flex: none;
+  color: var(--ink-4);
+}
+.unread {
+  font-weight: 700;
+  color: var(--ink);
+}
+/* 드로어의 지금 그룹과 같은 표시: 옅은 초록 + 왼쪽 막대 */
+.on {
+  background: var(--green-bg);
+  box-shadow: inset 3px 0 0 var(--green);
+  font-weight: 700;
+  color: var(--green);
+}
+
+/* ---------- 대화 머리와 안내 줄 (6항) ---------- */
+.room {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+.roomHead {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 60px;
+  padding: 0 12px 0 20px;
+  border-bottom: 1px solid var(--line-2);
+}
+/* 초점을 옮겨 두는 자리다. 키보드로 온 때에만 링이 보인다 */
+.roomName {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: var(--tap);
+  height: var(--tap);
+  padding-right: 4px;
+  border-radius: var(--radius);
+  color: var(--ink-2);
+}
+.conn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 7px 12px 7px 20px;
+  background: var(--amber-bg);
+  color: var(--amber);
+  font-size: var(--fs-sm);
+}
+.conn > svg {
+  flex: none;
+}
+.connText {
+  flex: 1;
+  min-width: 0;
+  text-wrap: balance;
+}
+.connAct {
+  flex: none;
+  display: inline-flex;
+}
+.above {
+  flex: none;
+  padding: 7px 20px;
+  text-align: center;
+  background: var(--green-tint);
+  color: var(--green);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+/* ---------- 메시지 목록 ---------- */
+.scrollWrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+/* 자리는 scrollKeeper가 맞춘다. 브라우저가 함께 맞추면 두 번 움직인다 */
+.scroll {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+}
+.msgs {
+  margin-top: auto;
+  padding: 8px 0 12px;
+}
+.noticeScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.center {
+  margin: auto;
+  width: 100%;
+}
+.keep {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 구분 줄 · 떠 있는 버튼 · 이전 메시지 (8항) */
+.more {
+  padding: 12px 20px 4px;
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+.olderRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.day,
+.fresh {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px 6px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.day::before,
+.day::after,
+.fresh::before,
+.fresh::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.fresh {
+  color: var(--green);
+  font-weight: 700;
+}
+.fresh::before,
+.fresh::after {
+  background: var(--h2);
+}
+.jump {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lift);
+}
+.jump > .jumpBtn {
+  color: var(--green);
+}
+
+/* ---------- 메시지 줄 (7항) ---------- */
+.msg {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding: 8px 20px 2px;
+}
+.cont {
+  padding-top: 2px;
+}
+.mine {
+  background: var(--green-tint);
+}
+/* 내 묶음의 마지막 줄 — 연한 초록이 글에 붙지 않게 */
+.mine:not(:has(+ .cont)) {
+  padding-bottom: 8px;
+}
+.gutter {
+  flex: none;
+  width: 32px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+.sideTime {
+  font-size: var(--fs-xs);
+  line-height: 22px;
+  letter-spacing: -0.02em;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+}
+.main {
+  flex: 1;
+  min-width: 0;
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.name {
+  min-width: 0;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.text {
+  max-width: var(--w-md);
+  font-size: var(--fs-md);
+  line-height: 22px;
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+.url {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.goneText {
+  font-size: var(--fs-md);
+  line-height: 22px;
+  color: var(--ink-3);
+}
+.sending .text {
+  color: var(--ink-3);
+}
+.sendingNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+/* 줄 위에 떠서 글을 밀지 않는다. 자리는 늘 있고 보이는 것만 바뀐다 — 닫힌 수정 칸에서 돌아온 초점을 받을 수 있어야 한다 */
+.acts {
+  position: absolute;
+  top: 4px;
+  right: 16px;
+  display: inline-flex;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
+}
+.cont > .acts {
+  top: -1px;
+}
+.moreMine {
+  flex: none;
+  color: var(--ink-3);
+}
+.msg:focus-visible,
+.msg:has(:focus-visible) {
+  z-index: 1;
+}
+.msg:focus-visible .sideTime,
+.msg:has(:focus-visible) .sideTime {
+  opacity: 1;
+}
+.msg:focus-visible > .acts,
+.msg:has(:focus-visible) > .acts {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .msg:hover {
+    z-index: 1;
+  }
+  .msg:hover .sideTime {
+    opacity: 1;
+  }
+  .msg:hover > .acts {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .msg:not(.mine):hover {
+    background: var(--surface-2);
+  }
+  .url:hover {
+    color: var(--link-h);
+  }
+  a.name:hover {
+    text-decoration: underline;
+  }
+}
+@media (pointer: coarse) {
+  /* 손가락에는 이어 쓴 줄의 시각을 보이지 않는다 */
+  .msg .sideTime {
+    opacity: 0;
+  }
+  /* 이어 쓴 내 줄도 44라야 위아래 ⋯의 누름이 겹치지 않는다 */
+  .msg:has(> .moreMine) {
+    min-height: var(--tap);
+  }
+  .msg.cont:has(> .moreMine) {
+    padding-block: 11px;
+  }
+  .msg.cont > .moreMine {
+    margin-block: -3px;
+  }
+}
+/* 말줄임(overflow)이 ::after를 자르므로 링크 자체를 위아래로 늘린다 (시각규격 36절 1항과 같은 방식) */
+@media (max-width: 767px), (pointer: coarse) {
+  a.name {
+    position: relative;
+    z-index: 1;
+    padding: 12px 4px;
+    margin: -12px -4px;
+  }
+}
+
+/* 스크롤 칸과 판이 바깥 링을 자른다 (13항) */
+.msg:focus-visible,
+.channel:focus-visible,
+.team:focus-visible,
+.back:focus-visible,
+.roomName:focus-visible {
+  outline-offset: -2px;
+}
+
+/* 수정 중 */
+.edit {
+  max-width: var(--w-md);
+  padding: 6px 0 8px;
+}
+.editBtns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* ---------- 입력칸 (9항) ---------- */
+.dock {
+  flex: none;
+}
+.composer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--line-2);
+}
+/* 위 선은 안내 상자가 갖는다 */
+.underBox {
+  border-top: 0;
+}
+.form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.fieldShell {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+/* 여섯 줄까지 */
+.input {
+  display: block;
+  width: 100%;
+  min-height: var(--tap);
+  max-height: calc(22px * 6 + 22px);
+  padding: 10px 12px;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--fs-md);
+  line-height: 22px;
+  resize: none;
+}
+.input:focus {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: var(--focus-ring);
+}
+.form > .send {
+  flex: none;
+  height: var(--tap);
+}
+.note {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+.noteBad {
+  color: var(--red);
+  font-weight: 500;
+}
+
+/* ---------- 여는 중 (10항) ---------- */
+.skSide {
+  padding: 8px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.skList {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.skRow {
+  display: flex;
+  gap: 12px;
+}
+.skMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.skMain > * {
+  max-width: 100%;
+}
+
+/* ---------- 휴대폰 ---------- */
+@media (max-width: 767px) {
+  .page {
+    padding: 0;
+  }
+  .panel {
+    border: 0;
+    border-radius: 0;
+  }
+  .roomHead {
+    height: 48px;
+    padding: 0 4px;
+    gap: 4px;
+  }
+  .conn {
+    padding: 7px 8px 7px 12px;
+  }
+  .msg,
+  .day,
+  .fresh {
+    padding-inline: 12px;
+  }
+  .msg {
+    gap: 10px;
+  }
+  .mine {
+    padding-right: 8px;
+  }
+  .composer {
+    padding: 6px 8px;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom));
+  }
+  .form {
+    gap: 6px;
+  }
+  /* 16보다 작으면 iOS가 화면을 확대한다. 네 줄까지 */
+  .input {
+    max-height: calc(22px * 4 + 22px);
+    font-size: var(--fs-lg);
+  }
+  .form > .send {
+    padding: 0 14px;
+  }
+
+  /* 채널 목록 화면 — 보통 문서처럼 스크롤된다 */
+  .list {
+    height: auto;
+    padding: 24px 16px 48px;
+  }
+  .h1 {
+    margin-bottom: 16px;
+    font-size: var(--fs-xl);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.3;
+  }
+  .list .panel {
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+  }
+  .list .side {
+    background: var(--surface);
+    border-right: 0;
+  }
+  .list .sideHead {
+    padding-bottom: 8px;
+  }
+  .list .channels {
+    flex: none;
+    overflow: visible;
+    padding: 0;
+  }
+  .list .channel {
+    min-height: 52px;
+    padding: 0 12px 0 16px;
+    border-radius: 0;
+    border-top: 1px solid var(--line-2);
+  }
+}
+
+/* ---------- 낮은 화면: 눕힌 휴대폰 · 눕힌 태블릿의 키보드 (12항) ---------- */
+@media (min-width: 768px) {
+  :global(html[data-view-low]) .page {
+    padding: 0;
+  }
+  :global(html[data-view-low]) .panel {
+    border: 0;
+    border-radius: 0;
+  }
+  :global(html[data-view-low]) .team,
+  :global(html[data-view-low]) .roomHead {
+    height: 48px;
+  }
+  :global(html[data-view-low]) .team > :first-child {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-xs);
+  }
+  :global(html[data-view-low]) .sideHead {
+    padding-block: 8px;
+  }
+  :global(html[data-view-low]) .composer {
+    padding-block: 6px;
+  }
+}
