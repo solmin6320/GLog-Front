@@ -13,7 +13,7 @@ import { createChatApi, type ChatApi } from './api';
 
 export type ChannelRef = { id: string; name: string };
 
-/** 보내지 못했다. 글은 이미 그 채널의 쓰던 글로 돌아갔다 */
+/** 보내지 못했다. 글은 이미 그 채널의 쓰던 글로 돌아갔다. 떠난 채널이 삭제됐으면(NOT_FOUND) 돌려놓을 곳이 없어 지웠다 */
 export type SendFailure = {
   channel: ChannelRef;
   /** 답을 못 받음(저장됐을 수 있다) · 서버가 거절함 */
@@ -31,7 +31,7 @@ export type SendResult = 'sent' | 'empty' | 'tooLong' | 'offline';
 export type DeskChannel = { draft: Draft; pending: readonly PendingMessage[]; restored: number; inserted: number };
 
 type Item = PendingMessage & { channel: ChannelRef; arrived: () => void; done: Promise<'arrived'> };
-type Slot = { view: DeskChannel; items: Item[]; busy: boolean; failed: Omit<SendFailure, 'alone' | 'away'> | null };
+type Slot = { view: DeskChannel; items: Item[]; busy: boolean; failed: Omit<SendFailure, 'alone' | 'away'> | null; /** 채널이 없어져 지웠다(forget) */ gone: boolean };
 
 export type ChatDesk = ReturnType<typeof createChatDesk>;
 
@@ -55,7 +55,7 @@ export function createChatDesk(api: ChatApi, me: string) {
   const slotOf = (channelId: string): Slot => {
     let slot = slots.get(channelId);
     if (!slot) {
-      slot = { view: EMPTY_VIEW, items: [], busy: false, failed: null };
+      slot = { view: EMPTY_VIEW, items: [], busy: false, failed: null, gone: false };
       slots.set(channelId, slot);
     }
     return slot;
@@ -122,11 +122,26 @@ export function createChatDesk(api: ChatApi, me: string) {
   const restore = (channelId: string, slot: Slot) => {
     const { failed } = slot;
     if (!failed || (composing && viewing === channelId)) return;
+    if (failed.error.code === 'NOT_FOUND' && viewing !== channelId) {
+      forget(channelId);
+      return onFailure?.({ ...failed, alone: false, away: true });
+    }
     const { draft, alone, inserted } = restoreToDraft(slot.view.draft, slot.items);
     slot.items = [];
     slot.failed = null;
     update(slot, { draft, pending: [], restored: slot.view.restored + 1, inserted });
     onFailure?.({ ...failed, alone, away: viewing !== channelId });
+  };
+
+  /** 채널이 없어졌다 — 쓰던 글과 기다리던 글을 지운다. 이미 나간 메시지는 답이 올 때까지 본다 */
+  const forget = (channelId: string) => {
+    const slot = slots.get(channelId);
+    if (!slot) return;
+    slot.gone = true;
+    slot.items = [];
+    slot.failed = null;
+    slots.delete(channelId);
+    for (const fn of [...listeners]) fn();
   };
 
   const pump = async (channelId: string, slot: Slot) => {
@@ -135,7 +150,11 @@ export function createChatDesk(api: ChatApi, me: string) {
     while (slot.items.length && !slot.failed && !closed) {
       const item = slot.items[0]!;
       const failure = await deliver(slot, item);
-      // 그사이 채널이 없어졌으면(forget) 돌려놓을 곳이 없다
+      if (slot.gone) {
+        // 보내는 사이에 채널이 삭제됐다. 저장된 뒤에 삭제됐으면(답을 받음) 말하지 않는다
+        if (failure?.error.code === 'NOT_FOUND' && !closed) onFailure?.({ channel: item.channel, ...failure, alone: false, away: true });
+        return;
+      }
       if (failure && !closed && slot.items.includes(item)) {
         slot.failed = { channel: item.channel, ...failure };
         restore(channelId, slot);
@@ -203,15 +222,7 @@ export function createChatDesk(api: ChatApi, me: string) {
     },
     /** 실시간 소식이나 다시 읽은 목록에 내 메시지가 보였다 */
     settle,
-    /** 채널이 없어졌다 — 쓰던 글과 기다리던 글을 지운다 */
-    forget(channelId: string) {
-      const slot = slots.get(channelId);
-      if (!slot) return;
-      for (const item of slot.items) item.arrived();
-      slot.items = [];
-      slots.delete(channelId);
-      for (const fn of [...listeners]) fn();
-    },
+    forget,
     /** 지금 보고 있는 채널. 떠난 뒤의 실패는 토스트로 말한다 */
     view(channelId: string | null) {
       const before = viewing;

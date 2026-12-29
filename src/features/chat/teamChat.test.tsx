@@ -351,6 +351,43 @@ describe('떠난 뒤에 끝나면 (49-8 · 49-11)', () => {
     expect(chat.view().composer.draft.text).toBe('안녕');
   });
 
+  it.each([
+    ['삭제 소식을 못 받았으면', false],
+    ['삭제 소식이 먼저 왔으면', true],
+  ])('떠난 채널이 삭제돼 실패하면 그렇게 말하고 쓰던 글을 남기지 않는다 — %s', async (_n, told) => {
+    const chat = await openReady();
+    let answer: () => void = () => undefined;
+    const waiting = new Promise<void>((r) => (answer = r));
+    backend.on('sendChatMessage', async () => {
+      await waiting;
+      throw backendError('NOT_FOUND');
+    });
+    await chat.act((v) => v.actions.write('안녕'));
+    await chat.act((v) => v.actions.send());
+    await chat.go({ channel: '12' });
+    const gone = world.channels[0]!;
+    world.channels = world.channels.slice(1);
+    if (told) world.tellChannel('CHANNEL_DELETED', gone);
+    await quiet();
+    answer();
+    await quiet();
+    expect(toasts()).toEqual(["'일반' 채널이 삭제돼 메시지를 보내지 못했어요."]);
+    expect(chat.view().channels.map((c) => c.id)).toEqual(['12']);
+    await chat.go({ channel: '11' });
+    expect(chat.view().composer.draft.text).toBe('');
+  });
+
+  it('보고 있는 채널이 삭제돼 실패하면 토스트 없이 글을 상자에 쓸 수 있게 둔다', async () => {
+    const chat = await openReady();
+    world.channels = world.channels.slice(1);
+    await chat.act((v) => v.actions.write('안녕'));
+    await chat.act((v) => v.actions.send());
+    await quiet();
+    expect(chat.view().channel!.stage).toBe('deleted');
+    expect(chat.view().composer.draft.text).toBe('안녕');
+    expect(toasts()).toEqual([]);
+  });
+
   it('채널마다 쓰던 글이 남는다', async () => {
     const chat = await openReady();
     await chat.act((v) => v.actions.write('일반에 쓰던 글'));

@@ -165,6 +165,8 @@ export const CHAT_MSG = {
   /** 다른 채널이나 화면으로 떠난 뒤 */
   sendFailedAway: (channel: string): string => `'${channel}'에 메시지를 보내지 못했어요. ${CHAT_KEPT}`,
   sendUnconfirmedAway: (channel: string): string => `'${channel}'에 메시지를 보냈는지 확인하지 못했어요. ${CHAT_KEPT}`,
+  /** 떠난 채널이 삭제됐다 — 돌려놓을 입력칸이 없다 */
+  sendFailedChannelGone: (channel: string): string => `'${channel}' 채널이 삭제돼 메시지를 보내지 못했어요.`,
   messageTooLong: '메시지는 4000자까지 쓸 수 있어요.',
   messageEdited: '메시지를 수정했어요.',
   messageGone: '이미 삭제된 메시지예요.',
@@ -207,6 +209,7 @@ export type ChatNotice = { tone: 'info' | 'error'; text: string };
 export function chatSendFailure(f: ChatSendFailure): ChatNotice | null {
   const error = (text: string): ChatNotice => ({ tone: 'error', text });
   if (f.code === 'UNAUTHENTICATED' || f.code === 'ACCOUNT_SUSPENDED') return null;
+  if (f.away && f.code === 'NOT_FOUND') return error(CHAT_MSG.sendFailedChannelGone(f.channel));
   if (f.away) return error(f.kind === 'unconfirmed' ? CHAT_MSG.sendUnconfirmedAway(f.channel) : CHAT_MSG.sendFailedAway(f.channel));
   if (f.kind === 'unconfirmed') return error(f.alone ? CHAT_MSG.sendUnconfirmed : CHAT_MSG.sendUnconfirmedMerged);
   if (f.code === 'NOT_FOUND' || f.code === 'FORBIDDEN') return null;

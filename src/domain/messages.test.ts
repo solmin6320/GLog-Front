@@ -209,9 +209,10 @@ describe('팀 채팅 문구 (흐름문구 49-8 · 49-12 · 49-13)', () => {
     for (const code of ['UNAUTHENTICATED', 'ACCOUNT_SUSPENDED', 'NOT_FOUND', 'FORBIDDEN']) expect(chatSendFailure({ ...failure, code })).toBeNull();
   });
 
-  it('떠난 뒤에는 까닭과 상관없이 같은 글자다. 로그인이 풀렸으면 없다', () => {
+  it('떠난 뒤에는 까닭과 상관없이 같은 글자다. 채널이 삭제됐을 때만 다르고, 로그인이 풀렸으면 없다', () => {
     const away = { ...failure, away: true };
-    for (const code of ['INTERNAL', 'RATE_LIMITED', 'NOT_FOUND']) expect(chatSendFailure({ ...away, code })?.text).toBe("'일반'에 메시지를 보내지 못했어요. 쓴 글은 그 채널 입력칸에 있어요.");
+    for (const code of ['INTERNAL', 'RATE_LIMITED', 'VALIDATION_FAILED']) expect(chatSendFailure({ ...away, code })?.text).toBe("'일반'에 메시지를 보내지 못했어요. 쓴 글은 그 채널 입력칸에 있어요.");
+    expect(chatSendFailure({ ...away, code: 'NOT_FOUND' })?.text).toBe("'일반' 채널이 삭제돼 메시지를 보내지 못했어요.");
     expect(chatSendFailure({ ...away, code: 'UNAUTHENTICATED' })).toBeNull();
   });
 
