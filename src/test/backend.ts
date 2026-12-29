@@ -105,6 +105,9 @@ const SERVER_MESSAGES: Record<string, string> = {
   TEAM_IMAGE_INVALID: "이미지를 확인하지 못했어요. 다시 올려 주세요.",
   TEAM_IMAGE_UPLOAD_EXPIRED: "이미지를 올릴 수 있는 시간이 지났어요. 다시 올려 주세요.",
   TEAM_REPO_LIMIT_EXCEEDED: "레포는 팀당 20개까지 연결할 수 있어요.",
+  CHAT_CHANNEL_NAME_REQUIRED: "채널 이름을 입력해 주세요.",
+  CHAT_CHANNEL_NAME_DUPLICATE: "이미 있는 채널 이름이에요.",
+  CHAT_CHANNEL_LIMIT_EXCEEDED: "채널은 50개까지 만들 수 있어요.",
 };
 
 export class BackendFailure extends Error {

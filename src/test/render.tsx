@@ -84,10 +84,10 @@ export function renderRoute(
  */
 export function renderWithProviders(
   ui: ReactElement,
-  o: { as?: PersonaKey | null; bridge?: boolean; now?: string } = {},
+  o: RenderRouteOptions = {},
 ): RenderResult & { user: UserEvent } {
   signIn(o.as);
-  freezeDate(o.now ?? TEST_NOW);
+  freezeDate(o.now ?? TEST_NOW, o.fakeTimers);
 
   const client = createApolloClient({ fetch: bridgeFetch });
   const router = createMemoryRouter([{ path: '*', element: ui }], { initialEntries: ['/'] });

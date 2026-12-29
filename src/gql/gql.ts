@@ -53,6 +53,17 @@ type Documents = {
     "\n  query AdminWarningsRestorePreviewQuery($warningId: ID!) {\n    restoreWarningPreview(warningId: $warningId) {\n      warningCountBefore\n      warningCountAfter\n      penaltyChange\n      frozenByFulfillment\n      restoresWithoutCategory\n      basis\n    }\n  }\n": typeof types.AdminWarningsRestorePreviewQueryDocument,
     "\n  mutation AdminWarningsFulfillPenalty($memberId: ID!) {\n    fulfillPenalty(memberId: $memberId) {\n      member {\n        id\n      }\n    }\n  }\n": typeof types.AdminWarningsFulfillPenaltyDocument,
     "\n  mutation AdminWarningsRestoreWarning($warningId: ID!, $expectedBasis: String) {\n    restoreWarning(warningId: $warningId, expectedBasis: $expectedBasis) {\n      member {\n        id\n      }\n    }\n  }\n": typeof types.AdminWarningsRestoreWarningDocument,
+    "\n  query ChatChannelsQuery($teamId: ID!) {\n    teamChannels(teamId: $teamId) {\n      id\n      name\n      unreadCount\n    }\n  }\n": typeof types.ChatChannelsQueryDocument,
+    "\n  query ChatMessagesQuery($channelId: ID!, $after: String) {\n    chatMessages(channelId: $channelId, after: $after) {\n      items {\n        id\n        channelId\n        author {\n          id\n          nickname\n          githubLogin\n          profileImageUrl\n        }\n        content\n        createdAt\n        editedAt\n        deleted\n        clientId\n      }\n      nextCursor\n    }\n  }\n": typeof types.ChatMessagesQueryDocument,
+    "\n  query ChatWhoAmIQuery {\n    me {\n      id\n      status\n    }\n  }\n": typeof types.ChatWhoAmIQueryDocument,
+    "\n  mutation ChatSendMessage($channelId: ID!, $content: String!, $clientId: String!) {\n    sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId) {\n      id\n      channelId\n      author {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n      content\n      createdAt\n      editedAt\n      deleted\n      clientId\n    }\n  }\n": typeof types.ChatSendMessageDocument,
+    "\n  mutation ChatEditMessage($messageId: ID!, $content: String!) {\n    editChatMessage(messageId: $messageId, content: $content) {\n      id\n      channelId\n      author {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n      content\n      createdAt\n      editedAt\n      deleted\n      clientId\n    }\n  }\n": typeof types.ChatEditMessageDocument,
+    "\n  mutation ChatDeleteMessage($messageId: ID!) {\n    deleteChatMessage(messageId: $messageId)\n  }\n": typeof types.ChatDeleteMessageDocument,
+    "\n  mutation ChatMarkRead($channelId: ID!, $messageId: ID!) {\n    markChannelRead(channelId: $channelId, messageId: $messageId) {\n      id\n      name\n      unreadCount\n    }\n  }\n": typeof types.ChatMarkReadDocument,
+    "\n  mutation ChatCreateChannel($teamId: ID!, $name: String!) {\n    createChatChannel(teamId: $teamId, name: $name) {\n      id\n      name\n      unreadCount\n    }\n  }\n": typeof types.ChatCreateChannelDocument,
+    "\n  mutation ChatRenameChannel($channelId: ID!, $name: String!) {\n    renameChatChannel(channelId: $channelId, name: $name) {\n      id\n      name\n      unreadCount\n    }\n  }\n": typeof types.ChatRenameChannelDocument,
+    "\n  mutation ChatDeleteChannel($channelId: ID!) {\n    deleteChatChannel(channelId: $channelId)\n  }\n": typeof types.ChatDeleteChannelDocument,
+    "\n  query ChatTeamUnreadQuery {\n    myTeams {\n      id\n      name\n      imageUrl\n      unreadChatCount\n    }\n  }\n": typeof types.ChatTeamUnreadQueryDocument,
     "\n  mutation GrassRefresh {\n    refreshMyGrass {\n      fetchedAt\n      nextAvailableAt\n    }\n  }\n": typeof types.GrassRefreshDocument,
     "\n  query HomeQuery {\n    clock {\n      now\n      currentWeekStart\n      currentWeekEnd\n    }\n    myWeek {\n      weekStart\n      days {\n        date\n        grassCount\n        grassLevel\n        hasGrass\n        recordCount\n        hasRecord\n        verified\n        isFuture\n        isToday\n      }\n      verifiedDays\n      recordCount\n      live {\n        status\n        skipReason\n        verifiedDaysNeeded\n        recordsNeeded\n      }\n      grassStatus\n      grassUpdatedAt\n      grassRefreshing\n      privateContributionSuspected\n    }\n    myWarnings {\n      state {\n        isOnHold\n        activeCount\n        isPenaltyTarget\n        weeksUntilDeduction\n      }\n    }\n    grassRuleNotice {\n      id\n    }\n  }\n": typeof types.HomeQueryDocument,
     "\n  query HomeNoticesQuery {\n    notices(first: 3) {\n      nodes {\n        id\n        title\n        isPinned\n        createdAt\n      }\n    }\n  }\n": typeof types.HomeNoticesQueryDocument,
@@ -149,6 +160,17 @@ const documents: Documents = {
     "\n  query AdminWarningsRestorePreviewQuery($warningId: ID!) {\n    restoreWarningPreview(warningId: $warningId) {\n      warningCountBefore\n      warningCountAfter\n      penaltyChange\n      frozenByFulfillment\n      restoresWithoutCategory\n      basis\n    }\n  }\n": types.AdminWarningsRestorePreviewQueryDocument,
     "\n  mutation AdminWarningsFulfillPenalty($memberId: ID!) {\n    fulfillPenalty(memberId: $memberId) {\n      member {\n        id\n      }\n    }\n  }\n": types.AdminWarningsFulfillPenaltyDocument,
     "\n  mutation AdminWarningsRestoreWarning($warningId: ID!, $expectedBasis: String) {\n    restoreWarning(warningId: $warningId, expectedBasis: $expectedBasis) {\n      member {\n        id\n      }\n    }\n  }\n": types.AdminWarningsRestoreWarningDocument,
+    "\n  query ChatChannelsQuery($teamId: ID!) {\n    teamChannels(teamId: $teamId) {\n      id\n      name\n      unreadCount\n    }\n  }\n": types.ChatChannelsQueryDocument,
+    "\n  query ChatMessagesQuery($channelId: ID!, $after: String) {\n    chatMessages(channelId: $channelId, after: $after) {\n      items {\n        id\n        channelId\n        author {\n          id\n          nickname\n          githubLogin\n          profileImageUrl\n        }\n        content\n        createdAt\n        editedAt\n        deleted\n        clientId\n      }\n      nextCursor\n    }\n  }\n": types.ChatMessagesQueryDocument,
+    "\n  query ChatWhoAmIQuery {\n    me {\n      id\n      status\n    }\n  }\n": types.ChatWhoAmIQueryDocument,
+    "\n  mutation ChatSendMessage($channelId: ID!, $content: String!, $clientId: String!) {\n    sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId) {\n      id\n      channelId\n      author {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n      content\n      createdAt\n      editedAt\n      deleted\n      clientId\n    }\n  }\n": types.ChatSendMessageDocument,
+    "\n  mutation ChatEditMessage($messageId: ID!, $content: String!) {\n    editChatMessage(messageId: $messageId, content: $content) {\n      id\n      channelId\n      author {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n      content\n      createdAt\n      editedAt\n      deleted\n      clientId\n    }\n  }\n": types.ChatEditMessageDocument,
+    "\n  mutation ChatDeleteMessage($messageId: ID!) {\n    deleteChatMessage(messageId: $messageId)\n  }\n": types.ChatDeleteMessageDocument,
+    "\n  mutation ChatMarkRead($channelId: ID!, $messageId: ID!) {\n    markChannelRead(channelId: $channelId, messageId: $messageId) {\n      id\n      name\n      unreadCount\n    }\n  }\n": types.ChatMarkReadDocument,
+    "\n  mutation ChatCreateChannel($teamId: ID!, $name: String!) {\n    createChatChannel(teamId: $teamId, name: $name) {\n      id\n      name\n      unreadCount\n    }\n  }\n": types.ChatCreateChannelDocument,
+    "\n  mutation ChatRenameChannel($channelId: ID!, $name: String!) {\n    renameChatChannel(channelId: $channelId, name: $name) {\n      id\n      name\n      unreadCount\n    }\n  }\n": types.ChatRenameChannelDocument,
+    "\n  mutation ChatDeleteChannel($channelId: ID!) {\n    deleteChatChannel(channelId: $channelId)\n  }\n": types.ChatDeleteChannelDocument,
+    "\n  query ChatTeamUnreadQuery {\n    myTeams {\n      id\n      name\n      imageUrl\n      unreadChatCount\n    }\n  }\n": types.ChatTeamUnreadQueryDocument,
     "\n  mutation GrassRefresh {\n    refreshMyGrass {\n      fetchedAt\n      nextAvailableAt\n    }\n  }\n": types.GrassRefreshDocument,
     "\n  query HomeQuery {\n    clock {\n      now\n      currentWeekStart\n      currentWeekEnd\n    }\n    myWeek {\n      weekStart\n      days {\n        date\n        grassCount\n        grassLevel\n        hasGrass\n        recordCount\n        hasRecord\n        verified\n        isFuture\n        isToday\n      }\n      verifiedDays\n      recordCount\n      live {\n        status\n        skipReason\n        verifiedDaysNeeded\n        recordsNeeded\n      }\n      grassStatus\n      grassUpdatedAt\n      grassRefreshing\n      privateContributionSuspected\n    }\n    myWarnings {\n      state {\n        isOnHold\n        activeCount\n        isPenaltyTarget\n        weeksUntilDeduction\n      }\n    }\n    grassRuleNotice {\n      id\n    }\n  }\n": types.HomeQueryDocument,
     "\n  query HomeNoticesQuery {\n    notices(first: 3) {\n      nodes {\n        id\n        title\n        isPinned\n        createdAt\n      }\n    }\n  }\n": types.HomeNoticesQueryDocument,
@@ -376,6 +398,50 @@ export function graphql(source: "\n  mutation AdminWarningsFulfillPenalty($membe
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation AdminWarningsRestoreWarning($warningId: ID!, $expectedBasis: String) {\n    restoreWarning(warningId: $warningId, expectedBasis: $expectedBasis) {\n      member {\n        id\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation AdminWarningsRestoreWarning($warningId: ID!, $expectedBasis: String) {\n    restoreWarning(warningId: $warningId, expectedBasis: $expectedBasis) {\n      member {\n        id\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query ChatChannelsQuery($teamId: ID!) {\n    teamChannels(teamId: $teamId) {\n      id\n      name\n      unreadCount\n    }\n  }\n"): (typeof documents)["\n  query ChatChannelsQuery($teamId: ID!) {\n    teamChannels(teamId: $teamId) {\n      id\n      name\n      unreadCount\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query ChatMessagesQuery($channelId: ID!, $after: String) {\n    chatMessages(channelId: $channelId, after: $after) {\n      items {\n        id\n        channelId\n        author {\n          id\n          nickname\n          githubLogin\n          profileImageUrl\n        }\n        content\n        createdAt\n        editedAt\n        deleted\n        clientId\n      }\n      nextCursor\n    }\n  }\n"): (typeof documents)["\n  query ChatMessagesQuery($channelId: ID!, $after: String) {\n    chatMessages(channelId: $channelId, after: $after) {\n      items {\n        id\n        channelId\n        author {\n          id\n          nickname\n          githubLogin\n          profileImageUrl\n        }\n        content\n        createdAt\n        editedAt\n        deleted\n        clientId\n      }\n      nextCursor\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query ChatWhoAmIQuery {\n    me {\n      id\n      status\n    }\n  }\n"): (typeof documents)["\n  query ChatWhoAmIQuery {\n    me {\n      id\n      status\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ChatSendMessage($channelId: ID!, $content: String!, $clientId: String!) {\n    sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId) {\n      id\n      channelId\n      author {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n      content\n      createdAt\n      editedAt\n      deleted\n      clientId\n    }\n  }\n"): (typeof documents)["\n  mutation ChatSendMessage($channelId: ID!, $content: String!, $clientId: String!) {\n    sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId) {\n      id\n      channelId\n      author {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n      content\n      createdAt\n      editedAt\n      deleted\n      clientId\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ChatEditMessage($messageId: ID!, $content: String!) {\n    editChatMessage(messageId: $messageId, content: $content) {\n      id\n      channelId\n      author {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n      content\n      createdAt\n      editedAt\n      deleted\n      clientId\n    }\n  }\n"): (typeof documents)["\n  mutation ChatEditMessage($messageId: ID!, $content: String!) {\n    editChatMessage(messageId: $messageId, content: $content) {\n      id\n      channelId\n      author {\n        id\n        nickname\n        githubLogin\n        profileImageUrl\n      }\n      content\n      createdAt\n      editedAt\n      deleted\n      clientId\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ChatDeleteMessage($messageId: ID!) {\n    deleteChatMessage(messageId: $messageId)\n  }\n"): (typeof documents)["\n  mutation ChatDeleteMessage($messageId: ID!) {\n    deleteChatMessage(messageId: $messageId)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ChatMarkRead($channelId: ID!, $messageId: ID!) {\n    markChannelRead(channelId: $channelId, messageId: $messageId) {\n      id\n      name\n      unreadCount\n    }\n  }\n"): (typeof documents)["\n  mutation ChatMarkRead($channelId: ID!, $messageId: ID!) {\n    markChannelRead(channelId: $channelId, messageId: $messageId) {\n      id\n      name\n      unreadCount\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ChatCreateChannel($teamId: ID!, $name: String!) {\n    createChatChannel(teamId: $teamId, name: $name) {\n      id\n      name\n      unreadCount\n    }\n  }\n"): (typeof documents)["\n  mutation ChatCreateChannel($teamId: ID!, $name: String!) {\n    createChatChannel(teamId: $teamId, name: $name) {\n      id\n      name\n      unreadCount\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ChatRenameChannel($channelId: ID!, $name: String!) {\n    renameChatChannel(channelId: $channelId, name: $name) {\n      id\n      name\n      unreadCount\n    }\n  }\n"): (typeof documents)["\n  mutation ChatRenameChannel($channelId: ID!, $name: String!) {\n    renameChatChannel(channelId: $channelId, name: $name) {\n      id\n      name\n      unreadCount\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ChatDeleteChannel($channelId: ID!) {\n    deleteChatChannel(channelId: $channelId)\n  }\n"): (typeof documents)["\n  mutation ChatDeleteChannel($channelId: ID!) {\n    deleteChatChannel(channelId: $channelId)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query ChatTeamUnreadQuery {\n    myTeams {\n      id\n      name\n      imageUrl\n      unreadChatCount\n    }\n  }\n"): (typeof documents)["\n  query ChatTeamUnreadQuery {\n    myTeams {\n      id\n      name\n      imageUrl\n      unreadChatCount\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

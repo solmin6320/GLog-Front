@@ -16,7 +16,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-ul1g1cUTuuMrmlyoRVF14nmFdZiMvX3cR18ym9vSQz4='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://15-165-194-139.sslip.io https://avatars.githubusercontent.com https://*.amazonaws.com https://raw.githubusercontent.com https://user-images.githubusercontent.com https://github.com https://github-production-user-asset-6210df.s3.amazonaws.com https://img.shields.io; connect-src 'self' https://15-165-194-139.sslip.io https://jandilog-chat-a5be93.s3.ap-northeast-2.amazonaws.com https://api.github.com https://raw.githubusercontent.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self' 'sha256-ul1g1cUTuuMrmlyoRVF14nmFdZiMvX3cR18ym9vSQz4='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://15-165-194-139.sslip.io https://avatars.githubusercontent.com https://*.amazonaws.com https://raw.githubusercontent.com https://user-images.githubusercontent.com https://github.com https://github-production-user-asset-6210df.s3.amazonaws.com https://img.shields.io; connect-src 'self' https://15-165-194-139.sslip.io wss://15-165-194-139.sslip.io https://jandilog-chat-a5be93.s3.ap-northeast-2.amazonaws.com https://api.github.com https://raw.githubusercontent.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
         },
         {
           "key": "X-Frame-Options",

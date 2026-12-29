@@ -40,6 +40,10 @@ export type ErrorCode =
   | 'TEAM_IMAGE_UNAVAILABLE'
   | 'TEAM_IMAGE_UNREADABLE'
   | 'TEAM_IMAGE_UPLOAD_FAILED'
+  | 'CHAT_CHANNEL_NAME_REQUIRED'
+  | 'CHAT_CHANNEL_NAME_DUPLICATE'
+  | 'CHAT_CHANNEL_LIMIT_EXCEEDED'
+  | 'NO_ANSWER'
   | 'INTERNAL'
   | 'NOT_AVAILABLE'
   | 'NETWORK';
@@ -108,6 +112,12 @@ const CATEGORY: Record<ErrorCode, ErrorCategory> = {
   TEAM_IMAGE_UNREADABLE: 'validation',
   /** 서버 코드가 아니다 — 저장소(S3)에 올리지 못함(teamImageStorage.ts) */
   TEAM_IMAGE_UPLOAD_FAILED: 'server',
+  /** 채널 이름이 빔 · 겹침 · 팀당 50개 초과(흐름문구 49-12) */
+  CHAT_CHANNEL_NAME_REQUIRED: 'validation',
+  CHAT_CHANNEL_NAME_DUPLICATE: 'validation',
+  CHAT_CHANNEL_LIMIT_EXCEEDED: 'conflict',
+  /** 서버 코드가 아니다 — 메시지 보내기의 답이 GraphQL 답이 아님(앞단의 502 등). 이미 저장됐을 수 있다(흐름문구 49-8) */
+  NO_ANSWER: 'server',
   INTERNAL: 'server',
   NOT_AVAILABLE: 'server',
   NETWORK: 'network',

@@ -45,6 +45,8 @@ export default defineConfig({
       '/__backend': {
         target: process.env.VITE_BRIDGE_ORIGIN || 'http://localhost:8080',
         changeOrigin: true,
+        // 팀 채팅의 실시간 연결(/__backend/ws)도 같은 길로 간다
+        ws: true,
         // 백엔드 CORS는 WEB_BASE_URL(기본 5173) 한 곳만 허용한다 — 개발 서버 포트가 달라도 통과하게 맞춘다
         headers: { origin: process.env.VITE_BRIDGE_WEB_ORIGIN || 'http://localhost:5180' },
         rewrite: (path) => path.replace(/^\/__backend/, ''),

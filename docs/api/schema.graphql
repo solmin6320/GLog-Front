@@ -722,6 +722,8 @@ type Team {
   [DB 공백] personal_exemption에 team_id가 없다 → '이 팀장(requested_by)이 요청했고 대상이 지금 이 팀 소속'으로 거른다 (추측)
   """
   exemptionRequests: [PersonalExemptionRequest!]!
+  "내가 안 읽은 채팅 수. 모든 채널의 합(흐름문구 49-4). 지금 팀원이 아니면 null, 채널이 없으면 0. 실시간으로 오지 않는다"
+  unreadChatCount: Int
 }
 
 "이름 · 아이디 · 사진만 있는 회원. 현황판처럼 사진을 주지 않는 조회가 캐시의 Member를 비워도 이 값은 그대로다"
@@ -1418,6 +1420,65 @@ type Query {
   ): ContentRowConnection!
 }
 
+
+# ---------------------------------------------------------------------
+# 14-1. 팀 채팅 (CT-01, 흐름문구 49절 1단계) — 답글 · 알림 끄기 · 첨부는 2 · 3단계
+# ---------------------------------------------------------------------
+
+extend type Query {
+  "만든 순서. 지금 팀원만(관리자도 팀원이 아니면 FORBIDDEN), 없는 팀은 NOT_FOUND"
+  teamChannels(teamId: ID!): [ChatChannel!]!
+  "최신순 20개. after = 앞 답의 nextCursor(더 옛날 쪽)"
+  chatMessages(channelId: ID!, after: String): ChatMessagePage!
+}
+
+type ChatChannel {
+  id: ID!
+  name: String!
+  "내 메시지와 삭제된 메시지는 세지 않는다"
+  unreadCount: Int!
+}
+
+type ChatMessage {
+  id: ID!
+  channelId: ID!
+  "삭제된 자리이거나 모르는 회원이면 null"
+  author: TeamPerson
+  "글자 그대로. 삭제된 자리는 빈 문자열"
+  content: String!
+  createdAt: DateTime!
+  "수정했으면 그 시각"
+  editedAt: DateTime
+  "답글이 남은 삭제 메시지"
+  deleted: Boolean!
+  "보낼 때 화면이 준 값. 채널 사람 모두에게 보이므로 author.id와 함께 본다"
+  clientId: String
+}
+
+type ChatMessagePage {
+  items: [ChatMessage!]!
+  nextCursor: String
+}
+
+extend type Mutation {
+  """
+  4000자. clientId는 메시지마다 새로 만드는 값(영문 · 숫자 · - · _ 1~64자).
+  같은 값으로 다시 보내면 저장하지 않고 처음 메시지를 돌려준다. 회원당 1분 30번 · 하루 1000번, 넘으면 RATE_LIMITED
+  """
+  sendChatMessage(channelId: ID!, content: String!, clientId: String!): ChatMessage!
+  "쓴 사람만"
+  editChatMessage(messageId: ID!, content: String!): ChatMessage!
+  "쓴 사람만"
+  deleteChatMessage(messageId: ID!): Boolean!
+  "읽은 자리를 그 메시지까지 옮긴다. 앞으로만 간다"
+  markChannelRead(channelId: ID!, messageId: ID!): ChatChannel!
+  "팀장만. 이름 20자, 같은 팀에서 겹치지 않게(대소문자 무시), 팀당 50개"
+  createChatChannel(teamId: ID!, name: String!): ChatChannel!
+  "팀장만"
+  renameChatChannel(channelId: ID!, name: String!): ChatChannel!
+  "팀장만. 메시지도 모두 사라진다"
+  deleteChatChannel(channelId: ID!): Boolean!
+}
 
 # ---------------------------------------------------------------------
 # 15. Mutation
