@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import type { TeamBoardQueryQuery } from '@/gql/graphql';
 import { GRASS_RELOAD_DAILY, TEAM_GRASS_TODAY_NOTE_SENTENCES } from '@/domain/banner';
 import { MSG } from '@/domain/messages';
+import { useChatUnread } from '@/features/chat/unread';
 import { useTeamScope } from '@/guards';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock } from '@/session';
@@ -33,6 +34,7 @@ import {
   type Column,
 } from '@/shared/ui';
 import { TeamBoardQuery } from '../api';
+import { TeamChatLink } from '../components/TeamChatLink';
 import { boardStatusLabel, postTypeLabel, TEAM_COPY } from '../lib';
 import { useLeaveTeam } from '../useLeaveTeam';
 import s from './TeamPages.module.css';
@@ -206,11 +208,12 @@ function LeaderMenu({ teamId }: { teamId: string }) {
 }
 
 /**
- * ③ 머리 버튼 줄. [팀 나가기]는 팀장 전용이 아니라 팀원과 같은 일이라 '팀장 전용' 묶음 뒤, 밖에 둔다 (흐름문구 30-8).
+ * ③ 머리 버튼 줄. 맨 앞은 [팀 채팅]이다 (흐름문구 49-4). [팀 나가기]는 팀장 전용이 아니라 팀원과 같은 일이라 '팀장 전용' 묶음 뒤, 밖에 둔다 (흐름문구 30-8).
  * 혼자이거나 이어받을 사람이 없는 팀장에게는 버튼도 안내도 없다 — 안내는 팀 관리 한 곳에 있다.
  */
 function TitleActions({ teamId, isLeader, refresh }: { teamId: string; isLeader: boolean; refresh: () => Promise<unknown> }) {
   const { canLeave, pending, leave } = useLeaveTeam(refresh);
+  const unread = useChatUnread();
   const row = useRef<HTMLDivElement>(null);
   const onLeave = async () => {
     if ((await leave()) !== 'stay') return;
@@ -220,6 +223,9 @@ function TitleActions({ teamId, isLeader, refresh }: { teamId: string; isLeader:
   };
   return (
     <div ref={row} className={s.titleActions} tabIndex={-1}>
+      <TeamChatLink teamId={teamId} unread={unread.get(teamId)}>
+        팀 채팅
+      </TeamChatLink>
       {/* 글쓰기 진입이지만 헤더 [글쓰기]와 한 화면에 있어 테두리 (design-a Q-1 · A) */}
       <LinkButton to={paths.postNew({ type: 'devlog', team: teamId })} variant="outline" icon="pencil">
         이 팀으로 글쓰기
