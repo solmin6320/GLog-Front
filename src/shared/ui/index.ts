@@ -71,5 +71,6 @@ export { ToastProvider, useToast } from './Toast';
 export { ConfirmProvider, useConfirm } from './Confirm';
 export type { ConfirmOptions } from './Confirm';
 export { Modal } from './Modal';
+export { Menu, MenuItem } from './Menu';
 export { Kbd } from './Kbd';
 export { VisuallyHidden } from './VisuallyHidden';
