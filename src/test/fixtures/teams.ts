@@ -54,6 +54,8 @@ export type TeamFx = {
   leaderId: string;
   /** 참가 순서. 팀장도 포함 */
   memberIds: string[];
+  /** 보는 회원의 안 읽은 채팅 수. 없으면 0 — 지금 팀원이 아니면 늘 null */
+  unreadChatCount?: number;
   /** 이용이 정지된 팀원 — 목록에는 그대로 나오고(서버가 상태를 싣지 않는다) 팀장을 이어받지 못한다 */
   suspendedIds?: string[];
   inviteCode: string;
@@ -204,6 +206,7 @@ export const toBackendTeam = (t: TeamFx, viewer: string, admin = false) => ({
   memberCount: t.memberIds.length,
   // 팀원이 아닌 시스템 관리자는 null (team.graphqls)
   joinedAt: t.memberIds.includes(viewer) ? '2026-09-01T10:00:00+09:00' : null,
+  unreadChatCount: t.memberIds.includes(viewer) ? (t.unreadChatCount ?? 0) : null,
   createdAt: t.createdAt ?? '2026-09-01T10:00:00+09:00',
   weekSummary: { weekStart: WEEK_START, ...(t.weekSummary ?? { passCount: 0, failCount: 0, notYetCount: t.memberIds.length }) },
 });

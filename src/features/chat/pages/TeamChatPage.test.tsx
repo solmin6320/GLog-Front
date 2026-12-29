@@ -7,7 +7,7 @@ import { breakRequests } from '@/test/chat';
 import { button, fakeLayout, field, heading, lines, openChatScreen, openRoom, setDevice } from '@/test/chatScreen';
 import { chatWorld, serveChat, type ChatWorld } from '@/test/fixtures/chat';
 import { serveTeams, teamWorld, type TeamWorld } from '@/test/fixtures/teams';
-import { count, quiet, settle, startVisible, toasts } from '@/test/grassLive';
+import { count, pass, quiet, settle, startVisible, toasts } from '@/test/grassLive';
 import { realtime } from '@/test/realtime';
 
 let world: ChatWorld;
@@ -109,6 +109,42 @@ describe('CT2 · CT3 주소', () => {
     expect(document.title).toContain('일반 · 사이드 프로젝트 A팀');
     expect(screen.getByRole('heading', { level: 1, name: '팀 채팅' })).toHaveClass('visually-hidden');
     expect(heading('일반').tagName).toBe('H2');
+  });
+});
+
+describe('두 버튼으로 드나들기 (49-4)', () => {
+  /** 백엔드의 unreadChatCount처럼 그 팀의 채널을 모두 더한다 */
+  const countUnread = () => {
+    const me = '1';
+    const unread = world.channels.reduce((n, c) => n + c.messages.filter((m) => m.authorId !== me && m.id > (c.readBy[me] ?? '')).length, 0);
+    teams.teams[0]!.unreadChatCount = unread;
+  };
+
+  it.each([
+    ['현황판 [팀 채팅]', '/teams/1', () => screen.getByRole('link', { name: '팀 채팅' })],
+    ['내 팀 카드 [채팅]', '/teams', () => within(screen.getByRole('heading', { name: '사이드 프로젝트 A팀' }).closest('li')!).getByRole('link', { name: /채팅/ })],
+  ])('%s: 읽고 뒤로 한 번 오면 그 화면이고 안 읽은 수가 없다', async (_n, path, link) => {
+    fakeLayout();
+    world.put('11', '2', '하나');
+    world.put('11', '3', '둘');
+    countUnread();
+    const r = await openChatScreen(path);
+    await settle(() => expect(link()).toHaveAccessibleDescription('안 읽은 메시지 2개'));
+    await r.user.click(link());
+    await settle(() => void field());
+    await pass(3000);
+    expect(at(r)).toBe('/teams/1/chat/11');
+    expect(count('markChannelRead')).toBe(1);
+    countUnread();
+    await act(() => r.router.navigate(-1));
+    await settle(() => void link());
+    await quiet();
+    expect(at(r)).toBe(path);
+    expect(link()).not.toHaveAccessibleDescription();
+    expect(link().querySelector('svg')).not.toBeNull();
+    // 사라진 채팅 화면의 요소에 초점이 남지 않고, 연결도 끊긴다
+    expect(document.activeElement).toBe(document.body);
+    expect(realtime.live()).toBe(0);
   });
 });
 

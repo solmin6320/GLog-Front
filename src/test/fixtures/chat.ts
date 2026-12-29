@@ -158,6 +158,7 @@ export function serveChat(world: ChatWorld) {
   backend.on('renameChatChannel', ({ channelId, name }, ctx) => {
     leaderOf(ctx);
     const c = world.channel(channelId as string);
+    if (world.channels.some((x) => x !== c && x.name.toLowerCase() === (name as string).toLowerCase())) throw backendError('CHAT_CHANNEL_NAME_DUPLICATE');
     c.name = name as string;
     if (world.broadcast) world.tellChannel('CHANNEL_RENAMED', c);
     return gqlChannel(c, world.leaderId);

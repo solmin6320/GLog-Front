@@ -4,7 +4,8 @@
 import { act, createEvent, fireEvent, screen, within } from '@testing-library/react';
 import { tokenStore } from '@/shared/api/tokenStore';
 import { backend, backendError, type BackendCtx } from '@/test/backend';
-import { button, fakeLayout, field, heading, inRow, lines, openRoom, rowOf, said, scroller, scrollTo, setDevice } from '@/test/chatScreen';
+import { breakRequests } from '@/test/chat';
+import { button, fakeLayout, field, heading, inRow, lines, openChatScreen, openRoom, rowOf, said, scroller, scrollTo, setDevice } from '@/test/chatScreen';
 import { chatWorld, messageId, serveChat, type ChatWorld } from '@/test/fixtures/chat';
 import { serveTeams, teamWorld } from '@/test/fixtures/teams';
 import { count, pass, quiet, setVisible, settle, startVisible, toasts } from '@/test/grassLive';
@@ -439,6 +440,27 @@ describe('CT16 쓰기 보호 (49-11)', () => {
     expect(calls()).toBe(before);
     expect(realtime.live()).toBe(0);
     expect(document.querySelector('.conn')).toBeNull();
+    expect(field()).toHaveValue('쓰던 글');
+  });
+
+  it('상자가 있는 동안 뒤로 가기로 아직 읽지 않은 채널에 와도 입력칸과 쓰던 글이 남는다', async () => {
+    breakRequests('chatMessages', 502, 1);
+    const r = await openChatScreen('/teams/1/chat/12');
+    await settle(() => void button('다시 시도'));
+    await act(() => r.router.navigate('/teams/1/chat/11'));
+    await settle(() => expect(field()).toHaveAccessibleName('일반에 보낼 메시지'));
+    await r.user.type(field(), '쓰던 글');
+    act(clearToken);
+    await comeBack();
+    const name = /^로그인이 풀렸어요/;
+    await vi.waitFor(() => screen.getByRole('group', { name }));
+    await act(() => r.router.navigate(-1));
+    await quiet();
+    expect(r.router.state.location.pathname).toBe('/teams/1/chat/12');
+    expect(field()).toBeInTheDocument();
+    await act(() => r.router.navigate(1));
+    await quiet();
+    expect(screen.getByRole('group', { name })).toBeInTheDocument();
     expect(field()).toHaveValue('쓰던 글');
   });
 });

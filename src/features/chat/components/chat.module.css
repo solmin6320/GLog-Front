@@ -706,3 +706,13 @@
     padding-block: 6px;
   }
 }
+
+/* ---------- 키보드가 열려 보이는 높이가 360 미만 ---------- */
+/* 머리와 메시지 한 줄은 남기고 늘어난다. 줄지 않으면 입력칸 아래쪽이 키보드에 가린다 */
+:global(html[data-view-tiny]) .form .input {
+  max-height: min(calc(22px * 4 + 22px), max(var(--tap), calc(var(--vvh, 100dvh) - 84px)));
+}
+/* 안내 상자가 있으면 한 줄만. 320에서 상자가 위쪽 토스트에 덮이거나 입력칸이 키보드에 가리지 않는 높이다 */
+:global(html[data-view-tiny]) .underBox .input {
+  max-height: var(--tap);
+}
