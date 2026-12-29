@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ToastProvider } from './Toast';
 import { useToast } from './toastContext';
+import { useToastAbove } from './useToastAbove';
 
 function Trigger() {
   const toast = useToast();
@@ -88,6 +89,52 @@ describe('Toast', () => {
       vi.mocked(window.matchMedia).mockReturnValue({ matches: false } as MediaQueryList);
       set({ height: 300 });
       expect(region.style.top).toBe('');
+    });
+  });
+
+  // 시각규격 37절 9항 — 채팅 입력칸 묶음의 윗선에서 12 위
+  describe('useToastAbove', () => {
+    const bottom = () => document.documentElement.style.getPropertyValue('--toast-bottom');
+    let top = 731;
+    let resized: () => void = () => undefined;
+    beforeEach(() => {
+      top = 731;
+      vi.stubGlobal('innerHeight', 800);
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(cb: () => void) {
+            resized = cb;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top }) as DOMRect);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    function Dock({ shown }: { shown: boolean }) {
+      const ref = useToastAbove();
+      return shown ? <div ref={ref}>입력칸</div> : <p>채널이 없어요.</p>;
+    }
+
+    it('묶음이 있는 동안 적고, 커지거나 창이 바뀌면 다시 적고, 사라지면 지운다', () => {
+      const { rerender, unmount } = render(<Dock shown={false} />);
+      expect(bottom()).toBe('');
+      rerender(<Dock shown />);
+      expect(bottom()).toBe('81px'); // 한 줄 69 + 12
+      top = 621;
+      resized();
+      expect(bottom()).toBe('191px');
+      vi.stubGlobal('innerHeight', 700);
+      window.dispatchEvent(new Event('resize'));
+      expect(bottom()).toBe('91px');
+      rerender(<Dock shown={false} />);
+      expect(bottom()).toBe('');
+      rerender(<Dock shown />);
+      unmount();
+      expect(bottom()).toBe('');
     });
   });
 

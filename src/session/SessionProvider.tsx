@@ -564,7 +564,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const reason = hold && !hold.quiet && state.status === 'ACTIVE' ? hold.reason : null;
   const writeHold = useMemo<WriteHoldApi>(
-    () => ({ reason, isHolding: () => holdNow.current?.quiet === false, leave, fields }),
+    () => ({
+      reason,
+      isHolding: () => holdNow.current?.quiet === false,
+      reasonNow: () => (holdNow.current?.quiet === false ? holdNow.current.reason : null),
+      leave,
+      fields,
+    }),
     [reason, leave, fields],
   );
 

@@ -207,6 +207,45 @@
   }
 }
 
+/* ---------- 팀 채팅: 창 높이에 맞춘 틀 (시각규격 37절 4 · 12 · 17항) ----------
+   채팅 화면이 main 안에 data-chat을 둔다: list = 채널 목록, room = 대화. 768 이상은 둘이 한 화면이라 값을 가리지 않는다.
+   문서는 스크롤되지 않고 화면 안의 목록만 스크롤된다 — .shell · .stage · .main에 min-height: 0이 모두 있어야 한다.
+   --vvh · data-view-* 는 채팅이 useVisibleHeight로 적는다 */
+@media screen and (min-width: 768px) {
+  .shell:has(main [data-chat]) {
+    height: var(--vvh, 100dvh);
+    min-height: 0;
+  }
+  .shell:has(main [data-chat]) :is(.stage, .main) {
+    min-height: 0;
+  }
+  :global(html[data-view-low]) .shell:has(main [data-chat]) .crumbs {
+    display: none;
+  }
+  /* 헤더의 검색 칸을 치는 중이면 숨기지 않는다 — 치던 칸이 사라진다 */
+  :global(html[data-view-tiny]) .shell:has(main [data-chat]) .header:not(:focus-within) {
+    display: none;
+  }
+}
+@media screen and (max-width: 767px) {
+  .shell:has(main [data-chat='room']) {
+    height: var(--vvh, 100dvh);
+    min-height: 0;
+  }
+  .shell:has(main [data-chat='room']) :is(.stage, .main) {
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  /* 경로 표시 · 하단 탭 */
+  .shell:has(main [data-chat='room']) .crumbs,
+  .shell:has(main [data-chat='room']) > nav {
+    display: none;
+  }
+  :global(html[data-view-tiny]) .shell:has(main [data-chat='room']) .header:not(:focus-within) {
+    display: none;
+  }
+}
+
 /* 움직임 줄이기: 판이 따라오지 않고 바로 바뀐다 (시각규격 24절 4항) */
 @media (prefers-reduced-motion: reduce) {
   .settling,

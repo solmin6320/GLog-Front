@@ -9,6 +9,7 @@ export { Button, ExternalLinkButton, LinkButton } from './Button';
 export { IconButton } from './IconButton';
 
 // 배지 · 칩 · 아바타
+export { CountBadge } from './CountBadge';
 export { Pill } from './Pill';
 export type { PillTone } from './Pill';
 export { StatusBadge } from './StatusBadge';
@@ -66,9 +67,10 @@ export { QueryBoundary } from './QueryBoundary';
 export { LoadMore } from './LoadMore';
 
 // 오버레이
-export { ToastProvider, useToast } from './Toast';
+export { ToastProvider, useToast, useToastAbove } from './Toast';
 export { ConfirmProvider, useConfirm } from './Confirm';
 export type { ConfirmOptions } from './Confirm';
 export { Modal } from './Modal';
+export { Menu, MenuItem } from './Menu';
 export { Kbd } from './Kbd';
 export { VisuallyHidden } from './VisuallyHidden';

@@ -27,10 +27,19 @@ export function usePostScope(pathname: string): { type: PostTypeParam; title: st
   return { type: postTypeFromEnum(post.data.type), title: post.data.title };
 }
 
+/**
+ * /teams/:id 와 그 하위 화면 한 칸(manage · exemption · chat). 채팅만 채널 한 칸이 더 붙는다(/teams/:id/chat/:channelId, 흐름문구 49-3).
+ * id는 주소 그대로다 — 팀 id가 아닌 고정 경로(new · join …)일 수 있다. 그 밖의 주소면 null
+ */
+export function teamPathOf(pathname: string): { id: string; sub: string | null } | null {
+  const m = /^\/teams\/([^/]+)(?:\/(?:(chat)\/[^/]+|([^/]+)))?\/?$/.exec(pathname);
+  return m ? { id: m[1]!, sub: m[2] ?? m[3] ?? null } : null;
+}
+
 /** /teams/:id/** 의 팀 id (팀 목록 쪽 고정 경로는 아님) */
 export function teamIdOf(pathname: string): string | null {
-  const m = /^\/teams\/([^/]+)(?:\/[^/]+)?\/?$/.exec(pathname);
-  return m && isBigintId(m[1]) ? m[1] : null;
+  const id = teamPathOf(pathname)?.id;
+  return isBigintId(id) ? id : null;
 }
 
 /**
