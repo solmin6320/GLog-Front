@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { CHAT_MSG } from '@/domain/messages';
 import { WRITE_HOLD_BUTTON } from '@/domain/writeHold';
 import { useCopyText } from '@/shared/lib/useCopyText';
+import { usePageHeadingPresent } from '@/shared/lib/pageHeading';
 import { paths } from '@/shared/lib/paths';
 import { Button, EmptyState, FullState, InfoBox, LinkButton, PageContainer } from '@/shared/ui';
 import type { SideTeam } from './Side';
@@ -10,11 +11,11 @@ import { isFocusLost } from '../useHandOver';
 import s from './chat.module.css';
 
 /** 보던 것이 없어져 초점을 잃었으면 안내 제목으로 (흐름문구 49-14). 처음부터 이 화면이면 옮기지 않는다 */
-function useTitleFocus<T extends HTMLElement>(replaced: boolean, find: (el: T) => HTMLElement | null) {
-  const ref = useRef<T>(null);
-  const first = useRef({ replaced, find });
+function useTitleFocus(replaced: boolean) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  const wanted = useRef(replaced);
   useLayoutEffect(() => {
-    if (first.current.replaced && isFocusLost() && ref.current) first.current.find(ref.current)?.focus({ preventScroll: true });
+    if (wanted.current && isFocusLost()) ref.current?.focus({ preventScroll: true });
   }, []);
   return ref;
 }
@@ -45,7 +46,7 @@ export function KeptTexts({ texts }: { texts: readonly string[] }) {
 
 /** 대화 자리의 안내 — 보던 채널이 삭제됨 · 주소의 채널이 없음 */
 export function ChannelNotice({ kind, texts, replaced, action }: { kind: 'deleted' | 'missing'; texts: readonly string[]; replaced: boolean; action?: ReactNode }) {
-  const ref = useTitleFocus<HTMLHeadingElement>(replaced, (el) => el);
+  const ref = useTitleFocus(replaced);
   const [title, body] = kind === 'deleted' ? ['채널이 삭제됐어요.', '다른 채널을 골라 주세요.'] : ['찾는 내용이 없어요.', '삭제됐을 수 있어요.'];
   return (
     <section className={s.room}>
@@ -75,7 +76,7 @@ export function NoChannels({
   onCreate: () => void;
   stop: () => boolean;
 }) {
-  const ref = useTitleFocus<HTMLHeadingElement>(replaced, (el) => el);
+  const ref = useTitleFocus(replaced);
   return (
     <div className={s.nonePanel}>
       <TeamRow team={team} unread={0} onPick={onPickTeam} stop={stop} />
@@ -103,11 +104,15 @@ export function NoChannels({
 
 /** 보던 중에 팀을 떠남 — 나감 · 내보내짐 · 팀 삭제를 나누어 말하지 않는다 (49-10) */
 export function LeftTeam({ texts }: { texts: readonly string[] }) {
-  const ref = useTitleFocus<HTMLDivElement>(true, (el) => {
-    const title = el.querySelector<HTMLElement>('h1, h2');
-    if (title) title.tabIndex = -1;
-    return title;
-  });
+  const ref = useRef<HTMLDivElement>(null);
+  // 앞 화면의 h1이 사라진 것을 알면 FullState가 제목을 h2에서 h1로 갈아 끼운다. 그때 한 번 더
+  const under = usePageHeadingPresent();
+  useLayoutEffect(() => {
+    const title = ref.current?.querySelector<HTMLElement>('h1, h2');
+    if (!title || !isFocusLost()) return;
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+  }, [under]);
   return (
     <PageContainer>
       <div ref={ref}>

@@ -66,23 +66,21 @@ export function Room({
       {ready && view.link !== 'ok' && !held ? <LinkLine offline={view.link === 'offline'} busy={view.reconnecting} onReconnect={actions.reconnect} onGone={focusTitle} /> : null}
       {ready && channel.unreadAbove > 0 ? <p className={s.above}>안 읽은 메시지 {channel.unreadAbove}개</p> : null}
       {ready ? (
-        <>
-          <MessageList
-            key={channel.id}
-            channel={channel}
-            timeline={view.timeline}
-            me={me}
-            touch={touch}
-            held={held}
-            editor={editor.edit ? editor : null}
-            removingId={removingId}
-            actions={actions}
-            onEdit={onEdit}
-            onRemove={onRemove}
-            stop={stop}
-            focusField={focusField}
-          />
-        </>
+        <MessageList
+          key={channel.id}
+          channel={channel}
+          timeline={view.timeline}
+          me={me}
+          touch={touch}
+          held={held}
+          editor={editor.edit ? editor : null}
+          removingId={removingId}
+          actions={actions}
+          onEdit={onEdit}
+          onRemove={onRemove}
+          stop={stop}
+          focusField={focusField}
+        />
       ) : (
         <div className={s.noticeScroll}>
           {failed ? (
@@ -92,7 +90,8 @@ export function Room({
           )}
         </div>
       )}
-      {ready ? <Composer channelId={channel.id} channelName={name} composer={view.composer} actions={actions} fieldRef={fieldRef} /> : null}
+      {/* 안내 상자가 떠 있으면 뒤로 가기로 못 연 채널에 와도 칸을 둔다. 없애면 쓰던 화면을 떠난 것이 된다(49-11) */}
+      {channel && (ready || held) ? <Composer channelId={channel.id} channelName={name} composer={view.composer} actions={actions} fieldRef={fieldRef} /> : null}
     </section>
   );
 }

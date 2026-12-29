@@ -2,7 +2,7 @@
  * 채팅 데이터(features/chat)의 테스트 도구. 실제 세션 · 브리지 · STOMP를 타고 네트워크(가짜 백엔드 · 가짜 웹소켓)만 가짜다.
  * 시계는 모두 가짜다 — 기다릴 때는 grassLive의 settle · quiet · pass를 쓴다.
  */
-import { StrictMode, useState } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { act } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { useTeamChat, type TeamChatView } from '@/features/chat';
@@ -30,6 +30,12 @@ export function openChat(o: { team?: string; channel?: string | null; as?: Perso
   function Screen({ team, channel }: { team: string; channel: string | null }) {
     const view = useTeamChat(team, channel);
     current = view;
+    // 화면은 새로 읽은 목록에 자리를 잡은 뒤 맨 아래인지 알린다(MessageList). 여기서는 늘 맨 아래에 자리 잡은 것으로 한다
+    const opened = view.channel?.stage === 'ready' && !view.channel.opening ? view.channel.id : null;
+    const { setAtBottom } = view.actions;
+    useEffect(() => {
+      if (opened) setAtBottom(true);
+    }, [opened, setAtBottom]);
     // 채팅 입력칸은 '쓰는 화면'이다(49-11) — 화면의 useWriteGuard가 할 일
     useWriteField('text', view.composer.draft.text !== '' || view.composer.pending.length > 0);
     return null;

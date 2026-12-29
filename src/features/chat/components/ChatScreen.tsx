@@ -94,15 +94,16 @@ export function ChatScreen() {
 
   /** 회원이 고른 채널. 열리면 마우스 기기는 입력칸, 손가락 기기는 채널 이름으로 초점을 옮긴다 */
   const picked = useRef<string | null>(null);
-  const channelStage = channel?.stage;
+  // 주소가 막 바뀐 첫 그리기에는 앞 채널이 남아 있다
+  const pickedStage = channel?.id === channelId ? channel?.stage : 'loading';
   useLayoutEffect(() => {
     if (picked.current === null || picked.current !== channelId) return;
-    const opened = channelStage === 'ready';
-    if (opened || touch || channelStage !== 'loading') picked.current = null;
+    const opened = pickedStage === 'ready';
+    if (opened || touch || pickedStage !== 'loading') picked.current = null;
     if (opened && !touch) focusField();
     // 휴대폰 폭에서는 누른 줄이 사라졌다. 여는 동안 초점을 채널 이름에 둔다
-    else if (touch || phone || channelStage === 'failed') titleRef.current?.focus({ preventScroll: true });
-  }, [channelId, channelStage, touch, phone, focusField]);
+    else if (touch || phone || pickedStage === 'failed') titleRef.current?.focus({ preventScroll: true });
+  }, [channelId, pickedStage, touch, phone, focusField]);
 
   // 휴대폰에서 목록으로 돌아오면 보던 채널의 줄로
   const sideRef = useRef<HTMLDivElement>(null);
@@ -204,6 +205,7 @@ export function ChatScreen() {
 
   /* ---------- 그리기 ---------- */
 
+  const channelStage = channel?.stage;
   if (stage === 'forbidden') return <TeamChatMembersOnly />;
   if (stage === 'left') return <LeftTeam texts={kept} />;
   if (stage === 'notFound' || stage === 'failed') {

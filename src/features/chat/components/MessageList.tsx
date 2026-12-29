@@ -113,11 +113,18 @@ export const MessageList = memo(function MessageList({
   // 초점이 있던 줄이 삭제됐다 → 다음 메시지, 없으면 앞 메시지, 없으면 입력칸
   const keysBefore = useRef(keys);
   const goneKey = useRef<string | null>(null);
+  /** 초점이 있던 [이전 메시지 더 보기]가 사라졌다 — 새로 놓인 첫 메시지로 */
+  const toFirst = useRef(false);
   useLayoutEffect(() => {
     const before = keysBefore.current;
     keysBefore.current = keys;
     const gone = goneKey.current;
     goneKey.current = null;
+    if (toFirst.current) {
+      toFirst.current = false;
+      if (isFocusLost()) rowsIn(listRef.current)[0]?.focus({ preventScroll: true });
+      return;
+    }
     if (gone === null || !isFocusLost()) return;
     const at = before.indexOf(gone);
     const next = before.slice(at + 1).find((k) => keys.includes(k)) ?? before.slice(0, at).reverse().find((k) => keys.includes(k));
@@ -167,7 +174,7 @@ export const MessageList = memo(function MessageList({
                 onLoad={() => {
                   if (!stop()) void loadOlder();
                 }}
-                onButtonGone={() => rowsIn(listRef.current)[0]?.focus({ preventScroll: true })}
+                onButtonGone={() => (toFirst.current = true)}
               />
               <ol ref={listRef} aria-label={`${channel.name} 메시지`} onFocus={onFocus} onBlur={onBlur} onKeyDown={onKeyDown}>
                 {timeline.map((item) => {
