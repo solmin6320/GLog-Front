@@ -61,7 +61,7 @@ CI(`.github/workflows/ci.yml`)는 PR마다 `npm ci` → typecheck → lint → t
 | 변수 | 값 | 기본 | 설명 |
 |---|---|---|---|
 | `VITE_API_MODE` | `bridge` \| `real` | `bridge` | `real`이 아니면 모두 bridge(`src/shared/config/env.ts`). `real`은 백엔드가 화면 계약을 그대로 줄 때용(아직 없음) |
-| `VITE_BRIDGE_ORIGIN` | 예: `http://localhost:8080` | `http://localhost:8080` | 백엔드 출처. GitHub 로그인 시작 주소(브라우저) · 운영 빌드의 GraphQL 직접 호출 주소(`/graphql`을 붙임) · 개발 서버 프록시 대상(셸 환경 변수로만). Vercel에서는 운영 백엔드 출처이고, `vercel.json` CSP `connect-src`에도 같은 출처가 있어야 합니다 |
+| `VITE_BRIDGE_ORIGIN` | 예: `http://localhost:8080` | `http://localhost:8080` | 백엔드 출처. GitHub 로그인 시작 주소(브라우저) · 운영 빌드의 GraphQL 직접 호출 주소(`/graphql`을 붙임) · 개발 서버 프록시 대상(셸 환경 변수로만). Vercel에서는 운영 백엔드 출처이고, `vercel.json` CSP `connect-src`에도 같은 출처가 있어야 합니다(팀 채팅의 실시간 연결 `/ws`에 쓰는 `wss://` 출처도 함께) |
 | `VITE_DEV_LOGIN` | `1` | 꺼짐 | 개발 서버에서 GitHub 없이 시드 회원으로 로그인(`/__dev-login`) |
 | `VITE_BRIDGE_WEB_ORIGIN` | 예: `http://localhost:5180` | `http://localhost:5180` | 셸 환경 변수로만. 개발 서버 프록시가 백엔드에 보내는 `Origin`(백엔드 CORS 허용 출처와 맞춤) |
 | `VITE_API_ORIGIN` | 예: `https://api.example.com` | 빈 값 | `real` 모드의 백엔드 출처(아직 쓰지 않음) |
