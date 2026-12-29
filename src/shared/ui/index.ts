@@ -9,6 +9,7 @@ export { Button, ExternalLinkButton, LinkButton } from './Button';
 export { IconButton } from './IconButton';
 
 // 배지 · 칩 · 아바타
+export { CountBadge } from './CountBadge';
 export { Pill } from './Pill';
 export type { PillTone } from './Pill';
 export { StatusBadge } from './StatusBadge';
