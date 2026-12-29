@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { josa, messageFor, MSG, RATE_LIMIT_COPY, rateLimitMessage, TEAM_REPO_LIMIT_COPY, teamImageLater, teamImageRetry, type TeamImageFailure, type WriteKind } from './messages';
+import { CHAT_CHANNEL_NAME_ERRORS, CHAT_MSG, channelNameError, chatSendFailure, josa, messageFor, MSG, RATE_LIMIT_COPY, rateLimitMessage, TEAM_REPO_LIMIT_COPY, teamImageLater, teamImageRetry, type TeamImageFailure, type WriteKind } from './messages';
 
 const ALL_CODES = [
   'UNAUTHENTICATED', 'ACCOUNT_SUSPENDED', 'FORBIDDEN', 'NOT_FOUND', 'POST_DELETED',
@@ -7,6 +7,7 @@ const ALL_CODES = [
   'INVITEE_NOT_FOUND', 'TEAM_GONE', 'LAST_MEMBER', 'TEAM_HAS_ACTIVE_WARNINGS', 'EXEMPTION_DUPLICATE',
   'JUDGMENT_NOT_CORRECTABLE', 'SYSTEM_NOTICE_UNDELETABLE', 'PREVIEW_STALE', 'RECALC_BUSY', 'INTERNAL', 'NETWORK',
   'RATE_LIMITED', 'TEAM_REPO_LIMIT_EXCEEDED',
+  'CHAT_CHANNEL_NAME_REQUIRED', 'CHAT_CHANNEL_NAME_DUPLICATE', 'CHAT_CHANNEL_LIMIT_EXCEEDED',
 ];
 
 /** 문구 규칙 (요구사항 5-4): 한 문장 40자 · 기술 용어 금지 · 해요체 */
@@ -74,8 +75,8 @@ describe('MSG', () => {
 });
 
 describe('messageFor', () => {
-  it('24개 코드 모두 문구가 있고 규칙을 지킨다', () => {
-    expect(ALL_CODES).toHaveLength(24);
+  it('27개 코드 모두 문구가 있고 규칙을 지킨다', () => {
+    expect(ALL_CODES).toHaveLength(27);
     for (const code of ALL_CODES) {
       const text = messageFor({ code });
       expect(text, code).toBeTruthy();
@@ -185,5 +186,38 @@ describe('쓰기 빈도 제한 문구 (흐름문구 35-2 · 35-3 · 29-12 ③, 3
     expect(TEAM_REPO_LIMIT_COPY.unlinkHint).toBe('연결을 해제하면 새 레포를 연결할 수 있어요.');
     expect(TEAM_REPO_LIMIT_COPY.count(7)).toBe('7/20');
     expect(TEAM_REPO_LIMIT_COPY.countLabel(7)).toBe('연결한 레포 7개, 최대 20개');
+  });
+});
+
+describe('팀 채팅 문구 (흐름문구 49-8 · 49-12 · 49-13)', () => {
+  const failure = { code: 'INTERNAL', kind: 'rejected' as const, alone: true, away: false, channel: '일반' };
+
+  it('모든 문구가 문구 규칙을 지킨다', () => {
+    for (const v of [...Object.values(CHAT_MSG), ...Object.values(CHAT_CHANNEL_NAME_ERRORS)]) expectFriendly(typeof v === 'function' ? v('일반') : v);
+  });
+
+  it('답을 못 받음은 글이 혼자인지에 따라 다르다', () => {
+    const lost = { ...failure, code: 'NO_ANSWER', kind: 'unconfirmed' as const };
+    expect(chatSendFailure(lost)).toEqual({ tone: 'error', text: '보냈는지 확인하지 못했어요. 고치지 않고 다시 보내면 두 번 올라가지 않아요.' });
+    expect(chatSendFailure({ ...lost, alone: false })?.text).toBe('보냈는지 확인하지 못했어요. 목록에 있는지 먼저 확인해 주세요.');
+  });
+
+  it('거절은 코드마다 다르고, 화면이 말하는 것은 토스트가 없다', () => {
+    expect(chatSendFailure(failure)?.text).toBe('메시지를 보내지 못했어요. 조금 뒤에 다시 보내 주세요.');
+    expect(chatSendFailure({ ...failure, code: 'RATE_LIMITED', retryAfterSeconds: 3600 })).toEqual({ tone: 'info', text: '오늘은 메시지를 더 보낼 수 없어요. 내일 다시 보내 주세요.' });
+    expect(chatSendFailure({ ...failure, code: 'VALIDATION_FAILED' })?.text).toBe('입력한 내용을 다시 확인해 주세요.');
+    for (const code of ['UNAUTHENTICATED', 'ACCOUNT_SUSPENDED', 'NOT_FOUND', 'FORBIDDEN']) expect(chatSendFailure({ ...failure, code })).toBeNull();
+  });
+
+  it('떠난 뒤에는 까닭과 상관없이 같은 글자다. 로그인이 풀렸으면 없다', () => {
+    const away = { ...failure, away: true };
+    for (const code of ['INTERNAL', 'RATE_LIMITED', 'NOT_FOUND']) expect(chatSendFailure({ ...away, code })?.text).toBe("'일반'에 메시지를 보내지 못했어요. 쓴 글은 그 채널 입력칸에 있어요.");
+    expect(chatSendFailure({ ...away, code: 'UNAUTHENTICATED' })).toBeNull();
+  });
+
+  it('채널 이름 오류는 칸 아래, 나머지는 토스트', () => {
+    expect(channelNameError('CHAT_CHANNEL_NAME_DUPLICATE')).toBe('이미 있는 채널 이름이에요.');
+    expect(channelNameError('VALIDATION_FAILED')).toBe('채널 이름을 다시 확인해 주세요.');
+    expect(channelNameError('CHAT_CHANNEL_LIMIT_EXCEEDED')).toBeNull();
   });
 });
