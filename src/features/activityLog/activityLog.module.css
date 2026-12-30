@@ -51,6 +51,7 @@
   gap: 2px;
   background: var(--seg-bg);
   border-radius: var(--radius-lg);
+  isolation: isolate; /* 칩(Segmented의 .on::before)이 이 상자 위 · 모든 글자 뒤에 있게 */
 }
 
 /* 그래프 — 줄 3개(줄마다 자기 축) + 날짜 눈금 (V1 · V2 · V4). 이름 칸 164 — '13,920회'가 막대에 닿지 않게 (16-12 ②) */

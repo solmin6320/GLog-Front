@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { cx } from '../cx';
+import { useSlideMark } from '../useSlideMark';
 import { VisuallyHidden } from '../VisuallyHidden';
 import styles from './Tabs.module.css';
 
@@ -53,6 +54,7 @@ function alignCurrent(nav: HTMLElement, pathname: string, last: Aligned | null):
  * 숫자 배지는 나중에 와서 탭 줄이 늘어나므로 글자 · 숫자가 바뀔 때도 다시 맞춘다 (시각규격 27절 4항).
  * 웹 글꼴이 늦게 와서 글자 폭이 바뀔 때도 같다.
  * 단, 그사이 사람이 손으로 민 자리는 되돌리지 않는다.
+ * 지금 탭의 밑줄은 앞 탭에서 미끄러져 온다 — 스크롤은 바로 밀리고 밑줄만 그 안에서 움직인다 (시각규격 38절 2항).
  */
 export function Tabs({ items, ariaLabel }: { items: { to: string; label: string; count?: number | null; end?: boolean }[]; ariaLabel: string }) {
   const navRef = useRef<HTMLElement>(null);
@@ -64,6 +66,8 @@ export function Tabs({ items, ariaLabel }: { items: { to: string; label: string;
   useLayoutEffect(() => {
     if (navRef.current) aligned.current = alignCurrent(navRef.current, pathname, aligned.current);
   }, [pathname, labels]);
+
+  useSlideMark(listRef, '[aria-current="page"]', '::after');
 
   useLayoutEffect(() => {
     const nav = navRef.current;

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, vi } from 'vitest';
+import { fakeAnimate } from '@/test/animate';
 import { Tabs } from './Tabs';
 
 // 관리자 탭 가로 스크롤 표시 (QA 2026-12-08 U5, design-a visual 10-2절)
@@ -89,6 +90,24 @@ describe('Tabs 넘침', () => {
     fireEvent.click(screen.getByRole('link', { name: '게시물 관리' }));
     expect(nav().scrollLeft).toBe(236);
     expect(nav()).toHaveAttribute('data-more', 'left');
+  });
+
+  it('탭을 고르면 스크롤은 바로 밀리고 새 탭의 밑줄만 미끄러져 온다. 배지가 늦게 와도 움직이지 않는다 (시각규격 38절 2항)', () => {
+    layout();
+    const { calls, restore } = fakeAnimate();
+    const ui = (count?: number) => (
+      <MemoryRouter initialEntries={['/admin/0']}>
+        <Tabs items={ITEMS.map((t, i) => (i === 1 ? { ...t, count } : t))} ariaLabel="관리자 메뉴" />
+      </MemoryRouter>
+    );
+    const { rerender } = render(ui());
+    rerender(ui(3));
+    expect(calls).toHaveLength(0);
+    const last = screen.getByRole('link', { name: '게시물 관리' });
+    fireEvent.click(last);
+    expect(nav().scrollLeft).toBe(LEFT(6) - 328);
+    expect(calls.map((c) => [c.el, c.options.pseudoElement])).toEqual([[last, '::after']]);
+    restore();
   });
 
   it('넘치지 않으면 표시가 없다', () => {

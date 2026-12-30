@@ -32,16 +32,17 @@
   min-width: 100%;
 }
 .tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   height: 44px;
-  padding: 0 14px;
+  padding: 0 14px 2px; /* 아래 2px = 밑줄(.active::after) 자리. 빼면 글자가 1px 내려간다 */
   font-size: var(--fs-md);
   font-weight: 600;
   color: var(--ink-3);
-  border-bottom: 2px solid transparent;
   white-space: nowrap;
+  transition: color 150ms;
 }
 @media (hover: hover) {
   .tab:hover {
@@ -53,7 +54,16 @@
 }
 .active {
   color: var(--ink);
-  border-bottom-color: var(--ink);
+}
+/* 지금 탭의 밑줄. 탭이 바뀌면 useSlideMark가 left · right를 앞 탭 자리에서 옮긴다 (시각규격 38절 2항) */
+.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--ink);
 }
 .count {
   min-width: 19px;
@@ -71,7 +81,7 @@
 
 @media (max-width: 767px) {
   .tab {
-    padding: 0 10px;
+    padding: 0 10px 2px;
     font-size: var(--fs-md);
   }
 }
