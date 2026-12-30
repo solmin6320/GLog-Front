@@ -33,6 +33,7 @@ import {
   WeekStrip,
   type Column,
 } from '@/shared/ui';
+import { cx } from '@/shared/ui/cx';
 import { TeamBoardQuery } from '../api';
 import { TeamChatLink } from '../components/TeamChatLink';
 import { boardStatusLabel, postTypeLabel, TEAM_COPY } from '../lib';
@@ -222,7 +223,7 @@ function TitleActions({ teamId, isLeader, refresh }: { teamId: string; isLeader:
     if (!at || at === document.body || row.current?.contains(at)) row.current?.focus({ preventScroll: true });
   };
   return (
-    <div ref={row} className={s.titleActions} tabIndex={-1}>
+    <div ref={row} className={cx(s.titleActions, !isLeader && s.memberActions)} tabIndex={-1}>
       <TeamChatLink teamId={teamId} unread={unread.get(teamId)}>
         팀 채팅
       </TeamChatLink>
@@ -272,6 +273,8 @@ export default function TeamBoardPage() {
         sub={description ? <span className={s.description}>{description}</span> : undefined}
         meta={<StatusBadge kind="visibility" isPublic={team.isPublic} />}
         actions={isMember ? <TitleActions teamId={team.id} isLeader={isLeader} refresh={() => q.refetch()} /> : undefined}
+        // 안 읽은 수가 늦게 와도 '이번 주'가 밀리지 않게 팀장의 버튼 줄은 늘 제목 아래다 (시각규격 37절 2항)
+        actionsBelow={isLeader}
       />
       <QueryBoundary
         loading={q.loading}
