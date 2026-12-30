@@ -59,9 +59,9 @@ export const PENALTY_CHANGE_LABEL: Record<PenaltyChange, string> = { RELEASE: '�
 
 export const COPY = {
   /** AD-01 ⑩ 안내 (W-15) */
-  previewHint: '아직 아무것도 바뀌지 않았어요. 아래 버튼을 눌러야 반영돼요.',
+  previewHint: ['아직 아무것도 바뀌지 않았어요.', '아래 버튼을 눌러야 반영돼요.'],
   /** E-58 (M-14 해요체) */
-  frozen: '이미 벌칙을 이행한 주간이에요. 기록만 고치고 경고 수는 그대로 둬요.',
+  frozen: ['이미 벌칙을 이행한 주간이에요.', '기록만 고치고 경고 수는 그대로 둬요.'],
   /** E-50 (M-14 해요체) */
   released: '이 회원은 벌칙 대상에서 빠져요.',
   entered: '이 회원은 벌칙 대상이 돼요.',

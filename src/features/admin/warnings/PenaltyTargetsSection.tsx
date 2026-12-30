@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { Link } from 'react-router';
+import { Sentences } from '@/features/Sentences';
 import { useAction } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
 import {
@@ -43,7 +44,7 @@ export function PenaltyTargetsSection() {
   const onFulfill = async (t: PenaltyTargetRow) => {
     const ok = await confirm({
       title: `${t.member.nickname}님의 벌칙 이행을 완료할까요?`,
-      body: COPY.fulfillBody,
+      body: <Sentences items={COPY.fulfillBody} />,
       confirmLabel: '이행 완료',
     });
     if (!ok) return;

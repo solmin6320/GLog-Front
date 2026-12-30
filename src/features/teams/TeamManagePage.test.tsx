@@ -278,7 +278,7 @@ describe('TM-06 팀 관리', () => {
     const danger = await waitFor(() => sectionOf('팀 나가기 · 삭제'));
     await user.click(within(danger).getByRole('button', { name: '팀 삭제' }));
     const dialog = await screen.findByRole('dialog', { name: '팀을 삭제할까요?' });
-    expect(within(dialog).getByText('팀을 삭제하면 되돌릴 수 없어요. 글은 남지만 팀 이름은 사라져요.')).toBeInTheDocument();
+    expect(within(dialog).getByText(sentences('팀을 삭제하면 되돌릴 수 없어요. 글은 남지만 팀 이름은 사라져요.'))).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '팀 삭제' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/teams'));
@@ -791,7 +791,7 @@ describe('TM-06 팀장이 아닌 관리자 (한동관 · B팀 비소속)', () =>
     const danger = await waitFor(() => sectionOf('팀 나가기 · 삭제'));
     await user.click(within(danger).getByRole('button', { name: '팀 삭제' }));
     const dialog = await screen.findByRole('dialog', { name: '팀을 삭제할까요?' });
-    expect(within(dialog).getByText('팀을 삭제하면 되돌릴 수 없어요. 글은 남지만 팀 이름은 사라져요.')).toBeInTheDocument();
+    expect(within(dialog).getByText(sentences('팀을 삭제하면 되돌릴 수 없어요. 글은 남지만 팀 이름은 사라져요.'))).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '팀 삭제' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));

@@ -1,6 +1,7 @@
 import { useApolloClient, useMutation } from '@apollo/client/react';
 import { useNavigate } from 'react-router';
 import { messageFor } from '@/domain/messages';
+import { Sentences } from '@/features/Sentences';
 import { useTeamScope, type NextLeader } from '@/guards';
 import { TeamScopeQuery } from '@/guards/api';
 import { normalizeError, useAction } from '@/shared/api';
@@ -83,7 +84,7 @@ export function useLeaveTeam(refreshScreen: () => Promise<unknown>): {
       // 경고 · 판정 문장은 마지막 팀이든 아니든 참 — 자진 탈퇴한 팀은 그 주 카테고리에 남는다 (Q-04 19-4 ③)
       ...(nextLeader
         ? { body: <LeaderLeaveBody nextLeader={nextLeader} />, describeBody: true }
-        : { body: TEAM_COPY.leaveNote.join(' ') }),
+        : { body: <Sentences items={TEAM_COPY.leaveNote} /> }),
       confirmLabel: '나가기',
       tone: 'danger',
     });

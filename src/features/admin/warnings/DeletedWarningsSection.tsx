@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { Sentences } from '@/features/Sentences';
 import { DEFAULT_PAGE_SIZE, usePagedList } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
@@ -65,7 +66,7 @@ export function DeletedWarningsSection() {
                 rows={list.nodes}
                 rowKey={(w) => w.id}
                 empty={COPY.emptyDeleted}
-                footer={<Foot>{COPY.retractedNote}</Foot>}
+                footer={<Foot><Sentences items={[COPY.retractedNote]} /></Foot>}
               />
             </div>
             <LoadMore

@@ -300,7 +300,7 @@ describe('TM-05 팀 현황판', () => {
     const dialog = await screen.findByRole('dialog', { name: '팀에서 나갈까요?' });
     // Q-04 T12: 나가는 순간 이번 주 판정이 남는다는 것을 알린다 (마지막 팀이든 아니든 같은 문장)
     // T11: 팀원 확인창은 이 두 문장뿐이다 — 이어받을 사람을 말하지 않고, 본문을 설명으로 읽지도 않는다(전과 같음)
-    expect(within(dialog).getByText('나가도 받은 경고는 그대로 남아요. 이번 주 판정은 이 팀 소속으로 해요.')).toBeInTheDocument();
+    expect(within(dialog).getByText(sentences('나가도 받은 경고는 그대로 남아요. 이번 주 판정은 이 팀 소속으로 해요.'))).toBeInTheDocument();
     expect(dialog).not.toHaveTextContent('이어받아요');
     expect(dialog).not.toHaveAttribute('aria-describedby');
     await user.click(within(dialog).getByRole('button', { name: '나가기' }));

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation } from '@apollo/client/react';
+import { Sentences } from '@/features/Sentences';
 import { useAction } from '@/shared/api';
 import { useConfirm, useToast } from '@/shared/ui';
 import { AdminDashboardRerunHeld, dashboardRefetch } from './api';
@@ -41,7 +42,7 @@ export function useRerunHeld() {
     retryAll: async (heldCount: number) => {
       const ok = await confirm({
         title: `보류 ${heldCount}명을 다시 판정할까요?`,
-        body: '보류 건만 다시 판정해요. 이미 확정된 판정은 바뀌지 않아요.',
+        body: <Sentences items={['보류 건만 다시 판정해요.', '이미 확정된 판정은 바뀌지 않아요.']} />,
         confirmLabel: '전체 재시도',
       });
       if (ok) await runFor('all', null, 'all');

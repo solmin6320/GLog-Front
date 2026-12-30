@@ -3,6 +3,7 @@ import type { ApolloCache } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { MSG } from '@/domain/messages';
+import { Sentences } from '@/features/Sentences';
 import type { AdminContentFilter, AdminPostsQueryQuery } from '@/gql/graphql';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { DEFAULT_PAGE_SIZE, useAction, usePagedList } from '@/shared/api';
@@ -198,9 +199,11 @@ function DeleteContent({ row }: { row: Row }) {
         const ok = await confirm({
           title: `이 ${what}을 삭제할까요?`,
           // 글을 지우면 댓글도 함께 지워진다 (B-R4, 흐름문구 20-8)
-          body: isPost
-            ? '삭제하면 되돌릴 수 없어요. 달린 댓글도 함께 삭제돼요. 이미 확정된 판정은 바뀌지 않아요.'
-            : '삭제하면 되돌릴 수 없어요.',
+          body: isPost ? (
+            <Sentences items={['삭제하면 되돌릴 수 없어요.', '달린 댓글도 함께 삭제돼요.', '이미 확정된 판정은 바뀌지 않아요.']} />
+          ) : (
+            '삭제하면 되돌릴 수 없어요.'
+          ),
           confirmLabel: '삭제',
           tone: 'danger',
         });

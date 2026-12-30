@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { skipToken, useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { toBadge } from '@/domain/badges';
 import { MSG } from '@/domain/messages';
+import { Sentences } from '@/features/Sentences';
 import type { CorrectableJudgmentStatus, CorrectJudgmentInput } from '@/gql/graphql';
 import { useWriteField } from '@/session';
 import { normalizeError, useAction } from '@/shared/api';
@@ -216,7 +217,9 @@ function CorrectionForm({ row, onClose, onCorrected }: { row: JudgmentRow; onClo
         ) : null}
       </section>
 
-      <Hint>{COPY.previewHint}</Hint>
+      <Hint>
+        <Sentences items={COPY.previewHint} />
+      </Hint>
       <div className={s.actions}>
         <Button variant="outline" onClick={onClose}>
           취소
@@ -254,7 +257,7 @@ function PreviewDetails({ p }: { p: CorrectionPreview }) {
         <div className={s.notes}>
           {p.frozenByFulfillment ? (
             <InfoBox tone="warn" icon="lock">
-              {COPY.frozen}
+              {COPY.frozen.join(' ')}
             </InfoBox>
           ) : null}
           {change ? <p className={s.choose}>{change}</p> : null}
@@ -272,7 +275,7 @@ function ConfirmBody({ p }: { p: CorrectionPreview }) {
       <li>{warningChangeText(p.warningCountBefore, p.warningCountAfter)}</li>
       {change ? <li>{change}</li> : null}
       <li>다시 계산되는 주차는 {p.affectedWeekCount}주예요.</li>
-      {p.frozenByFulfillment ? <li>{COPY.frozen}</li> : null}
+      {p.frozenByFulfillment ? <li><Sentences items={COPY.frozen} /></li> : null}
     </ul>
   );
 }
