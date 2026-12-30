@@ -73,6 +73,8 @@ async function comeBack() {
 async function openRoom(text = '쓰던 메시지') {
   const r = renderRoute('/room', { as: 'plain', routes });
   const input = await screen.findByRole('textbox', { name: '입력칸' });
+  // 저절로 하는 조회가 켜질 때까지 기다린다 — 화면이 그려진 직후, 켜지기 전의 탭 전환은 세지 않는다(방금 회원을 확인했다)
+  await act(async () => {});
   if (text) await r.user.type(input, text);
   return { ...r, input };
 }
