@@ -7,8 +7,10 @@
   gap: 6px;
   margin: -6px 0 26px;
 }
+/* 172 = 가장 긴 주 이름(164.1)이 들어가는 폭. 주마다 글자 수가 달라도 › 버튼이 움직이지 않는다 (시각규격 39절 2항) */
 .weekLabel {
-  min-width: 0;
+  min-width: 172px;
+  text-align: center;
   font-size: var(--fs-lg);
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -90,12 +92,19 @@
   font-size: var(--fs-sm);
 }
 
-/* ④ 이번 주 판정 */
+/* ④ 이번 주 판정 · 이 주의 판정 (시각규격 39절 1항). 왼쪽 제목, 오른쪽 끝 배지 */
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  margin-bottom: 16px;
+}
 .cardTitle {
   font-size: var(--fs-lg);
   font-weight: 700;
   letter-spacing: -0.02em;
-  margin-bottom: 16px;
 }
 .judgeStats {
   display: grid;
@@ -111,6 +120,16 @@
   margin-top: 4px;
   font-size: var(--fs-xs);
   color: var(--ink-3);
+}
+/* ④ 받는 동안의 뼈대 — 글자 줄과 같은 높이(글자 크기 × 1.5)의 가운데에 막대를 둔다 (시각규격 39절 4항) */
+.skLine {
+  display: flex;
+  align-items: center;
+  height: 1.5em;
+}
+.skName {
+  margin-bottom: 8px;
+  font-size: var(--fs-sm);
 }
 .teamlessBody {
   margin-top: 6px;
@@ -226,13 +245,13 @@
   color: var(--ink-3);
 }
 
-/* 1023px 이하: 한 단. 이번 주 판정 카드를 날짜별 표 위로 (태블릿에서 표가 잘리던 문제 · 모바일에서 카드가 묻히던 문제) */
+/* 1023px 이하: 한 단. 판정 카드와 그 뼈대를 날짜별 표 위로 (태블릿에서 표가 잘리던 문제 · 모바일에서 카드가 묻히던 문제) */
 @media (max-width: 1023px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 28px;
   }
-  .layout > section:last-child:not(:first-child) {
+  .judge {
     order: -1;
   }
 }

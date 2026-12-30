@@ -516,9 +516,13 @@ type WeekActivity {
   isCurrentWeek: Boolean!
   "항상 7개, 월~일"
   days: [DayActivity!]!
-  "제외 · 면제 주, 잔디를 몰라 셀 수 없는 주(grassStatus FAILED)는 null → '—'(AC-01 ⑤, QA 1-5)"
+  """
+  통과 · 미달 주는 판정 때 저장한 값이다. 그 밖의 주(이번 주 · 판정 전 · 제외 · 면제 · 보류 · 날짜별 값을 저장하지 않은 미달)는 지금 다시 센 값이다.
+  다시 셀 때 잔디를 모르면(grassStatus FAILED) null → '—'(QA 1-5).
+  제외 · 면제 · 보류 주에도 숫자가 올 수 있다. '지난 판정' 표처럼 '—'로 보이려면 judgment의 값을 쓴다(흐름문구 50-3)
+  """
   verifiedDays: Int
-  "기록글 수는 실시간(5-2-6)"
+  "통과 · 미달 주는 판정 때 저장한 값, 그 밖의 주는 지금 기록글 수(5-2-6). 제외 · 면제 · 보류 주에도, 잔디를 몰라도 숫자가 온다"
   recordCount: Int
   live: LiveWeekState
   "지난 주의 판정. 판정 기록이 없으면 null"
