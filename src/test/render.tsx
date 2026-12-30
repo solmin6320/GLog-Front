@@ -43,6 +43,8 @@ export type RenderRouteOptions = {
    * findBy · waitFor · user-event는 진짜 시간을 기다리므로 쓰지 않는다(fireEvent와 vi.advanceTimersByTimeAsync를 쓴다)
    */
   fakeTimers?: boolean;
+  /** 앱의 라우트 대신 쓸 것 — 아직 등록하지 않은 화면의 틀을 시험할 때 */
+  routes?: RouteObject[];
 };
 
 function signIn(as: PersonaKey | null | undefined) {
@@ -66,7 +68,7 @@ export function renderRoute(
   freezeDate(o.now ?? TEST_NOW, o.fakeTimers);
 
   const client = createApolloClient({ fetch: bridgeFetch });
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const router = createMemoryRouter(o.routes ?? routes, { initialEntries: [path] });
   const user = userEvent.setup();
   const result = render(
     <AppProviders client={client}>
@@ -82,10 +84,10 @@ export function renderRoute(
  */
 export function renderWithProviders(
   ui: ReactElement,
-  o: { as?: PersonaKey | null; bridge?: boolean; now?: string } = {},
+  o: RenderRouteOptions = {},
 ): RenderResult & { user: UserEvent } {
   signIn(o.as);
-  freezeDate(o.now ?? TEST_NOW);
+  freezeDate(o.now ?? TEST_NOW, o.fakeTimers);
 
   const client = createApolloClient({ fetch: bridgeFetch });
   const router = createMemoryRouter([{ path: '*', element: ui }], { initialEntries: ['/'] });

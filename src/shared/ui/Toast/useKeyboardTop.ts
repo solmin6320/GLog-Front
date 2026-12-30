@@ -1,7 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
+import { isKeyboardOpen } from '@/shared/lib/visibleHeight';
 
-/** 화면 키보드로 본다: 배율 1에서 보이는 높이가 이만큼 넘게 줄었을 때 (시각규격 29절 4항) */
-const KEYBOARD_MIN = 150;
 const GAP = 12;
 /** 하단 탭이 있는 폭 (Toast.module.css와 같은 경계) */
 const NARROW = '(max-width: 767px)';
@@ -9,8 +8,7 @@ const NARROW = '(max-width: 767px)';
 function measure(): number | null {
   const v = window.visualViewport;
   if (!v || !window.matchMedia(NARROW).matches) return null;
-  const open = v.scale === 1 && window.innerHeight - v.height > KEYBOARD_MIN;
-  return open ? Math.round(v.offsetTop + GAP) : null;
+  return isKeyboardOpen(v) ? Math.round(v.offsetTop + GAP) : null;
 }
 
 /**

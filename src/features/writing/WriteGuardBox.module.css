@@ -17,6 +17,16 @@
 .comment {
   margin-top: 10px;
 }
+/* 채팅: 맨 아래 붙은 입력칸 위에 쌓인다 (시각규격 37절 9항) */
+.composer {
+  flex: none;
+  padding: 10px 16px 0;
+  border-top: 1px solid var(--line-2);
+}
+/* 늘 보이는 자리라 비켜 줄 것이 없다. 대화 화면에는 하단 탭도 없다 */
+.composer .guard {
+  scroll-margin-block: 0;
+}
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -27,5 +37,8 @@
 @media (max-width: 767px) {
   .guard {
     scroll-margin-bottom: calc(56px + env(safe-area-inset-bottom) + 16px);
+  }
+  .composer {
+    padding: 8px 8px 2px;
   }
 }

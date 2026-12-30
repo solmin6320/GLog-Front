@@ -72,6 +72,8 @@ afterEach(() => {
 });
 
 const shown = (box: HTMLElement) => box.querySelector('img')?.getAttribute('src') ?? null;
+/** 내 팀 화면(TM-01)의 카드 한 장. 팀 이름 링크가 카드를 덮고, 카드 상자는 링크가 아니다 (시각규격 37절 2항) */
+const teamCard = async (name: string) => (await screen.findByRole('link', { name })).closest('li') as HTMLElement;
 const picture = (name = '로고.png', type = 'image/png') => new File(['x'], name, { type });
 const field = () => screen.getByRole('group', { name: /^팀 이미지/ });
 const fileInput = () => field().querySelector<HTMLInputElement>('input[type="file"]')!;
@@ -677,7 +679,7 @@ describe('TM-06 팀 관리 — 이미지', () => {
     await user.click(save());
     await waitFor(() => expect(storage.puts).toHaveLength(1));
     await act(() => router.navigate('/teams'));
-    const card = await screen.findByRole('link', { name: /사이드 프로젝트 A팀!/ });
+    const card = await teamCard('사이드 프로젝트 A팀!');
     expect(shown(card)).toBeNull();
     finish(status);
     expect(await toastTone(text)).toBe(tone);
@@ -720,7 +722,7 @@ describe('팀 이미지를 보이는 네 자리', () => {
     installProfiles(all);
   };
   const PLACES = [
-    ['TM-01', '/teams', () => screen.findByRole('link', { name: /사이드 프로젝트 A팀/ }), 's44'],
+    ['TM-01', '/teams', () => teamCard('사이드 프로젝트 A팀'), 's44'],
     ['TM-05', '/teams/1', async () => (await screen.findByRole('heading', { level: 1, name: '사이드 프로젝트 A팀' })).closest('.head') as HTMLElement, 's56'],
     ['TM-06', '/teams/1/manage', section, 's72'],
     ['PR-01', '/profile/1', async () => (await screen.findByRole('heading', { name: '소속 팀' })).closest('section') as HTMLElement, 's44'],

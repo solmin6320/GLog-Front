@@ -13,10 +13,15 @@ const screenRestrictions = {
         { group: ['@/mocks', '@/mocks/*'], message: '화면 코드는 목을 import하지 않는다. 데이터는 GraphQL 문서로만 가져온다.' },
         { group: ['@apollo/client/link', '@apollo/client/link/*'], message: '링크는 shared/api에서만 다룬다.' },
         { group: ['msw', 'msw/*'], message: 'MSW는 src/mocks · 테스트에서만 쓴다.' },
+        { group: ['@stomp/*'], message: '실시간 연결은 shared/api/realtime.ts에서만 다룬다.' },
       ],
     },
   ],
-  'no-restricted-globals': ['error', { name: 'fetch', message: 'REST는 shared/api/rest.ts, GitHub 공개 내용은 shared/api/github.ts, 팀 이미지 저장소는 shared/api/teamImageStorage.ts만 호출한다.' }],
+  'no-restricted-globals': [
+    'error',
+    { name: 'fetch', message: 'REST는 shared/api/rest.ts, GitHub 공개 내용은 shared/api/github.ts, 팀 이미지 저장소는 shared/api/teamImageStorage.ts만 호출한다.' },
+    { name: 'WebSocket', message: '실시간 연결은 shared/api/realtime.ts에서만 다룬다.' },
+  ],
 };
 
 export default tseslint.config(

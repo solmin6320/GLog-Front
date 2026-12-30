@@ -140,7 +140,7 @@ domain → React · Apollo · shared/ui  금지 (앱 재사용)
 mocks → features  금지 (mocks는 schema · domain · shared/lib만)
 ```
 
-`eslint.config.js`의 `no-restricted-imports` · `no-restricted-globals(fetch)`로 건다. 예외는 `shared/api/rest.ts`(우리 서버) · `shared/api/github.ts`(GitHub 공개 내용) · `shared/api/teamImageStorage.ts`(팀 이미지 저장소) 세 파일.
+`eslint.config.js`의 `no-restricted-imports` · `no-restricted-globals(fetch)`로 건다. 예외는 `shared/api/rest.ts`(우리 서버) · `shared/api/github.ts`(GitHub 공개 내용) · `shared/api/teamImageStorage.ts`(팀 이미지 저장소) 세 파일. 실시간 연결(`@stomp/*` · `WebSocket`)은 `shared/api/realtime.ts` 한 파일만 다룬다. 배럴(`shared/api/index.ts`)로 내보내지 않는다 — 팀 채팅을 열지 않은 사람에게 라이브러리가 내려가지 않게.
 
 ---
 

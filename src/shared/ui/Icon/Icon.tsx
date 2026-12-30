@@ -6,7 +6,7 @@ export type IconName =
   | 'chevL' | 'chevR' | 'chevD' | 'pin' | 'check' | 'alert' | 'lock' | 'copy' | 'pencil'
   | 'ext' | 'info' | 'shield' | 'clock' | 'more' | 'minus' | 'ring' | 'half' | 'hash'
   | 'enter' | 'github' | 'logout' | 'trash' | 'plus' | 'calendar' | 'refresh'
-  | 'star' | 'fork' | 'folder';
+  | 'star' | 'fork' | 'folder' | 'chat';
 
 const PATHS: Record<IconName, ReactNode> = {
   menu: (
@@ -221,6 +221,8 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M12 12v3" />
     </>
   ),
+  // 팀 채팅 — lucide message-square (시각규격 37절 3항)
+  chat: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
 };
 
 export function Icon({

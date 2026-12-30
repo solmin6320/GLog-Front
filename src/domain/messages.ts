@@ -77,7 +77,7 @@ export const MSG = {
 
 /**
  * 빈도 제한이 걸리는 쓰기 — 백엔드 Mutation 이름 그대로(WriteKind.java · 29-12 B3 초대).
- * 채팅 네 줄은 채팅 화면을 만들 때 쓴다(지금 화면 없음, 35-1).
+ * 첨부(createChatAttachmentUpload) 줄은 채팅 3단계에서 쓴다.
  */
 export type WriteKind =
   | 'createPost'
@@ -153,6 +153,73 @@ export const TEAM_REPO_LIMIT_COPY = {
   countLabel: (n: number): string => `연결한 레포 ${n}개, 최대 ${TEAM_REPO_LINK_LIMIT}개`,
 };
 
+/* ---------- 팀 채팅 (흐름문구 49-8 ~ 49-13) ---------- */
+
+const CHAT_KEPT = '쓴 글은 그 채널 입력칸에 있어요.';
+
+export const CHAT_MSG = {
+  /** 답을 못 받음. 돌려놓은 글이 혼자일 때 · 다른 글과 합쳐졌을 때 */
+  sendUnconfirmed: '보냈는지 확인하지 못했어요. 고치지 않고 다시 보내면 두 번 올라가지 않아요.',
+  sendUnconfirmedMerged: '보냈는지 확인하지 못했어요. 목록에 있는지 먼저 확인해 주세요.',
+  sendFailed: '메시지를 보내지 못했어요. 조금 뒤에 다시 보내 주세요.',
+  /** 다른 채널이나 화면으로 떠난 뒤 */
+  sendFailedAway: (channel: string): string => `'${channel}'에 메시지를 보내지 못했어요. ${CHAT_KEPT}`,
+  sendUnconfirmedAway: (channel: string): string => `'${channel}'에 메시지를 보냈는지 확인하지 못했어요. ${CHAT_KEPT}`,
+  /** 떠난 채널이 삭제됐다 — 돌려놓을 입력칸이 없다 */
+  sendFailedChannelGone: (channel: string): string => `'${channel}' 채널이 삭제돼 메시지를 보내지 못했어요.`,
+  messageTooLong: '메시지는 4000자까지 쓸 수 있어요.',
+  messageEdited: '메시지를 수정했어요.',
+  messageGone: '이미 삭제된 메시지예요.',
+  lost: '연결이 끊겨 새 메시지가 늦을 수 있어요.',
+  reconnected: '다시 연결됐어요.',
+  /** 채널이나 팀이 없어져 보낼 곳이 없는 글 — [글 복사] 상자(49-10) */
+  keepCopy: '쓴 글은 보낼 수 없으니 필요하면 복사해 두세요.',
+  channelCreated: '채널을 만들었어요.',
+  channelDeleted: '채널을 삭제했어요.',
+  channelGone: '이미 삭제된 채널이에요.',
+  channelLeaderOnly: '팀장만 할 수 있어요.',
+} as const;
+
+/** 채널 이름 칸 아래에 보이는 오류(49-12). tooLong은 화면이 보내기 전에 본다 */
+export const CHAT_CHANNEL_NAME_ERRORS = {
+  empty: '채널 이름을 입력해 주세요.',
+  tooLong: '채널 이름은 20자까지 쓸 수 있어요.',
+  invalid: '채널 이름을 다시 확인해 주세요.',
+  duplicate: '이미 있는 채널 이름이에요.',
+} as const;
+
+/** 채널 만들기 · 이름 바꾸기의 오류가 칸 아래 것이면 그 글자, 토스트로 말할 것이면 null */
+export function channelNameError(code: string): string | null {
+  if (code === 'CHAT_CHANNEL_NAME_REQUIRED') return CHAT_CHANNEL_NAME_ERRORS.empty;
+  if (code === 'CHAT_CHANNEL_NAME_DUPLICATE') return CHAT_CHANNEL_NAME_ERRORS.duplicate;
+  return code === 'VALIDATION_FAILED' ? CHAT_CHANNEL_NAME_ERRORS.invalid : null;
+}
+
+export type ChatSendFailure = {
+  code: string;
+  retryAfterSeconds?: unknown;
+  /** 답을 못 받음(저장됐을 수 있다) · 서버가 거절함 */
+  kind: 'unconfirmed' | 'rejected';
+  /** 돌려놓은 글이 혼자다 */
+  alone: boolean;
+  /** 그 채널을 보고 있지 않다 */
+  away: boolean;
+  channel: string;
+};
+export type ChatNotice = { tone: 'info' | 'error'; text: string };
+
+/** 보내지 못한 메시지의 토스트(49-8 · 49-13). null = 토스트 없이 화면이 말한다(로그인 풀림 · 정지 · 채널이나 팀이 없어짐) */
+export function chatSendFailure(f: ChatSendFailure): ChatNotice | null {
+  const error = (text: string): ChatNotice => ({ tone: 'error', text });
+  if (f.code === 'UNAUTHENTICATED' || f.code === 'ACCOUNT_SUSPENDED') return null;
+  if (f.away && f.code === 'NOT_FOUND') return error(CHAT_MSG.sendFailedChannelGone(f.channel));
+  if (f.away) return error(f.kind === 'unconfirmed' ? CHAT_MSG.sendUnconfirmedAway(f.channel) : CHAT_MSG.sendFailedAway(f.channel));
+  if (f.kind === 'unconfirmed') return error(f.alone ? CHAT_MSG.sendUnconfirmed : CHAT_MSG.sendUnconfirmedMerged);
+  if (f.code === 'NOT_FOUND' || f.code === 'FORBIDDEN') return null;
+  if (f.code === 'RATE_LIMITED') return { tone: 'info', text: rateLimitMessage('sendChatMessage', f.retryAfterSeconds) };
+  return error(f.code === 'VALIDATION_FAILED' ? messageFor(f) : CHAT_MSG.sendFailed);
+}
+
 /* ---------- 회원 관리 오류 (흐름문구 40-4) ---------- */
 
 /** 정지의 CONFLICT는 까닭이 넷이고 서버가 가르지 않아 '이미 정지된'이라고 쓰지 않는다 */
@@ -193,6 +260,10 @@ const BY_CODE: Record<string, string> = {
   TEAM_IMAGE_UPLOAD_FAILED: '이미지를 올리지 못했어요. [저장]을 다시 눌러 주세요.',
   TEAM_IMAGE_UPLOAD_EXPIRED: '이미지를 올리지 못했어요. [저장]을 다시 눌러 주세요.',
   TEAM_IMAGE_UNAVAILABLE: '지금은 이미지를 올릴 수 없어요. 조금 뒤에 다시 시도해 주세요.',
+  CHAT_CHANNEL_NAME_REQUIRED: CHAT_CHANNEL_NAME_ERRORS.empty, // 49-12
+  CHAT_CHANNEL_NAME_DUPLICATE: CHAT_CHANNEL_NAME_ERRORS.duplicate,
+  CHAT_CHANNEL_LIMIT_EXCEEDED: '채널은 50개까지 만들 수 있어요.',
+  NO_ANSWER: MSG.server,
   RECALC_BUSY: MSG.server, // E-52
   INTERNAL: MSG.server, // E-52
   NOT_AVAILABLE: '아직 서버에 연결되지 않은 기능이에요. 저장되지 않았어요.', // bridge 모드 미연결 기능

@@ -89,6 +89,9 @@ export const paths = {
   team: (teamId: string | number) => `/teams/${teamId}`,
   teamManage: (teamId: string | number) => `/teams/${teamId}/manage`,
   teamExemption: (teamId: string | number) => `/teams/${teamId}/exemption`,
+  /** CT-01 팀 채팅. 휴대폰은 채널 목록, 768 이상은 마지막에 본 채널로 바꾼다 (흐름문구 49-3) */
+  teamChat: (teamId: string | number) => `/teams/${teamId}/chat`,
+  teamChatChannel: (teamId: string | number, channelId: string | number) => `/teams/${teamId}/chat/${channelId}`,
 
   posts: (q: { type?: PostTypeParam; q?: string; tag?: string } = {}) =>
     withQuery('/posts', { type: q.type, q: q.q, tag: q.tag }),
