@@ -40,7 +40,7 @@ type Judgment = {
   judgedAt: string | null;
 };
 
-const judgment = (status: Judgment['status'], verifiedDays: number | null, recordCount: number | null, skipReason: string | null = null) => ({
+export const judgment = (status: Judgment['status'], verifiedDays: number | null, recordCount: number | null, skipReason: string | null = null) => ({
   status,
   skipReason,
   holdReason: null,
@@ -143,12 +143,35 @@ export const WEEK_0907_NO_GRASS = {
   judgment: null,
 };
 
-/** myWeeklyActivity(weekStart) — null이면 이번 주, 모르는 주는 실서버처럼 INVALID_INPUT */
-export function weeklyActivity(current = currentWeek()) {
+/**
+ * 판정 때 저장한 값을 쓰지 않고 지금 다시 센 지난 주 — 판정 전 · 면제 · 제외 · 보류 (백엔드 WeeklyActivityService.liveWeek).
+ * 바깥 verifiedDays · recordCount에는 실제 숫자가 오고, judgment 쪽은 null이다(WeekJudgmentResponse). 월 · 수 · 목 · 금 잔디, 기록글 2개
+ */
+export const recountedWeek = (weekStart: string, j: ReturnType<typeof judgment> | null) => ({
+  weekStart,
+  weekEnd: addDays(weekStart, 6),
+  currentWeek: false,
+  inTeam: true,
+  days: [2, 0, 1, 3, 1, 0, 0].map((n, i) => liveDay(addDays(weekStart, i), n, i === 0 ? 2 : 0)),
+  verifiedDays: 4,
+  recordCount: 2,
+  requiredVerifiedDays: 3,
+  requiredRecordCount: 1,
+  passExpected: null,
+  grassAvailable: true,
+  grassFetchedAt: GRASS_FETCHED_AT,
+  grassRefreshing: false,
+  banner: null,
+  judgment: j && { ...j, judgedAt: j.status === 'HOLD' ? null : `${addDays(weekStart, 7)}T07:00:00` },
+});
+
+/** myWeeklyActivity(weekStart) — null이면 이번 주, 모르는 주는 실서버처럼 INVALID_INPUT. more: 더 넣거나 바꿀 지난 주 */
+export function weeklyActivity(current = currentWeek(), more: { weekStart: string }[] = []) {
   const weeks: Record<string, unknown> = {
     [WEEK_0921.weekStart]: WEEK_0921,
     [WEEK_0914.weekStart]: WEEK_0914,
     [WEEK_0907_NO_GRASS.weekStart]: WEEK_0907_NO_GRASS,
+    ...Object.fromEntries(more.map((w) => [w.weekStart, w])),
   };
   return ({ weekStart }: Record<string, unknown>) => {
     if (weekStart == null || weekStart === THIS_WEEK) return current;
@@ -158,7 +181,7 @@ export function weeklyActivity(current = currentWeek()) {
   };
 }
 
-const historyItem = (weekStart: string, j: ReturnType<typeof judgment>) => ({ weekStart, weekEnd: addDays(weekStart, 6), ...j });
+export const historyItem = (weekStart: string, j: ReturnType<typeof judgment>) => ({ weekStart, weekEnd: addDays(weekStart, 6), ...j });
 
 /** myJudgmentHistory — 한동관: 통과 · 미달 · 면제 · 통과 · 첫 참가 */
 export const MEMBER_JUDGMENT_HISTORY = [

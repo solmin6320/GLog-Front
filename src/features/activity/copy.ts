@@ -21,11 +21,14 @@ export const WEEKLY_COPY = {
   grassUnknownCell: '못 불러옴',
   /** 잔디를 못 받은 지난 주(grassStatus FAILED · 판정 없음) ① 안내 */
   grassUnknownWeek: ['이 주의 잔디를 불러오지 못했어요.', '기록글만 보여 드려요.'],
+  /** ④ 카드 제목 — 이번 주 · 지난 주 (흐름문구 50-1) */
+  judgeThisWeek: '이번 주 판정',
+  judgePastWeek: '이 주의 판정',
   /** ④ (A2 2-4) */
   conditionMet: '이번 주는 통과 예정이에요.',
   confirmMonday: '월요일 오전 판정에서 확정돼요.',
   /** ④ 팀 미소속 문구는 TEAMLESS_COPY(@/features/teams/components/Teamless) — 홈 ⑨와 같은 글자 (2-1) */
-  /** ⑤ */
+  /** ⑤ · ④ 판정 기록이 없는 지난 주 (흐름문구 50-1) */
   noHistory: '아직 판정 기록이 없어요.',
   historyFailed: '지난 판정을 불러오지 못했어요.',
   /** 보류(HOLD) 주 — '확인 중' 배지 + E-32 (M-05) */

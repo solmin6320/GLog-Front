@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useGrassLive } from '@/features/grass/useGrassLive';
@@ -9,10 +9,11 @@ import { usePagedList } from '@/shared/api';
 import { asOfLabel, formatWeekLabel } from '@/shared/lib/format';
 import { addDays, INPUT_DATE_MIN } from '@/shared/lib/kst';
 import { parseWeekParam, paths } from '@/shared/lib/paths';
-import { CardSkeleton, IconButton, PageContainer, PageTitle, QueryBoundary, TableSkeleton } from '@/shared/ui';
+import { Card, createNumberMemory, IconButton, PageContainer, PageTitle, QueryBoundary, Skeleton, TableSkeleton } from '@/shared/ui';
+import { cx } from '@/shared/ui/cx';
 import { WeeklyHistoryQuery, WeeklyQuery } from '../api';
 import { JudgmentHistory } from '../components/JudgmentHistory';
-import { WeekDetail } from '../components/WeekDetail';
+import { WeekDetail, type JudgeMemory } from '../components/WeekDetail';
 import { WEEKLY_COPY } from '../copy';
 import s from '../activity.module.css';
 
@@ -57,6 +58,9 @@ export default function WeeklyPage() {
   // 주차를 옮기는 중에는 이전 주 데이터를 다른 주 라벨 아래 보여 주지 않는다
   const current = week.data?.myWeek.weekStart === weekStart ? week.data : undefined;
 
+  // ④의 숫자는 주를 옮길 때 앞 주에 보이던 값에서 굴러간다. 처음 받는 주는 뼈대를 거치므로 여기서 기억한다 (시각규격 39절 3항)
+  const [judgeMemory] = useState((): JudgeMemory => ({ days: createNumberMemory(), records: createNumberMemory() }));
+
   const { announcement } = useGrassLive({
     enabled: isThisWeek,
     asOf: isThisWeek ? asOfLabel(current?.myWeek.grassUpdatedAt, clock.now) : null,
@@ -97,10 +101,10 @@ export default function WeeklyPage() {
         loading={week.loading || (!!week.data && !current)}
         error={week.error}
         data={current}
-        skeleton={<WeekSkeleton />}
+        skeleton={<WeekSkeleton thisWeek={isThisWeek} />}
         onRetry={() => void week.refetch().catch(() => undefined)}
       >
-        {(d) => <WeekDetail week={d.myWeek} ruleNoticeId={d.grassRuleNotice?.id ?? null} />}
+        {(d) => <WeekDetail week={d.myWeek} ruleNoticeId={d.grassRuleNotice?.id ?? null} memory={judgeMemory} />}
       </QueryBoundary>
 
       <JudgmentHistory list={history} />
@@ -112,11 +116,41 @@ export default function WeeklyPage() {
   );
 }
 
-function WeekSkeleton() {
+/**
+ * ②와 ④가 놓일 자리. ④는 실제 카드와 같은 틀 · 같은 높이다 (시각규격 39절 4항) — 문장 두 줄은 이번 주에만 있다.
+ * 읽기에서는 표 뼈대가 '불러오는 중이에요.'를 한 번 말하고 카드 뼈대는 숨긴다
+ */
+function WeekSkeleton({ thisWeek }: { thisWeek: boolean }) {
+  const stat = (
+    <div>
+      <div className={cx(s.skLine, s.skName)}>
+        <Skeleton width={88} height={13} />
+      </div>
+      <Skeleton width={64} height={26} />
+    </div>
+  );
   return (
     <div className={s.layout}>
       <TableSkeleton rows={7} cols={5} />
-      <CardSkeleton height={200} />
+      <Card className={s.judge} aria-hidden="true">
+        <div className={s.cardHead}>
+          <Skeleton width={96} height={16} />
+        </div>
+        <div className={s.judgeStats}>
+          {stat}
+          {stat}
+        </div>
+        {thisWeek ? (
+          <>
+            <div className={cx(s.message, s.skLine)}>
+              <Skeleton width="80%" />
+            </div>
+            <div className={cx(s.subMessage, s.skLine)}>
+              <Skeleton width="60%" height={12} />
+            </div>
+          </>
+        ) : null}
+      </Card>
     </div>
   );
 }
