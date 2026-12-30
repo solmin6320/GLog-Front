@@ -37,6 +37,7 @@
 .num {
   display: inline-block;
   position: relative;
+  white-space: nowrap; /* 9 → 10에서 칸이 넓어지는 동안 '10'이 두 줄로 꺾이지 않게 */
 }
 /* visibility · display로 가리면 화면 읽기에서 빠진다 */
 .num[data-rolling] > .val {
