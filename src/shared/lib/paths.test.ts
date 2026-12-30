@@ -39,6 +39,8 @@ describe('고정 경로', () => {
     expect(paths.team('12')).toBe('/teams/12');
     expect(paths.teamManage(3)).toBe('/teams/3/manage');
     expect(paths.teamExemption(3)).toBe('/teams/3/exemption');
+    expect(paths.teamChat(3)).toBe('/teams/3/chat');
+    expect(paths.teamChatChannel(3, '12')).toBe('/teams/3/chat/12');
     expect(paths.post('65f0a1b2c3d4e5f6a7b8c9d0')).toBe('/posts/65f0a1b2c3d4e5f6a7b8c9d0');
     expect(paths.postEdit('65f0a1b2c3d4e5f6a7b8c9d0')).toBe('/posts/65f0a1b2c3d4e5f6a7b8c9d0/edit');
     expect(paths.notices()).toBe('/notices');

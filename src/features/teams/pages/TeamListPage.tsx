@@ -1,9 +1,11 @@
 import { useQuery } from '@apollo/client/react';
 import { Link } from 'react-router';
 import type { TeamListQueryQuery } from '@/gql/graphql';
+import { useChatUnread } from '@/features/chat/unread';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { paths } from '@/shared/lib/paths';
 import { Avatar, CardSkeleton, EmptyState, Icon, InfoBox, LinkButton, PageContainer, PageTitle, QueryBoundary, StatusBadge } from '@/shared/ui';
+import { TeamChatLink } from '../components/TeamChatLink';
 import { TeamlessActions } from '../components/Teamless';
 import { TeamListQuery } from '../api';
 import s from './TeamPages.module.css';
@@ -47,18 +49,25 @@ function InvitationBanner({ count }: { count: number }) {
   );
 }
 
-/** ④~⑧ 팀 카드 한 장. 카드 전체가 TM-05 링크 */
-function TeamCard({ team }: { team: TeamItem }) {
+/**
+ * ④~⑧ 팀 카드 한 장. 팀 이름 링크가 카드 전체를 덮어 TM-05로 가고, [채팅]은 그 위에 따로 놓인다 —
+ * 링크 안에 버튼을 넣지 않는다 (흐름문구 49-4 · 시각규격 37절 2항)
+ */
+function TeamCard({ team, unread }: { team: TeamItem; unread: number | undefined }) {
   const { passCount, notYetCount } = team.currentWeekSummary;
   // 첫 참가 주 · 면제 주라 판정하지 않는 팀원 (통과 · 아직에 세지 않는다)
   const excluded = Math.max(0, team.memberCount - passCount - notYetCount);
   return (
     <li>
-      <Link to={paths.team(team.id)} className={s.teamCard}>
+      <div className={s.teamCard}>
         <Avatar name={team.name} imageUrl={team.imageUrl} size={44} shape="square" />
         <div className={s.teamMain}>
           <div className={s.teamHead}>
-            <h2 className={s.teamName}>{team.name}</h2>
+            <h2 className={s.teamName}>
+              <Link to={paths.team(team.id)} className={s.teamLink}>
+                {team.name}
+              </Link>
+            </h2>
             {team.viewerRole ? <StatusBadge kind="teamRole" role={team.viewerRole} /> : null}
             <StatusBadge kind="visibility" isPublic={team.isPublic} />
           </div>
@@ -78,10 +87,13 @@ function TeamCard({ team }: { team: TeamItem }) {
             ) : null}
           </p>
         </div>
+        <TeamChatLink teamId={team.id} unread={unread} size="sm" className={s.teamChat} aria-label={`${team.name} 채팅`}>
+          채팅
+        </TeamChatLink>
         <span className={s.chev} aria-hidden="true">
           <Icon name="chevR" size={20} />
         </span>
-      </Link>
+      </div>
     </li>
   );
 }
@@ -100,6 +112,7 @@ function ListSkeleton() {
 export default function TeamListPage() {
   useDocumentTitle('내 팀');
   const q = useQuery(TeamListQuery);
+  const unread = useChatUnread();
   const hasTeams = (q.data?.myTeams.length ?? 0) > 0;
 
   return (
@@ -121,7 +134,7 @@ export default function TeamListPage() {
             ) : (
               <ul className={s.cardList} aria-label="내 팀">
                 {data.myTeams.map((t) => (
-                  <TeamCard key={t.id} team={t} />
+                  <TeamCard key={t.id} team={t} unread={unread.get(t.id)} />
                 ))}
               </ul>
             )}

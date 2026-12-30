@@ -15,6 +15,7 @@ const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boo
  * 로그인 후 전 화면 (RequireActiveMember 아래). 공통 헤더 + 오버레이 드로어 + 본문.
  * 본문 폭(700/960/1120)은 각 화면의 PageContainer가 정한다.
  * 본문 오류(E-51 · E-52)는 라우터가 이 레이아웃 아래 경로 없는 라우트의 errorElement로 본문만 대체한다 — 헤더 · 드로어 유지(M-13).
+ * 팀 채팅(main 안의 data-chat)은 문서 대신 화면 안의 목록이 스크롤되고, 휴대폰 대화 화면에는 경로 표시와 하단 탭이 없다(CSS가 :has()로 본다).
  * 767 이하에서 하단 탭 화면은 경로 표시 줄 + 본문(.stage)을 옆으로 밀어 이웃 탭으로 간다(useTabSwipe).
  */
 export function AppLayout() {
@@ -52,7 +53,7 @@ export function AppLayout() {
           if (view.phase === 'enter' && e.target === e.currentTarget) onEntered();
         }}
       >
-        <div inert={drawerOpen}>
+        <div className={s.crumbs} inert={drawerOpen}>
           <Breadcrumb />
         </div>
         <main className={s.main} inert={drawerOpen}>

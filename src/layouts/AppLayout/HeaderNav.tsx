@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useViewer } from '@/session';
 import { parsePostsSearch, paths } from '@/shared/lib/paths';
-import { Icon, type IconName } from '@/shared/ui';
+import { CountBadge, Icon, type IconName } from '@/shared/ui';
 import { badgeDescription, drawerActive, type DrawerGroupKey } from './drawerNav';
 import s from './HeaderNav.module.css';
 
@@ -71,11 +71,7 @@ export function HeaderNav() {
               >
                 <Icon name={it.icon} size={18} />
                 <span className={s.label}>{it.label}</span>
-                {badge > 0 ? (
-                  <span className={s.badge} aria-hidden="true">
-                    {badge}
-                  </span>
-                ) : null}
+                <CountBadge count={badge} />
               </Link>
               {badge > 0 ? (
                 <span id={`${descId}-${it.group}`} hidden>

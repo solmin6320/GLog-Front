@@ -1,7 +1,8 @@
 .region {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  /* --toast-bottom은 채팅 입력칸이 있는 동안만 있다 (useToastAbove, 시각규격 37절 9항) */
+  bottom: var(--toast-bottom, 24px);
   transform: translateX(-50%);
   z-index: 200;
   display: flex;
@@ -58,10 +59,10 @@
    (design-a visual 8절 C-7) */
 @media (max-width: 767px) {
   .region {
-    bottom: calc(56px + env(safe-area-inset-bottom) + 12px);
+    bottom: var(--toast-bottom, calc(56px + env(safe-area-inset-bottom) + 12px));
   }
 }
-/* 창이 열려 있으면 창이 비워 둔 아래 자리에 뜬다(Modal.module.css .overlay). 화면 키보드가 열린 때의 위쪽 자리(useKeyboardTop)가 이보다 먼저다 */
+/* 창이 열려 있으면 창이 비워 둔 아래 자리에 뜬다(Modal.module.css .overlay). 먼저인 차례: 휴대폰 키보드가 열린 때의 위쪽 자리(useKeyboardTop) → 여기 → 채팅 입력칸 위(--toast-bottom) → 지금 자리 */
 :global(body.modal-open) .region {
   bottom: var(--toast-over-modal);
 }

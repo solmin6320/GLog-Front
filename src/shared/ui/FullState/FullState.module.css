@@ -19,6 +19,10 @@
   line-height: 1.45;
   max-width: 32ch;
 }
+/* 초점을 옮겨 두는 자리일 뿐 누르는 것이 아니다 (시각규격 37절 10항) */
+.title:focus {
+  outline: none;
+}
 .body {
   font-size: var(--fs-md);
   color: var(--ink-3);

@@ -1,12 +1,11 @@
 import { Link, useLocation } from 'react-router';
-import { isBigintId } from '@/shared/lib/ids';
 import { parseInsideProfile, paths } from '@/shared/lib/paths';
 import { useProfileCrumb } from '@/shared/lib/profileCrumb';
 import { Icon } from '@/shared/ui';
 import { cx } from '@/shared/ui/cx';
 import { DRAWER_GROUPS } from './drawerNav';
 import { useLeafLabel } from './useLeafLabel';
-import { profileUserIdOf, useDrawerActive, useTeamScope } from './usePostScope';
+import { profileUserIdOf, teamPathOf, useDrawerActive, useTeamScope } from './usePostScope';
 import s from './Breadcrumb.module.css';
 
 /**
@@ -21,7 +20,7 @@ import s from './Breadcrumb.module.css';
 const TEAM_STATIC = new Set(['new', 'join', 'invitations']);
 
 /** 팀 하위 화면 이름 (현황판은 팀 이름만) */
-const TEAM_SUB: Record<string, string> = { manage: '팀 관리', exemption: '개인 면제 요청' };
+const TEAM_SUB: Record<string, string> = { manage: '팀 관리', exemption: '개인 면제 요청', chat: '팀 채팅' };
 
 /** 칸 사이 꺾쇠 — 꾸밈이라 읽지 않는다 */
 function Sep({ className }: { className?: string }) {
@@ -36,8 +35,7 @@ export function Breadcrumb() {
   const { pathname, search } = useLocation();
   const active = useDrawerActive(pathname, search);
   // /teams/:id/** 는 "팀 › {팀 이름} › {하위 화면}". 팀 이름은 TeamScope가 이미 받아 둔 캐시에서만 읽는다
-  const teamMatch = /^\/teams\/([^/]+)(?:\/([^/]+))?\/?$/.exec(pathname);
-  const teamId = teamMatch && isBigintId(teamMatch[1]) ? teamMatch[1] : null;
+  const teamPath = teamPathOf(pathname);
   const team = useTeamScope(pathname);
   // 소메뉴 아래 화면(글쓰기 · 글 상세 · 글 수정 · 공지 상세)은 마지막 칸에 화면 이름을 덧붙인다
   const leaf = useLeafLabel(pathname);
@@ -46,8 +44,8 @@ export function Breadcrumb() {
   const group = DRAWER_GROUPS.find((g) => g.key === active.group);
   if (!group) return null;
   const item = group.items.find((i) => i.key === active.item);
-  if (teamId || (teamMatch && !TEAM_STATIC.has(teamMatch[1] ?? ''))) {
-    const sub = teamMatch?.[2] ? TEAM_SUB[teamMatch[2]] : undefined;
+  if (teamPath && !TEAM_STATIC.has(teamPath.id)) {
+    const sub = teamPath.sub ? TEAM_SUB[teamPath.sub] : undefined;
     // 내가 속한 팀이면 "팀 › 내 팀 › {팀 이름}". 팀원이 아니면(viewerRole null) '내 팀' 없이 (흐름문구 16절 C3-2 · 45-4)
     const mine = item && team?.viewerRole ? item : null;
     return (

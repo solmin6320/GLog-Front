@@ -1,16 +1,17 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { backend } from '@/test/backend';
+import { backend, backendError } from '@/test/backend';
 import { renderRoute } from '@/test/render';
 
 /** 백엔드 myTeams 한 줄 (team.graphqls Team + team-board.graphqls weekSummary) */
-const team = (o: { id: string; name: string; isPublic: boolean; isLeader: boolean; memberCount: number; pass: number; notYet: number }) => ({
+const team = (o: { id: string; name: string; isPublic: boolean; isLeader: boolean; memberCount: number; pass: number; notYet: number; unread?: number | null }) => ({
   id: o.id,
   name: o.name,
   isPublic: o.isPublic,
   isLeader: o.isLeader,
   memberCount: o.memberCount,
   weekSummary: { weekStart: '2026-09-28', passCount: o.pass, failCount: 0, notYetCount: o.notYet },
+  unreadChatCount: o.unread ?? null,
 });
 
 const invitations = (n: number) => ({ items: Array.from({ length: n }, (_, i) => ({ id: String(i + 1) })), nextCursor: null });
@@ -28,11 +29,11 @@ describe('TM-01 내 팀 목록', () => {
   it('ACC-TM01-02 카드: 실제 팀 이름 · 내가 팀장인 팀만 팀장 배지 · 공개 설정 배지 · 통과/아직만 (미달 없음)', async () => {
     renderRoute('/teams', { bridge: true });
     const list = await screen.findByRole('list', { name: '내 팀' });
-    const cards = within(list).getAllByRole('link');
+    const cards = within(list).getAllByRole('listitem');
     expect(cards).toHaveLength(2);
 
     const [a, algo] = cards as [HTMLElement, HTMLElement];
-    expect(a).toHaveAttribute('href', '/teams/1');
+    expect(within(a).getByRole('link', { name: '사이드 프로젝트 A팀' })).toHaveAttribute('href', '/teams/1');
     expect(within(a).getByRole('heading', { name: '사이드 프로젝트 A팀' })).toBeInTheDocument();
     expect(within(a).getByText('팀장')).toBeInTheDocument();
     expect(within(a).getByText('공개')).toBeInTheDocument();
@@ -82,6 +83,72 @@ describe('TM-01 내 팀 목록', () => {
     expect(create.compareDocumentPosition(join) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // 헤더 '팀' 배지 설명(숨김, 흐름문구 18절 M9-2 ①)도 같은 글자라 본문 안에서 찾는다
     expect(within(screen.getByRole('main')).getByText('받은 초대 1건')).toBeInTheDocument();
+  });
+
+  describe('CT4 [채팅] (흐름문구 49-4)', () => {
+    const two = (a: number | null, b: number | null) => [
+      team({ id: '1', name: 'A팀', isPublic: true, isLeader: true, memberCount: 4, pass: 1, notYet: 3, unread: a }),
+      team({ id: '2', name: 'B팀', isPublic: false, isLeader: false, memberCount: 6, pass: 3, notYet: 3, unread: b }),
+    ];
+
+    it('카드는 현황판, [채팅]은 채팅으로 간다. 링크 안에 링크 · 버튼이 없고, Tab 차례는 카드 → [채팅]', async () => {
+      backend.on('myTeams', two(3, 0));
+      const { user, router } = renderRoute('/teams', { bridge: true });
+      const list = await screen.findByRole('list', { name: '내 팀' });
+      const links = within(list).getAllByRole('link');
+      expect(links.map((l) => [l.getAttribute('aria-label') ?? l.textContent, l.getAttribute('href')])).toEqual([
+        ['A팀', '/teams/1'],
+        ['A팀 채팅', '/teams/1/chat'],
+        ['B팀', '/teams/2'],
+        ['B팀 채팅', '/teams/2/chat'],
+      ]);
+      expect(list.querySelector('a a, a button, button a')).toBeNull();
+      links[0]?.focus();
+      await user.tab();
+      expect(links[1]).toHaveFocus();
+      // 카드 상자를 덮는 것은 팀 이름 링크다
+      expect(links[0]).toHaveClass('teamLink');
+      expect(links[0]?.closest('.teamCard')?.tagName).toBe('DIV');
+      await user.click(links[1] as HTMLElement);
+      await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/teams\/1\/chat/));
+    });
+
+    it('안 읽은 수는 숫자와 설명으로. 100부터 99+로 보이고 센 수를 읽는다', async () => {
+      backend.on('myTeams', two(3, 137));
+      renderRoute('/teams', { bridge: true });
+      const a = await screen.findByRole('link', { name: 'A팀 채팅' });
+      await waitFor(() => expect(a).toHaveAccessibleDescription('안 읽은 메시지 3개'));
+      expect(a).toHaveTextContent('채팅3');
+      const b = screen.getByRole('link', { name: 'B팀 채팅' });
+      expect(b).toHaveTextContent('채팅99+');
+      expect(b).toHaveAccessibleDescription('안 읽은 메시지 137개');
+    });
+
+    it('0 · null이면 숫자도 설명도 없다', async () => {
+      let asked = 0;
+      backend.on('myTeams', (_args, ctx) => {
+        if (ctx.query.includes('unreadChatCount')) asked += 1;
+        return two(0, null);
+      });
+      renderRoute('/teams', { bridge: true });
+      await screen.findByRole('link', { name: 'A팀 채팅' });
+      await waitFor(() => expect(asked).toBe(1));
+      for (const name of ['A팀 채팅', 'B팀 채팅']) {
+        const link = screen.getByRole('link', { name });
+        expect(link.textContent).toBe('채팅');
+        expect(link).not.toHaveAttribute('aria-describedby');
+      }
+    });
+
+    it('수를 받지 못해도 목록은 그대로고 오류로 말하지 않는다', async () => {
+      backend.on('myTeams', (_args, ctx) => {
+        if (ctx.query.includes('unreadChatCount')) throw backendError('INTERNAL_ERROR');
+        return two(null, null);
+      });
+      renderRoute('/teams', { bridge: true });
+      expect((await screen.findByRole('link', { name: 'A팀 채팅' })).textContent).toBe('채팅');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
   });
 
   it('받은 초대가 0건이면 배너가 없다', async () => {

@@ -43,6 +43,8 @@ const memberRoutes: RouteObject[] = [
     Component: TeamScope,
     children: [
       { index: true, lazy: page(() => import('@/features/teams/pages/TeamBoardPage')) },
+      // CT-01. 채널 목록과 대화가 한 라우트다 — 창 폭이 767을 넘나들거나 채널을 바꿔도 화면이 떠 있어 쓰던 글 · 읽던 자리가 남는다 (흐름문구 49-3)
+      { path: 'chat/:channelId?', lazy: page(() => import('@/features/chat/pages/TeamChatPage')) },
       // TM-06은 팀장 또는 관리자, TM-08은 팀장만 (Q-18, 흐름문구 25-2 ⑤)
       {
         Component: RequireTeamManager,

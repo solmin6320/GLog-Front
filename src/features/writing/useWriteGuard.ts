@@ -1,5 +1,5 @@
 /**
- * 글 · 댓글 · 공지를 쓰는 칸 하나 (흐름문구 43-14). 쓰던 글을 잃지 않게 세션에 알리고, 안내 상자(WriteGuardBox)와 저장 버튼을 잇는다.
+ * 글 · 댓글 · 공지 · 채팅 메시지를 쓰는 칸 하나 (흐름문구 43-14 · 49-11). 쓰던 글을 잃지 않게 세션에 알리고, 안내 상자(WriteGuardBox)와 저장 버튼을 잇는다.
  *
  *   const context = useWriterContext();                   // 뮤테이션에 싣는다 — 쓴 사람의 토큰으로만 보낸다
  *   const guard = useWriteGuard({ text: 복사할 글자, written: 쓴 것이 있음, saving: save.pending });
@@ -11,8 +11,10 @@
  * 칸이 닫히면(댓글 수정의 [취소] · Esc) 이 훅을 부르는 컴포넌트도 사라져야 한다 — 그래야 세션이 떠난 것을 안다.
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { WRITE_HOLD_COPY } from '@/domain/writeHold';
 import { useViewer, useWriteField, useWriteHold, type HoldReason } from '@/session';
 import { writeAs, type WriterContext } from '@/shared/api/sessionIdentity';
+import { useToast } from '@/shared/ui';
 
 export type WriteGuard = {
   /** 이 칸에 상자를 보일 까닭. 없으면 null */
@@ -101,4 +103,22 @@ export function useWriteGuard({ text, written, saving }: { text: string; written
     focusBox,
     focusSave,
   };
+}
+
+/**
+ * 쓰는 칸이 아닌 자리(실시간 연결 · 채널 바꾸기 · 메시지 [수정] [삭제] · 메뉴)가 안내 상자가 있는 동안을 안다 (흐름문구 49-11).
+ *   const hold = useHoldGate();
+ *   hold.held            → 연결을 끊고, 저절로 읽지 않는다
+ *   if (hold.stop()) return;   // 상자가 있으면 까닭을 토스트로 다시 알리고 true. 서버를 부르기 전에 본다(확인창을 기다린 뒤에도)
+ * 상자는 화면의 어느 쓰는 칸 것이든 같다. 쓰는 칸의 저장 버튼은 이것이 아니라 guard.intercept다 — 초점이 상자로 간다.
+ */
+export function useHoldGate(): { held: boolean; stop(): boolean } {
+  const { reason, reasonNow } = useWriteHold();
+  const toast = useToast();
+  const stop = useCallback(() => {
+    const now = reasonNow();
+    if (now) toast.info(WRITE_HOLD_COPY[now].toast);
+    return now !== null;
+  }, [reasonNow, toast]);
+  return { held: reason !== null, stop };
 }

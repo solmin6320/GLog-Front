@@ -10,11 +10,12 @@ import s from './WriteGuardBox.module.css';
 type LeaveCopy = { title: string; body?: string };
 
 /**
- * 쓰는 중에 로그인이 풀림 · 다른 계정 · 이용 정지를 알리는 상자 (흐름문구 43-14 · 시각규격 29절). 세 자리가 이것 하나를 쓴다.
- * at은 위아래 간격만 고른다: form = 글 · 공지의 버튼 줄 위, edit = 댓글 수정, comment = 새 댓글(입력 줄 아래).
+ * 쓰는 중에 로그인이 풀림 · 다른 계정 · 이용 정지를 알리는 상자 (흐름문구 43-14 · 시각규격 29절). 쓰는 자리가 모두 이것 하나를 쓴다.
+ * at은 위아래 간격만 고른다: form = 글 · 공지의 버튼 줄 위, edit = 댓글 수정, comment = 새 댓글(입력 줄 아래),
+ * composer = 채팅 입력칸 바로 위(시각규격 37절 9항 — 위 선까지 상자가 가지므로 guard.reason이 있는 동안 입력칸의 위 선을 뺀다).
  * 토스트가 같은 말을 읽으므로 role="status" · "alert"를 주지 않는다. 저장을 누르면 커서가 이 상자로 온다(guard.intercept).
  */
-export function WriteGuardBox({ guard, at, leaveCopy }: { guard: WriteGuard; at: 'form' | 'edit' | 'comment'; leaveCopy: LeaveCopy }) {
+export function WriteGuardBox({ guard, at, leaveCopy }: { guard: WriteGuard; at: 'form' | 'edit' | 'comment' | 'composer'; leaveCopy: LeaveCopy }) {
   if (!guard.reason) return null;
   return <GuardBox guard={guard} reason={guard.reason} at={at} leaveCopy={leaveCopy} />;
 }
