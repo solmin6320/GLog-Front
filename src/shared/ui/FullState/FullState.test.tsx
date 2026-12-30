@@ -173,6 +173,15 @@ describe('FullState 탭 제목 (화면정의서 3-2 · QA 12-09 M8-1 · M8-2)', 
   });
 });
 
+/** jsdom은 outline을 계산하지 않아 파일을 글자로 본다. 보이는 모양은 브라우저에서 잰다 */
+it.each(['FullState', 'EmptyState'])('%s: 초점을 옮겨 둔 제목에 테두리를 그리지 않는다. 제목에만 걸린다 (시각규격 37절 10항)', async (name) => {
+  const fsModule = 'node:fs';
+  const { readFileSync } = (await import(/* @vite-ignore */ fsModule)) as { readFileSync: (path: string, encoding: 'utf8') => string };
+  const css = readFileSync(`src/shared/ui/${name}/${name}.module.css`, 'utf8');
+  expect(css).toMatch(/^\.title:focus \{\s*outline: none;\s*\}/m);
+  expect(css.match(/outline/g)).toHaveLength(1);
+});
+
 describe('FullState 제목 단계 — h1은 한 화면에 하나 (QA 12-09 M8-2)', () => {
   it('같은 화면에 PageTitle h1이 있으면 상태 제목은 h2다', () => {
     renderAt(<Screen kind="server" pageTitle />);

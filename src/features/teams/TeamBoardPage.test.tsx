@@ -237,6 +237,26 @@ describe('TM-05 팀 현황판', () => {
       expect([...row.querySelectorAll('a, button')].map((e) => e.textContent)).toEqual(names);
     });
 
+    // 폭과 자리는 브라우저에서 잰다. 여기서는 그 모양을 고르는 클래스가 수를 받기 전부터 붙어 있고 바뀌지 않는지 본다
+    it.each([
+      ['팀장: 버튼 줄이 늘 제목 아래다', 'member', 'actions below', 'titleActions'],
+      ['팀원: 휴대폰에서 [팀 나가기]가 늘 둘째 줄이다', 'plain', 'actions', 'titleActions memberActions'],
+    ] as const)('%s — 안 읽은 수가 오기 전과 뒤가 같다 (시각규격 37절 2항)', async (_name, as, outer, inner) => {
+      let arrive = () => {};
+      const late = new Promise<void>((resolve) => (arrive = resolve));
+      onUnread(() => late.then(() => [{ id: '1', name: '사이드 프로젝트 A팀', imageUrl: null, unreadChatCount: 7 }]));
+      renderRoute('/teams/1', { as, bridge: true });
+      await boardRows();
+      const chat = screen.getByRole('link', { name: '팀 채팅' });
+      const row = chat.parentElement as HTMLElement;
+      const classes = () => [row.parentElement?.className, row.className];
+      expect(chat).toHaveTextContent(/^팀 채팅$/);
+      expect(classes()).toEqual([outer, inner]);
+      arrive();
+      await waitFor(() => expect(chat).toHaveTextContent('팀 채팅7'));
+      expect(classes()).toEqual([outer, inner]);
+    });
+
     it('안 읽은 수는 이름이 아니라 설명으로 읽고, 다시 들어올 때마다 새로 받는다', async () => {
       unread(137);
       const { router } = renderRoute('/teams/1', { bridge: true });

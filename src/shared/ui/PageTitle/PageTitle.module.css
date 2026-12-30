@@ -50,6 +50,9 @@
   /* margin-left: auto 없음 — 제목 줄에 함께 들면 .main(flex 1 1 auto)이 밀어 오른쪽 끝, 감겨 내려가면 본문 시작선에서 시작
      (QA 2026-12-08 U2, design-a visual 10-2절) */
 }
+.below {
+  flex: 0 0 100%;
+}
 
 @media (max-width: 767px) {
   .pt {
