@@ -34,6 +34,10 @@
   font-weight: 700;
   letter-spacing: -0.02em;
 }
+/* 초점을 옮겨 두는 자리일 뿐 누르는 것이 아니다 (시각규격 37절 10항) */
+.title:focus {
+  outline: none;
+}
 .sm .title {
   font-size: var(--fs-md);
   font-weight: 600;
