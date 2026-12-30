@@ -39,6 +39,7 @@ export { Divider } from './Divider';
 // 탭
 export { Segmented } from './Segmented';
 export { Tabs } from './Tabs';
+export { lockScroll } from './scrollLock';
 export { useSlideMark } from './useSlideMark';
 
 // 폼

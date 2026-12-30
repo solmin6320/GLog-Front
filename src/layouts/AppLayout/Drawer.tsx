@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { Link, useLocation } from 'react-router';
 import { useIsAdmin, useViewer } from '@/session';
-import { Icon, IconButton, Logo } from '@/shared/ui';
+import { Icon, IconButton, lockScroll, Logo } from '@/shared/ui';
 import { AdminLayoutCountsQuery } from '../api';
 import { badgeDescription, DRAWER_GROUPS, type DrawerBadgeKey } from './drawerNav';
 import { useLeafLabel } from './useLeafLabel';
@@ -15,17 +15,37 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 
 type Props = { open: boolean; onClose: () => void };
 
-/** 전체 메뉴 (W-03 + 관리자 그룹, M-09). 왼쪽 오버레이 · 모든 폭에서 같은 동작. */
+/**
+ * ☰를 두 번 이어 누르면 둘째 누르기는 판과 바탕이 삼킨다 (시각규격 38절 4항).
+ * 삼키지 않으면 바탕에 떨어져 열리자마자 닫히거나, 로고 링크에 떨어져 홈으로 간다.
+ */
+const swallowRepeat = (e: MouseEvent) => {
+  if (e.detail < 2) return;
+  e.preventDefault();
+  e.stopPropagation();
+};
+/** 둘째 누르기가 누를 수 없는 자리에 떨어져도 초점이 [메뉴 닫기]에 남게 */
+const keepFocus = (e: MouseEvent) => {
+  if (e.detail > 1) e.preventDefault();
+};
+
+/**
+ * 전체 메뉴 (W-03 + 관리자 그룹, M-09). 왼쪽 오버레이 · 모든 폭에서 같은 동작.
+ * 왼쪽에서 미끄러져 나오고 들어간다 (시각규격 38절 4항). 닫히는 판은 움직임이 끝날 때까지만 DOM에 남는다.
+ */
 export function Drawer({ open, onClose }: Props) {
-  if (!open) return null;
-  return <DrawerPanel onClose={onClose} />;
+  const [shown, setShown] = useState(open);
+  if (open && !shown) setShown(true);
+  if (!open && !shown) return null;
+  return <DrawerPanel open={open} onClose={onClose} onGone={() => setShown(false)} />;
 }
 
-function DrawerPanel({ onClose }: { onClose: () => void }) {
+function DrawerPanel({ open, onClose, onGone }: Props & { /** 닫는 움직임이 끝났다 */ onGone: () => void }) {
   const viewer = useViewer();
   const isAdmin = useIsAdmin();
   const { pathname, search } = useLocation();
   const panelRef = useRef<HTMLDivElement>(null);
+  const scrimRef = useRef<HTMLDivElement>(null);
   const descId = useId();
 
   const { data } = useQuery(AdminLayoutCountsQuery, { skip: !isAdmin });
@@ -52,23 +72,56 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
   // 그때는 포커스가 이미 [메뉴 닫기]에 있어(☰는 헤더 inert라 돌아가지 못한다) 닫을 때 사라지는 버튼으로 돌려보낸다 (QA 12-09 M9-1)
   const returnFocusRef = useRef<HTMLElement | null>(null);
 
-  // 열릴 때: 본문 스크롤 잠금 · 닫기 버튼에 포커스. 닫힐 때: 잠금 해제 · 열기 전 포커스(☰)로 복귀.
+  const goneRef = useRef(onGone);
   useEffect(() => {
+    goneRef.current = onGone;
+  });
+
+  // 여닫는 움직임. className은 React가 바꾸지 않는 고정 값이라 .in은 여기서만 붙이고 뗀다
+  useLayoutEffect(() => {
+    const parts = [panelRef.current!, scrimRef.current!];
+    if (open) {
+      parts[0]!.getBoundingClientRect(); // 숨은 자리를 한 번 그려야 거기서 출발한다
+      parts.forEach((el) => el.classList.add(s.in!));
+      return;
+    }
+    parts.forEach((el) => el.classList.remove(s.in!));
+    // 끝은 시간이 아니라 움직임으로 안다 — 여는 도중에 되돌리면 브라우저가 길이를 줄인다. 움직임 줄이기 · jsdom은 빈 목록이라 바로 뺀다
+    const moves = parts.flatMap((el) => el.getAnimations?.() ?? []);
+    if (moves.length === 0) {
+      goneRef.current();
+      return;
+    }
+    let reopened = false;
+    void Promise.allSettled(moves.map((m) => m.finished)).then(() => {
+      if (!reopened) goneRef.current();
+    });
+    return () => {
+      reopened = true;
+    };
+  }, [open]);
+
+  // 스크롤 잠금은 열기 시작할 때 걸고 판이 다 사라진 뒤 푼다 — 먼저 풀면 메뉴가 길 때 스크롤 막대 둘이 함께 보인다
+  useEffect(() => lockScroll(), []);
+
+  // 열기 시작할 때: 닫기 버튼에 포커스. 닫기 시작할 때: 열기 전 포커스(☰)로 복귀 — 둘 다 움직임을 기다리지 않는다.
+  // preventScroll: 판이 아직 화면 밖이라 그냥 옮기면 브라우저가 화면을 밀 수 있다
+  useEffect(() => {
+    if (!open) return;
     if (!returnFocusRef.current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
       returnFocusRef.current = document.activeElement;
     }
-    document.body.classList.add('scroll-locked');
     const panel = panelRef.current;
-    (panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>(FOCUSABLE))?.focus();
+    (panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>(FOCUSABLE))?.focus({ preventScroll: true });
     return () => {
-      document.body.classList.remove('scroll-locked');
       const target = returnFocusRef.current;
-      if (target?.isConnected && !panel?.contains(target)) target.focus();
+      if (target?.isConnected && !panel?.contains(target)) target.focus({ preventScroll: true });
     };
-  }, []);
+  }, [open]);
 
   // Esc로 닫기
   useEffect(() => {
+    if (!open) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape' && !e.isComposing) {
         e.preventDefault();
@@ -77,7 +130,7 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [open, onClose]);
 
   // 포커스 트랩
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -97,7 +150,7 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <div className={s.scrim} aria-hidden="true" onClick={onClose} />
+      <div ref={scrimRef} className={s.scrim} aria-hidden="true" onMouseDown={keepFocus} onClickCapture={swallowRepeat} onClick={onClose} />
       <div
         ref={panelRef}
         id={DRAWER_ID}
@@ -105,9 +158,11 @@ function DrawerPanel({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="전체 메뉴"
+        inert={!open}
         onKeyDown={onKeyDown}
+        onClickCapture={swallowRepeat}
       >
-        <div className={s.head}>
+        <div className={s.head} onMouseDown={keepFocus}>
           <Link to="/" className={s.logoLink} onClick={onClose} aria-label="잔디로그 홈">
             <Logo />
           </Link>
