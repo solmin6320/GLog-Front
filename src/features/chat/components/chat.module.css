@@ -275,13 +275,17 @@
   margin: auto;
   width: 100%;
 }
+/* 폭은 어느 상태에서나 같다: 화면 − 32, 최대 448 (10항). 팀을 떠난 화면은 PageContainer가 좌우 여백을 준다 */
 .keep {
-  max-width: 480px;
+  max-width: 448px;
   margin: 0 auto;
-  padding: 0 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.center > .keep {
+  max-width: 480px;
+  padding: 0 16px;
 }
 
 /* 구분 줄 · 떠 있는 버튼 · 이전 메시지 (8항) */
