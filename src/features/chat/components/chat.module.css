@@ -70,6 +70,13 @@
 }
 .teamBtn {
   cursor: pointer;
+  /* 초점 링이 판의 둥근 모서리에 잘리지 않게 판 안쪽 모서리를 따른다 */
+  border-top-left-radius: calc(var(--radius-lg) - 1px);
+}
+/* 채널 칸 하나가 판 전체인 때(채널 0개 · 휴대폰 목록)는 오른쪽 위도 판의 모서리다 */
+.nonePanel > .teamBtn,
+.panel:not([data-split]) > .side > .teamBtn {
+  border-top-right-radius: calc(var(--radius-lg) - 1px);
 }
 .teamBtn > svg {
   flex: none;
@@ -692,6 +699,10 @@
   :global(html[data-view-low]) .team,
   :global(html[data-view-low]) .roomHead {
     height: 48px;
+  }
+  :global(html[data-view-low]) .panel .teamBtn {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
   }
   :global(html[data-view-low]) .team > :first-child {
     width: 28px;
