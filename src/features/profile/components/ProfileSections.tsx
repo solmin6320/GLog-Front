@@ -287,18 +287,19 @@ export function WarningSection({ member }: { member: Member }) {
             </p>
           </>
         ) : (
-          <WarningNumbers ws={ws} />
+          <WarningNumbers memberId={member.id} ws={ws} />
         )}
       </Card>
     </section>
   );
 }
 
-function WarningNumbers({ ws }: { ws: Member['warningState'] }) {
+function WarningNumbers({ memberId, ws }: { memberId: string; ws: Member['warningState'] }) {
   return (
     <>
       <div className={s.warnBig}>
-        <BigStat label={<VisuallyHidden>누적 경고</VisuallyHidden>} value={ws.activeCount} unit="/ 3회" size="md" />
+        {/* 다른 회원의 프로필로 가면 다른 사람의 숫자다 — key로 갈라 굴러가지 않게 한다 (시각규격 38절 3항) */}
+        <BigStat key={memberId} label={<VisuallyHidden>누적 경고</VisuallyHidden>} value={ws.activeCount} unit="/ 3회" size="md" />
         {ws.isPenaltyTarget ? <StatusBadge kind="penalty" /> : null}
       </div>
       {/* 게이지 — 홈 · 내 경고와 같은 모양 (QA 2-4) */}
