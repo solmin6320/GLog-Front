@@ -1,0 +1,36 @@
+/*
+ * 버튼 눌림 (시각규격 38절 1항) — 누르면 바로 1px 내려가고 --press-veil이 덮인다. 떼면 쓰는 쪽의 transition(150ms)으로 돌아온다.
+ * 덮개는 background-image라 글자 뒤에 깔린다. 누를 수 없는 버튼(disabled · aria-disabled)은 움직이지도 어두워지지도 않는다.
+ * 쓰는 쪽: `.btn { composes: press from '<상대 경로>/shared/styles/press.module.css'; transition: transform 150ms; }`
+ * 버튼 자체의 transform과 ::before는 이 파일이 쓴다(아이콘을 옮길 때는 안의 svg를 옮긴다).
+ * :where라 우선순위가 0이다 — 쓰는 쪽의 position이 빌드 순서와 상관없이 이긴다(tapTarget.module.css와 같은 까닭).
+ */
+:where(.press) {
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+/* .press를 두 번 쓴 까닭: 쓰는 쪽 :hover 규칙의 background(0,4,0)와 무게가 같으면 빌드 순서에 따라 덮개가 지워진다 */
+.press.press:active:not(:disabled):not([aria-disabled='true']) {
+  transform: translateY(1px);
+  background-image: linear-gradient(var(--press-veil), var(--press-veil));
+  transition-duration: 0s;
+}
+/* 내려가서 비는 위 1px을 메워 그 자리를 누른 사람의 누르기가 빠지지 않게 */
+.press.press:active:not(:disabled):not([aria-disabled='true'])::before {
+  content: '';
+  position: absolute;
+  inset: -2px 0 0;
+}
+/* 누름 자리 44(tapTarget.module.css의 ::after)는 제자리에 */
+.press.press:active:not(:disabled):not([aria-disabled='true'])::after {
+  transform: translate(-50%, calc(-50% - 1px));
+}
+/* 움직임 줄이기: 내려가지 않고 어두워지기만 */
+@media (prefers-reduced-motion: reduce) {
+  .press.press:active:not(:disabled):not([aria-disabled='true']) {
+    transform: none;
+  }
+  .press.press:active:not(:disabled):not([aria-disabled='true'])::after {
+    transform: translate(-50%, -50%);
+  }
+}

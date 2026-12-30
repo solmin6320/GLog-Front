@@ -39,7 +39,7 @@ import type { ActivityLogQueryQuery } from '@/gql/graphql';
 import { useClock } from '@/session';
 import { asOfLabel } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
-import { Button, Card, Foot, InfoBox, LinkButton, Modal, Skeleton, VisuallyHidden } from '@/shared/ui';
+import { Button, Card, Foot, InfoBox, LinkButton, Modal, Skeleton, useSlideMark, VisuallyHidden } from '@/shared/ui';
 // 전환 버튼은 Segmented 모양 그대로, 역할만 토글 버튼 묶음(28-2) — 칸 · 눌림 클래스를 그대로 쓴다 (16-5 V7)
 import seg from '@/shared/ui/Segmented/Segmented.module.css';
 import { ActivityLogQuery, MemberActivityLogQuery } from './api';
@@ -157,6 +157,8 @@ export function ActivityCard({
   const wrapRef = useRef<HTMLDivElement>(null);
   const seen = useSeenOnce(wrapRef);
   const reduce = useReducedMotion();
+  const toggleRef = useRef<HTMLDivElement>(null);
+  useSlideMark(toggleRef, '[aria-pressed="true"]', '::before');
   const [detailOpen, setDetailOpen] = useState(false);
   // 고른 날 · 고른 달 — 문지르기 · 이전/다음 버튼 · 키보드가 같이 쓴다. null = 오늘 · 이번 달(바뀌면 새 오늘을 따라간다).
   // 둘은 서로 넘기지 않는다(28-15 ②)
@@ -256,7 +258,7 @@ export function ActivityCard({
             {standalone && log ? <AsOf updatedAt={log.grassUpdatedAt} onChange={onAsOf} /> : null}
             {!log && !q.error ? <HeadHold period={period} standalone={standalone} /> : null}
           </div>
-          <div role="group" aria-label={ACTIVITY_COPY.periodGroup} className={s.toggle} data-no-tab-swipe="">
+          <div ref={toggleRef} role="group" aria-label={ACTIVITY_COPY.periodGroup} className={s.toggle} data-no-tab-swipe="">
             {PERIODS.map((p) => (
               <button
                 key={p}

@@ -15,9 +15,11 @@
   overflow-x: auto;
   overflow-y: hidden;
   border-radius: inherit;
+  isolation: isolate; /* 칩(.on::before, z-index -1)이 회색 상자 위 · 모든 글자 뒤에 있게 */
 }
 .item {
   composes: tap from '../../styles/tapTarget.module.css';
+  position: relative;
   flex: none;
   height: var(--control-sm);
   padding: 0 16px;
@@ -33,6 +35,7 @@
   color: var(--ink-2);
   cursor: pointer;
   white-space: nowrap;
+  transition: color 150ms;
 }
 @media (hover: hover) {
   .item:hover:not(.on) {
@@ -40,8 +43,17 @@
   }
 }
 .on {
-  background: var(--surface);
   color: var(--ink);
+}
+/* 고른 칸의 흰 칩. 칸이 바뀌면 useSlideMark가 left · right를 앞 칸 자리에서 옮긴다 (시각규격 38절 2항).
+   칸을 담는 상자에 isolation이 있어야 한다 — .track과 활동 내역의 .toggle */
+.on::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--surface);
   box-shadow: var(--shadow-card);
 }
 .count {

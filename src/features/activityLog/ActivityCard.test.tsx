@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { vi } from 'vitest';
+import { fakeAnimate } from '@/test/animate';
 import { backend, backendError } from '@/test/backend';
 import { decemberYearLog, installActivityLog, weekLog, yearLog } from '@/test/fixtures/activityLog';
 import { installHome, installTeamless } from '@/test/fixtures/home';
@@ -505,6 +506,16 @@ describe('활동 내역 카드 — 홈', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('기간을 바꾸면 새 칸의 흰 칩이 미끄러져 온다 (시각규격 38절 2항)', async () => {
+    const { calls, restore } = fakeAnimate();
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(80);
+    const { user } = renderRoute('/');
+    const region = await toWeek(user);
+    const week = within(region).getByRole('button', { name: '일주일' });
+    expect(calls.filter((c) => c.options.pseudoElement === '::before').map((c) => c.el)).toEqual([week]);
+    restore();
   });
 
   it('H4 움직임 줄이기(prefers-reduced-motion: reduce)면 처음부터 끝 모양', async () => {

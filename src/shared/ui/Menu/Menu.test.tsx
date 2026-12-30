@@ -156,6 +156,15 @@ describe('Menu', () => {
       expect(menu()!.style.top).toBe('-92px'); // 화면 위끝에서 8
     });
 
+    it('여는 버튼이 눌려 1px 내려가 있어도 쉬는 자리를 기준으로 놓인다 (시각규격 38절 1항)', async () => {
+      anchorTop = 121; // 쉬는 자리는 120
+      const pressed = document.head.appendChild(document.createElement('style'));
+      pressed.textContent = 'button { transform: matrix(1, 0, 0, 1, 0, 1); }';
+      await open();
+      expect(menu()!.style.top).toBe('56px');
+      pressed.remove();
+    });
+
     it('top을 주면 그 자리다. 스크롤해도 닫히지 않는다', async () => {
       anchorTop = 480;
       await open(<Room top={56} />);
