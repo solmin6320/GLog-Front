@@ -50,9 +50,9 @@
   font-size: var(--fs-xs);
   color: var(--ink-3);
 }
-/* 이번 주 카드: 가장 긴 기준 시각 + [새로고침](223.1)만큼 늘 잡아 둔다 — 시각 글자 길이에 따라 머리 줄 수가 바뀌지 않게 (16-13) */
+/* 이번 주 카드: 가장 긴 기준 시각 + [새로고침](226.7)만큼 늘 잡아 둔다 — 시각 글자 길이에 따라 머리 줄 수가 바뀌지 않게 (16-13) */
 .weekCard .meta {
-  min-width: 224px;
+  min-width: 228px;
   justify-content: flex-end;
 }
 .more {
@@ -116,6 +116,7 @@
 }
 .asOf {
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ④ 내 경고 카드 — column flex, 남는 높이는 숫자 아래에서 늘어난다 */

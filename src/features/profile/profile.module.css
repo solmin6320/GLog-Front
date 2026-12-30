@@ -246,11 +246,12 @@
    좁으면 묶음이 통째로 다음 줄 오른쪽 끝으로 간다(SectionHeader .right margin-left auto 그대로) */
 .headRight {
   display: inline-flex;
+  font-variant-numeric: tabular-nums;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
-  min-width: 224px; /* 가장 긴 기준 시각 + [새로고침](223.1) — 글자 길이에 따라 머리 줄 수가 바뀌지 않게 (16-13) */
+  min-width: 228px; /* 가장 긴 기준 시각 + [새로고침](226.7) — 글자 길이에 따라 머리 줄 수가 바뀌지 않게 (16-13) */
 }
 
 /* ---------- 뼈대 (시각규격 8절 C-8) — 받은 뒤 아래가 밀리지 않게 ---------- */
