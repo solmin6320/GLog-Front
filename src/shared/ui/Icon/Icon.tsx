@@ -63,11 +63,12 @@ const PATHS: Record<IconName, ReactNode> = {
   folder: (
     <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
   ),
+  // 무게가 오른쪽 아래로 쏠려 보여 그림만 옮긴다. svg 상자는 그대로라 누르는 자리 · 줄 높이가 바뀌지 않는다
   mega: (
-    <>
+    <g transform="translate(-0.5 -1)">
       <path d="m3 11 18-5v12L3 14v-3z" />
       <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
-    </>
+    </g>
   ),
   user: (
     <>
@@ -92,11 +93,12 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M12 17h.01" />
     </>
   ),
+  // 무게가 아래로 쏠려 보여 그림만 올린다 (mega와 같은 까닭)
   lock: (
-    <>
+    <g transform="translate(0 -1)">
       <rect width="16" height="11" x="4" y="11" rx="2" />
       <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-    </>
+    </g>
   ),
   copy: (
     <>
