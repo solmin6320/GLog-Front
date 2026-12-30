@@ -1,6 +1,7 @@
 /* 목업 .ib */
 .ib {
   composes: tap from '../../styles/tapTarget.module.css';
+  composes: press from '../../styles/press.module.css';
   border: 0;
   background: transparent;
   width: var(--control-md);
@@ -12,6 +13,7 @@
   padding: 0;
   color: var(--ink-2);
   cursor: pointer;
+  transition: transform 150ms;
 }
 @media (hover: hover) {
   .ib:hover:not(:disabled) {
