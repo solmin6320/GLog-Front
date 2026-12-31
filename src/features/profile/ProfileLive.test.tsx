@@ -71,8 +71,11 @@ describe('내 프로필 · 남의 프로필', () => {
     open('/profile/me');
     await profileReady();
     const rows = () => within(screen.getByRole('table', { name: HISTORY })).getAllByRole('row').length;
-    fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
-    await settle(() => expect(rows()).toBe(27));
+    // 머리 1 + 진행 중 1 + 4주씩. 받은 20주 다음에 서버에서 나머지 5주를 받는다
+    for (const n of [8, 12, 16, 20, 24, 25]) {
+      fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+      await settle(() => expect(rows()).toBe(2 + n));
+    }
     await quiet();
     const before = read();
     const skeleton = watchSkeleton();
