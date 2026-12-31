@@ -206,6 +206,7 @@
 /* 창 — global.css가 목록 점을 지우므로 다시 켠다 */
 .facts {
   list-style: disc;
+  text-wrap: balance; /* 시각규격 21절 */
   margin: 0;
   padding-left: 18px;
   display: flex;

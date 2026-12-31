@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach } from 'vitest';
 import { addDays } from '@/shared/lib/kst';
 import { backend } from '@/test/backend';
@@ -80,16 +80,13 @@ describe('PR-01 프로필', () => {
   });
 
   it('ACC-PR01-04: 주간 판정 이력 — 첫 줄 "진행 중", 미달은 프로필도 "미달"(QA 2026-12-08 C2)', async () => {
-    renderRoute('/profile/me');
+    const { user } = renderRoute('/profile/me');
     const table = await screen.findByRole('table', { name: '주간 판정 이력' });
-    expect(rowsOf(table)).toEqual([
-      '9/28 ~ 10/42일1개진행 중',
-      '9/21 ~ 9/274일1개통과',
-      '9/14 ~ 9/201일0개미달',
-      '9/7 ~ 9/13——면제',
-      '8/31 ~ 9/63일2개통과',
-      '8/24 ~ 8/30——첫 참가',
-    ]);
+    // '진행 중' 줄은 세지 않는다 — 그 아래로 4주
+    const first = ['9/28 ~ 10/42일1개진행 중', '9/21 ~ 9/274일1개통과', '9/14 ~ 9/201일0개미달', '9/7 ~ 9/13——면제', '8/31 ~ 9/63일2개통과'];
+    expect(rowsOf(table)).toEqual(first);
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
+    expect(rowsOf(table)).toEqual([...first, '8/24 ~ 8/30——첫 참가']);
     expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
   });
 
@@ -149,17 +146,48 @@ describe('PR-01 프로필', () => {
     expect(screen.queryByText(/확인 중인 주는/)).not.toBeInTheDocument();
   });
 
-  it('ACC-PR01-04 · ⑪: [더 보기]로 이어 붙이고 끝이면 "여기까지예요." (서버는 20주씩)', async () => {
-    // 김철수에게 지난 판정 25주 — 첫 페이지 20주 + 진행 중 1, 더 보기로 나머지 5주
-    const chulsoo = all['2']!;
-    chulsoo.history = [profileWeek('2026-09-28', 'IN_PROGRESS', 3, 1), ...Array.from({ length: 25 }, (_, i) => profileWeek(addDays('2026-09-21', -7 * i), 'PASS', 3, 1))];
+  const yearOf = (n: number) => [profileWeek('2026-09-28', 'IN_PROGRESS', 3, 1), ...Array.from({ length: n }, (_, i) => profileWeek(addDays('2026-09-21', -7 * i), 'PASS', 3, 1))];
+
+  it('ACC-PR01-04 · ⑪: [더 보기]마다 4주씩 이어 붙이고 끝이면 "여기까지예요." (서버는 20주씩)', async () => {
+    // 김철수에게 지난 판정 25주 — 받은 20주를 4주씩 보이고, 다 보이면 나머지 5주를 받는다. 맨 위 '진행 중' 1줄은 따로다
+    all['2']!.history = yearOf(25);
     const { user } = renderRoute('/profile/2');
     const table = await screen.findByRole('table', { name: '주간 판정 이력' });
-    await waitFor(() => expect(rowsOf(table)).toHaveLength(21)); // 진행 중 1 + 20주
-    await user.click(screen.getByRole('button', { name: '더 보기' }));
-    await waitFor(() => expect(rowsOf(screen.getByRole('table', { name: '주간 판정 이력' }))).toHaveLength(26));
+    await waitFor(() => expect(rowsOf(table)).toHaveLength(1 + 4));
+    for (const n of [8, 12, 16, 20, 24, 25]) {
+      expect(screen.queryByText('여기까지예요.')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: '더 보기' }));
+      await waitFor(() => expect(rowsOf(table)).toHaveLength(1 + n));
+    }
     expect(screen.getByText('여기까지예요.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
+  });
+
+  it.each([0, 4])('지난 판정이 %i주면 처음부터 다 보인다 — [더 보기]도 끝 문구도 없다', async (n) => {
+    all['2']!.history = yearOf(n);
+    renderRoute('/profile/2');
+    const table = await screen.findByRole('table', { name: '주간 판정 이력' });
+    await waitFor(() => expect(rowsOf(table)).toHaveLength(1 + n));
+    expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
+    expect(screen.queryByText('여기까지예요.')).not.toBeInTheDocument();
+  });
+
+  it('펼친 채 이미 받아 둔 다른 회원으로 옮기면 4주부터 보인다', async () => {
+    all['2']!.history = yearOf(12);
+    all['6']!.history = yearOf(12);
+    const { user, router } = renderRoute('/profile/6');
+    const rows = () => rowsOf(screen.getByRole('table', { name: '주간 판정 이력' }));
+    const go = async (path: string, name: string) => {
+      await act(() => router.navigate(path));
+      await screen.findByRole('heading', { level: 1, name });
+      await screen.findByRole('table', { name: '주간 판정 이력' });
+    };
+    await screen.findByRole('table', { name: '주간 판정 이력' });
+    await go('/profile/2', '김철수');
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
+    expect(rows()).toHaveLength(1 + 8);
+    await go('/profile/6', '박지훈');
+    expect(rows()).toHaveLength(1 + 4);
   });
 
   it('ACC-PR01-01: 타인 — [GitHub에서 바꾸기] · [관리자 메뉴] 없음, 비공개 팀 카테고리는 "비공개 팀", 소속 팀에서 빠진다', async () => {

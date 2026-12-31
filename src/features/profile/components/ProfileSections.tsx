@@ -7,6 +7,7 @@ import { ActivityCardSkeleton } from '@/features/activityLog/ActivityCard';
 import { GrassRefreshButton } from '@/features/grass/GrassRefreshButton';
 import { useClock, useSession } from '@/session';
 import { Sentences } from '@/features/Sentences';
+import { useWeekSteps, WEEK_STEP } from '@/features/useWeekSteps';
 import type { PagedList } from '@/shared/api';
 import { asOfLabel, formatMonthDay, formatStamp, formatWeekRange } from '@/shared/lib/format';
 import { addDays, kstDateOf } from '@/shared/lib/kst';
@@ -43,8 +44,8 @@ type Member = NonNullable<ProfileQueryQuery['member']>;
 type TeamLabel = Member['warningState']['byCategory'][number]['label'];
 type HistoryNode = NonNullable<ProfileHistoryQueryQuery['member']>['judgmentHistory']['nodes'][number];
 
-/** ⑩ 한 번에 8주 (화면설계서 PR-01 ⑩ 제안) */
-export const HISTORY_PAGE = 8;
+/** ⑩ 뼈대의 줄 수 — 이번 주 '진행 중' 줄과 처음 보이는 지난 주 */
+const HISTORY_SKELETON_ROWS = 1 + WEEK_STEP;
 
 /** 영역 하나만 실패했을 때 — 그 자리에 [다시 시도] (승격 후보: home · activity에도 같은 것이 있다) */
 function SectionError({ message, onRetry }: { message: string; onRetry: () => void }) {
@@ -345,11 +346,12 @@ function judgmentBadge(j: HistoryNode) {
   return <StatusBadge kind="judgment" status={j.status} skipReason={j.skipReason} context="profile" />;
 }
 
-/** ⑩ 주간 판정 이력(첫 줄 '진행 중') + ⑪ [더 보기] 8주씩 */
-export function HistorySection({ list }: { list: PagedList<ProfileHistoryQueryQuery, HistoryNode> }) {
+/** ⑩ 주간 판정 이력(첫 줄 '진행 중'은 세지 않는다) + ⑪ [더 보기] 4주씩 */
+export function HistorySection({ list: all }: { list: PagedList<ProfileHistoryQueryQuery, HistoryNode> }) {
+  const list = useWeekSteps(all);
   let body: ReactNode;
   if (!list.data && list.loading) {
-    body = <TableSkeleton rows={5} cols={4} />;
+    body = <TableSkeleton rows={HISTORY_SKELETON_ROWS} cols={4} />;
   } else if (!list.data && list.error) {
     body = <SectionError message={PROFILE_COPY.historyFailed} onRetry={list.refetch} />;
   } else if (list.nodes.length === 0 && !list.data?.member?.currentWeek) {
@@ -385,8 +387,8 @@ export function HistorySection({ list }: { list: PagedList<ProfileHistoryQueryQu
           loading={list.loadingMore}
           error={list.loadMoreError}
           onLoadMore={list.loadMore}
-          // 한 쪽뿐이면 끝 문구를 따로 달지 않는다
-          endText={list.nodes.length > HISTORY_PAGE ? undefined : null}
+          // 처음부터 다 보이면 끝 문구를 따로 달지 않는다
+          endText={list.nodes.length > WEEK_STEP ? undefined : null}
         />
         {list.nodes.some((j) => j.status === 'HOLD') ? <Foot><Sentences items={PROFILE_COPY.holdNote} /></Foot> : null}
         {/* 주간 활동과 같은 각주 — 남의 프로필에도 같다. 서버가 정정 여부를 주지 않아 미달 · 인증일 null로만 고른다 (흐름문구 25-5 W8) */}
@@ -462,7 +464,7 @@ export function ProfileSkeleton({ isOwn, isAdmin }: { isOwn: boolean; isAdmin: b
           </div>
           <div>
             <SectionHeader title="주간 판정 이력" />
-            <TableSkeleton rows={5} cols={4} />
+            <TableSkeleton rows={HISTORY_SKELETON_ROWS} cols={4} />
           </div>
         </div>
       </div>

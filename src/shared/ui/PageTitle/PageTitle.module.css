@@ -45,6 +45,7 @@
   font-size: var(--fs-md);
   color: var(--ink-3);
   margin-top: 4px;
+  text-wrap: balance; /* 시각규격 21절 */
 }
 .actions {
   display: flex;

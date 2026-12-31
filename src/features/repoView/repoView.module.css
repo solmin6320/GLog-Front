@@ -21,7 +21,7 @@
 .nameBox { flex: 1 1 auto; min-width: 0; margin: -1px 0; min-height: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
 .name { min-width: 0; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
 .plain { color: var(--ink-2); }
-.name svg { margin-left: 5px; vertical-align: -1px; color: var(--ink-3); }
+.name svg { margin-left: 5px; color: var(--ink-3); }
 .link { composes: hit from '../../shared/styles/lift.module.css'; color: inherit; }
 .link::after { content: ''; position: absolute; inset: 0; }
 .link:focus-visible { outline: none; }   /* 초점 링은 줄이 그린다(lift.module.css) */

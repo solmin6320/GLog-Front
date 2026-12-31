@@ -43,9 +43,11 @@
     text-underline-offset: 3px;
   }
 }
+/* 한글 이름 옆에서 그림이 1 내려가 보인다. Icon이 vertical-align을 인라인으로 정해 두어 position으로 올린다 */
 .link svg {
+  position: relative;
+  top: -1px;
   margin-left: 5px;
-  vertical-align: -1px;
   color: var(--ink-3);
 }
 .draft {

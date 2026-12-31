@@ -53,7 +53,7 @@ export const WeeklyQuery = graphql(`
   }
 `);
 
-/** AC-01 ⑤ 지난 판정 — 주차를 옮겨도 그대로라 따로 부른다 (usePagedList: $first · $after) */
+/** AC-01 ⑤ 지난 판정 — 주차를 옮겨도 그대로라 따로 부른다. 서버 한 쪽은 20주이고 화면이 4주씩 나눠 보인다(useWeekSteps) */
 export const WeeklyHistoryQuery = graphql(`
   query WeeklyHistoryQuery($memberId: ID!, $first: Int, $after: String) {
     member(id: $memberId) {

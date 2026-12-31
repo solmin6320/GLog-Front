@@ -17,9 +17,6 @@ import { WeekDetail, type JudgeMemory } from '../components/WeekDetail';
 import { WEEKLY_COPY } from '../copy';
 import s from '../activity.module.css';
 
-/** PR-01 ⑩과 같은 8주씩 */
-const HISTORY_PAGE = 8;
-
 /**
  * AC-01 내 주간 활동 · 판정 (화면설계서 5-1-21, 목업 W-06).
  * ① ?week=YYYY-MM-DD(월요일) — "이번 주"는 서버 clock으로 정하고 미래 주로는 가지 않는다.
@@ -51,7 +48,6 @@ export default function WeeklyPage() {
   const history = usePagedList(WeeklyHistoryQuery, {
     variables: { memberId: viewer.memberId },
     select: (d) => d.member?.judgmentHistory,
-    pageSize: HISTORY_PAGE,
   });
 
   const goTo = (w: string) => void navigate(w >= thisWeek ? paths.weekly() : paths.weekly(w));

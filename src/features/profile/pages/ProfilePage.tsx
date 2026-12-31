@@ -12,7 +12,6 @@ import { ProfileHistoryQuery, ProfileQuery } from '../api';
 import {
   ActivityCounts,
   GrassSection,
-  HISTORY_PAGE,
   HistorySection,
   ProfileHeader,
   ProfileSkeleton,
@@ -44,7 +43,6 @@ export default function ProfilePage() {
     variables: { id },
     select: (d) => (d.member?.id === id ? d.member.judgmentHistory : null),
     skip: !valid,
-    pageSize: HISTORY_PAGE,
   });
 
   const raw = q.data?.member;
@@ -81,7 +79,7 @@ export default function ProfilePage() {
             <ActivityCard memberId={isOwn ? undefined : m.id} className={s.section} />
             <div className={s.grid}>
               <WarningSection member={m} />
-              <HistorySection list={history} />
+              <HistorySection key={m.id} list={history} />
             </div>
             <TeamsSection member={m} />
             <GitHubSection key={m.id} member={m} isOwn={isOwn} />

@@ -295,8 +295,8 @@ type Member {
   "PR-01 ⑩ 첫 줄 '진행 중'. 이번 주 판정 대상이 아니면(팀 미소속) null"
   currentWeek: WeekActivity
 
-  "PR-01 ⑩ · AC-01 ⑤ 확정·보류된 주차 이력, 최신순. 기본 8주(PR-01 ⑩ 제안) [Q-06]"
-  judgmentHistory(first: Int = 8, after: String): WeeklyJudgmentConnection!
+  "PR-01 ⑩ · AC-01 ⑤ 확정·보류된 주차 이력, 최신순. 서버 한 쪽은 20주로 고정이라 first는 쓰이지 않는다 — 화면이 4주씩 나눠 보인다 [Q-06]"
+  judgmentHistory(first: Int = 20, after: String): WeeklyJudgmentConnection!
 
   "PR-01 ⑦ 소속 팀 카드(흐름문구 47절). 공개 팀만, 참가한 순서. 비공개 팀은 항목째 뺀다(기능명세서 2장, PR-01 비고)"
   publicTeams: [ProfileTeam!]!

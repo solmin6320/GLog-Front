@@ -57,7 +57,7 @@ export function InviteConfirmDialog({ member, team, onClose }: { member: Invitee
         </>
       }
     >
-      {INVITE_COPY.accept(member.nickname)}
+      <Sentences items={[INVITE_COPY.accept(member.nickname)]} />
     </Modal>
   );
 }

@@ -34,6 +34,7 @@
 .asOf {
   font-size: var(--fs-xs);
   color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
 /* 팀 없음: 기준 시각은 제목 줄 아래 (V7). 아랫줄을 다 쓰되 제목 묶음의 폭은 늘리지 않는다 —
    글자 길이에 따라 전환 버튼이 다음 줄로 밀리지 않게 (16-13) */

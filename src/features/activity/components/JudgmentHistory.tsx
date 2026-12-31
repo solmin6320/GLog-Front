@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { WeeklyHistoryQueryQuery } from '@/gql/graphql';
 import { Sentences } from '@/features/Sentences';
+import { useWeekSteps, WEEK_STEP } from '@/features/useWeekSteps';
 import type { PagedList } from '@/shared/api';
 import { FAIL_UNLOADED_NOTE, groupJudgmentWeeks, isUnloadedFail, type JudgmentGroup } from '@/domain/weekly';
 import { formatMD, formatMonthDay, formatWeekRange } from '@/shared/lib/format';
@@ -38,11 +39,12 @@ const COLUMNS: Column<Group>[] = [
   },
 ];
 
-/** AC-01 ⑤ 지난 판정 + ⑥ 불변 안내. 주차를 옮겨도 그대로다 */
-export function JudgmentHistory({ list }: { list: PagedList<WeeklyHistoryQueryQuery, Row> }) {
+/** AC-01 ⑤ 지난 판정(4주씩) + ⑥ 불변 안내. 주차를 옮겨도 그대로다 */
+export function JudgmentHistory({ list: all }: { list: PagedList<WeeklyHistoryQueryQuery, Row> }) {
+  const list = useWeekSteps(all);
   let body: ReactNode;
   if (!list.data && list.loading) {
-    body = <TableSkeleton rows={5} cols={4} />;
+    body = <TableSkeleton rows={WEEK_STEP} cols={4} />;
   } else if (!list.data && list.error) {
     body = <SectionError message={WEEKLY_COPY.historyFailed} onRetry={list.refetch} />;
   } else if (list.nodes.length === 0) {
@@ -50,7 +52,7 @@ export function JudgmentHistory({ list }: { list: PagedList<WeeklyHistoryQueryQu
   } else {
     body = (
       <>
-        {/* 이어진 같은 제외 · 면제 주는 한 행으로 (Q5 = A). [더 보기]는 서버 페이지(묶기 전 행 수) 그대로 */}
+        {/* 이어진 같은 제외 · 면제 주는 한 행으로 (Q5 = A). [더 보기]는 묶기 전 주 수로 센다 */}
         <DataTable caption="지난 판정" columns={COLUMNS} rows={groupJudgmentWeeks(list.nodes)} rowKey={(g) => g.key} />
         <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.loadMoreError} onLoadMore={list.loadMore} endText={null} />
         {list.nodes.some((r) => r.status === 'HOLD') ? <Foot><Sentences items={WEEKLY_COPY.holdNote} /></Foot> : null}

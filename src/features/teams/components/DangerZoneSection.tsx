@@ -59,7 +59,7 @@ export function DangerZoneSection({
   const onDelete = async () => {
     const ok = await confirm({
       title: '팀을 삭제할까요?',
-      body: '팀을 삭제하면 되돌릴 수 없어요. 글은 남지만 팀 이름은 사라져요.',
+      body: <Sentences items={['팀을 삭제하면 되돌릴 수 없어요.', '글은 남지만 팀 이름은 사라져요.']} />,
       confirmLabel: '팀 삭제',
       tone: 'danger',
     });

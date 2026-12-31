@@ -71,7 +71,7 @@ export function MembersSection({
   const onKick = async (target: MemberInfo) => {
     const ok = await confirm({
       title: `${target.nickname}님을 추방할까요?`,
-      body: '이 팀 초대코드로는 1년간 다시 들어올 수 없어요.',
+      body: <Sentences items={['이 팀 초대코드로는 1년간 다시 들어올 수 없어요.']} />,
       confirmLabel: '추방',
       tone: 'danger',
     });

@@ -14,6 +14,7 @@
   font-size: var(--fs-lg);
   font-weight: 700;
   letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
   padding: 0 6px;
 }
 
@@ -33,6 +34,7 @@
 }
 .headRight {
   display: inline-flex;
+  font-variant-numeric: tabular-nums;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
