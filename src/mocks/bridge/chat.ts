@@ -2,7 +2,7 @@
  * 브리지: 팀 채팅 1 · 2단계 (흐름문구 49절, 백엔드 chat.graphqls · notification.graphqls). 첨부 · 이슈 소식은 3단계에서 등록한다.
  * 실시간 소식은 브리지를 거치지 않는다 — shared/api/realtime.ts가 받고 chatEvents.ts가 같은 모양으로 바꾼다.
  */
-import type { ChatMessage } from '@/domain/chatMessages';
+import type { ChatMessage, ChatPerson } from '@/domain/chatMessages';
 import { toChatMessage, type BackendChatMessage } from '@/shared/api/chatEvents';
 import { ask, BackendUnreachable, BridgeError, callBackend, type GqlError, type GqlResult } from './backend';
 
@@ -49,6 +49,22 @@ const thread: Op = async ({ messageId, after, before, around }, auth) => {
 const oneMessage: Op = async ({ id }, auth) => {
   const d = await ask<{ chatMessage: BackendChatMessage }>(`query($id: ID!) { chatMessage(id: $id) { ${MESSAGE_FIELDS} } }`, { id }, auth);
   return { chatMessage: message(d.chatMessage) };
+};
+
+/** 팀원 고르기의 팀원 전체 — 20명씩 커서를 끝까지 따라간다(49-16) */
+const teamMembers: Op = async ({ teamId }, auth) => {
+  const all: ChatPerson[] = [];
+  let after: string | null = null;
+  do {
+    const d: { teamMembers: { items: ChatPerson[]; nextCursor: string | null } } = await ask(
+      `query($teamId: ID!, $after: String) { teamMembers(teamId: $teamId, after: $after) { items { ${PERSON_FIELDS} } nextCursor } }`,
+      { teamId, after },
+      auth,
+    );
+    all.push(...d.teamMembers.items);
+    after = d.teamMembers.nextCursor;
+  } while (after);
+  return { team: { __typename: 'Team', id: teamId, members: all.map((p) => ({ __typename: 'TeamMembership', member: { __typename: 'Member', ...p } })) } };
 };
 
 /** 내 팀마다 안 읽은 채팅 수 — 내 팀 카드 · 현황판 · 팀 바꾸기 목록이 함께 쓴다(49-4) */
@@ -137,6 +153,7 @@ export const CHAT_BRIDGED: Record<string, Op> = {
   ChatThreadQuery: thread,
   ChatMessageQuery: oneMessage,
   ChatTeamUnreadQuery: teamUnread,
+  ChatTeamMembersQuery: teamMembers,
   ChatSendMessage: send,
   ChatEditMessage: edit,
   ChatDeleteMessage: remove,

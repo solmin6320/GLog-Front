@@ -58,6 +58,7 @@ type Documents = {
     "\n  query ChatMessagesQuery($channelId: ID!, $after: String, $before: String, $around: ID) {\n    chatMessages(channelId: $channelId, after: $after, before: $before, around: $around) {\n      items {\n        ...ChatMessageFields\n      }\n      nextCursor\n      prevCursor\n    }\n  }\n": typeof types.ChatMessagesQueryDocument,
     "\n  query ChatThreadQuery($messageId: ID!, $after: String, $before: String, $around: ID) {\n    chatThread(messageId: $messageId, after: $after, before: $before, around: $around) {\n      items {\n        ...ChatMessageFields\n      }\n      nextCursor\n      prevCursor\n    }\n  }\n": typeof types.ChatThreadQueryDocument,
     "\n  query ChatMessageQuery($id: ID!) {\n    chatMessage(id: $id) {\n      ...ChatMessageFields\n    }\n  }\n": typeof types.ChatMessageQueryDocument,
+    "\n  query ChatTeamMembersQuery($teamId: ID!) {\n    team(id: $teamId) {\n      id\n      members {\n        member {\n          id\n          nickname\n          githubLogin\n          profileImageUrl\n        }\n      }\n    }\n  }\n": typeof types.ChatTeamMembersQueryDocument,
     "\n  mutation ChatSendMessage($channelId: ID!, $content: String!, $clientId: String!, $parentId: ID) {\n    sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId, parentId: $parentId) {\n      ...ChatMessageFields\n    }\n  }\n": typeof types.ChatSendMessageDocument,
     "\n  mutation ChatEditMessage($messageId: ID!, $content: String!) {\n    editChatMessage(messageId: $messageId, content: $content) {\n      ...ChatMessageFields\n    }\n  }\n": typeof types.ChatEditMessageDocument,
     "\n  mutation ChatDeleteMessage($messageId: ID!) {\n    deleteChatMessage(messageId: $messageId)\n  }\n": typeof types.ChatDeleteMessageDocument,
@@ -173,6 +174,7 @@ const documents: Documents = {
     "\n  query ChatMessagesQuery($channelId: ID!, $after: String, $before: String, $around: ID) {\n    chatMessages(channelId: $channelId, after: $after, before: $before, around: $around) {\n      items {\n        ...ChatMessageFields\n      }\n      nextCursor\n      prevCursor\n    }\n  }\n": types.ChatMessagesQueryDocument,
     "\n  query ChatThreadQuery($messageId: ID!, $after: String, $before: String, $around: ID) {\n    chatThread(messageId: $messageId, after: $after, before: $before, around: $around) {\n      items {\n        ...ChatMessageFields\n      }\n      nextCursor\n      prevCursor\n    }\n  }\n": types.ChatThreadQueryDocument,
     "\n  query ChatMessageQuery($id: ID!) {\n    chatMessage(id: $id) {\n      ...ChatMessageFields\n    }\n  }\n": types.ChatMessageQueryDocument,
+    "\n  query ChatTeamMembersQuery($teamId: ID!) {\n    team(id: $teamId) {\n      id\n      members {\n        member {\n          id\n          nickname\n          githubLogin\n          profileImageUrl\n        }\n      }\n    }\n  }\n": types.ChatTeamMembersQueryDocument,
     "\n  mutation ChatSendMessage($channelId: ID!, $content: String!, $clientId: String!, $parentId: ID) {\n    sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId, parentId: $parentId) {\n      ...ChatMessageFields\n    }\n  }\n": types.ChatSendMessageDocument,
     "\n  mutation ChatEditMessage($messageId: ID!, $content: String!) {\n    editChatMessage(messageId: $messageId, content: $content) {\n      ...ChatMessageFields\n    }\n  }\n": types.ChatEditMessageDocument,
     "\n  mutation ChatDeleteMessage($messageId: ID!) {\n    deleteChatMessage(messageId: $messageId)\n  }\n": types.ChatDeleteMessageDocument,
@@ -434,6 +436,10 @@ export function graphql(source: "\n  query ChatThreadQuery($messageId: ID!, $aft
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query ChatMessageQuery($id: ID!) {\n    chatMessage(id: $id) {\n      ...ChatMessageFields\n    }\n  }\n"): (typeof documents)["\n  query ChatMessageQuery($id: ID!) {\n    chatMessage(id: $id) {\n      ...ChatMessageFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query ChatTeamMembersQuery($teamId: ID!) {\n    team(id: $teamId) {\n      id\n      members {\n        member {\n          id\n          nickname\n          githubLogin\n          profileImageUrl\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query ChatTeamMembersQuery($teamId: ID!) {\n    team(id: $teamId) {\n      id\n      members {\n        member {\n          id\n          nickname\n          githubLogin\n          profileImageUrl\n        }\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

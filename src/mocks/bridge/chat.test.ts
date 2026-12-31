@@ -44,6 +44,14 @@ it('팀마다 안 읽은 수를 한 요청으로 받는다', async () => {
   expect(backend.calls()).toHaveLength(1);
 });
 
+it('부를 팀원은 커서를 끝까지 따라가 한 목록으로 받는다', async () => {
+  const person = (n: number) => ({ id: String(n), nickname: `회원${n}`, githubLogin: `m${n}`, profileImageUrl: null });
+  backend.on('teamMembers', ({ after }) => (after ? { items: [person(21)], nextCursor: null } : { items: Array.from({ length: 20 }, (_, i) => person(i + 1)), nextCursor: 'c20' }));
+  const r = (await runBridged('ChatTeamMembersQuery', { teamId: '1' }, AUTH)) as { data: { team: { members: { member: { id: string } }[] } } };
+  expect(r.data.team.members.map((m) => m.member.id)).toEqual(Array.from({ length: 21 }, (_, i) => String(i + 1)));
+  expect(backend.calls().map((c) => c.args.after ?? null)).toEqual([null, 'c20']);
+});
+
 describe('답글과 앞뒤로 이어 읽기', () => {
   type Page = { items: { id: string; content: string; parentId: string | null; replyCount: number; mentions: { githubLogin: string }[]; mentionAll: boolean }[]; nextCursor: string | null; prevCursor: string | null };
   const read = async (op: string, vars: Record<string, unknown>) => {

@@ -4,7 +4,7 @@
  * 모든 요청에 쓰는 회원을 싣는다(writeAs) — 이 탭의 회원이 바뀐 뒤에 남은 채팅이 새 회원의 토큰으로 묻지 않게.
  */
 import type { ApolloClient, OperationVariables, TypedDocumentNode } from '@apollo/client';
-import type { ChatMessage, MessagePage, MessageSpan } from '@/domain/chatMessages';
+import type { ChatMessage, ChatPerson, MessagePage, MessageSpan } from '@/domain/chatMessages';
 import { graphql } from '@/gql';
 import { appError, normalizeError } from '@/shared/api/errors';
 import { writeAs } from '@/shared/api/sessionIdentity';
@@ -77,6 +77,23 @@ const ChatMessageQuery = graphql(`
   query ChatMessageQuery($id: ID!) {
     chatMessage(id: $id) {
       ...ChatMessageFields
+    }
+  }
+`);
+
+/** 팀원 고르기(49-16)의 팀원 전체. 브리지가 20명씩 끝까지 받는다 */
+const ChatTeamMembersQuery = graphql(`
+  query ChatTeamMembersQuery($teamId: ID!) {
+    team(id: $teamId) {
+      id
+      members {
+        member {
+          id
+          nickname
+          githubLogin
+          profileImageUrl
+        }
+      }
     }
   }
 `);
@@ -168,6 +185,8 @@ export type SpanAt = { older: string } | { newer: string } | { around: string };
 /** 실패는 모두 AppError로 던진다 */
 export type ChatApi = {
   channels(teamId: string): Promise<ChatChannel[]>;
+  /** 부를 수 있는 팀원 전체. 팀장이 맨 앞, 나머지는 참가한 순서 */
+  members(teamId: string): Promise<ChatPerson[]>;
   /** 가장 새 20개, after를 주면 그보다 옛것. 오래된 것이 앞이다 */
   messages(channelId: string, after?: string): Promise<MessagePage>;
   /** 채널의 한 구간(49-19). around의 메시지가 지워졌으면 NOT_FOUND */
@@ -227,6 +246,10 @@ export function createChatApi(client: ApolloClient, memberId: string): ChatApi {
 
   return {
     channels: async (teamId) => (await ask(ChatChannelsQuery, { teamId })).teamChannels.map(toChannel),
+    async members(teamId) {
+      const { team } = await ask(ChatTeamMembersQuery, { teamId });
+      return (team?.members ?? []).map(({ member: { id, nickname, githubLogin, profileImageUrl } }) => ({ id, nickname, githubLogin, profileImageUrl: profileImageUrl ?? null }));
+    },
     async messages(channelId, after) {
       const { items, nextCursor } = (await ask(ChatMessagesQuery, { channelId, ...cursors({ after: after ?? null }) })).chatMessages;
       return { messages: [...items].reverse(), nextCursor };
