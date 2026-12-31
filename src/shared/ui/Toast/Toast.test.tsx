@@ -138,6 +138,31 @@ describe('Toast', () => {
     });
   });
 
+  // 시각규격 37절 14-8의 1 — 1280에서는 대화와 답글의 입력칸이 함께 있다
+  it('useToastAbove가 둘이면 순위가 큰 쪽만 쓰고, 그것이 사라지면 남은 쪽이 다시 적는다', () => {
+    vi.stubGlobal('innerHeight', 800);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return { top: Number(this.getAttribute('data-top')) } as DOMRect;
+    });
+    const bottom = () => document.documentElement.style.getPropertyValue('--toast-bottom');
+    function Dock({ top, rank }: { top: number; rank?: number }) {
+      return <div ref={useToastAbove(rank)} data-top={top} />;
+    }
+    const thread = <Dock key="thread" top={600} rank={1} />;
+    const { rerender, unmount } = render(<>{[thread]}</>);
+    expect(bottom()).toBe('212px');
+    // 답글보다 늦게 생긴 대화 입력칸이 덮어쓰지 않는다
+    rerender(<>{[<Dock key="room" top={731} />, thread]}</>);
+    expect(bottom()).toBe('212px');
+    window.dispatchEvent(new Event('resize'));
+    expect(bottom()).toBe('212px');
+    rerender(<>{[<Dock key="room" top={731} />]}</>);
+    expect(bottom()).toBe('81px');
+    unmount();
+    expect(bottom()).toBe('');
+    vi.unstubAllGlobals();
+  });
+
   // jsdom은 레이아웃을 계산하지 않아 아이콘 폭을 잴 수 없다. 그래서 아이콘이 줄어들지 않는 규칙이 있는지만 본다(시각규격 14절 5항).
   // vitest는 CSS를 처리하지 않아 '?raw'로 가져와도 CSS 모듈 대용 객체가 온다. 그래서 파일을 직접 읽는다.
   // 앱 tsconfig에는 node 타입이 없어(앱 코드에 node 전역이 새지 않게) 모듈 이름을 변수로 넘겨 불러온다.
