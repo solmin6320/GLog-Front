@@ -40,6 +40,27 @@ export function Breadcrumb() {
   // 소메뉴 아래 화면(글쓰기 · 글 상세 · 글 수정 · 공지 상세)은 마지막 칸에 화면 이름을 덧붙인다
   const leaf = useLeafLabel(pathname);
   const crumb = useProfileCrumb();
+  // 알림은 전체 메뉴에 없는 화면이라 '홈 › 알림' 두 칸이다 (흐름문구 49-17)
+  if (/^\/notifications\/?$/.test(pathname)) {
+    return (
+      <nav className={s.bar} aria-label="현재 위치">
+        <ol className={s.list}>
+          <li>
+            <Link to="/" className={s.link}>
+              <Icon name="home" size={14} />
+              홈
+            </Link>
+          </li>
+          <Sep />
+          <li>
+            <span className={s.here} aria-current="page">
+              알림
+            </span>
+          </li>
+        </ol>
+      </nav>
+    );
+  }
   if (!active || active.group === 'home') return null;
   const group = DRAWER_GROUPS.find((g) => g.key === active.group);
   if (!group) return null;
