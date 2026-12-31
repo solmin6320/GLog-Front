@@ -54,7 +54,7 @@ export function DeletedWarningsSection() {
         loading={list.loading}
         error={list.error}
         data={list.data?.deletedWarnings}
-        skeleton={<TableSkeleton rows={2} cols={5} />}
+        skeleton={<TableSkeleton rows={2} cols={5} card={['photo', 'text', 'text', 'text', 'button']} />}
         onRetry={list.refetch}
       >
         {() => (

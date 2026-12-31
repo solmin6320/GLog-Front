@@ -191,7 +191,7 @@ function WarningsSkeleton() {
         <CardSkeleton height={150} />
       </div>
       <div className={s.warnHistory}>
-        <TableSkeleton rows={2} cols={4} />
+        <TableSkeleton rows={2} cols={4} card={['text', 'text', 'text', 'badge']} />
       </div>
     </>
   );

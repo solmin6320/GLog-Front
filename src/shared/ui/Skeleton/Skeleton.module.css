@@ -59,6 +59,71 @@
   flex: 1 1 0;
   min-width: 0;
 }
+.tLabel {
+  display: none;
+}
+/* DataTable의 카드와 같은 안쪽 여백 · 칸 나눔 */
+@media (max-width: 767px) {
+  .tRow {
+    display: block;
+    padding: 12px 14px;
+  }
+  .tHead {
+    display: none;
+  }
+  .tCell {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    height: calc(var(--value) + 8px);
+    padding: 4px 0;
+  }
+  .tCell:first-child {
+    grid-template-columns: minmax(0, 1fr);
+    height: calc(var(--value) + 12px);
+    padding-bottom: 8px;
+  }
+  .tLabel {
+    display: block;
+  }
+  /* 첫 칸과 끝 칸만 한 줄에 */
+  .folded {
+    display: flex;
+    justify-content: space-between;
+  }
+  .folded .tCell {
+    display: none;
+  }
+  .folded .tCell:first-child,
+  .folded .tCell:last-child {
+    display: flex;
+    flex: 0 0 30%;
+    height: 21px;
+    padding: 0;
+  }
+  .folded .tCell:last-child {
+    justify-content: flex-end;
+  }
+  .folded .tLabel {
+    display: none;
+  }
+  .text {
+    --value: 21px;
+  }
+  .badge {
+    --value: 24px;
+  }
+  .photo {
+    --value: 32px;
+  }
+  .button {
+    --value: calc(var(--tap) - 8px);
+  }
+  .tall {
+    --value: var(--tap);
+  }
+}
 
 .card {
   background: var(--surface);

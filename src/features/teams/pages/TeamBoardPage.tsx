@@ -285,7 +285,7 @@ export default function TeamBoardPage() {
         onRetry={() => {
           q.refetch().catch(() => undefined);
         }}
-        skeleton={<TableSkeleton rows={4} cols={5} />}
+        skeleton={<TableSkeleton rows={4} cols={5} card={['photo', 'badge', 'text', 'text', 'badge']} />}
       >
         {(t) => (
           <>

@@ -173,7 +173,7 @@ export function JudgmentResults({
         data={list.data?.adminJudgmentWeek}
         skeleton={
           <div className={s.notExecuted}>
-            <TableSkeleton rows={6} cols={6} />
+            <TableSkeleton rows={6} cols={6} card={['photo', 'text', 'text', 'badge', 'text', 'button']} />
           </div>
         }
         onRetry={list.refetch}

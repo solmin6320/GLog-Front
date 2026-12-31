@@ -351,7 +351,7 @@ export function HistorySection({ list: all }: { list: PagedList<ProfileHistoryQu
   const list = useWeekSteps(all);
   let body: ReactNode;
   if (!list.data && list.loading) {
-    body = <TableSkeleton rows={HISTORY_SKELETON_ROWS} cols={4} />;
+    body = <TableSkeleton rows={HISTORY_SKELETON_ROWS} cols={4} card={['text', 'text', 'text', 'badge']} />;
   } else if (!list.data && list.error) {
     body = <SectionError message={PROFILE_COPY.historyFailed} onRetry={list.refetch} />;
   } else if (list.nodes.length === 0 && !list.data?.member?.currentWeek) {
@@ -464,7 +464,7 @@ export function ProfileSkeleton({ isOwn, isAdmin }: { isOwn: boolean; isAdmin: b
           </div>
           <div>
             <SectionHeader title="주간 판정 이력" />
-            <TableSkeleton rows={HISTORY_SKELETON_ROWS} cols={4} />
+            <TableSkeleton rows={HISTORY_SKELETON_ROWS} cols={4} card={['text', 'text', 'text', 'badge']} />
           </div>
         </div>
       </div>

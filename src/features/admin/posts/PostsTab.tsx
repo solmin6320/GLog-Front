@@ -103,7 +103,7 @@ export function PostsTab() {
         loading={list.loading}
         error={list.error}
         data={list.data}
-        skeleton={<TableSkeleton rows={5} cols={5} />}
+        skeleton={<TableSkeleton rows={5} cols={5} card={['badge', 'button', 'text', 'text', 'button']} />}
         onRetry={list.refetch}
       >
         {() =>

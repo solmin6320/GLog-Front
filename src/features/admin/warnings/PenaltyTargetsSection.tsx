@@ -105,7 +105,7 @@ export function PenaltyTargetsSection() {
         loading={q.loading}
         error={q.error}
         data={targets}
-        skeleton={<TableSkeleton rows={2} cols={5} />}
+        skeleton={<TableSkeleton rows={2} cols={5} card={['photo', 'badge', 'text', 'text', 'button']} />}
         onRetry={() => q.refetch().catch(() => undefined)}
       >
         {(rows) => (

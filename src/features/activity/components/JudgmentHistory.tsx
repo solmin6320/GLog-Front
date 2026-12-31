@@ -44,7 +44,7 @@ export function JudgmentHistory({ list: all }: { list: PagedList<WeeklyHistoryQu
   const list = useWeekSteps(all);
   let body: ReactNode;
   if (!list.data && list.loading) {
-    body = <TableSkeleton rows={WEEK_STEP} cols={4} />;
+    body = <TableSkeleton rows={WEEK_STEP} cols={4} card={['text', 'text', 'text', 'badge']} />;
   } else if (!list.data && list.error) {
     body = <SectionError message={WEEKLY_COPY.historyFailed} onRetry={list.refetch} />;
   } else if (list.nodes.length === 0) {

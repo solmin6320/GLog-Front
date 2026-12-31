@@ -80,7 +80,7 @@ export function RowItem(p: { children: ReactNode; right?: ReactNode; to?: string
 export function EmptyState(p: { title: string; body?: ReactNode; action?: ReactNode; icon?: IconName }): JSX.Element;
 export function Skeleton(p: { width?: number | string; height?: number | string; radius?: number }): JSX.Element;
 export function ListSkeleton(p: { rows?: number }): JSX.Element;
-export function TableSkeleton(p: { rows?: number; cols?: number }): JSX.Element;
+export function TableSkeleton(p: { rows?: number; cols?: number; card?: readonly ('text' | 'badge' | 'photo' | 'button' | 'tall')[]; folded?: number }): JSX.Element; // 767 이하는 DataTable처럼 카드
 export function CardSkeleton(p: { height?: number }): JSX.Element;
 export function PageSkeleton(): JSX.Element; // 제목 + 카드 2 + 목록
 export function Spinner(p: { label: string }): JSX.Element; // AU-02 전용

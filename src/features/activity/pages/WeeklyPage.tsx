@@ -7,7 +7,7 @@ import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock, useViewer } from '@/session';
 import { usePagedList } from '@/shared/api';
 import { asOfLabel, formatWeekLabel } from '@/shared/lib/format';
-import { addDays, INPUT_DATE_MIN } from '@/shared/lib/kst';
+import { addDays, INPUT_DATE_MIN, weekdayIndex } from '@/shared/lib/kst';
 import { parseWeekParam, paths } from '@/shared/lib/paths';
 import { Card, createNumberMemory, IconButton, PageContainer, PageTitle, QueryBoundary, Skeleton, TableSkeleton } from '@/shared/ui';
 import { cx } from '@/shared/ui/cx';
@@ -97,7 +97,7 @@ export default function WeeklyPage() {
         loading={week.loading || (!!week.data && !current)}
         error={week.error}
         data={current}
-        skeleton={<WeekSkeleton thisWeek={isThisWeek} />}
+        skeleton={<WeekSkeleton thisWeek={isThisWeek} passedDays={isThisWeek ? weekdayIndex(clock.today) + 1 : 7} />}
         onRetry={() => void week.refetch().catch(() => undefined)}
       >
         {(d) => <WeekDetail week={d.myWeek} ruleNoticeId={d.grassRuleNotice?.id ?? null} memory={judgeMemory} />}
@@ -114,9 +114,10 @@ export default function WeeklyPage() {
 
 /**
  * ②와 ④가 놓일 자리. ④는 실제 카드와 같은 틀 · 같은 높이다 (시각규격 39절 4항) — 문장 두 줄은 이번 주에만 있다.
+ * 767 이하의 날짜별 표는 활동한 날만 카드다. 며칠인지는 받은 뒤에 알아 통과 기준 3일로 둔다.
  * 읽기에서는 표 뼈대가 '불러오는 중이에요.'를 한 번 말하고 카드 뼈대는 숨긴다
  */
-function WeekSkeleton({ thisWeek }: { thisWeek: boolean }) {
+function WeekSkeleton({ thisWeek, passedDays }: { thisWeek: boolean; passedDays: number }) {
   const stat = (
     <div>
       <div className={cx(s.skLine, s.skName)}>
@@ -127,7 +128,7 @@ function WeekSkeleton({ thisWeek }: { thisWeek: boolean }) {
   );
   return (
     <div className={s.layout}>
-      <TableSkeleton rows={7} cols={5} />
+      <TableSkeleton rows={7} cols={5} card={['text', 'text', 'text', 'badge']} folded={7 - Math.min(3, passedDays)} />
       <Card className={s.judge} aria-hidden="true">
         <div className={s.cardHead}>
           <Skeleton width={96} height={16} />
