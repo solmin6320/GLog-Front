@@ -33,6 +33,7 @@ it.each([
   ['shared/ui/Button/Button.module.css', '.btn'],
   ['shared/ui/IconButton/IconButton.module.css', '.ib'],
   ['layouts/AppLayout/HeaderNav.module.css', '.write'],
+  ['features/chat/components/chat.module.css', '.back'],
 ])('%s %s가 눌림을 쓰고 150ms로 돌아온다', async (path, selector) => {
   const css = await read(path);
   const body = css.slice(css.indexOf(`${selector} { composes`)).split('}')[0]!;

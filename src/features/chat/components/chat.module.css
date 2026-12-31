@@ -199,6 +199,8 @@
   white-space: nowrap;
 }
 .back {
+  composes: press from '../../../shared/styles/press.module.css'; /* 시각규격 38절 1항 */
+  transition: transform 150ms;
   flex: none;
   display: inline-flex;
   align-items: center;
