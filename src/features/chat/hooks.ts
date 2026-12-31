@@ -14,7 +14,7 @@ import { createTeamChat, type TeamChat, type TeamChatState } from './teamChat';
 
 export type TeamChatApi = Pick<
   TeamChat,
-  'retry' | 'reconnect' | 'retryChannel' | 'setAtBottom' | 'loadOlder' | 'edit' | 'putBack' | 'isStillMember' | 'remove' | 'createChannel' | 'renameChannel' | 'deleteChannel'
+  'retry' | 'reconnect' | 'retryChannel' | 'setAtBottom' | 'loadOlder' | 'edit' | 'putBack' | 'isStillMember' | 'remove' | 'createChannel' | 'renameChannel' | 'setMuted' | 'deleteChannel'
 > & {
   /** 입력칸의 글을 보낸다. 오프라인이면 토스트로 말하고 글은 그대로 둔다 */
   send(): SendResult;

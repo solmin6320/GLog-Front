@@ -8,8 +8,13 @@ const ME = '1';
 const msg = (id: string, author: string | null = '2', o: Partial<ChatMessage> = {}): ChatMessage => ({
   id,
   channelId: '11',
+  parentId: null,
   author: author === null ? null : { id: author, nickname: `회원${author}`, githubLogin: `m${author}`, profileImageUrl: null },
   content: id,
+  mentions: [],
+  mentionAll: false,
+  replyCount: 0,
+  lastReplyAt: null,
   createdAt: '2026-10-01T09:00:00',
   editedAt: null,
   deleted: false,

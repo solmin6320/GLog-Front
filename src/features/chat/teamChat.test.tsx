@@ -729,13 +729,33 @@ describe('CT19 답글 소식', () => {
   it('목록에도 안 읽은 수에도 들어가지 않는다', async () => {
     const root = world.put('11', '1', '처음');
     const chat = await openReady();
-    const reply = (channelId: string) => ({ id: messageId(900), channelId, authorId: '2', content: '답글', createdAt: '2026-10-01T09:30:00', editedAt: null, deleted: false, clientId: null });
-    expect(world.tell(reply('11'), 'MESSAGE_CREATED', { parentId: root.id })).toBe(1);
-    world.tell(reply('12'), 'MESSAGE_CREATED', { parentId: root.id });
-    realtime.emit('/topic/channels/11', { type: 'THREAD_UPDATED', channelId: '11', messageId: root.id, replyCount: 1 });
+    const reply = world.reply(root, '2', '답글');
+    world.tell(reply, 'MESSAGE_UPDATED');
+    world.tellDeleted('11', reply.id, root.id);
     await quiet();
     expect(texts(chat.view())).toEqual(['처음']);
     expect(chat.view().channels.map((c) => c.unread)).toEqual([0, 0]);
+  });
+});
+
+describe('채널 알림 끄기 (49-17)', () => {
+  it('CN6 껐다가 켠다. 꺼도 안 읽은 수는 그대로 는다', async () => {
+    const chat = await openReady();
+    expect(chat.view().channels.map((c) => c.muted)).toEqual([false, false]);
+    expect(await chat.run((v) => v.actions.setMuted('12', true))).toBe('saved');
+    expect(chat.view().channels.map((c) => c.muted)).toEqual([false, true]);
+    world.say('12', '2', '조용히');
+    await quiet();
+    expect(chat.view().channels.map((c) => c.unread)).toEqual([0, 1]);
+    await chat.run((v) => v.actions.setMuted('12', false));
+    expect(chat.view().channels[1]).toEqual({ id: '12', name: '자유', unread: 1, muted: false });
+  });
+
+  it('이미 삭제된 채널이면 목록에서 빼고 알린다', async () => {
+    const chat = await openReady();
+    world.channels = world.channels.filter((c) => c.id !== '12');
+    expect(await chat.run((v) => v.actions.setMuted('12', true))).toBe('gone');
+    expect(chat.view().channels.map((c) => c.id)).toEqual(['11']);
   });
 });
 

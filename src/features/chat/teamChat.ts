@@ -456,7 +456,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
           if (look && look.id === e.channelId) look.name = e.name;
           return set({ channels: state.channels.map((c) => (c.id === e.channelId ? { ...c, name: e.name } : c)) });
         }
-        addChannel({ id: e.channelId, name: e.name, unread: 0 });
+        addChannel({ id: e.channelId, name: e.name, unread: 0, muted: false });
         // 구독하기 전에 올라온 메시지가 있을 수 있다
         void readChannels();
         return;
@@ -751,6 +751,18 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
         const saved = await change(api.renameChannel(channelId, name));
         if (look && look.id === channelId) look.name = saved.name;
         set({ channels: state.channels.map((c) => (c.id === channelId ? { ...c, name: saved.name } : c)) });
+        return 'saved';
+      } catch (err) {
+        if ((err as AppError).code !== 'NOT_FOUND') throw err;
+        removeChannel(channelId);
+        return 'gone';
+      }
+    },
+    /** 이 채널의 알림을 끄거나 켠다(49-17). 안 읽은 수는 그대로 센다. gone = 이미 삭제된 채널(목록에서 뺐다) */
+    async setMuted(channelId: string, muted: boolean): Promise<'saved' | 'gone'> {
+      try {
+        const saved = await change(api.setMuted(channelId, muted));
+        set({ channels: state.channels.map((c) => (c.id === channelId ? { ...c, muted: saved.muted } : c)) });
         return 'saved';
       } catch (err) {
         if ((err as AppError).code !== 'NOT_FOUND') throw err;

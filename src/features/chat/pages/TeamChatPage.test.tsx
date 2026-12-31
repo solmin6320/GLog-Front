@@ -346,7 +346,7 @@ describe('CT18 채널 만들기 · 이름 바꾸기 · 삭제 (49-12)', () => {
   });
 
   it('50개면 [채널 만들기] 대신 안내가 있다', async () => {
-    world.channels = Array.from({ length: 50 }, (_, i) => ({ id: String(11 + i), name: `채널${i}`, messages: [], readBy: {} }));
+    world.channels = Array.from({ length: 50 }, (_, i) => ({ id: String(11 + i), name: `채널${i}`, messages: [], readBy: {}, mutedBy: [] }));
     await openRoom();
     expect(screen.queryByRole('button', { name: '채널 만들기' })).toBeNull();
     expect(screen.getByText('채널은 50개까지 만들 수 있어요.')).toBeInTheDocument();

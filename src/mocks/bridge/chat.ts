@@ -1,5 +1,5 @@
 /**
- * 브리지: 팀 채팅 1단계 (흐름문구 49절, 백엔드 chat.graphqls). 답글 · 알림 끄기 · 첨부는 2 · 3단계에서 등록한다.
+ * 브리지: 팀 채팅 1 · 2단계 (흐름문구 49절, 백엔드 chat.graphqls · notification.graphqls). 첨부 · 이슈 소식은 3단계에서 등록한다.
  * 실시간 소식은 브리지를 거치지 않는다 — shared/api/realtime.ts가 받고 chatEvents.ts가 같은 모양으로 바꾼다.
  */
 import type { ChatMessage } from '@/domain/chatMessages';
@@ -8,29 +8,47 @@ import { ask, BackendUnreachable, BridgeError, callBackend, type GqlError, type 
 
 type Op = (vars: Record<string, unknown>, auth: string | null) => Promise<Record<string, unknown>>;
 
-const MESSAGE_FIELDS = 'id channelId author { id nickname githubLogin profileImageUrl } content createdAt editedAt deleted clientId';
-const CHANNEL_FIELDS = 'id name unreadCount';
+const PERSON_FIELDS = 'id nickname githubLogin profileImageUrl';
+const MESSAGE_FIELDS = `id channelId parentId author { ${PERSON_FIELDS} } content mentions { ${PERSON_FIELDS} } mentionAll replyCount lastReplyAt createdAt editedAt deleted clientId`;
+const PAGE_FIELDS = `items { ${MESSAGE_FIELDS} } nextCursor prevCursor`;
+const CHANNEL_FIELDS = 'id name unreadCount muted';
 
-type BackendChannel = { id: string; name: string; unreadCount: number };
+type BackendChannel = { id: string; name: string; unreadCount: number; muted: boolean };
+type BackendPage = { items: BackendChatMessage[]; nextCursor: string | null; prevCursor: string | null };
 
 const channel = (c: BackendChannel) => ({ __typename: 'ChatChannel', ...c });
 const message = (raw: BackendChatMessage) => {
   const m: ChatMessage = toChatMessage(raw);
-  return { __typename: 'ChatMessage', ...m, author: m.author && { __typename: 'TeamPerson', ...m.author } };
+  return { __typename: 'ChatMessage', ...m, author: m.author && { __typename: 'TeamPerson', ...m.author }, mentions: m.mentions.map((p) => ({ __typename: 'TeamPerson', ...p })) };
 };
+const page = (p: BackendPage) => ({ __typename: 'ChatMessagePage', items: p.items.map(message), nextCursor: p.nextCursor, prevCursor: p.prevCursor });
 
 const channels: Op = async ({ teamId }, auth) => {
   const d = await ask<{ teamChannels: BackendChannel[] }>(`query($teamId: ID!) { teamChannels(teamId: $teamId) { ${CHANNEL_FIELDS} } }`, { teamId }, auth);
   return { teamChannels: d.teamChannels.map(channel) };
 };
 
-const messages: Op = async ({ channelId, after }, auth) => {
-  const d = await ask<{ chatMessages: { items: BackendChatMessage[]; nextCursor: string | null } }>(
-    `query($channelId: ID!, $after: String) { chatMessages(channelId: $channelId, after: $after) { items { ${MESSAGE_FIELDS} } nextCursor } }`,
-    { channelId, after: after ?? null },
+const messages: Op = async ({ channelId, after, before, around }, auth) => {
+  const d = await ask<{ chatMessages: BackendPage }>(
+    `query($channelId: ID!, $after: String, $before: String, $around: ID) { chatMessages(channelId: $channelId, after: $after, before: $before, around: $around) { ${PAGE_FIELDS} } }`,
+    { channelId, after: after ?? null, before: before ?? null, around: around ?? null },
     auth,
   );
-  return { chatMessages: { __typename: 'ChatMessagePage', items: d.chatMessages.items.map(message), nextCursor: d.chatMessages.nextCursor } };
+  return { chatMessages: page(d.chatMessages) };
+};
+
+const thread: Op = async ({ messageId, after, before, around }, auth) => {
+  const d = await ask<{ chatThread: BackendPage }>(
+    `query($messageId: ID!, $after: String, $before: String, $around: ID) { chatThread(messageId: $messageId, after: $after, before: $before, around: $around) { ${PAGE_FIELDS} } }`,
+    { messageId, after: after ?? null, before: before ?? null, around: around ?? null },
+    auth,
+  );
+  return { chatThread: page(d.chatThread) };
+};
+
+const oneMessage: Op = async ({ id }, auth) => {
+  const d = await ask<{ chatMessage: BackendChatMessage }>(`query($id: ID!) { chatMessage(id: $id) { ${MESSAGE_FIELDS} } }`, { id }, auth);
+  return { chatMessage: message(d.chatMessage) };
 };
 
 /** 내 팀마다 안 읽은 채팅 수 — 내 팀 카드 · 현황판 · 팀 바꾸기 목록이 함께 쓴다(49-4) */
@@ -52,12 +70,12 @@ const NO_ANSWER: GqlError = { message: 'no graphql answer', extensions: { code: 
  * 보내기만 '답을 못 받음'과 '거절당함'을 가른다(49-8). GraphQL 답이 아니면(앞단의 502 등) 이미 저장됐을 수 있어 NO_ANSWER로 알린다.
  * 연결 끊김(BackendUnreachable)은 다른 연산처럼 NETWORK가 된다
  */
-const send: Op = async ({ channelId, content, clientId }, auth) => {
+const send: Op = async ({ channelId, content, clientId, parentId }, auth) => {
   let r: GqlResult<{ sendChatMessage: BackendChatMessage }>;
   try {
     r = await callBackend(
-      `mutation($channelId: ID!, $content: String!, $clientId: String) { sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId) { ${MESSAGE_FIELDS} } }`,
-      { channelId, content, clientId },
+      `mutation($channelId: ID!, $content: String!, $clientId: String, $parentId: ID) { sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId, parentId: $parentId) { ${MESSAGE_FIELDS} } }`,
+      { channelId, content, clientId, parentId: parentId ?? null },
       auth,
     );
   } catch (e) {
@@ -88,6 +106,18 @@ const markRead: Op = async ({ channelId, messageId }, auth) => {
   return { markChannelRead: channel(d.markChannelRead) };
 };
 
+const markThreadRead: Op = ({ messageId, replyId }, auth) =>
+  ask(`mutation($messageId: ID!, $replyId: ID!) { markChatThreadRead(messageId: $messageId, replyId: $replyId) }`, { messageId, replyId }, auth);
+
+const setMuted: Op = async ({ channelId, muted }, auth) => {
+  const d = await ask<{ setChannelMuted: BackendChannel }>(
+    `mutation($channelId: ID!, $muted: Boolean!) { setChannelMuted(channelId: $channelId, muted: $muted) { ${CHANNEL_FIELDS} } }`,
+    { channelId, muted },
+    auth,
+  );
+  return { setChannelMuted: channel(d.setChannelMuted) };
+};
+
 const createChannel: Op = async ({ teamId, name }, auth) => {
   const d = await ask<{ createChatChannel: BackendChannel }>(
     `mutation($teamId: ID!, $name: String!) { createChatChannel(teamId: $teamId, name: $name) { ${CHANNEL_FIELDS} } }`,
@@ -111,12 +141,16 @@ const deleteChannel: Op = ({ channelId }, auth) => ask(`mutation($channelId: ID!
 export const CHAT_BRIDGED: Record<string, Op> = {
   ChatChannelsQuery: channels,
   ChatMessagesQuery: messages,
+  ChatThreadQuery: thread,
+  ChatMessageQuery: oneMessage,
   ChatTeamUnreadQuery: teamUnread,
   ChatWhoAmIQuery: whoAmI,
   ChatSendMessage: send,
   ChatEditMessage: edit,
   ChatDeleteMessage: remove,
   ChatMarkRead: markRead,
+  ChatMarkThreadRead: markThreadRead,
+  ChatSetMuted: setMuted,
   ChatCreateChannel: createChannel,
   ChatRenameChannel: renameChannel,
   ChatDeleteChannel: deleteChannel,
