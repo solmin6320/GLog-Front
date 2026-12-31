@@ -45,6 +45,12 @@
   border-radius: var(--radius);
 }
 
+/* 날짜가 줄마다 같은 자리에 서게. 767 이하에서 켜면 긴 줄의 날짜가 아랫줄로 밀린다 */
+@media (min-width: 768px) {
+  .right {
+    font-variant-numeric: tabular-nums;
+  }
+}
 @media (max-width: 767px) {
   .inner {
     flex-wrap: wrap;

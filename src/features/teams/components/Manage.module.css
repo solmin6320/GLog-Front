@@ -81,6 +81,7 @@
   color: var(--ink);
   text-decoration: none;
   overflow-wrap: anywhere;
+  text-wrap: balance; /* 시각규격 21절 */
 }
 @media (hover: hover) {
   .contentTitle:hover {

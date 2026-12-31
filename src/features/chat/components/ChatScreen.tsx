@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useLocation, useNavigate, useParams } from 'react-router';
 import type { ChatMessage } from '@/domain/chatMessages';
 import { CHAT_MSG, MSG } from '@/domain/messages';
+import { Sentences } from '@/features/Sentences';
 import { TeamChatMembersOnly, useTeamScope } from '@/guards';
 import { useHoldGate } from '@/features/writing';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
@@ -184,7 +185,7 @@ export function ChatScreen() {
     const { id, name } = channel;
     const ok = await confirm({
       title: `'${name}' 채널을 삭제할까요?`,
-      body: '이 채널의 메시지가 모두 사라져요. 되돌릴 수 없어요.',
+      body: <Sentences items={['이 채널의 메시지가 모두 사라져요.', '되돌릴 수 없어요.']} />,
       confirmLabel: '삭제',
       tone: 'danger',
     });

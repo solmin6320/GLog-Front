@@ -141,7 +141,7 @@ export const ProfileGitHubQuery = graphql(`
   }
 `);
 
-/** PR-01 ⑩⑪ — 첫 줄 '진행 중'(currentWeek) + 확정 · 보류된 주 8개씩 (usePagedList: $first · $after) */
+/** PR-01 ⑩⑪ — 첫 줄 '진행 중'(currentWeek) + 확정 · 보류된 주. 서버 한 쪽은 20주이고 화면이 4주씩 나눠 보인다(useWeekSteps) */
 export const ProfileHistoryQuery = graphql(`
   query ProfileHistoryQuery($id: ID!, $first: Int, $after: String) {
     member(id: $id) {

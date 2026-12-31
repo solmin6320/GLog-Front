@@ -8,6 +8,7 @@ import { MSG } from '@/domain/messages';
 import { backend, backendError } from '@/test/backend';
 import { HYUNWOO, installJudgments, judgmentIdOf, judgmentWorld, SEOYUN, type JudgmentWorld } from '@/test/fixtures/admin';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
+import { sentences } from '@/test/sentences';
 
 /* ---------- 도우미 ---------- */
 
@@ -156,7 +157,7 @@ describe('AD-01 ⑩ 판정 정정', () => {
     expect(await within(p).findByText('3회 → 2회')).toBeInTheDocument();
     expect(within(p).getByText('해제')).toBeInTheDocument();
     expect(within(p).getByText('1주')).toBeInTheDocument();
-    expect(within(p).getByText('아직 아무것도 바뀌지 않았어요. 아래 버튼을 눌러야 반영돼요.')).toBeInTheDocument();
+    expect(within(p).getByText(sentences('아직 아무것도 바뀌지 않았어요. 아래 버튼을 눌러야 반영돼요.'))).toBeInTheDocument();
     expect(within(p).getByText('이 회원은 벌칙 대상에서 빠져요.')).toBeInTheDocument();
     // ACC-FIX-06: 사유가 비면 비활성
     expect(submit).toBeDisabled();

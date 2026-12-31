@@ -2,15 +2,15 @@ import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useId, 
 import { createPortal } from 'react-dom';
 import { cx } from '../cx';
 import { IconButton } from '../IconButton';
+import { lockScroll } from '../scrollLock';
 import { focusables } from './focusable';
 import styles from './Modal.module.css';
 import { useMoreBelow } from './useMoreBelow';
 
-/** 창이 하나라도 열려 있는 동안 body에 둔다: scroll-locked = 뒤 화면 스크롤 잠금, modal-open = 토스트가 창 아래 자리로 간다(Toast.module.css) */
-const OPEN_CLASSES = ['scroll-locked', 'modal-open'];
+/** 창이 하나라도 열려 있는 동안 body에 둔다 — 토스트가 창 아래 자리로 간다(Toast.module.css). 뒤 화면 스크롤 잠금은 전체 메뉴와 함께 센다(scrollLock.ts) */
+const OPEN_CLASS = 'modal-open';
 /** 열린 대화상자 스택 — Esc는 맨 위 것만 닫는다 */
 const stack: symbol[] = [];
-let lockCount = 0;
 
 /**
  * 공통 대화상자. body로 포털, role=dialog · aria-modal.
@@ -93,8 +93,8 @@ function ModalDialog({
   useEffect(() => {
     const token = Symbol('modal');
     stack.push(token);
-    lockCount += 1;
-    document.body.classList.add(...OPEN_CLASSES);
+    const unlock = lockScroll();
+    document.body.classList.add(OPEN_CLASS);
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape' || stack[stack.length - 1] !== token) return;
       e.preventDefault();
@@ -105,11 +105,8 @@ function ModalDialog({
       document.removeEventListener('keydown', onKey);
       const i = stack.indexOf(token);
       if (i >= 0) stack.splice(i, 1);
-      lockCount -= 1;
-      if (lockCount <= 0) {
-        lockCount = 0;
-        document.body.classList.remove(...OPEN_CLASSES);
-      }
+      unlock();
+      if (stack.length === 0) document.body.classList.remove(OPEN_CLASS);
     };
   }, []);
 

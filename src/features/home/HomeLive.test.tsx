@@ -4,6 +4,7 @@ import { backend, backendError } from '@/test/backend';
 import { installActivityLog, weekLog, yearLog } from '@/test/fixtures/activityLog';
 import { installHome, installTeamless } from '@/test/fixtures/home';
 import { count, inTurn, NEW, NEW_AT, NEW_YEAR, newWeek, OLD, oldWeek, open, pass, pings, quiet, region, S, settle, setVisible, spoken, SPOKEN, startVisible, toasts, watchRequests, watchSkeleton } from '@/test/grassLive';
+import { rolling, stubAnimations } from '@/test/roll';
 
 beforeEach(() => {
   startVisible();
@@ -36,6 +37,19 @@ describe('홈', () => {
     expect(spoken()).toEqual([SPOKEN]);
     expect(skeleton()).toBe(false);
     expect(toasts()).toEqual([]);
+  });
+
+  it('MV-11: 보고 있는데 새 값이 오면 바뀐 숫자만 굴러간다. 처음 받을 때는 구르지 않는다 (시각규격 38절 3항)', async () => {
+    backend.on('myWeeklyActivity', inTurn(oldWeek({ grassRefreshing: true }), newWeek()));
+    const played = stubAnimations();
+    open('/');
+    await homeReady();
+    await quiet();
+    expect(played).toHaveLength(0);
+    await pass(2 * S);
+    await homeReady(NEW);
+    expect(rolling(region('이번 주 진행'))).toBe('2 3');
+    expect(played).toHaveLength(1); // 기록글 · 누적 경고는 그대로다
   });
 
   it('G2 · G9: false면 2분에는 0번, 2분 10초에 한 번. 두 조회가 함께 나가고 가벼운 조회 · 받은 초대 · 남의 조회는 없다', async () => {

@@ -34,6 +34,7 @@
 .asOf {
   font-size: var(--fs-xs);
   color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
 /* 팀 없음: 기준 시각은 제목 줄 아래 (V7). 아랫줄을 다 쓰되 제목 묶음의 폭은 늘리지 않는다 —
    글자 길이에 따라 전환 버튼이 다음 줄로 밀리지 않게 (16-13) */
@@ -51,6 +52,7 @@
   gap: 2px;
   background: var(--seg-bg);
   border-radius: var(--radius-lg);
+  isolation: isolate; /* 칩(Segmented의 .on::before)이 이 상자 위 · 모든 글자 뒤에 있게 */
 }
 
 /* 그래프 — 줄 3개(줄마다 자기 축) + 날짜 눈금 (V1 · V2 · V4). 이름 칸 164 — '13,920회'가 막대에 닿지 않게 (16-12 ②) */

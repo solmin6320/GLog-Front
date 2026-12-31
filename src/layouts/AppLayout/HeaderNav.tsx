@@ -1,8 +1,8 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useViewer } from '@/session';
 import { parsePostsSearch, paths } from '@/shared/lib/paths';
-import { CountBadge, Icon, type IconName } from '@/shared/ui';
+import { CountBadge, Icon, type IconName, useSlideMark } from '@/shared/ui';
 import { badgeDescription, drawerActive, type DrawerGroupKey } from './drawerNav';
 import s from './HeaderNav.module.css';
 
@@ -52,9 +52,11 @@ export function HeaderNav() {
   const active = drawerActive(pathname, search)?.group ?? null;
   const descId = useId();
   const { tipOff, reset } = useTipDismiss();
+  const listRef = useRef<HTMLUListElement>(null);
+  useSlideMark(listRef, '[aria-current="page"]', '::after');
   return (
     <nav className={s.nav} aria-label="핵심 메뉴" data-tip-off={tipOff}>
-      <ul className={s.list}>
+      <ul ref={listRef} className={s.list}>
         {ITEMS.map((it) => {
           const on = it.group === active;
           const badge = it.group === 'teams' ? viewer.pendingInvitationCount : 0;

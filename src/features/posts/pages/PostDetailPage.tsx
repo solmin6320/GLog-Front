@@ -1,6 +1,7 @@
 import { useMutation } from '@apollo/client/react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { MSG } from '@/domain/messages';
+import { Sentences } from '@/features/Sentences';
 import type { PostDetailQueryQuery } from '@/gql/graphql';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useAction, usePagedList } from '@/shared/api';
@@ -138,9 +139,15 @@ function PostView({
       body: (
         <>
           {/* B-R4: 서버는 글을 지우면 그 글의 댓글도 함께 지운다 (흐름문구 20-8, 사용자 결정 2026-12-10) */}
-          <p>삭제한 글은 되돌릴 수 없어요. 달린 댓글도 함께 삭제돼요.</p>
+          <p>
+            <Sentences items={['삭제한 글은 되돌릴 수 없어요.', '달린 댓글도 함께 삭제돼요.']} />
+          </p>
           {/* E-28 · ACC-BD03-04 — 확정 판정은 다시 계산하지 않는다 */}
-          {post.inFinalizedWeek ? <p>확정된 판정은 글을 지워도 바뀌지 않아요. 판정 전에 지우면 판정에서 빠져요.</p> : null}
+          {post.inFinalizedWeek ? (
+            <p>
+              <Sentences items={['확정된 판정은 글을 지워도 바뀌지 않아요.', '판정 전에 지우면 판정에서 빠져요.']} />
+            </p>
+          ) : null}
         </>
       ),
       confirmLabel: '삭제',

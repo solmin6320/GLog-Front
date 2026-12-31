@@ -20,6 +20,7 @@ h3.title {
 }
 .right {
   margin-left: auto;
+  font-variant-numeric: tabular-nums;
   font-size: var(--fs-xs);
   color: var(--ink-3);
 }

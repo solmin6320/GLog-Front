@@ -92,6 +92,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+  text-wrap: balance; /* 시각규격 21절 */
 }
 .sideHead {
   flex: none;
@@ -198,6 +199,8 @@
   white-space: nowrap;
 }
 .back {
+  composes: press from '../../../shared/styles/press.module.css'; /* 시각규격 38절 1항 */
+  transition: transform 150ms;
   flex: none;
   display: inline-flex;
   align-items: center;

@@ -14,6 +14,8 @@ const MenuContext = createContext<() => void>(() => undefined);
 
 /** 메뉴를 놓는 칸 = 가장 가까운 position 있는 조상. jsdom에는 offsetParent가 없다 */
 const boxOf = (menu: HTMLElement) => menu.offsetParent ?? menu.parentElement!;
+/** 여는 버튼이 눌려 내려가 있는 만큼(press.module.css) — 메뉴는 누르는 사이에 놓이므로 빼지 않으면 1px 낮게 놓인다 */
+const sunkBy = (button: HTMLElement) => Number(/, ([-\d.e]+)\)$/.exec(getComputedStyle(button).transform)?.[1] ?? 0);
 
 /**
  * 버튼 하나가 여는 작은 메뉴 (시각규격 37절 11항) — 채널 ⋯ · 메시지 ⋯ · 팀 바꾸기가 같은 모양이다. anchor(여는 버튼)가 있는 동안 열린다.
@@ -84,8 +86,9 @@ function OpenMenu({
       }
       const box = boxOf(menu).getBoundingClientRect();
       const at = anchor.getBoundingClientRect();
+      const sunk = sunkBy(anchor);
       const height = menu.offsetHeight;
-      const y = box.bottom - at.bottom < height + GAP ? at.top - GAP - height : at.bottom + GAP;
+      const y = (box.bottom - at.bottom + sunk < height + GAP ? at.top - GAP - height : at.bottom + GAP) - sunk;
       // 칸이 메뉴보다 낮으면 뒤집어도 화면 위로 나갈 수 있다
       menu.style.top = `${Math.max(GAP, y) - box.top}px`;
     };

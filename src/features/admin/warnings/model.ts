@@ -40,7 +40,7 @@ export const COPY = {
   emptyDeleted: '삭제된 경고가 없어요.',
   fulfilled: '처리했어요.',
   fulfillGone: '이미 처리됐거나 벌칙 대상이 아니에요.',
-  fulfillBody: '이행 완료로 표시하면 경고가 0이 되고 벌칙 대상에서 빠져요. 되돌릴 수 없어요.',
+  fulfillBody: ['이행 완료로 표시하면 경고가 0이 되고 벌칙 대상에서 빠져요.', '되돌릴 수 없어요.'],
   restored: '복구했어요.',
   restoreGone: '이미 복구됐거나 없는 경고예요.',
   /** E-42 (M-14 해요체) */

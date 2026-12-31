@@ -10,6 +10,7 @@
   height: 7px;
   border-radius: var(--radius-sm);
   background: var(--gauge-off);
+  transition: background-color 150ms; /* 숫자가 굴러가는 동안 칸은 색만 바뀐다 (시각규격 38절 3항) */
 }
 .on {
   background: var(--amber);

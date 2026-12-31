@@ -30,6 +30,18 @@
   box-shadow: var(--shadow-pop);
   animation: rise 0.18s ease-out;
 }
+/* 닫힘: 온 쪽으로 4. 흐려짐에 이동 곡선을 쓰면 0.03초에 거의 사라져 툭 꺼져 보인다 */
+.toast[data-closing] {
+  animation:
+    leave-fade 0.12s ease-out forwards,
+    leave-move 0.12s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+/* 휴대폰 키보드가 열려 위쪽에 뜬 때(useKeyboardTop). 새것을 위에 쌓아, 먼저 뜬 것이 빠져도 남은 것이 움직이지 않는다 */
+.region[data-top] {
+  flex-direction: column-reverse;
+  --toast-in: -8px;
+  --toast-out: -4px;
+}
 /* 글이 두 줄 이상으로 감기면 inline-flex가 아이콘 폭을 줄인다(16 → 7~14). 16 × 16 그대로 둔다(시각규격 14절 5항) */
 .toast svg {
   flex-shrink: 0;
@@ -47,11 +59,22 @@
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(var(--toast-in, 8px));
+  }
+}
+@keyframes leave-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes leave-move {
+  to {
+    transform: translateY(var(--toast-out, 4px));
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .toast {
+  .toast,
+  .toast[data-closing] {
     animation: none;
   }
 }

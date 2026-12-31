@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
+import { Sentences } from '@/features/Sentences';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useAction, usePagedList, type PagedList } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
@@ -157,7 +158,9 @@ function PeriodsSection({
       </QueryBoundary>
       <p className={s.note}>
         <Icon name="alert" size={14} />
-        <span>{COPY.retroNote}</span>
+        <span>
+          <Sentences items={COPY.retroNote} />
+        </span>
       </p>
     </section>
   );

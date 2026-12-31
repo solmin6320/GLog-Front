@@ -4,6 +4,7 @@ import { backend, rateLimited } from '@/test/backend';
 import { boardFixture, installBoard, POST_ID, serveBoardMutations, type BoardFixture } from '@/test/fixtures/posts';
 import { PERSONAS } from '@/test/personas';
 import { renderRoute, type RenderRouteOptions } from '@/test/render';
+import { sentences } from '@/test/sentences';
 
 // BD-03 글 상세 (ACC-BD03-*) — bridge + 가짜 백엔드 (post.graphqls 규칙)
 
@@ -135,8 +136,8 @@ describe('BD-03 글 상세', () => {
     await user.click(screen.getByRole('button', { name: '삭제' }));
     const dialog = await screen.findByRole('dialog', { name: '이 글을 삭제할까요?' });
     // B-R4: 글을 지우면 달린 댓글도 함께 지워진다 (흐름문구 20-8, 사용자 결정 2026-12-10)
-    expect(within(dialog).getByText('삭제한 글은 되돌릴 수 없어요. 달린 댓글도 함께 삭제돼요.')).toBeInTheDocument();
-    expect(within(dialog).getByText('확정된 판정은 글을 지워도 바뀌지 않아요. 판정 전에 지우면 판정에서 빠져요.')).toBeInTheDocument();
+    expect(within(dialog).getByText(sentences('삭제한 글은 되돌릴 수 없어요. 달린 댓글도 함께 삭제돼요.'))).toBeInTheDocument();
+    expect(within(dialog).getByText(sentences('확정된 판정은 글을 지워도 바뀌지 않아요. 판정 전에 지우면 판정에서 빠져요.'))).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '삭제' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/posts'));
     expect(await screen.findByText('삭제했어요.')).toBeInTheDocument();
@@ -151,7 +152,7 @@ describe('BD-03 글 상세', () => {
     await title('Redis TTL이 적용되지 않던 문제');
     await user.click(screen.getByRole('button', { name: '삭제' }));
     const dialog = await screen.findByRole('dialog', { name: '이 글을 삭제할까요?' });
-    expect(within(dialog).queryByText('확정된 판정은 글을 지워도 바뀌지 않아요. 판정 전에 지우면 판정에서 빠져요.')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(sentences('확정된 판정은 글을 지워도 바뀌지 않아요. 판정 전에 지우면 판정에서 빠져요.'))).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '취소' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(router.state.location.pathname).toBe(postPath('redisTtl'));

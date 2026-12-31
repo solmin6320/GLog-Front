@@ -2,6 +2,7 @@ import type { ApolloCache } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
 import { Link, useNavigate } from 'react-router';
 import { MSG } from '@/domain/messages';
+import { Sentences } from '@/features/Sentences';
 import type { AdminNoticesQueryQuery } from '@/gql/graphql';
 import { DEFAULT_PAGE_SIZE, useAction, usePagedList } from '@/shared/api';
 import { formatDotDate } from '@/shared/lib/format';
@@ -162,7 +163,7 @@ function NoticeActions({ notice }: { notice: Notice }) {
           onClick={async () => {
             const ok = await confirm({
               title: '공지를 삭제할까요?',
-              body: '삭제하면 되돌릴 수 없어요. 회원 화면에서도 사라져요.',
+              body: <Sentences items={['삭제하면 되돌릴 수 없어요.', '회원 화면에서도 사라져요.']} />,
               confirmLabel: '삭제',
               tone: 'danger',
             });

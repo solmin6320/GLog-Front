@@ -35,6 +35,7 @@
     font-size: var(--fs-md);
     font-weight: 600;
     color: var(--ink-3);
+    transition: color 150ms;
   }
 
   @media (hover: hover) {
@@ -44,7 +45,7 @@
     }
   }
 
-  /* 지금 있는 메뉴: 글자색 + 헤더 아래선에 붙는 막대 */
+  /* 지금 있는 메뉴: 글자색 + 헤더 아래선에 붙는 막대. 메뉴가 바뀌면 useSlideMark가 막대를 앞 메뉴 자리에서 옮긴다 (시각규격 38절 2항) */
   .on {
     color: var(--green);
   }
@@ -88,6 +89,7 @@
    (본문의 [팀 만들기]도 채움이다 — 그 화면의 주 동작, design-a visual 10-8절) */
 .write {
   composes: tap from '../../shared/styles/tapTarget.module.css';
+  composes: press from '../../shared/styles/press.module.css';
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -100,12 +102,17 @@
   color: var(--surface);
   font-size: var(--fs-md);
   font-weight: 700;
+  transition: transform 150ms;
 }
 
 @media (hover: hover) {
   .write:hover {
     background: var(--green-h);
   }
+}
+/* 누르는 동안 — 1px과 덮개는 press.module.css (시각규격 38절 1항) */
+.write:active {
+  background-color: var(--green-h);
 }
 
 /* 1279px 이하: 글쓰기는 연필 아이콘만 */

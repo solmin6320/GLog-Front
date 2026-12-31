@@ -7,6 +7,7 @@ import { installHome, myTeam } from '@/test/fixtures/home';
 import { boardFixture, installBoard } from '@/test/fixtures/posts';
 import { installProfiles, profiles, profileWeek, type ProfileFx } from '@/test/fixtures/profile';
 import { count, NEW, NEW_AT, OLD, open, pass, pings, quiet, region, S, settle, spoken, SPOKEN, startVisible, toasts, watchRequests, watchSkeleton } from '@/test/grassLive';
+import { rolling, stubAnimations } from '@/test/roll';
 
 let all: Record<string, ProfileFx>;
 beforeEach(() => {
@@ -45,14 +46,36 @@ describe('내 프로필 · 남의 프로필', () => {
     return { read, install };
   }
 
+  it('MV-12: 다른 회원의 프로필로 가면 누적 경고가 구르지 않는다. 같은 사람의 값이 바뀌면 굴러간다 (시각규격 38절 3항)', async () => {
+    const played = stubAnimations();
+    const { router } = open('/profile/me');
+    await profileReady();
+    const warnings = (n: number) => settle(() => expect(region('경고').querySelector('.val')).toHaveTextContent(String(n)));
+    await warnings(1);
+    // 6 → 5 → 6: 받아 둔 프로필로 돌아올 때는 뼈대 없이 숫자만 바뀐다
+    for (const [path, n] of [['/profile/6', 3], ['/profile/5', 0], ['/profile/6', 3], ['/profile/me', 1]] as const) {
+      await act(() => router.navigate(path));
+      await warnings(n);
+    }
+    await quiet();
+    expect(played).toHaveLength(0);
+    all['1']!.warning = { ...all['1']!.warning, warningCount: 2 };
+    await pass(131 * S);
+    await warnings(2);
+    expect(rolling(region('경고'))).toBe('1 2');
+  });
+
   it('G6: 내 프로필 — 판정 이력을 [더 보기]로 편 채 2분 10초. 잔디 두 조회만 다시 나가고 줄 수가 그대로다', async () => {
     all['1']!.history = [profileWeek(THIS_WEEK, 'IN_PROGRESS', 2, 1), ...Array.from({ length: 25 }, (_, i) => profileWeek(addDays('2026-09-21', -7 * i), 'PASS', 3, 1))];
     const { read } = countProfile();
     open('/profile/me');
     await profileReady();
     const rows = () => within(screen.getByRole('table', { name: HISTORY })).getAllByRole('row').length;
-    fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
-    await settle(() => expect(rows()).toBe(27));
+    // 머리 1 + 진행 중 1 + 4주씩. 받은 20주 다음에 서버에서 나머지 5주를 받는다
+    for (const n of [8, 12, 16, 20, 24, 25]) {
+      fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+      await settle(() => expect(rows()).toBe(2 + n));
+    }
     await quiet();
     const before = read();
     const skeleton = watchSkeleton();

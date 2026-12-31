@@ -24,7 +24,8 @@ export { WeekStrip } from './WeekStrip';
 export type { StripDay } from './WeekStrip';
 export { GrassHeatmap } from './GrassHeatmap';
 export { WarningGauge } from './WarningGauge';
-export { BigStat } from './BigStat';
+export { BigStat, createNumberMemory } from './BigStat';
+export type { NumberMemory } from './BigStat';
 
 // 레이아웃 · 컨테이너
 export { PageContainer } from './PageContainer';
@@ -39,6 +40,8 @@ export { Divider } from './Divider';
 // 탭
 export { Segmented } from './Segmented';
 export { Tabs } from './Tabs';
+export { lockScroll } from './scrollLock';
+export { useSlideMark } from './useSlideMark';
 
 // 폼
 export { TextField } from './TextField';

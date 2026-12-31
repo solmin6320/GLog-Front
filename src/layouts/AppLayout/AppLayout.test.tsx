@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fakeAnimate } from '@/test/animate';
 import { backend } from '@/test/backend';
 import { invitations } from '@/test/fixtures/home';
 import { renderRoute } from '@/test/render';
@@ -18,6 +19,25 @@ describe('AppLayout 접근성', () => {
     expect(link).toHaveAttribute('href', '/profile/me');
     expect(screen.queryByRole('link', { name: /^김 / })).toBeNull();
   });
+});
+
+it('헤더 핵심 메뉴를 옮기면 새 메뉴의 막대가 미끄러져 온다. 강조가 없는 화면(프로필)에 갔다 오면 바로 보인다 (시각규격 38절 2항)', async () => {
+  const { calls, restore } = fakeAnimate();
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(80);
+  const { user } = renderRoute('/');
+  const nav = await screen.findByRole('navigation', { name: '핵심 메뉴' });
+  const link = (name: string) => within(nav).getByRole('link', { name });
+  const bars = () => calls.filter((c) => nav.contains(c.el)).map((c) => [c.el, c.options.pseudoElement]);
+  await user.click(link('공지'));
+  await waitFor(() => expect(link('공지')).toHaveAttribute('aria-current', 'page'));
+  expect(bars()).toEqual([[link('공지'), '::after']]);
+
+  await user.click(screen.getByRole('link', { name: /내 프로필$/ }));
+  await waitFor(() => expect(link('공지')).not.toHaveAttribute('aria-current'));
+  await user.click(link('홈'));
+  await waitFor(() => expect(link('홈')).toHaveAttribute('aria-current', 'page'));
+  expect(bars()).toHaveLength(1);
+  restore();
 });
 
 /** 흐름문구 18절 M9-2 — 보이는 글자가 있는 링크 · 버튼은 aria-label로 덮지 않는다(WCAG 2.5.3). 숫자 배지는 이름이 아니라 설명 */
