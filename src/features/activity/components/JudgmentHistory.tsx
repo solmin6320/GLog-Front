@@ -27,10 +27,10 @@ function weekCell(g: Group): ReactNode {
 }
 
 const COLUMNS: Column<Group>[] = [
-  { key: 'week', header: '주차', width: '36%', render: weekCell },
+  { key: 'week', header: '주차', width: '36%', num: true, render: weekCell },
   // 판정 제외 · 면제 · 보류 주는 서버가 null → '—'. 묶음은 모두 null인 주만 묶는다
-  { key: 'days', header: '인증일', render: ({ weeks: [r] }) => (r!.verifiedDays == null ? '—' : `${r!.verifiedDays}일`) },
-  { key: 'records', header: '기록글', render: ({ weeks: [r] }) => (r!.recordCount == null ? '—' : `${r!.recordCount}개`) },
+  { key: 'days', header: '인증일', num: true, render: ({ weeks: [r] }) => (r!.verifiedDays == null ? '—' : `${r!.verifiedDays}일`) },
+  { key: 'records', header: '기록글', num: true, render: ({ weeks: [r] }) => (r!.recordCount == null ? '—' : `${r!.recordCount}개`) },
   {
     key: 'result',
     header: '결과',

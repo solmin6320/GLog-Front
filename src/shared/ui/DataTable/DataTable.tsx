@@ -3,7 +3,15 @@ import { cx } from '../cx';
 import { useOverflowX } from '../useOverflowX';
 import styles from './DataTable.module.css';
 
-export type Column<T> = { key: string; header: ReactNode; render: (row: T) => ReactNode; align?: 'left' | 'right'; width?: string };
+export type Column<T> = {
+  key: string;
+  header: ReactNode;
+  render: (row: T) => ReactNode;
+  align?: 'left' | 'right';
+  width?: string;
+  /** 날짜 · 개수처럼 세로로 자릿수를 맞춰 읽는 칸. 이름 · 제목 · 문장에는 쓰지 않는다 (시각규격 40절 1항) */
+  num?: true;
+};
 
 /**
  * 흰 표(.tb). 767px 이하에서는 행마다 카드로 쌓는다 — 첫 칸은 제목 줄, 나머지는 "머리글 · 값" 줄(가로 스크롤 없음).
@@ -66,7 +74,7 @@ export function DataTable<T>({
                     {columns.map((c) => (
                       <td
                         key={c.key}
-                        className={cx(c.align === 'right' && styles.r)}
+                        className={cx(c.align === 'right' && styles.r, c.num && styles.num)}
                         data-label={typeof c.header === 'string' ? c.header : undefined}
                       >
                         {c.render(row)}

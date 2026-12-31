@@ -335,9 +335,9 @@ function WarningNumbers({ memberId, ws }: { memberId: string; ws: Member['warnin
 type HistoryRow = { id: string; weekStart: string; verifiedDays: number | null; recordCount: number | null; result: ReactNode };
 
 const HISTORY_COLUMNS: Column<HistoryRow>[] = [
-  { key: 'week', header: '주차', render: (r) => formatWeekRange(r.weekStart) },
-  { key: 'days', header: '인증일', render: (r) => (r.verifiedDays == null ? '—' : `${r.verifiedDays}일`) },
-  { key: 'records', header: '기록글', render: (r) => (r.recordCount == null ? '—' : `${r.recordCount}개`) },
+  { key: 'week', header: '주차', num: true, render: (r) => formatWeekRange(r.weekStart) },
+  { key: 'days', header: '인증일', num: true, render: (r) => (r.verifiedDays == null ? '—' : `${r.verifiedDays}일`) },
+  { key: 'records', header: '기록글', num: true, render: (r) => (r.recordCount == null ? '—' : `${r.recordCount}개`) },
   { key: 'result', header: '결과', render: (r) => r.result },
 ];
 

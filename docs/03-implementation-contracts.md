@@ -72,7 +72,7 @@ export function SearchInput(p: { value: string; onChange: (v: string) => void; o
 export function RadioCard(p: { name: string; value: string; checked: boolean; onChange: (v: string) => void; title: ReactNode; description?: ReactNode; disabled?: boolean }): JSX.Element; // .radio-c, 실제 input[type=radio]
 export function Switch(p: { checked: boolean; onChange: (v: boolean) => void; label: string; description?: ReactNode; disabled?: boolean }): JSX.Element; // role=switch
 
-export type Column<T> = { key: string; header: ReactNode; render: (row: T) => ReactNode; align?: 'left' | 'right'; width?: string };
+export type Column<T> = { key: string; header: ReactNode; render: (row: T) => ReactNode; align?: 'left' | 'right'; width?: string; num?: true };  // num: 숫자 칸만 숫자 폭을 맞춘다
 export function DataTable<T>(p: { columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; rowTone?: (row: T) => 'me' | 'focus' | undefined; empty?: ReactNode; caption?: string; footer?: ReactNode }): JSX.Element; // .tb, 좁은 화면 가로 스크롤
 export function RowList(p: { children: ReactNode; ariaLabel?: string }): JSX.Element; // ul.rows
 export function RowItem(p: { children: ReactNode; right?: ReactNode; to?: string; alignTop?: boolean }): JSX.Element; // li, to면 행 전체 링크

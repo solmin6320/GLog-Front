@@ -63,6 +63,7 @@ const COLUMNS: Column<Row>[] = [
   {
     key: 'days',
     header: '인증일',
+    num: true,
     render: (r) => (
       <div className={s.daysCell}>
         <WeekStrip days={r.days} size={12} />
@@ -71,10 +72,11 @@ const COLUMNS: Column<Row>[] = [
       </div>
     ),
   },
-  { key: 'records', header: '기록글', render: (r) => `${r.recordCount}개` },
+  { key: 'records', header: '기록글', num: true, render: (r) => `${r.recordCount}개` },
   {
     key: 'warnings',
     header: '경고',
+    num: true,
     // 서버 null = 판정 보류가 남아 계산 전. 0('경고 없음')도 '—'(값 없음)도 아니라
     // 프로필 · 홈 경고 칸과 같은 '확인 중' 배지 (흐름문구 20-2 · 20-3, 시각규격 10-5 1항)
     render: (r) =>

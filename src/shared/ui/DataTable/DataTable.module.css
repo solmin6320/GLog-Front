@@ -26,6 +26,9 @@
   padding: 13px 16px;
   border-bottom: 1px solid var(--line-2);
   vertical-align: middle;
+}
+/* 숫자 칸만 — 이름 · 제목에 걸면 '1'의 사이가 벌어진다 (시각규격 40절 1항) */
+.num {
   font-variant-numeric: tabular-nums;
 }
 .table tbody tr:last-child td {

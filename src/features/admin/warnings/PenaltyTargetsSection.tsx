@@ -77,7 +77,7 @@ export function PenaltyTargetsSection() {
         </span>
       ),
     },
-    { key: 'reached', header: '도달', render: (t) => <span className={s.nowrap}>{reachedText(t)}</span> },
+    { key: 'reached', header: '도달', num: true, render: (t) => <span className={s.nowrap}>{reachedText(t)}</span> },
     { key: 'teams', header: '경고가 붙은 팀', render: (t) => <TeamNames teams={t.teams} emptyText="—" /> },
     {
       key: 'action',

@@ -96,11 +96,13 @@ const DAY_COLUMNS: Column<Day>[] = [
   {
     key: 'date',
     header: '날짜',
+    num: true,
     render: (d) => <span className={d.isFuture ? s.dateFuture : s.date}>{formatMDW(d.date)}</span>,
   },
   {
     key: 'grass',
     header: 'GitHub 잔디',
+    num: true,
     render: (d) => (d.isFuture ? <span className={s.futureText}>{WEEKLY_COPY.future}</span> : <GrassCell d={d} />),
   },
   { key: 'record', header: '기록글', render: (d) => (d.isFuture ? null : <RecordCell d={d} />) },

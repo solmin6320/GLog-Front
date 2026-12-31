@@ -83,8 +83,8 @@ export function JudgmentResults({
         </Link>
       ),
     },
-    { key: 'days', header: '인증일', render: (r) => daysText(r.judgment.verifiedDays) },
-    { key: 'records', header: '기록글', render: (r) => recordsText(r.judgment.recordCount) },
+    { key: 'days', header: '인증일', num: true, render: (r) => daysText(r.judgment.verifiedDays) },
+    { key: 'records', header: '기록글', num: true, render: (r) => recordsText(r.judgment.recordCount) },
     {
       key: 'result',
       header: '결과',
