@@ -1,0 +1,59 @@
+/* 헤더의 종 (시각규격 37절 14-5) */
+.bell {
+  composes: tap from '../../shared/styles/tapTarget.module.css';
+  composes: press from '../../shared/styles/press.module.css';
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  transition: transform 150ms;
+}
+@media (hover: hover) {
+  .bell:hover {
+    background: var(--surface-2);
+  }
+}
+
+/* 숫자를 종의 꼭대기 위로 올린다. 99+여도 종의 몸이 다 보인다 */
+.count {
+  position: absolute;
+  bottom: calc(50% + 7px);
+  left: calc(50% + 1px);
+  display: flex;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px var(--surface);
+}
+.count.two {
+  left: calc(50% - 2px);
+}
+.count.many {
+  left: calc(50% - 7px);
+}
+
+/* 알림 화면 — 헤더 메뉴의 지금 표시와 같은 막대. ::after는 누름 44가, ::before는 눌림이 쓴다 */
+.here {
+  color: var(--green);
+}
+.bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -9px;
+  height: 3px;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--green);
+}
+
+@media screen and (max-width: 767px) {
+  .bell {
+    width: var(--tap);
+    height: var(--tap);
+  }
+  .bar {
+    bottom: -7px;
+  }
+}

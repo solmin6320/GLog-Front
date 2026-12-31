@@ -15,7 +15,7 @@ export function BootShell() {
   return (
     <div className={styles.shell}>
       <div className={cx(styles.bar, app && styles.app)} role="status">
-        <Logo />
+        <Logo compact={app} />
         <VisuallyHidden>불러오는 중이에요.</VisuallyHidden>
       </div>
     </div>
