@@ -5,6 +5,7 @@
 import { addDays, kstDateOf, mondayOf } from '@/shared/lib/kst';
 import { ask, BackendUnreachable, BridgeError, callBackend } from './backend';
 import { CHAT_BRIDGED } from './chat';
+import { NOTIFICATION_BRIDGED } from './notifications';
 
 type Vars = Record<string, unknown>;
 type Auth = string | null;
@@ -2214,6 +2215,7 @@ export const BRIDGED: Record<string, Op> = {
   RepoAboutQuery: repositoryAboutQuery,
   RepoCopyrightNoticeQuery: repositoryCopyrightNoticeQuery,
   ...CHAT_BRIDGED,
+  ...NOTIFICATION_BRIDGED,
 };
 
 export const isBridged = (operationName: string | null | undefined): operationName is string =>

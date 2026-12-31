@@ -55,6 +55,8 @@ export const sessionIdentity = {
       member = null;
     };
   },
+  /** 다른 탭이 저장소의 토큰을 바꿔, 보내기 전에 누구인지 물어야 하는 상태인가 */
+  isStale: (): boolean => pinned !== null && verifier !== null && tokenStore.get() !== pinned,
   /** 이번 요청에 실을 토큰. 확인이 필요 없으면 바로, 필요하면 기다렸다가 돌려준다. writer를 주면 그 회원의 것이 아닐 때 거절한다 */
   tokenForRequest(writer?: string): string | null | Promise<string> {
     const mine = () => writer === undefined || member === writer;

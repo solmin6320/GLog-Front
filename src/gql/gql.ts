@@ -58,7 +58,6 @@ type Documents = {
     "\n  query ChatMessagesQuery($channelId: ID!, $after: String, $before: String, $around: ID) {\n    chatMessages(channelId: $channelId, after: $after, before: $before, around: $around) {\n      items {\n        ...ChatMessageFields\n      }\n      nextCursor\n      prevCursor\n    }\n  }\n": typeof types.ChatMessagesQueryDocument,
     "\n  query ChatThreadQuery($messageId: ID!, $after: String, $before: String, $around: ID) {\n    chatThread(messageId: $messageId, after: $after, before: $before, around: $around) {\n      items {\n        ...ChatMessageFields\n      }\n      nextCursor\n      prevCursor\n    }\n  }\n": typeof types.ChatThreadQueryDocument,
     "\n  query ChatMessageQuery($id: ID!) {\n    chatMessage(id: $id) {\n      ...ChatMessageFields\n    }\n  }\n": typeof types.ChatMessageQueryDocument,
-    "\n  query ChatWhoAmIQuery {\n    me {\n      id\n      status\n    }\n  }\n": typeof types.ChatWhoAmIQueryDocument,
     "\n  mutation ChatSendMessage($channelId: ID!, $content: String!, $clientId: String!, $parentId: ID) {\n    sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId, parentId: $parentId) {\n      ...ChatMessageFields\n    }\n  }\n": typeof types.ChatSendMessageDocument,
     "\n  mutation ChatEditMessage($messageId: ID!, $content: String!) {\n    editChatMessage(messageId: $messageId, content: $content) {\n      ...ChatMessageFields\n    }\n  }\n": typeof types.ChatEditMessageDocument,
     "\n  mutation ChatDeleteMessage($messageId: ID!) {\n    deleteChatMessage(messageId: $messageId)\n  }\n": typeof types.ChatDeleteMessageDocument,
@@ -74,6 +73,10 @@ type Documents = {
     "\n  query HomeNoticesQuery {\n    notices(first: 3) {\n      nodes {\n        id\n        title\n        isPinned\n        createdAt\n      }\n    }\n  }\n": typeof types.HomeNoticesQueryDocument,
     "\n  query NoticeListQuery($first: Int, $after: String) {\n    notices(first: $first, after: $after) {\n      nodes {\n        id\n        title\n        isPinned\n        createdAt\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.NoticeListQueryDocument,
     "\n  query NoticeDetailQuery($id: ID!) {\n    notice(id: $id) {\n      id\n      title\n      content\n      isPinned\n      isSystem\n      createdAt\n      updatedAt\n    }\n  }\n": typeof types.NoticeDetailQueryDocument,
+    "\n  query NotificationUnreadQuery {\n    unreadNotificationCount\n  }\n": typeof types.NotificationUnreadQueryDocument,
+    "\n  query NotificationListQuery($first: Int, $after: String) {\n    myNotifications(first: $first, after: $after) {\n      nodes {\n        id\n        type\n        accessible\n        teamId\n        teamName\n        channelId\n        channelName\n        messageId\n        parentId\n        actor {\n          id\n          nickname\n          profileImageUrl\n        }\n        preview\n        createdAt\n        read\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.NotificationListQueryDocument,
+    "\n  mutation NotificationMarkRead($ids: [ID!]!) {\n    markNotificationsRead(ids: $ids)\n  }\n": typeof types.NotificationMarkReadDocument,
+    "\n  mutation NotificationMarkAllRead {\n    markAllNotificationsRead\n  }\n": typeof types.NotificationMarkAllReadDocument,
     "\n  query PostListQuery($filter: PostFilter!, $first: Int, $after: String) {\n    posts(filter: $filter, first: $first, after: $after) {\n      nodes {\n        id\n        type\n        title\n        tags\n        isRecord\n        createdAt\n        commentCount\n        author {\n          id\n          nickname\n        }\n        publicTeam {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      totalCount\n    }\n  }\n": typeof types.PostListQueryDocument,
     "\n  query PostTypeCountsQuery($filter: PostFilter!) {\n    postTypeCounts(filter: $filter) {\n      troubleshooting\n      devlog\n    }\n  }\n": typeof types.PostTypeCountsQueryDocument,
     "\n  query PostTagsQuery($type: PostType!) {\n    popularTags(type: $type, first: 10) {\n      tag\n      count\n    }\n  }\n": typeof types.PostTagsQueryDocument,
@@ -170,7 +173,6 @@ const documents: Documents = {
     "\n  query ChatMessagesQuery($channelId: ID!, $after: String, $before: String, $around: ID) {\n    chatMessages(channelId: $channelId, after: $after, before: $before, around: $around) {\n      items {\n        ...ChatMessageFields\n      }\n      nextCursor\n      prevCursor\n    }\n  }\n": types.ChatMessagesQueryDocument,
     "\n  query ChatThreadQuery($messageId: ID!, $after: String, $before: String, $around: ID) {\n    chatThread(messageId: $messageId, after: $after, before: $before, around: $around) {\n      items {\n        ...ChatMessageFields\n      }\n      nextCursor\n      prevCursor\n    }\n  }\n": types.ChatThreadQueryDocument,
     "\n  query ChatMessageQuery($id: ID!) {\n    chatMessage(id: $id) {\n      ...ChatMessageFields\n    }\n  }\n": types.ChatMessageQueryDocument,
-    "\n  query ChatWhoAmIQuery {\n    me {\n      id\n      status\n    }\n  }\n": types.ChatWhoAmIQueryDocument,
     "\n  mutation ChatSendMessage($channelId: ID!, $content: String!, $clientId: String!, $parentId: ID) {\n    sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId, parentId: $parentId) {\n      ...ChatMessageFields\n    }\n  }\n": types.ChatSendMessageDocument,
     "\n  mutation ChatEditMessage($messageId: ID!, $content: String!) {\n    editChatMessage(messageId: $messageId, content: $content) {\n      ...ChatMessageFields\n    }\n  }\n": types.ChatEditMessageDocument,
     "\n  mutation ChatDeleteMessage($messageId: ID!) {\n    deleteChatMessage(messageId: $messageId)\n  }\n": types.ChatDeleteMessageDocument,
@@ -186,6 +188,10 @@ const documents: Documents = {
     "\n  query HomeNoticesQuery {\n    notices(first: 3) {\n      nodes {\n        id\n        title\n        isPinned\n        createdAt\n      }\n    }\n  }\n": types.HomeNoticesQueryDocument,
     "\n  query NoticeListQuery($first: Int, $after: String) {\n    notices(first: $first, after: $after) {\n      nodes {\n        id\n        title\n        isPinned\n        createdAt\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": types.NoticeListQueryDocument,
     "\n  query NoticeDetailQuery($id: ID!) {\n    notice(id: $id) {\n      id\n      title\n      content\n      isPinned\n      isSystem\n      createdAt\n      updatedAt\n    }\n  }\n": types.NoticeDetailQueryDocument,
+    "\n  query NotificationUnreadQuery {\n    unreadNotificationCount\n  }\n": types.NotificationUnreadQueryDocument,
+    "\n  query NotificationListQuery($first: Int, $after: String) {\n    myNotifications(first: $first, after: $after) {\n      nodes {\n        id\n        type\n        accessible\n        teamId\n        teamName\n        channelId\n        channelName\n        messageId\n        parentId\n        actor {\n          id\n          nickname\n          profileImageUrl\n        }\n        preview\n        createdAt\n        read\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": types.NotificationListQueryDocument,
+    "\n  mutation NotificationMarkRead($ids: [ID!]!) {\n    markNotificationsRead(ids: $ids)\n  }\n": types.NotificationMarkReadDocument,
+    "\n  mutation NotificationMarkAllRead {\n    markAllNotificationsRead\n  }\n": types.NotificationMarkAllReadDocument,
     "\n  query PostListQuery($filter: PostFilter!, $first: Int, $after: String) {\n    posts(filter: $filter, first: $first, after: $after) {\n      nodes {\n        id\n        type\n        title\n        tags\n        isRecord\n        createdAt\n        commentCount\n        author {\n          id\n          nickname\n        }\n        publicTeam {\n          id\n          name\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      totalCount\n    }\n  }\n": types.PostListQueryDocument,
     "\n  query PostTypeCountsQuery($filter: PostFilter!) {\n    postTypeCounts(filter: $filter) {\n      troubleshooting\n      devlog\n    }\n  }\n": types.PostTypeCountsQueryDocument,
     "\n  query PostTagsQuery($type: PostType!) {\n    popularTags(type: $type, first: 10) {\n      tag\n      count\n    }\n  }\n": types.PostTagsQueryDocument,
@@ -431,10 +437,6 @@ export function graphql(source: "\n  query ChatMessageQuery($id: ID!) {\n    cha
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  query ChatWhoAmIQuery {\n    me {\n      id\n      status\n    }\n  }\n"): (typeof documents)["\n  query ChatWhoAmIQuery {\n    me {\n      id\n      status\n    }\n  }\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
 export function graphql(source: "\n  mutation ChatSendMessage($channelId: ID!, $content: String!, $clientId: String!, $parentId: ID) {\n    sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId, parentId: $parentId) {\n      ...ChatMessageFields\n    }\n  }\n"): (typeof documents)["\n  mutation ChatSendMessage($channelId: ID!, $content: String!, $clientId: String!, $parentId: ID) {\n    sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId, parentId: $parentId) {\n      ...ChatMessageFields\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
@@ -492,6 +494,22 @@ export function graphql(source: "\n  query NoticeListQuery($first: Int, $after: 
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query NoticeDetailQuery($id: ID!) {\n    notice(id: $id) {\n      id\n      title\n      content\n      isPinned\n      isSystem\n      createdAt\n      updatedAt\n    }\n  }\n"): (typeof documents)["\n  query NoticeDetailQuery($id: ID!) {\n    notice(id: $id) {\n      id\n      title\n      content\n      isPinned\n      isSystem\n      createdAt\n      updatedAt\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query NotificationUnreadQuery {\n    unreadNotificationCount\n  }\n"): (typeof documents)["\n  query NotificationUnreadQuery {\n    unreadNotificationCount\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query NotificationListQuery($first: Int, $after: String) {\n    myNotifications(first: $first, after: $after) {\n      nodes {\n        id\n        type\n        accessible\n        teamId\n        teamName\n        channelId\n        channelName\n        messageId\n        parentId\n        actor {\n          id\n          nickname\n          profileImageUrl\n        }\n        preview\n        createdAt\n        read\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"): (typeof documents)["\n  query NotificationListQuery($first: Int, $after: String) {\n    myNotifications(first: $first, after: $after) {\n      nodes {\n        id\n        type\n        accessible\n        teamId\n        teamName\n        channelId\n        channelName\n        messageId\n        parentId\n        actor {\n          id\n          nickname\n          profileImageUrl\n        }\n        preview\n        createdAt\n        read\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation NotificationMarkRead($ids: [ID!]!) {\n    markNotificationsRead(ids: $ids)\n  }\n"): (typeof documents)["\n  mutation NotificationMarkRead($ids: [ID!]!) {\n    markNotificationsRead(ids: $ids)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation NotificationMarkAllRead {\n    markAllNotificationsRead\n  }\n"): (typeof documents)["\n  mutation NotificationMarkAllRead {\n    markAllNotificationsRead\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

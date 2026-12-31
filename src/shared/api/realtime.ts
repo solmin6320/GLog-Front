@@ -1,10 +1,10 @@
 /**
  * 실시간 연결 (흐름문구 49-2 · 49-10). STOMP 라이브러리와 WebSocket을 다루는 곳은 여기 하나다. 받기만 하고, 쓰기는 모두 GraphQL이다.
- * 배럴(index.ts)로 내보내지 않는다 — 채팅을 열지 않은 사람에게 라이브러리가 내려가지 않게 한다.
+ * realtimeHub.ts만 나눠 받아(import()) 쓴다 — 첫 화면에 라이브러리가 딸려 오지 않게 한다. 배럴(index.ts)로 내보내지 않는다.
  *
  * - CONNECT에는 **회원을 확인한 토큰만** 싣는다(sessionIdentity). 연결할 때마다 새로 확인한다
  * - 끊기면 바로, 그다음 1 · 2 · 4 … 30초 간격으로 다시 연결한다. 라이브러리의 다시 연결은 쓰지 않는다 — 거절당한 연결은 먼저 물어야 한다
- * - 거절(ERROR 프레임 · 1008) 뒤에는 mayRetry로 묻고 나서 연결한다. 서버는 거부할 때 ERROR 프레임을 보내고 닫아 닫힘 코드가 1008이 아닐 수 있다
+ * - 거절(ERROR 프레임 · 1008) 뒤와 다른 탭이 토큰을 바꾼 뒤에는 mayRetry로 묻고 나서 연결한다. 서버는 거부할 때 ERROR 프레임을 보내고 닫아 닫힘 코드가 1008이 아닐 수 있다
  * - 숨은 탭 · 오프라인에서는 다시 연결하지 않는다. 돌아오면 바로 연결한다
  * - 구독은 연결마다 새로 한다. onOpen이 준 session에 원하는 주소를 모두 주면 필요 없는 것을 먼저 풀고 없는 것만 구독한다
  *   (같은 주소를 두 번 구독하면 서버가 연결 전체를 닫는다)
@@ -33,8 +33,8 @@ export type RealtimeOptions = {
   onClose(): void;
   onEvent(destination: string, body: unknown): void;
   onLink(link: RealtimeLink): void;
-  /** 거절당한 뒤 다시 연결해도 되나. false면 그친다. 묻지 못했으면 reject — 다음 차례에 다시 묻는다 */
-  mayRetry(): Promise<boolean>;
+  /** 다시 연결해도 되나. refused = 거절당했다, false면 다른 탭이 토큰을 바꿨다. false를 주면 그친다. 묻지 못했으면 reject — 다음 차례에 다시 묻는다 */
+  mayRetry(refused: boolean): Promise<boolean>;
 };
 
 export type Realtime = {
@@ -209,8 +209,8 @@ export function createRealtime(o: RealtimeOptions): Realtime {
     const mine: Attempt = { client: null, open: false, subscriptions: new Map(), heardAt: 0, timer: undefined };
     current = mine;
     try {
-      if (refused) {
-        const again = await o.mayRetry();
+      if (refused || sessionIdentity.isStale()) {
+        const again = await o.mayRetry(refused);
         if (current !== mine) return;
         if (!again) return halt();
         refused = false;

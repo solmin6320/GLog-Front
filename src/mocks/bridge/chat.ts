@@ -57,13 +57,6 @@ const teamUnread: Op = async (_v, auth) => {
   return { myTeams: d.myTeams.map((t) => ({ __typename: 'Team', ...t })) };
 };
 
-/** 1008로 닫힌 뒤의 첫 물음(49-10). 정지 회원에게도 정상으로 온다 */
-const whoAmI: Op = async (_v, auth) => {
-  if (!auth) return { me: null };
-  const { me } = await ask<{ me: { id: string; status: string } }>(`{ me { id status } }`, {}, auth);
-  return { me: { __typename: 'Me', id: me.id, status: me.status } };
-};
-
 const NO_ANSWER: GqlError = { message: 'no graphql answer', extensions: { code: 'NO_ANSWER', classification: 'INTERNAL_ERROR' } };
 
 /**
@@ -144,7 +137,6 @@ export const CHAT_BRIDGED: Record<string, Op> = {
   ChatThreadQuery: thread,
   ChatMessageQuery: oneMessage,
   ChatTeamUnreadQuery: teamUnread,
-  ChatWhoAmIQuery: whoAmI,
   ChatSendMessage: send,
   ChatEditMessage: edit,
   ChatDeleteMessage: remove,

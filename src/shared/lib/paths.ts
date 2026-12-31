@@ -91,7 +91,9 @@ export const paths = {
   teamExemption: (teamId: string | number) => `/teams/${teamId}/exemption`,
   /** CT-01 팀 채팅. 휴대폰은 채널 목록, 768 이상은 마지막에 본 채널로 바꾼다 (흐름문구 49-3) */
   teamChat: (teamId: string | number) => `/teams/${teamId}/chat`,
-  teamChatChannel: (teamId: string | number, channelId: string | number) => `/teams/${teamId}/chat/${channelId}`,
+  /** message = 그 메시지로 가서 강조한다, thread = 그 메시지의 답글을 연다 (흐름문구 49-19) */
+  teamChatChannel: (teamId: string | number, channelId: string | number, q: { thread?: string | null; message?: string | null } = {}) =>
+    withQuery(`/teams/${teamId}/chat/${channelId}`, { thread: q.thread, message: q.message }),
 
   posts: (q: { type?: PostTypeParam; q?: string; tag?: string } = {}) =>
     withQuery('/posts', { type: q.type, q: q.q, tag: q.tag }),
@@ -99,6 +101,9 @@ export const paths = {
     withQuery('/posts/new', { type: q.type, team: q.team }),
   post: (postId: string) => `/posts/${postId}`,
   postEdit: (postId: string) => `/posts/${postId}/edit`,
+
+  /** NF-01 알림. 공지(notices)와 다르다 */
+  notifications: () => '/notifications',
 
   notices: () => '/notices',
   notice: (noticeId: string | number) => `/notices/${noticeId}`,

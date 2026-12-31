@@ -142,9 +142,9 @@ describe('두 버튼으로 드나들기 (49-4)', () => {
     expect(at(r)).toBe(path);
     expect(link()).not.toHaveAccessibleDescription();
     expect(link().querySelector('svg')).not.toBeNull();
-    // 사라진 채팅 화면의 요소에 초점이 남지 않고, 연결도 끊긴다
+    // 사라진 채팅 화면의 요소에 초점이 남지 않고, 연결은 내 알림만 듣는다(49-17)
     expect(document.activeElement).toBe(document.body);
-    expect(realtime.live()).toBe(0);
+    expect(realtime.topics()).toEqual(['/user/queue/notifications']);
   });
 });
 
@@ -307,7 +307,8 @@ describe('없어진 것 (49-10)', () => {
     await r.user.click(button('글 복사'));
     await quiet();
     expect(await copied()).toBe('쓰던 글');
-    expect(realtime.live()).toBe(0);
+    // 채팅은 그만 듣고, 연결은 내 알림만 듣는다
+    expect(realtime.topics()).toEqual(['/user/queue/notifications']);
   });
 });
 

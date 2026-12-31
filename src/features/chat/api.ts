@@ -81,15 +81,6 @@ const ChatMessageQuery = graphql(`
   }
 `);
 
-const ChatWhoAmIQuery = graphql(`
-  query ChatWhoAmIQuery {
-    me {
-      id
-      status
-    }
-  }
-`);
-
 const ChatSendMessage = graphql(`
   mutation ChatSendMessage($channelId: ID!, $content: String!, $clientId: String!, $parentId: ID) {
     sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId, parentId: $parentId) {
@@ -176,8 +167,6 @@ export type SpanAt = { older: string } | { newer: string } | { around: string };
 
 /** 실패는 모두 AppError로 던진다 */
 export type ChatApi = {
-  /** 지금 이 회원이 쓸 수 있는지 묻는다. 로그인이 풀렸으면 던진다. 정지는 다음 조회가 ACCOUNT_SUSPENDED로 알린다 */
-  whoAmI(): Promise<void>;
   channels(teamId: string): Promise<ChatChannel[]>;
   /** 가장 새 20개, after를 주면 그보다 옛것. 오래된 것이 앞이다 */
   messages(channelId: string, after?: string): Promise<MessagePage>;
@@ -237,10 +226,6 @@ export function createChatApi(client: ApolloClient, memberId: string): ChatApi {
   }
 
   return {
-    async whoAmI() {
-      const { me } = await ask(ChatWhoAmIQuery, {});
-      if (me?.id !== memberId) throw appError('UNAUTHENTICATED');
-    },
     channels: async (teamId) => (await ask(ChatChannelsQuery, { teamId })).teamChannels.map(toChannel),
     async messages(channelId, after) {
       const { items, nextCursor } = (await ask(ChatMessagesQuery, { channelId, ...cursors({ after: after ?? null }) })).chatMessages;

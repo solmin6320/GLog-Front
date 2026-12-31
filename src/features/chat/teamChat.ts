@@ -20,7 +20,8 @@ import { CHAT } from '@/domain/chatRules';
 import { normalizeMessage } from '@/domain/chatText';
 import { chatTopics, parseChatEvent } from '@/shared/api/chatEvents';
 import { normalizeError, type AppError } from '@/shared/api/errors';
-import { createRealtime, type RealtimeLink, type RealtimeSession } from '@/shared/api/realtime';
+import type { RealtimeLink, RealtimeSession } from '@/shared/api/realtime';
+import { realtimeHub } from '@/shared/api/realtimeHub';
 import { isBigintId } from '@/shared/lib/ids';
 import type { ChatChannel } from './api';
 import type { MemberChat, SendResult } from './desk';
@@ -480,8 +481,8 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     follow();
   };
 
-  const realtime = createRealtime({
-    writer: me,
+  // 연결은 사이트 전체의 것을 함께 쓴다. 여기서 start · stop은 이 화면의 구독을 더하고 푸는 일이다(49-17)
+  const realtime = realtimeHub.join({
     onOpen(opened) {
       session = opened;
       follow();
@@ -495,8 +496,8 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     },
     onEvent: (_destination, body) => onEvent(body),
     onLink: (link) => set({ link }),
+    // 누구인지(me)는 세션이 먼저 묻는다
     async mayRetry() {
-      await api.whoAmI();
       const failure = await readChannels();
       if (!failure) return true;
       if (isRefusal(failure)) return false;
