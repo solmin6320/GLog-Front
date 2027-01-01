@@ -341,6 +341,67 @@ export const TeamRemoveImageMutation = graphql(`
   }
 `);
 
+/* 레포 연결 (흐름문구 49-24). 비밀값이 들어 있어 캐시에 남기지 않는다 — repoLinks.ts만 부른다 */
+
+export const TeamRepoLinkFields = graphql(`
+  fragment TeamRepoLinkFields on TeamRepoLink {
+    id
+    repoFullName
+    channel {
+      id
+      name
+    }
+    webhookUrl
+    webhookSecret
+  }
+`);
+
+export const TeamRepoLinksQuery = graphql(`
+  query TeamRepoLinksQuery($teamId: ID!) {
+    teamRepoLinks(teamId: $teamId) {
+      ...TeamRepoLinkFields
+    }
+    team(id: $teamId) {
+      id
+      repoLinkLimit
+    }
+    teamChannels(teamId: $teamId) {
+      id
+      name
+    }
+  }
+`);
+
+export const TeamLinkRepoMutation = graphql(`
+  mutation TeamLinkRepo($teamId: ID!, $repoFullName: String!, $channelId: ID!) {
+    linkTeamRepo(teamId: $teamId, repoFullName: $repoFullName, channelId: $channelId) {
+      ...TeamRepoLinkFields
+    }
+  }
+`);
+
+export const TeamChangeRepoChannelMutation = graphql(`
+  mutation TeamChangeRepoChannel($linkId: ID!, $channelId: ID!) {
+    changeTeamRepoChannel(linkId: $linkId, channelId: $channelId) {
+      ...TeamRepoLinkFields
+    }
+  }
+`);
+
+export const TeamRegenerateRepoSecretMutation = graphql(`
+  mutation TeamRegenerateRepoSecret($linkId: ID!) {
+    regenerateTeamRepoSecret(linkId: $linkId) {
+      ...TeamRepoLinkFields
+    }
+  }
+`);
+
+export const TeamUnlinkRepoMutation = graphql(`
+  mutation TeamUnlinkRepo($linkId: ID!) {
+    unlinkTeamRepo(linkId: $linkId)
+  }
+`);
+
 /** 이름 · 설명만 보낸다. 공개 값은 싣지 않는다 (흐름문구 44-7) */
 export const TeamUpdateInfoMutation = graphql(`
   mutation TeamUpdateInfo($teamId: ID!, $name: String!, $description: String!) {

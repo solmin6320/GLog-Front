@@ -4,10 +4,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isMine, type ChatMessage, type PendingMessage } from '@/domain/chatMessages';
 import { CHAT } from '@/domain/chatRules';
-import { CHAT_MSG, MSG } from '@/domain/messages';
+import { spokenFiles } from '@/domain/chatFiles';
+import { CHAT_FILE_MSG, CHAT_MSG, MSG } from '@/domain/messages';
 import type { TeamChatView } from './hooks';
 import { nameOf } from './names';
 import type { MoreState } from './thread';
+import type { AttachedFile } from './uploads';
 
 /** 이 시간 안에 이만큼 오면 하나씩 읽지 않고 수만 읽는다 */
 const BURST_MS = 3_000;
@@ -50,7 +52,7 @@ function useListAnnouncer(
       burst.current = { count: arrived.length, timer };
     } else now.count += arrived.length;
     // 셋째부터는 3초가 지난 뒤에 수를 한 번 읽는다
-    if (burst.current!.count < BURST) say(arrived.map((m) => `${nameOf(m)}: ${Array.from(m.content).slice(0, CHAT.spokenMax).join('')}`).join(' '));
+    if (burst.current!.count < BURST) say(arrived.map((m) => `${nameOf(m)}: ${[Array.from(m.content).slice(0, CHAT.spokenMax).join(''), spokenFiles(m.attachments)].filter(Boolean).join(' ')}`).join(' '));
   }, [id, messages, opening, cut, quiet, me, say]);
 
   /* 내가 보냄 — 흐린 줄이 메시지로 바뀌었을 때 */
@@ -73,6 +75,17 @@ function useListAnnouncer(
     const count = messages.findIndex((m) => m.id === before.id);
     if (count > 0) say(olderText(count));
   }, [id, messages, older, olderText, say]);
+}
+
+/** 올리기가 끝남 · 실패 (49-22). 다른 입력칸에 있던 것은 떠난 사이의 일이라 읽지 않는다 */
+function useUploadAnnouncer(say: Say, files: readonly AttachedFile[]) {
+  const before = useRef<ReadonlyMap<string, AttachedFile['state']>>(new Map());
+  useEffect(() => {
+    const old = before.current;
+    before.current = new Map(files.map((f) => [f.key, f.state]));
+    const ended = files.filter((f) => old.has(f.key) && old.get(f.key) !== f.state && (f.state === 'done' || f.state === 'failed'));
+    if (ended.length) say(ended.map((f) => (f.state === 'done' ? CHAT_FILE_MSG.saidDone : CHAT_FILE_MSG.saidFailed)(f.name)).join(' '));
+  }, [files, say]);
 }
 
 const olderMessages = (n: number) => `이전 메시지 ${n}개를 불러왔어요.`;
@@ -103,6 +116,9 @@ export function useAnnouncer(view: TeamChatView, me: string, held: boolean, cove
     olderText: olderReplies,
     quiet: false,
   });
+
+  useUploadAnnouncer(say, view.composer.files);
+  useUploadAnnouncer(say, view.replyComposer.files);
 
   /* 연결 */
   const linkBefore = useRef(link);

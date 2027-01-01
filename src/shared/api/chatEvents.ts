@@ -2,7 +2,7 @@
  * 팀 채팅과 알림의 소식 읽기 (백엔드 chat/dto/ChatChannelEvent · ChatTeamChannelEvent, notification/dto/NotificationPush). 실시간 소식은 브리지를 거치지 않으므로 여기서 화면 계약 모양으로 바꾼다.
  * 서버의 메시지 하나(ChatMessage)를 화면 모양으로 바꾸는 일은 브리지와 함께 쓴다.
  */
-import type { ChatMessage, ChatPerson } from '@/domain/chatMessages';
+import type { ChatAttachment, ChatBot, ChatMessage, ChatPerson } from '@/domain/chatMessages';
 
 /** id는 GraphQL도 실시간 소식도 문자열이다(백엔드 2차부터). 숫자로 와도 같은 회원으로 읽는다 */
 export type BackendChatPerson = { id: string | number; nickname: string; githubLogin: string; profileImageUrl: string | null };
@@ -11,6 +11,7 @@ export type BackendChatMessage = {
   channelId: string;
   parentId: string | null;
   author: BackendChatPerson | null;
+  bot: ChatBot | null;
   content: string;
   mentions: BackendChatPerson[];
   mentionAll: boolean;
@@ -19,16 +20,18 @@ export type BackendChatMessage = {
   createdAt: string;
   editedAt: string | null;
   deleted: boolean;
+  attachments: Omit<ChatAttachment, 'receivedAt'>[];
   clientId: string | null;
 };
 
 const toPerson = (p: BackendChatPerson): ChatPerson => ({ id: String(p.id), nickname: p.nickname, githubLogin: p.githubLogin, profileImageUrl: p.profileImageUrl ?? null });
 
-export const toChatMessage = (m: BackendChatMessage): ChatMessage => ({
+export const toChatMessage = (m: BackendChatMessage, receivedAt: number): ChatMessage => ({
   id: m.id,
   channelId: String(m.channelId),
   parentId: m.parentId ?? null,
   author: m.author ? toPerson(m.author) : null,
+  bot: m.bot ? { repo: m.bot.repo, issueNumber: m.bot.issueNumber ?? null, issueUrl: m.bot.issueUrl ?? null } : null,
   content: m.content,
   mentions: (m.mentions ?? []).map(toPerson),
   mentionAll: m.mentionAll === true,
@@ -37,6 +40,7 @@ export const toChatMessage = (m: BackendChatMessage): ChatMessage => ({
   createdAt: m.createdAt,
   editedAt: m.editedAt ?? null,
   deleted: m.deleted,
+  attachments: (m.attachments ?? []).map(({ id, kind, name, size, url, downloadUrl }) => ({ id, kind, name, size, url, downloadUrl, receivedAt })),
   clientId: m.clientId ?? null,
 });
 
@@ -66,7 +70,7 @@ export function parseChatEvent(body: unknown): ChatEvent | null {
     case 'MESSAGE_CREATED':
     case 'MESSAGE_UPDATED': {
       if (!isMessage(body.message)) return null;
-      const message = toChatMessage(body.message);
+      const message = toChatMessage(body.message, Date.now());
       const isNew = body.type === 'MESSAGE_CREATED';
       const { parentId } = message;
       return parentId === null ? { type: isNew ? 'created' : 'updated', message } : { type: isNew ? 'replyCreated' : 'replyUpdated', message: { ...message, parentId } };

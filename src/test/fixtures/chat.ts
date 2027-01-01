@@ -1,5 +1,5 @@
 /**
- * 팀 채팅과 알림의 가짜 백엔드 (chat.graphqls · notification.graphqls, 1 · 2단계). 응답은 백엔드 스키마 모양이고 늘 world를 그때그때 읽는다.
+ * 팀 채팅과 알림의 가짜 백엔드 (chat.graphqls · notification.graphqls). 응답은 백엔드 스키마 모양이고 늘 world를 그때그때 읽는다.
  * 쓰기는 백엔드처럼 실시간 소식도 낸다(ChatRealtimePublisher). 채널 소식의 겉에서는 null 필드가 빠진다.
  * 새 메시지는 받는 사람을 골라 알림도 만든다(NotificationTargets). put은 메시지만 저장하고 알림은 만들지 않는다.
  *
@@ -8,17 +8,25 @@
  *   world.say('11', '2', '안녕하세요');  // 2번 회원이 다른 기기에서 보냄 — 저장하고 소식과 알림을 낸다
  *   world.reply(root, '2', '답글');      // root에 답글 — 저장하고 답글 소식 · THREAD_UPDATED · 알림을 낸다
  *   world.say('11', '2', '@전체 모여요'); // 본문의 @아이디 · @전체 · @all은 백엔드처럼 찾는다
+ *   world.say('11', '2', '', { attachments: [fileFx('회의록.pdf')] }); // 파일이 있는 메시지
+ *   world.issue('11', { repo: 'dongari/web', issueNumber: 3, issueUrl: null }, '…'); // 이슈 소식
+ * 올린 첨부는 저장소에 있어야 보낼 수 있다(stored). test/chatStorage.ts의 installChatStorage(world)가 PUT을 받으면 넣는다.
  */
 import { backend, backendError, type BackendCtx } from '@/test/backend';
 import { realtime } from '@/test/realtime';
 import { PEOPLE } from './teams';
 
+export type AttachmentFx = { id: string; kind: 'IMAGE' | 'FILE'; name: string; size: number };
+export type BotFx = { repo: string; issueNumber: number | null; issueUrl: string | null };
 export type MessageFx = {
   id: string;
   channelId: string;
   /** 답글이면 최상위 메시지 id */
   parentId: string | null;
   authorId: string | null;
+  /** 이슈 소식이면 있다. 쓴 사람이 없다 */
+  bot: BotFx | null;
+  attachments: AttachmentFx[];
   content: string;
   mentionIds: string[];
   mentionAll: boolean;
@@ -54,6 +62,22 @@ const teamTopic = `/topic/teams/${TEAM}/channels`;
 /** 만든 차례대로 커지는 24자리 id (Mongo ObjectId 꼴) */
 export const messageId = (n: number) => n.toString(16).padStart(24, '0');
 
+/** 저장소의 출처. 실제 S3는 부르지 않는다 */
+export const CHAT_STORAGE = 'https://jandilog-chat-a5be93.s3.ap-northeast-2.amazonaws.com';
+let attachmentSerial = 0;
+let signed = 0;
+/** 이미 올라간 첨부 하나 */
+export const fileFx = (name: string, o: Partial<AttachmentFx> = {}): AttachmentFx => {
+  attachmentSerial += 1;
+  return { id: messageId(0xf0000 + attachmentSerial), kind: /\.(png|jpe?g|gif|webp)$/i.test(name) ? 'IMAGE' : 'FILE', name, size: 820 * 1024, ...o };
+};
+/** 주소는 읽을 때마다 새로 서명한다. 사진은 보는 것과 내려받는 것이 다르고, 파일은 같다 */
+const gqlAttachment = (a: AttachmentFx) => {
+  signed += 1;
+  const downloadUrl = `${CHAT_STORAGE}/chat/${a.id}?response-content-disposition=attachment&X-Amz-Signature=${signed}`;
+  return { id: a.id, kind: a.kind, name: a.name, contentType: a.kind === 'IMAGE' ? 'image/png' : 'application/octet-stream', size: a.size, url: a.kind === 'IMAGE' ? `${CHAT_STORAGE}/chat/${a.id}?X-Amz-Signature=${signed}` : downloadUrl, downloadUrl };
+};
+
 const compact = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null));
 
 /** 답글과 흔적 없이 지워진 것을 뺀 채널의 메시지 */
@@ -72,6 +96,10 @@ export function chatWorld() {
       { id: '11', name: '일반', messages: [], readBy: {}, mutedBy: [] },
       { id: '12', name: '자유', messages: [], readBy: {}, mutedBy: [] },
     ] as ChannelFx[],
+    /** 주소를 받은 첨부. 보내면 메시지로 옮겨 간다 */
+    uploads: new Map<string, AttachmentFx & { channelId: string; memberId: string }>(),
+    /** 저장소에 올라간 첨부의 id */
+    stored: new Set<string>(),
     /** 만든 차례(오래된 것이 앞) */
     notifications: [] as NotificationFx[],
 
@@ -81,7 +109,7 @@ export function chatWorld() {
       return c;
     },
     /** 소식 없이 저장만 한다 — 처음부터 있던 메시지, 끊긴 동안 온 메시지 */
-    put(channelId: string, authorId: string, content: string, o: Partial<MessageFx> = {}): MessageFx {
+    put(channelId: string, authorId: string | null, content: string, o: Partial<MessageFx> = {}): MessageFx {
       serial += 1;
       // 서버 시각은 오프셋 없는 KST다. 기본은 9시부터 1초 간격
       const at = new Date(Date.UTC(2026, 9, 1, 9, 0, serial)).toISOString().slice(0, 19);
@@ -91,6 +119,8 @@ export function chatWorld() {
         channelId,
         parentId: null,
         authorId,
+        bot: null,
+        attachments: [],
         content,
         mentionIds: world.memberIds.filter((id) => id !== authorId && called.includes(PEOPLE[id]!.githubLogin.toLowerCase())),
         mentionAll: /(?<![\w.-])@(전체|all)(?=$|[\s\p{P}])/iu.test(content),
@@ -106,6 +136,12 @@ export function chatWorld() {
     /** 다른 기기에서 보냄 — 저장하고 소식을 낸다 */
     say(channelId: string, authorId: string, content: string, o: Partial<MessageFx> = {}): MessageFx {
       const m = world.put(channelId, authorId, content, o);
+      world.announce(m);
+      return m;
+    },
+    /** 연결한 레포의 이슈 소식 */
+    issue(channelId: string, bot: BotFx, content: string): MessageFx {
+      const m = world.put(channelId, null, content, { bot, mentionIds: [], mentionAll: false });
       world.announce(m);
       return m;
     },
@@ -149,7 +185,7 @@ export function chatWorld() {
       for (const memberId of world.memberIds) {
         if (memberId === m.authorId) continue;
         const muted = c.mutedBy.includes(memberId);
-        const type = m.mentionAll || m.mentionIds.includes(memberId) ? 'MENTION' : muted ? null : !m.parentId ? 'CHANNEL_MESSAGE' : joined.includes(memberId) ? 'THREAD_REPLY' : null;
+        const type = m.bot ? (muted ? null : 'BOT') : m.mentionAll || m.mentionIds.includes(memberId) ? 'MENTION' : muted ? null : !m.parentId ? 'CHANNEL_MESSAGE' : joined.includes(memberId) ? 'THREAD_REPLY' : null;
         if (type) world.notify({ memberId, type, channelId: c.id, messageId: m.id, parentId: m.parentId, actorId: m.authorId, preview: m.content.slice(0, 100), createdAt: m.createdAt });
       }
     },
@@ -190,6 +226,7 @@ export const gqlMessage = (world: { channel(id: string): ChannelFx }, m: Message
     channelId: m.channelId,
     parentId: m.parentId,
     author: m.deleted || !m.authorId ? null : personOf(m.authorId),
+    bot: m.deleted || !m.bot ? null : { event: 'opened', issueTitle: null, actorLogin: null, ...m.bot },
     content: m.deleted ? '' : m.content,
     mentions: m.deleted ? [] : m.mentionIds.map(personOf),
     mentionAll: !m.deleted && m.mentionAll,
@@ -198,6 +235,7 @@ export const gqlMessage = (world: { channel(id: string): ChannelFx }, m: Message
     createdAt: m.createdAt,
     editedAt: m.deleted ? null : m.editedAt,
     deleted: m.deleted,
+    attachments: m.deleted ? [] : m.attachments.map(gqlAttachment),
     clientId: m.clientId,
   };
 };
@@ -308,7 +346,7 @@ export function serveChat(world: ChatWorld) {
     meOf(ctx);
     return gqlMessage(world, visible(id));
   });
-  backend.on('sendChatMessage', ({ channelId, content, clientId, parentId }, ctx) => {
+  backend.on('sendChatMessage', ({ channelId, content, clientId, parentId, attachmentIds }, ctx) => {
     const me = meOf(ctx);
     const c = world.channel(channelId as string);
     const known = world.channels.flatMap((x) => x.messages).find((m) => m.clientId === clientId && m.authorId === me);
@@ -320,9 +358,31 @@ export function serveChat(world: ChatWorld) {
       const root = visible(parentId);
       if (root.parentId || root.channelId !== c.id) throw backendError('INVALID_INPUT');
     }
-    const m = world.put(channelId as string, me, content as string, { clientId: clientId as string, parentId: (parentId as string | null | undefined) ?? null });
+    const wanted = (attachmentIds as string[] | null | undefined) ?? [];
+    if (wanted.length > 4 || new Set(wanted).size !== wanted.length || (!wanted.length && !(content as string))) throw backendError('INVALID_INPUT');
+    const attachments = wanted.map((id) => {
+      const u = world.uploads.get(id);
+      if (!u || u.memberId !== me || u.channelId !== channelId || !world.stored.has(id)) throw backendError('CHAT_ATTACHMENT_INVALID');
+      return { id: u.id, kind: u.kind, name: u.name, size: u.size };
+    });
+    for (const a of attachments) world.uploads.delete(a.id);
+    const m = world.put(channelId as string, me, content as string, { clientId: clientId as string, parentId: (parentId as string | null | undefined) ?? null, attachments });
     if (world.broadcast) world.announce(m);
     return gqlMessage(world, m);
+  });
+  backend.on('createChatAttachmentUpload', ({ channelId, contentType, size, fileName }, ctx) => {
+    const me = meOf(ctx);
+    world.channel(channelId as string);
+    const image = /^image\/(png|jpeg|gif|webp)$/.test(contentType as string);
+    if ((size as number) < 1 || (size as number) > (image ? 10 : 25) * 1024 * 1024 || (!image && !fileName)) throw backendError('INVALID_INPUT');
+    if (/\.(exe|msi|bat|sh|apk)$/i.test(fileName as string)) throw backendError('CHAT_ATTACHMENT_EXECUTABLE');
+    const a = fileFx(((fileName as string | null) ?? 'image.png').replace(/[\\/:*?"<>|]/g, '_'), { kind: image ? 'IMAGE' : 'FILE', size: size as number });
+    world.uploads.set(a.id, { ...a, channelId: channelId as string, memberId: me });
+    const requiredHeaders = [
+      { name: 'content-type', value: image ? contentType : 'application/octet-stream' },
+      { name: 'if-none-match', value: '*' },
+    ];
+    return { attachmentId: a.id, kind: a.kind, name: a.name, uploadUrl: `${CHAT_STORAGE}/chat/${a.id}?X-Amz-Signature=put`, requiredHeaders, expiresAt: '2026-10-01T09:05:00' };
   });
   backend.on('editChatMessage', ({ messageId: id, content }, ctx) => {
     const m = own(id, meOf(ctx));

@@ -73,7 +73,7 @@ export { LoadMore } from './LoadMore';
 export { ToastProvider, useToast, useToastAbove } from './Toast';
 export { ConfirmProvider, useConfirm } from './Confirm';
 export type { ConfirmOptions } from './Confirm';
-export { Modal } from './Modal';
+export { Modal, useDialog } from './Modal';
 export { Menu, MenuItem } from './Menu';
 export { Kbd } from './Kbd';
 export { VisuallyHidden } from './VisuallyHidden';

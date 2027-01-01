@@ -2,5 +2,8 @@
 export { useTeamChat, type FieldApi, type TeamChatApi, type TeamChatView } from './hooks';
 export type { ChannelStage, ChannelView, TeamChatState, TeamStage } from './teamChat';
 export type { DeskChannel, SendResult } from './desk';
+export type { AttachedFile } from './uploads';
+export { useChatImage, useFileDownload, type ChatImage } from './attachments';
+export { filesOfInput, filesOfPaste, useFileDrop } from './pickFiles';
 export type { ChatChannel } from './api';
 export type { ThreadStage, ThreadView } from './thread';

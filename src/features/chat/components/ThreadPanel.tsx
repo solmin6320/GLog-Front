@@ -3,6 +3,8 @@ import { buildTimeline, type ChatMessage, type ChatPerson, type TimelineItem } f
 import { Button, FullState, IconButton, Skeleton } from '@/shared/ui';
 import { cx } from '@/shared/ui/cx';
 import type { TeamChatView } from '../hooks';
+import { whose } from '../names';
+import { useFileDrop } from '../pickFiles';
 import { createScrollKeeper } from '../scrollKeeper';
 import type { ThreadView } from '../thread';
 import { useAutoLoad } from '../useAutoLoad';
@@ -10,7 +12,9 @@ import { useFlash } from '../useFlash';
 import type { MessageEditor } from '../useMessageEdit';
 import { useRowNav } from '../useRowNav';
 import { Composer } from './Composer';
+import { DropHere } from './DropHere';
 import { LinkLine } from './LinkLine';
+import type { FileActions } from './MessageFiles';
 import { MessageRow, type RowActions } from './MessageRow';
 import { MoreButton } from './MoreButton';
 import { ThreadGone } from './Notices';
@@ -24,6 +28,8 @@ type Shared = {
   held: boolean;
   editor: MessageEditor;
   removingId: string | null;
+  downloading: ReadonlySet<string>;
+  files: FileActions;
   onEdit: (m: ChatMessage) => void;
   onRemove: (m: ChatMessage) => void;
   stop: () => boolean;
@@ -55,11 +61,12 @@ export function ThreadPanel({
 }) {
   const { view, me, held, editor } = shared;
   const { root, stage } = thread;
-  const toWhom = root ? (root.deleted ? '삭제된 메시지에' : `${root.author ? `${root.author.nickname}님의` : '알 수 없는 회원의'} 메시지에`) : '';
+  const toWhom = root ? (root.deleted ? '삭제된 메시지에' : `${root.author ? `${root.author.nickname}님의` : whose(root, me.id)} 메시지에`) : '';
   // 덮인 대화에 쓰던 글 때문에 화면이 남았으면 그 상자는 보이지 않는다 — 여기서 보인다(49-11)
   const behind = covers ? { texts: [view.composer.draft.text, editor.edit?.at === 'room' ? editor.written : ''], saving: view.composer.pending.length > 0 } : undefined;
+  const drop = useFileDrop(root && !held ? view.actions.reply.attach : null);
   return (
-    <section className={cx(s.room, s.thread, covers && s.cover)} aria-label="답글">
+    <section className={cx(s.room, s.thread, covers && s.cover)} aria-label="답글" data-narrow={covers ? undefined : ''} {...drop.zone}>
       <header className={cx(s.roomHead, covers && s.threadHead)}>
         {covers ? (
           <Button variant="outline" size="sm" icon="chevL" onClick={onClose}>
@@ -91,12 +98,13 @@ export function ThreadPanel({
       {root ? (
         <Composer id={thread.id} label={`${toWhom} 달 답글`} placeholder="답글을 입력하세요" rank={1} behind={behind} me={me.id} composer={view.replyComposer} field={view.actions.reply} loadMembers={view.actions.loadMembers} fieldRef={fieldRef} />
       ) : null}
+      {drop.over ? <DropHere /> : null}
     </section>
   );
 }
 
 /** 원래 메시지 · 구분 줄 · 답글. 위에서부터 쌓고 함께 스크롤한다 */
-function Replies({ view, me, touch, held, editor, removingId, onEdit, onRemove, stop, thread, root, focusField }: Shared & { thread: ThreadView; root: ChatMessage; focusField: () => void }) {
+function Replies({ view, me, touch, held, editor, removingId, downloading, files, onEdit, onRemove, stop, thread, root, focusField }: Shared & { thread: ThreadView; root: ChatMessage; focusField: () => void }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [keeper] = useState(() => createScrollKeeper({ fromTop: true }));
@@ -150,7 +158,7 @@ function Replies({ view, me, touch, held, editor, removingId, onEdit, onRemove, 
   useLayoutEffect(() => {
     rowGone.current = nav.rowGone;
   });
-  const rowActions = useMemo<RowActions>(() => ({ onEdit, onRemove, onMenu, onFocusedRowGone: (key) => rowGone.current(key) }), [onEdit, onRemove, onMenu]);
+  const rowActions = useMemo<RowActions>(() => ({ onEdit, onRemove, onMenu, files, onFocusedRowGone: (key) => rowGone.current(key) }), [onEdit, onRemove, onMenu, files]);
 
   const row = (item: Extract<TimelineItem, { kind: 'message' | 'pending' }>) => {
     const id = item.kind === 'message' ? item.message.id : null;
@@ -165,6 +173,7 @@ function Replies({ view, me, touch, held, editor, removingId, onEdit, onRemove, 
         removing={id !== null && removingId === id}
         editor={id !== null && editor.edit?.at === 'thread' && editor.edit.message.id === id ? editor : null}
         flash={id !== null && flash?.id === id ? flash.phase : null}
+        downloading={downloading}
         actions={rowActions}
       />
     );

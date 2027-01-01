@@ -14,6 +14,7 @@ export function ExternalLinkButton({
   icon,
   children,
   className,
+  tabIndex,
 }: {
   href: string;
   variant?: BtnVariant;
@@ -21,9 +22,10 @@ export function ExternalLinkButton({
   icon?: IconName;
   children: ReactNode;
   className?: string;
+  tabIndex?: number;
 }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={buttonClass({ variant, size, className })}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={buttonClass({ variant, size, className })} tabIndex={tabIndex}>
       {icon ? <Icon name={icon} size={ICON_SIZE[size]} /> : null}
       {children}
       <Icon name="ext" size={ICON_SIZE[size]} />

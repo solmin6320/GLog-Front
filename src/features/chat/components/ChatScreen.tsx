@@ -13,14 +13,18 @@ import { paths } from '@/shared/lib/paths';
 import { useVisibleHeight } from '@/shared/lib/visibleHeight';
 import { Button, FullState, PageContainer, useConfirm, useToast } from '@/shared/ui';
 import { cx } from '@/shared/ui/cx';
+import { useFileDownload } from '../attachments';
 import type { ChatChannel } from '../api';
 import { useTeamChat } from '../hooks';
 import { useAnnouncer } from '../useAnnouncer';
 import { isFocusLost } from '../useHandOver';
 import { usePhone, useTouch, useWide } from '../useMedia';
 import { useMessageEdit } from '../useMessageEdit';
+import { usePhotoViewer, type PhotoPlace } from '../usePhotoViewer';
 import { ChannelNameDialog } from './ChannelNameDialog';
+import type { FileActions } from './MessageFiles';
 import { ChannelNotice, LeftTeam, NoChannels } from './Notices';
+import { PhotoViewer } from './PhotoViewer';
 import { Room } from './Room';
 import { Side } from './Side';
 import { ThreadPanel } from './ThreadPanel';
@@ -230,6 +234,24 @@ export function ChatScreen() {
     [stop, confirm, runRemove, toast],
   );
 
+  /* ---------- 사진과 파일 (49-22) ---------- */
+
+  const downloads = useFileDownload(actions.renewFiles);
+  const { download } = downloads;
+  const { openPhoto, viewer: photo } = usePhotoViewer(view, (at) => {
+    const [title, input] = at === 'thread' ? [threadTitleRef, replyRef] : [titleRef, fieldRef];
+    (touch ? title : input).current?.focus({ preventScroll: true });
+  });
+  const { renewFiles } = actions;
+  const [roomFiles, threadFiles] = useMemo(() => {
+    const at = (place: PhotoPlace): FileActions => ({
+      onPhoto: (m, id, opener) => openPhoto(m, id, place, opener),
+      onDownload: (m, file) => void download(m, file),
+      renew: renewFiles,
+    });
+    return [at('room'), at('thread')];
+  }, [openPhoto, download, renewFiles]);
+
   /* ---------- 채널 (49-12) ---------- */
 
   const [dialog, setDialog] = useState<{ channel: { id: string; name: string } | null } | null>(null);
@@ -257,7 +279,7 @@ export function ChatScreen() {
     const { id, name } = channel;
     const ok = await confirm({
       title: `'${name}' 채널을 삭제할까요?`,
-      body: <Sentences items={['이 채널의 메시지가 모두 사라져요.', '되돌릴 수 없어요.']} />,
+      body: <Sentences items={['이 채널의 메시지가 모두 사라져요.', '이 채널에 연결한 레포도 함께 해제돼요.', '되돌릴 수 없어요.']} />,
       confirmLabel: '삭제',
       tone: 'danger',
     });
@@ -350,6 +372,8 @@ export function ChatScreen() {
                 removingId={removingId}
                 covered={covered}
                 threadId={threadId}
+                downloading={downloads.busy}
+                files={roomFiles}
                 titleRef={titleRef}
                 fieldRef={fieldRef}
                 onReply={openThread}
@@ -373,6 +397,8 @@ export function ChatScreen() {
                 held={held}
                 editor={editor}
                 removingId={removingId}
+                downloading={downloads.busy}
+                files={threadFiles}
                 titleRef={threadTitleRef}
                 fieldRef={replyRef}
                 kept={keptReplies}
@@ -395,6 +421,7 @@ export function ChatScreen() {
           onForbidden={onNotLeader}
         />
       ) : null}
+      {photo ? <PhotoViewer message={photo.message} start={photo.photo} files={downloads} renew={renewFiles} onClose={photo.onClose} onClosed={photo.onClosed} /> : null}
       <div className="visually-hidden" aria-live="polite">
         <span key={spoken.id}>{spoken.text}</span>
       </div>

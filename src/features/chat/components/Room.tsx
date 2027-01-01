@@ -5,8 +5,11 @@ import { CountBadge, FullState, Icon, IconButton, Menu, MenuItem, Skeleton } fro
 import { cx } from '@/shared/ui/cx';
 import type { TeamChatView } from '../hooks';
 import type { MessageEditor } from '../useMessageEdit';
+import { useFileDrop } from '../pickFiles';
 import { Composer } from './Composer';
+import { DropHere } from './DropHere';
 import { LinkLine } from './LinkLine';
+import type { FileActions } from './MessageFiles';
 import { MessageList } from './MessageList';
 import s from './chat.module.css';
 
@@ -24,6 +27,8 @@ export function Room({
   removingId,
   covered,
   threadId,
+  downloading,
+  files,
   titleRef,
   fieldRef,
   onReply,
@@ -47,6 +52,9 @@ export function Room({
   /** 답글이 대화를 덮고 있다. 자리와 스크롤을 지키려고 숨기기만 한다 */
   covered: boolean;
   threadId: string | null;
+  /** 내려받는 중인 첨부 */
+  downloading: ReadonlySet<string>;
+  files: FileActions;
   titleRef: RefObject<HTMLHeadingElement | null>;
   fieldRef: RefObject<HTMLTextAreaElement | null>;
   onReply: (m: ChatMessage) => void;
@@ -63,9 +71,10 @@ export function Room({
   const failed = view.stage === 'ready' && channel?.stage === 'failed';
   const name = channel?.name ?? '';
   const muted = view.channels.some((c) => c.id === channel?.id && c.muted);
+  const drop = useFileDrop(ready && !held ? actions.attach : null);
   const focusTitle = () => titleRef.current?.focus({ preventScroll: true });
   return (
-    <section className={cx(s.room, covered && s.covered)}>
+    <section className={cx(s.room, covered && s.covered)} {...drop.zone}>
       <header className={s.roomHead}>
         {back ? <Back back={back} unread={view.unreadElsewhere} /> : null}
         <h2 ref={titleRef} className={s.roomName} tabIndex={-1}>
@@ -86,6 +95,8 @@ export function Room({
           editor={editor.edit?.at === 'room' ? editor : null}
           removingId={removingId}
           threadId={threadId}
+          downloading={downloading}
+          files={files}
           actions={actions}
           onReply={onReply}
           onEdit={onEdit}
@@ -104,6 +115,7 @@ export function Room({
       )}
       {/* 안내 상자가 떠 있으면 뒤로 가기로 못 연 채널에 와도 칸을 둔다. 없애면 쓰던 화면을 떠난 것이 된다(49-11) */}
       {channel && (ready || held) ? <Composer id={channel.id} label={`${name}에 보낼 메시지`} placeholder="메시지를 입력하세요" me={me.id} composer={view.composer} field={actions} loadMembers={actions.loadMembers} fieldRef={fieldRef} /> : null}
+      {drop.over ? <DropHere /> : null}
     </section>
   );
 }

@@ -30,6 +30,16 @@ export const CHAT = {
   spokenMax: 100,
 } as const;
 
+/** 사진과 파일 (49-20 · 49-22). 크기와 개수는 서버의 상한과 같다 */
+export const CHAT_FILE = {
+  /** 메시지 하나에 사진과 파일을 합쳐서 */
+  max: 4,
+  imageMax: 10 * 1024 * 1024,
+  fileMax: 25 * 1024 * 1024,
+  /** 보는 주소를 믿는 시간. 서버는 1시간짜리를 준다 */
+  urlFreshMs: 50 * 60_000,
+} as const;
+
 /** 실시간 연결 (49-2 하트비트 · 49-10) */
 export const REALTIME = {
   /** 서버는 20초마다 보낸다. 10000으로 두면 멀쩡한 연결이 끊길 수 있다(백엔드 계약 2절) */

@@ -1,0 +1,179 @@
+/* TM-06 레포 연결 (시각규격 37절 15-5) */
+.lead {
+  margin: -8px 0 14px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+/* 폼: 레포 이름(나머지) · 채널 220 · [연결] */
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px auto;
+  gap: 0 8px;
+  align-items: start;
+}
+/* 이름표 한 줄 + 8만큼 내려 칸과 한 선에. 오류가 생겨도 자리는 그대로다 */
+.go {
+  padding-top: calc(var(--fs-md) * 1.5 + 8px);
+}
+.go > button {
+  min-height: 46px;
+}
+
+/* 폼 대신 보이는 안내의 첫 문장이 초점을 받는다(흐름문구 35-4) */
+.notice:focus {
+  outline: none;
+}
+
+.list {
+  border-top: 1px solid var(--line);
+}
+[data-tone] + .list {
+  margin-top: 20px;
+}
+.item {
+  scroll-margin-top: calc(var(--header-h) + 16px);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 8px;
+}
+.repo {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.chan {
+  flex: 0 0 184px;
+}
+.btns {
+  flex: none;
+  display: inline-flex;
+  gap: 8px;
+}
+/* 연 동안. 공용 버튼의 올림 규칙보다 세야 마우스를 올려도 초록 테두리다 */
+.btns > button.on[aria-expanded='true']:enabled {
+  background: var(--green-bg);
+  border-color: var(--green);
+}
+
+/* 펼친 'GitHub에서 할 일' */
+.todo {
+  margin: 12px 0 8px;
+}
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  counter-reset: step;
+}
+.steps > li {
+  position: relative;
+  padding-left: 24px;
+  font-size: var(--fs-md);
+  color: var(--ink-2);
+  counter-increment: step;
+}
+.steps > li::before {
+  content: counter(step) '.';
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-weight: 700;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+.word {
+  font-weight: 700;
+  color: var(--ink);
+}
+.val {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.val code {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--mute-bg);
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  line-height: 20px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.acts {
+  flex: none;
+  display: inline-flex;
+  gap: 8px;
+}
+.renewed {
+  margin-top: 8px;
+  font-size: var(--fs-sm);
+}
+
+@media (max-width: 767px) {
+  .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .go {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 20px;
+    padding-top: 0;
+  }
+  .item {
+    padding: 14px 0;
+  }
+  .row {
+    row-gap: 12px;
+  }
+  .repo,
+  .chan {
+    flex: 1 1 100%;
+  }
+  .btns,
+  .acts {
+    margin-left: auto;
+  }
+  .steps {
+    gap: 18px;
+  }
+  /* 번호 아래까지 써서 320에서도 버튼 셋이 한 줄이다 */
+  .val,
+  .renewed {
+    margin-left: -24px;
+  }
+  .val code {
+    flex-basis: 100%;
+  }
+}
+
+/* 고르기 칸 아래에 오류가 떠도 레포 이름과 버튼은 칸과 한 선이다. 칸의 높이(40, 손가락 44)는 Select와 같다 */
+@media (min-width: 768px) {
+  .row:has(select[aria-invalid='true']) {
+    --field: 40px;
+    align-items: flex-start;
+  }
+  .row:has(select[aria-invalid='true']) > :is(.repo, .btns) {
+    display: flex;
+    align-items: center;
+    min-height: var(--field);
+  }
+}
+@media (min-width: 768px) and (pointer: coarse) {
+  .row:has(select[aria-invalid='true']) {
+    --field: var(--tap);
+  }
+}

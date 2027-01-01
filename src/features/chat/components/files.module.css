@@ -1,0 +1,358 @@
+/* 사진과 파일 (시각규격 37절 15-1 · 15-2 · 15-4) — 메시지 안, 보내기 전 자리, 끌어다 놓는 동안.
+   [data-narrow] = 1280의 답글 칸. 화면은 넓어도 칸이 휴대폰만큼 좁아 휴대폰 값을 쓴다 */
+
+/* ---------- 메시지 안 사진 (15-1) ---------- */
+.pics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 160px));
+  gap: 6px;
+  margin: 6px 0 4px;
+}
+.pics.one {
+  grid-template-columns: minmax(0, 280px);
+}
+.pic {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--mute-bg);
+}
+button.pic {
+  cursor: pointer;
+}
+.pic > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* 자르지 않는다 — 작은 칸에서는 [다시 시도]의 누름 44가 칸 아래로 5px 나가고(칸 사이 6), 자르면 초점이 갈 때 칸 안이 밀린다 */
+.picBad {
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 2px 4px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--ink-2);
+}
+[data-narrow] .pics:not(.one) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 280px;
+}
+
+/* ---------- 메시지 안 파일 (15-2) ---------- */
+.files {
+  max-width: 360px;
+  margin: 6px 0 4px;
+}
+.fileList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 7px 14px 7px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  -webkit-tap-highlight-color: transparent;
+}
+.file[aria-busy] {
+  cursor: progress;
+}
+@media (hover: hover) {
+  a.file:hover {
+    border-color: var(--ink-4);
+  }
+}
+a.file:active:not([aria-busy]) {
+  background-image: linear-gradient(var(--press-veil), var(--press-veil));
+}
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--mute-bg);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.tileBad {
+  background: var(--red-bg);
+  color: var(--red);
+}
+.fileMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fileName {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.fileSize {
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* 점 셋이 아이콘보다 넓어도 이름이 밀리지 않게 자리를 정해 둔다 */
+.fileEnd {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-3);
+}
+.fileEnd > * {
+  grid-area: 1 / 1;
+}
+/* 처리 중 — 버튼과 같이 0.3초 뒤에 점으로 (10-1절) */
+.file[aria-busy] .fileEnd > svg {
+  animation: hide 0s linear 300ms forwards;
+}
+.fileDots {
+  opacity: 0;
+  animation: show 0s linear 300ms forwards;
+}
+@keyframes hide {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes show {
+  to {
+    opacity: 1;
+  }
+}
+.fileNote {
+  margin-top: 5px;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  color: var(--ink-3);
+}
+/* 보내는 중인 줄 — 글자처럼 흐리다 */
+.sending .pic,
+.sending .file {
+  opacity: 0.6;
+}
+
+/* ---------- 보내기 전 (15-2) ---------- */
+.tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 10px;
+}
+.up {
+  position: relative;
+  flex: none;
+  height: 64px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.upPhoto {
+  width: 64px;
+  background: var(--mute-bg);
+}
+.upPhoto > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--radius) - 1px);
+  object-fit: cover;
+}
+.upFile {
+  width: 220px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 0 8px;
+}
+.upBad {
+  width: 320px;
+  border-color: var(--red-line);
+}
+/* 이름은 한 줄. 가운데를 줄이고 끝 두 글자와 확장자는 남긴다 */
+.mid {
+  display: flex;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--ink);
+  white-space: pre;
+}
+.mid > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mid > :first-child {
+  min-width: 0;
+}
+.mid > :last-child {
+  flex: none;
+  max-width: 100%;
+}
+.badText {
+  color: var(--red);
+}
+.x {
+  composes: tap from '../../../shared/styles/tapTarget.module.css';
+  position: absolute;
+  z-index: 1;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .x:hover {
+    border-color: var(--ink-4);
+  }
+}
+.veil {
+  position: absolute;
+  inset: -1px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--overlay);
+  color: var(--surface);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.veil > b {
+  display: grid;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  background: var(--dark);
+}
+/* 아래끝의 막대 4. 상자와 같은 둥근 모서리로 자른다 */
+.bar {
+  position: absolute;
+  inset: -1px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  pointer-events: none;
+}
+.bar::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: linear-gradient(var(--green), var(--green)) left / var(--p) 100% no-repeat var(--line);
+}
+[data-narrow] .tray {
+  padding-right: 10px;
+}
+[data-narrow] .upFile {
+  width: calc(50% - 5px);
+}
+[data-narrow] .upBad {
+  width: 100%;
+}
+/* 낮은 화면(보이는 높이 480 미만) — 한 줄만 보이고 나머지는 밀어서 본다. 쌓이면 대화가 없어지고 입력칸이 화면 밖으로 밀린다.
+   위 17 · 오른쪽 18은 [빼기]의 누름 44가 나간 만큼이다. 미는 칸은 밖을 자르므로 입력칸 묶음의 여백까지 넓혀 둔다 */
+:global(html[data-view-low]) .tray {
+  max-height: 91px;
+  margin: -6px -8px 0 0;
+  padding: 17px 18px 10px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---------- 끌어다 놓는 동안 (15-4) ---------- */
+.drop {
+  position: absolute;
+  inset: var(--room-head) 0 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.drop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--surface);
+  opacity: 0.8;
+}
+.drop::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 2px dashed var(--green);
+  border-radius: var(--radius);
+}
+.drop > p {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px;
+  border-radius: var(--radius);
+  background: var(--green-bg);
+  color: var(--green);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  .pics:not(.one) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 280px;
+  }
+  .pics.one {
+    grid-template-columns: minmax(0, 240px);
+  }
+  .tray {
+    padding-right: 10px;
+  }
+  .upFile {
+    width: calc(50% - 5px);
+  }
+  .upBad {
+    width: 100%;
+  }
+}

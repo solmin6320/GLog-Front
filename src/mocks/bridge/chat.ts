@@ -1,15 +1,15 @@
 /**
- * 브리지: 팀 채팅 1 · 2단계 (흐름문구 49절, 백엔드 chat.graphqls · notification.graphqls). 첨부 · 이슈 소식은 3단계에서 등록한다.
+ * 브리지: 팀 채팅 (흐름문구 49절, 백엔드 chat.graphqls · notification.graphqls). 레포 연결은 팀 관리 화면이라 operations.ts에 있다.
  * 실시간 소식은 브리지를 거치지 않는다 — shared/api/realtime.ts가 받고 chatEvents.ts가 같은 모양으로 바꾼다.
  */
-import type { ChatMessage, ChatPerson } from '@/domain/chatMessages';
+import type { ChatPerson } from '@/domain/chatMessages';
 import { toChatMessage, type BackendChatMessage } from '@/shared/api/chatEvents';
 import { ask, BackendUnreachable, BridgeError, callBackend, type GqlError, type GqlResult } from './backend';
 
 type Op = (vars: Record<string, unknown>, auth: string | null) => Promise<Record<string, unknown>>;
 
 const PERSON_FIELDS = 'id nickname githubLogin profileImageUrl';
-const MESSAGE_FIELDS = `id channelId parentId author { ${PERSON_FIELDS} } content mentions { ${PERSON_FIELDS} } mentionAll replyCount lastReplyAt createdAt editedAt deleted clientId`;
+const MESSAGE_FIELDS = `id channelId parentId author { ${PERSON_FIELDS} } bot { repo issueNumber issueUrl } content mentions { ${PERSON_FIELDS} } mentionAll replyCount lastReplyAt createdAt editedAt deleted attachments { id kind name size url downloadUrl } clientId`;
 const PAGE_FIELDS = `items { ${MESSAGE_FIELDS} } nextCursor prevCursor`;
 const CHANNEL_FIELDS = 'id name unreadCount muted';
 
@@ -18,8 +18,16 @@ type BackendPage = { items: BackendChatMessage[]; nextCursor: string | null; pre
 
 const channel = (c: BackendChannel) => ({ __typename: 'ChatChannel', ...c });
 const message = (raw: BackendChatMessage) => {
-  const m: ChatMessage = toChatMessage(raw);
-  return { __typename: 'ChatMessage', ...m, author: m.author && { __typename: 'TeamPerson', ...m.author }, mentions: m.mentions.map((p) => ({ __typename: 'TeamPerson', ...p })) };
+  const m = toChatMessage(raw, 0);
+  return {
+    __typename: 'ChatMessage',
+    ...m,
+    author: m.author && { __typename: 'TeamPerson', ...m.author },
+    bot: m.bot && { __typename: 'ChatBot', ...m.bot },
+    mentions: m.mentions.map((p) => ({ __typename: 'TeamPerson', ...p })),
+    // 받은 때는 화면이 답을 받고 적는다(features/chat/api.ts)
+    attachments: m.attachments.map(({ receivedAt: _at, ...a }) => ({ __typename: 'ChatAttachment', ...a })),
+  };
 };
 const page = (p: BackendPage) => ({ __typename: 'ChatMessagePage', items: p.items.map(message), nextCursor: p.nextCursor, prevCursor: p.prevCursor });
 
@@ -79,12 +87,12 @@ const NO_ANSWER: GqlError = { message: 'no graphql answer', extensions: { code: 
  * 보내기만 '답을 못 받음'과 '거절당함'을 가른다(49-8). GraphQL 답이 아니면(앞단의 502 등) 이미 저장됐을 수 있어 NO_ANSWER로 알린다.
  * 연결 끊김(BackendUnreachable)은 다른 연산처럼 NETWORK가 된다
  */
-const send: Op = async ({ channelId, content, clientId, parentId }, auth) => {
+const send: Op = async ({ channelId, content, clientId, parentId, attachmentIds }, auth) => {
   let r: GqlResult<{ sendChatMessage: BackendChatMessage }>;
   try {
     r = await callBackend(
-      `mutation($channelId: ID!, $content: String!, $clientId: String, $parentId: ID) { sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId, parentId: $parentId) { ${MESSAGE_FIELDS} } }`,
-      { channelId, content, clientId, parentId: parentId ?? null },
+      `mutation($channelId: ID!, $content: String!, $clientId: String, $parentId: ID, $attachmentIds: [ID!]) { sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId, parentId: $parentId, attachmentIds: $attachmentIds) { ${MESSAGE_FIELDS} } }`,
+      { channelId, content, clientId, parentId: parentId ?? null, attachmentIds: attachmentIds ?? null },
       auth,
     );
   } catch (e) {
@@ -93,6 +101,18 @@ const send: Op = async ({ channelId, content, clientId, parentId }, auth) => {
   if (r.errors?.length) throw new BridgeError(r.errors);
   if (!r.data) throw new BridgeError([NO_ANSWER]);
   return { sendChatMessage: message(r.data.sendChatMessage) };
+};
+
+type BackendUpload = { attachmentId: string; kind: string; name: string; uploadUrl: string; requiredHeaders: { name: string; value: string }[] };
+
+const createUpload: Op = async ({ channelId, contentType, size, fileName }, auth) => {
+  const d = await ask<{ createChatAttachmentUpload: BackendUpload }>(
+    `mutation($channelId: ID!, $contentType: String!, $size: Int!, $fileName: String) { createChatAttachmentUpload(channelId: $channelId, contentType: $contentType, size: $size, fileName: $fileName) { attachmentId kind name uploadUrl requiredHeaders { name value } } }`,
+    { channelId, contentType, size, fileName: fileName ?? null },
+    auth,
+  );
+  const u = d.createChatAttachmentUpload;
+  return { createChatAttachmentUpload: { __typename: 'ChatAttachmentUpload', ...u, requiredHeaders: u.requiredHeaders.map((h) => ({ __typename: 'ChatAttachmentHeader', ...h })) } };
 };
 
 const edit: Op = async ({ messageId, content }, auth) => {
@@ -155,6 +175,7 @@ export const CHAT_BRIDGED: Record<string, Op> = {
   ChatTeamUnreadQuery: teamUnread,
   ChatTeamMembersQuery: teamMembers,
   ChatSendMessage: send,
+  ChatCreateAttachmentUpload: createUpload,
   ChatEditMessage: edit,
   ChatDeleteMessage: remove,
   ChatMarkRead: markRead,

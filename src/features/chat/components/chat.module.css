@@ -203,6 +203,7 @@
 
 /* ---------- 대화 머리와 안내 줄 (6항) ---------- */
 .room {
+  --room-head: 60px;
   position: relative;
   flex: 1;
   min-width: 0;
@@ -217,7 +218,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 60px;
+  height: var(--room-head);
   padding: 0 12px 0 20px;
   border-bottom: 1px solid var(--line-2);
 }
@@ -484,6 +485,29 @@
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
+/* 이슈 소식 (15-1) */
+.botMark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  background: var(--dark);
+  color: var(--surface);
+}
+.tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--mute-bg);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 18px;
+}
+.main > .issue {
+  margin: 6px 0 4px;
+}
 .text {
   max-width: var(--w-md);
   font-size: var(--fs-md);
@@ -537,7 +561,8 @@
 }
 @media (max-width: 767px), (pointer: coarse) {
   /* 버튼 28 + 위아래 8 = 누름 44. 본문의 주소 · 아래 줄과 겹치지 않는다 */
-  .replies {
+  .replies,
+  .main > .issue {
     margin: 8px 0;
   }
 }
@@ -792,6 +817,10 @@
   flex: none;
   height: var(--tap);
 }
+.form > .attach {
+  width: var(--tap);
+  height: var(--tap);
+}
 .note {
   display: flex;
   justify-content: space-between;
@@ -842,8 +871,10 @@
     border: 0;
     border-radius: 0;
   }
+  .room {
+    --room-head: 48px;
+  }
   .roomHead {
-    height: 48px;
     padding: 0 4px;
     gap: 4px;
   }
@@ -934,9 +965,11 @@
     border: 0;
     border-radius: 0;
   }
-  :global(html[data-view-low]) .team,
-  :global(html[data-view-low]) .roomHead {
+  :global(html[data-view-low]) .team {
     height: 48px;
+  }
+  :global(html[data-view-low]) .room {
+    --room-head: 48px;
   }
   :global(html[data-view-low]) .panel .teamBtn {
     border-top-left-radius: 0;
@@ -960,6 +993,10 @@
 /* 머리와 메시지 한 줄은 남기고 늘어난다. 줄지 않으면 입력칸 아래쪽이 키보드에 가린다 */
 :global(html[data-view-tiny]) .form .input {
   max-height: min(calc(22px * 4 + 22px), max(var(--tap), calc(var(--vvh, 100dvh) - 84px)));
+}
+/* 붙인 것이 있으면 그 한 줄(85)만큼 더 낮춘다 */
+:global(html[data-view-tiny]) .withFiles .input {
+  max-height: min(calc(22px * 4 + 22px), max(var(--tap), calc(var(--vvh, 100dvh) - 169px)));
 }
 /* 안내 상자가 있으면 한 줄만. 320에서 상자가 위쪽 토스트에 덮이거나 입력칸이 키보드에 가리지 않는 높이다 */
 :global(html[data-view-tiny]) .underBox .input {

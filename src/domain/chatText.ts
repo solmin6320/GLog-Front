@@ -20,9 +20,10 @@ export const normalizeMessage = (raw: string): string => trimBlank(dropControls(
 export const messageLength = (raw: string): number => codePointLength(normalizeMessage(raw));
 
 export type MessageCheck = 'ok' | 'empty' | 'tooLong';
-export function checkMessage(raw: string): MessageCheck {
+/** files = 함께 붙인 사진과 파일의 수. 있으면 글이 없어도 된다(49-21) */
+export function checkMessage(raw: string, files = 0): MessageCheck {
   const n = messageLength(raw);
-  if (n === 0) return 'empty';
+  if (n === 0) return files > 0 ? 'ok' : 'empty';
   return n > CHAT.messageMax ? 'tooLong' : 'ok';
 }
 

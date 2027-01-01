@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { notificationPath, type AppNotification } from '@/domain/notifications';
+import { CHAT_FILE_MSG } from '@/domain/messages';
 import { formatDateTime } from '@/shared/lib/format';
 import { Avatar, Icon, VisuallyHidden } from '@/shared/ui';
 import { cx } from '@/shared/ui/cx';
@@ -55,7 +56,8 @@ export function NotificationRow({ n, onOpen }: { n: AppNotification; onOpen(id: 
   const to = notificationPath(n);
   const where = whereOf(n);
   // 팀장이 된 알림에는 서버가 첫 줄과 같은 말('팀장이 됐어요')을 미리보기로 준다 — 보이지 않는다(49-17)
-  const preview = n.accessible && n.type !== 'TEAM_LEADER_ASSIGNED' ? n.preview : null;
+  // 빈 글자면 사진이나 파일만 보낸 메시지다 — 어느 쪽인지는 알림에 없다(49-22)
+  const preview = n.accessible && n.type !== 'TEAM_LEADER_ASSIGNED' ? (n.preview === '' ? CHAT_FILE_MSG.previewEmpty : n.preview) : null;
   const time = <time dateTime={n.createdAt}>{formatDateTime(n.createdAt)}</time>;
   const inner = (
     <>

@@ -19,6 +19,8 @@
   gap: 8px;
   max-width: 100%;
   padding: 11px 18px;
+  /* 바탕이 같은 색인 사진 창에서만 테두리가 있다 (시각규격 37절 15-3) */
+  border: var(--toast-border, 0);
   border-radius: 999px;
   background: var(--dark);
   color: var(--surface);
