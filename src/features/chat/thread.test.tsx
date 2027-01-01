@@ -172,6 +172,37 @@ describe('답글의 다시 연결과 실패', () => {
     expect(replyTexts(chat.view()).filter((t) => t === '1')).toHaveLength(1);
   });
 
+  it.each([
+    ['연', true],
+    ['열지 않은', false],
+  ])('끊긴 동안 바뀐 답글 수와 마지막 시각을 이어질 때 대화에도 적는다 — 답글을 %s 화면', async (_name, opened) => {
+    const root = world.put('11', '2', '처음');
+    putReplies(root, 1);
+    const chat = opened ? await readyThread({ thread: root.id }) : await openReady();
+    expect(chat.view().channel!.messages[0]!.replyCount).toBe(1);
+    world.broadcast = false;
+    realtime.drop();
+    const last = putReplies(root, 3, '3')[2]!;
+    await settle(() => expect(realtime.live()).toBe(1));
+    await settle(() => expect(chat.view().channel!.messages[0]).toMatchObject({ replyCount: 4, lastReplyAt: last.createdAt }));
+  });
+
+  it('목록을 다시 읽는 동안 온 메시지에 답글이 달려도 그 수가 남는다', async () => {
+    const chat = await openReady();
+    let answer: () => void = () => undefined;
+    backend.on('chatMessages', () => new Promise((r) => (answer = () => r({ items: [], nextCursor: null, prevCursor: null }))));
+    realtime.drop();
+    await settle(() => expect(realtime.live()).toBe(1));
+    await quiet();
+    const root = world.say('11', '2', '새 글');
+    world.reply(root, '3', '답글');
+    await quiet();
+    expect(chat.view().channel!.messages[0]!.replyCount).toBe(1);
+    answer();
+    await quiet();
+    expect(chat.view().channel!.messages.map((m) => [m.content, m.replyCount])).toEqual([['새 글', 1]]);
+  });
+
   it('끊긴 동안 원래 메시지가 사라졌으면 gone이고 쓰던 답글은 닫을 때까지 있다', async () => {
     const root = world.put('11', '2', '처음');
     const chat = await readyThread({ thread: root.id });

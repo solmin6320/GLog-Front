@@ -130,6 +130,7 @@ export const joinsUp = (list: readonly ChatMessage[], page: MessagePage): boolea
 
 /**
  * 맨 아래쪽을 새로 읽은 답을 목록에 옮긴다. page가 덮는 구간은 page가 옳다 — 거기 없는 것은 그새 삭제된 것이다.
+ * - 답글 수가 바뀌어도 editedAt은 그대로라, 같은 시각이면 가진 것이 아니라 page를 고른다
  * - 이어지면 그보다 오래된 것을 남긴다. 이어지지 않으면 새것으로 바꾼다(가운데가 빈 목록을 만들지 않는다)
  * - fresh = 이 답을 기다리는 동안 실시간이나 보내기의 답으로 온 id. page에 없어도 남긴다
  * - solid = 빈틈 없이 이어진 목록. 끊겼다가 받은 것을 뺀 것이고, 이어지는지는 이것으로 본다
@@ -146,8 +147,8 @@ export function applyLatest(
   // 채널의 처음까지 읽었으면 그보다 오래된 것은 없다
   const kept = page.nextCursor === null ? [] : older;
   const known = new Set(page.messages.map((m) => m.id));
-  const overlay = list.filter((m) => fresh.has(m.id) || known.has(m.id));
-  return { messages: mergeMessages([...kept, ...page.messages], overlay), nextCursor: kept.length ? cursor : page.nextCursor };
+  const held = list.filter((m) => fresh.has(m.id) || known.has(m.id));
+  return { messages: mergeMessages([...kept, ...held], page.messages), nextCursor: kept.length ? cursor : page.nextCursor };
 }
 
 /* ---------- 안 읽은 자리 (49-7) ---------- */
