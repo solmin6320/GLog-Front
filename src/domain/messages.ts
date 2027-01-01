@@ -228,8 +228,7 @@ export const CHAT_FILE_MSG = {
   hasFailed: '올리지 못한 것이 있어요. 다시 올리거나 빼고 보내 주세요.',
   /** 수정 칸 */
   editKeeps: '붙인 사진과 파일은 바꿀 수 없어요.',
-  /** 보기 · 내려받기 */
-  /** 좁으면 문장 사이에서 꺾는다 */
+  /** 보기 · 내려받기. unchecked는 좁으면 문장 사이에서 꺾는다 */
   unchecked: ['검사하지 않은 파일이에요.', '믿을 수 있을 때만 받아 주세요.'],
   imageFailed: '사진을 불러오지 못했어요.',
   downloadFailed: (kind: 'IMAGE' | 'FILE'): string => `${kind === 'IMAGE' ? '사진을' : '파일을'} 내려받지 못했어요. 조금 뒤에 다시 시도해 주세요.`,
