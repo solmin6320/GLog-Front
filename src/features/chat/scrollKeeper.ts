@@ -92,7 +92,9 @@ export function createScrollKeeper({ fromTop = false } = {}) {
     }
     if (follow) toEnd();
     else {
-      const kept = marks.find((m) => m.row.isConnected);
+      // 위가 잘린 줄은 폭이 바뀌면 높이가 달라져 보던 줄을 민다. 온전히 보이는 첫 줄을 붙잡는다(시각규격 37절 14-2)
+      const left = marks.filter((m) => m.row.isConnected);
+      const kept = left.find((m) => m.top >= 0) ?? left[0];
       const moved = kept ? topIn(box, kept.row) - kept.top : 0;
       if (moved) box.scrollTop += moved;
     }

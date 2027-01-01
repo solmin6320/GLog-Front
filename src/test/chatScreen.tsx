@@ -36,12 +36,13 @@ const BLOCKS = '.more, .moreBelow, .day, .fresh, .count, .none, .msg';
 const heightOf = (el: Element) => (el.matches('.day, .fresh, .count') ? 30 : 40);
 const blocksIn = (el: Element) => Array.from(el.querySelectorAll(BLOCKS));
 
-/** 메시지 목록에 높이를 준다. view를 바꾸면 칸이 낮아지거나 높아진 것이다 */
+/** 메시지 목록에 높이를 준다. view를 바꾸면 칸이 낮아지거나 높아진 것이다. extra는 폭이 좁아져 늘어난 줄의 높이 */
 export function fakeLayout(view = 400) {
-  const layout = { view, resized: () => undefined as void };
+  const layout = { view, extra: (_el: Element) => 0, resized: () => undefined as void };
+  const tall = (el: Element) => heightOf(el) + layout.extra(el);
   const tops = new WeakMap<Element, number>();
   const list = (el: Element) => el.matches('.scroll');
-  const full = (el: Element) => blocksIn(el).reduce((n, b) => n + heightOf(b), 0);
+  const full = (el: Element) => blocksIn(el).reduce((n, b) => n + tall(b), 0);
   const own = (name: 'scrollHeight' | 'clientHeight', get: (el: Element) => number) => {
     const was = Object.getOwnPropertyDescriptor(Element.prototype, name)!;
     vi.spyOn(Element.prototype, name, 'get').mockImplementation(function (this: Element) {
@@ -66,9 +67,9 @@ export function fakeLayout(view = 400) {
     let top = box.closest('.thread') ? 0 : Math.max(0, layout.view - full(box));
     for (const b of blocksIn(box)) {
       if (b === this) break;
-      top += heightOf(b);
+      top += tall(b);
     }
-    return new DOMRect(0, top - box.scrollTop, 600, heightOf(this));
+    return new DOMRect(0, top - box.scrollTop, 600, tall(this));
   });
   // 크기가 바뀐 것을 알리는 때를 테스트가 정한다
   const watchers = new Set<() => void>();
