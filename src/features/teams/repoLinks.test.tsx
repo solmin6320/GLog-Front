@@ -74,6 +74,22 @@ it('서버가 거절하면 그 코드로 던진다. 없어진 채널과 상한�
   await waitFor(() => expect(now().data!.limit).toBe(1));
 });
 
+it('이미 해제된 연결이면 gone이고 그 줄이 없어진다. 채널이 없어진 것과는 다시 받은 목록으로 가른다', async () => {
+  const repos = serveRepoLinks();
+  const first = repos.add('dongari/web');
+  const [second, third, last] = ['dongari/app', 'dongari/api', 'dongari/docs'].map((n) => repos.add(n));
+  const { now, run, names } = await open();
+  repos.links = [last!];
+  expect(await run((a) => a.unlink(first.id))).toBe('gone');
+  expect(names()).toEqual(['dongari/docs → 일반']);
+  expect(await run((a) => a.regenerateSecret(second!.id))).toBe('gone');
+  expect(await run((a) => a.changeChannel(third!.id, '12'))).toBe('gone');
+  repos.channels = repos.channels.slice(0, 1);
+  expect(await run((a) => a.changeChannel(last!.id, '12'))).toBe('NOT_FOUND');
+  expect(now().data!.channels).toHaveLength(1);
+  expect(names()).toEqual(['dongari/docs → 일반']);
+});
+
 it('팀장이 아니면 FORBIDDEN이다', async () => {
   serveRepoLinks({ leaderId: '2' });
   const { now } = await open();

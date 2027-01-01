@@ -81,7 +81,7 @@ describe('TM-06 팀 관리', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '팀 관리' })).toBeInTheDocument();
     await screen.findByRole('heading', { name: '초대코드' });
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(['초대코드', '아이디로 초대', '팀원', '팀 이름 · 설명 · 이미지', '공개 설정', '팀 글 관리', '팀 나가기 · 삭제']);
+    expect(headings).toEqual(['초대코드', '아이디로 초대', '팀원', '팀 이름 · 설명 · 이미지', '공개 설정', '레포 연결', '팀 글 관리', '팀 나가기 · 삭제']);
 
     expect(screen.getByTestId('invite-code')).toHaveTextContent('JD7K-Q2MA');
     expect(screen.getByText('코드는 바뀌지 않아요. 팀원에게 이 코드를 알려 주세요.')).toBeInTheDocument();
