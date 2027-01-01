@@ -1,0 +1,21 @@
+/* ‹ › 버튼 — 보이는 32, 누름 44. .btn을 두 번 쓴 까닭: 공용 Button 클래스와 무게가 같으면 빌드 순서에 따라 모양이 달라진다 */
+.btn.btn {
+  position: relative;
+  flex: none;
+  width: var(--control-sm);
+  padding: 0;
+}
+.btn.btn::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--tap);
+  height: var(--tap);
+  transform: translate(-50%, -50%);
+}
+.btn.btn[aria-disabled='true'] {
+  border-color: var(--line);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
