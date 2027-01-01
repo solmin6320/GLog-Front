@@ -156,6 +156,7 @@ export const TEAM_REPO_LIMIT_COPY = {
 /* ---------- 팀 채팅 (흐름문구 49-8 ~ 49-13) ---------- */
 
 const CHAT_KEPT = '쓴 글은 그 채널 입력칸에 있어요.';
+const REPLY_KEPT = '쓴 글은 그 답글 입력칸에 있어요.';
 
 export const CHAT_MSG = {
   /** 답을 못 받음. 돌려놓은 글이 혼자일 때 · 다른 글과 합쳐졌을 때 */
@@ -167,6 +168,10 @@ export const CHAT_MSG = {
   sendUnconfirmedAway: (channel: string): string => `'${channel}'에 메시지를 보냈는지 확인하지 못했어요. ${CHAT_KEPT}`,
   /** 떠난 채널이 삭제됐다 — 돌려놓을 입력칸이 없다 */
   sendFailedChannelGone: (channel: string): string => `'${channel}' 채널이 삭제돼 메시지를 보내지 못했어요.`,
+  /** 답글을 보내고 떠난 뒤(49-15, 2026-12-31 PM 확인). 원래 메시지가 지워졌으면 돌려놓을 입력칸이 없다 */
+  replyFailedAway: (channel: string): string => `'${channel}'에 답글을 보내지 못했어요. ${REPLY_KEPT}`,
+  replyUnconfirmedAway: (channel: string): string => `'${channel}'에 답글을 보냈는지 확인하지 못했어요. ${REPLY_KEPT}`,
+  replyFailedGone: '메시지가 삭제돼 답글을 보내지 못했어요.',
   messageTooLong: '메시지는 4000자까지 쓸 수 있어요.',
   messageEdited: '메시지를 수정했어요.',
   messageGone: '이미 삭제된 메시지예요.',
@@ -204,6 +209,8 @@ export type ChatSendFailure = {
   alone: boolean;
   /** 그 채널을 보고 있지 않다 */
   away: boolean;
+  /** 답글이다(49-15) */
+  reply?: boolean;
   channel: string;
 };
 export type ChatNotice = { tone: 'info' | 'error'; text: string };
@@ -212,7 +219,8 @@ export type ChatNotice = { tone: 'info' | 'error'; text: string };
 export function chatSendFailure(f: ChatSendFailure): ChatNotice | null {
   const error = (text: string): ChatNotice => ({ tone: 'error', text });
   if (f.code === 'UNAUTHENTICATED' || f.code === 'ACCOUNT_SUSPENDED') return null;
-  if (f.away && f.code === 'NOT_FOUND') return error(CHAT_MSG.sendFailedChannelGone(f.channel));
+  if (f.away && f.code === 'NOT_FOUND') return error(f.reply ? CHAT_MSG.replyFailedGone : CHAT_MSG.sendFailedChannelGone(f.channel));
+  if (f.away && f.reply) return error(f.kind === 'unconfirmed' ? CHAT_MSG.replyUnconfirmedAway(f.channel) : CHAT_MSG.replyFailedAway(f.channel));
   if (f.away) return error(f.kind === 'unconfirmed' ? CHAT_MSG.sendUnconfirmedAway(f.channel) : CHAT_MSG.sendFailedAway(f.channel));
   if (f.kind === 'unconfirmed') return error(f.alone ? CHAT_MSG.sendUnconfirmed : CHAT_MSG.sendUnconfirmedMerged);
   if (f.code === 'NOT_FOUND' || f.code === 'FORBIDDEN') return null;

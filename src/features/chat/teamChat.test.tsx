@@ -730,7 +730,7 @@ describe('CT15 거절당한 연결', () => {
 });
 
 describe('CT19 답글 소식', () => {
-  it('목록에도 안 읽은 수에도 들어가지 않는다', async () => {
+  it('목록에도 채널의 안 읽은 수에도 들어가지 않고 원래 메시지의 답글 수만 바뀐다', async () => {
     const root = world.put('11', '1', '처음');
     const chat = await openReady();
     const reply = world.reply(root, '2', '답글');
@@ -738,6 +738,7 @@ describe('CT19 답글 소식', () => {
     world.tellDeleted('11', reply.id, root.id);
     await quiet();
     expect(texts(chat.view())).toEqual(['처음']);
+    expect(chat.view().channel!.messages[0]).toMatchObject({ replyCount: 1, lastReplyAt: reply.createdAt });
     expect(chat.view().channels.map((c) => c.unread)).toEqual([0, 0]);
   });
 });

@@ -40,16 +40,16 @@ export function useMessageEdit(view: TeamChatView, channelId: string | null, onM
   // 고치는 중에 다른 탭에서 삭제했다. 저장하는 중이면 그 답이 말한다
   const { putBack } = actions;
   const gone = edit !== null && !edit.saving && stage === 'ready' && channel?.stage === 'ready' && !channel.messages.some((m) => m.id === edit.message.id && !m.deleted);
-  const [lost, setLost] = useState<{ channelId: string; text: string } | null>(null);
+  const [lost, setLost] = useState<{ message: ChatMessage; text: string } | null>(null);
   if (gone) {
     setEdit(null);
-    setLost({ channelId: edit.message.channelId, text: written });
+    setLost({ message: edit.message, text: written });
   }
   const told = useRef<typeof lost>(null);
   useEffect(() => {
     if (!lost || told.current === lost) return;
     told.current = lost;
-    if (lost.text) putBack(lost.channelId, lost.text);
+    if (lost.text) putBack(lost.message, lost.text);
     toast.info(CHAT_MSG.messageGone);
     onMoved();
   }, [lost, putBack, toast, onMoved]);
