@@ -133,6 +133,27 @@
   margin-bottom: 8px;
   font-size: var(--fs-sm);
 }
+/* ② 받는 동안의 뼈대 — 7칸 줄은 실제 줄을 숨겨 높이를 잡고, 칸 자리와 범례 끝 줄에 막대를 겹친다 (시각규격 8절 C-8) */
+.hold {
+  visibility: hidden;
+}
+.skStrip {
+  position: relative;
+}
+.skCells {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  gap: 7px;
+}
+.skCells > span {
+  flex: 0 1 54px;
+  aspect-ratio: 1 / 1;
+}
+.skLegend {
+  position: absolute;
+  inset: auto 0 3px;
+}
 .teamlessBody {
   margin-top: 6px;
   font-size: var(--fs-sm);

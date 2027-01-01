@@ -17,6 +17,22 @@ export function Skeleton({ width = '100%', height = 14, radius }: { width?: numb
   );
 }
 
+/**
+ * 글자가 정하는 높이는 실제 부품(children)을 숨겨 자리만 잡고, 그 자리 왼쪽 가운데에 회색 줄을 놓는다 (시각규격 8절 C-8).
+ * 읽기에서 빼는 것(aria-hidden)은 쓰는 쪽이 뼈대 전체에 건다.
+ */
+export function Hold({ width, height, children }: { width: number; height: number; children: ReactNode }) {
+  return (
+    // 숨긴 글자가 짧아도 회색 줄은 정한 폭 그대로
+    <div className={styles.holdBox} style={{ minWidth: width }}>
+      <div className={styles.hold}>{children}</div>
+      <span className={styles.holdBar}>
+        <Skeleton width={width} height={height} />
+      </span>
+    </div>
+  );
+}
+
 /** 프리셋 공통 — "불러오는 중이에요"를 한 번만 알린다 */
 function Busy({ className, children }: { className?: string; children: ReactNode }) {
   return (

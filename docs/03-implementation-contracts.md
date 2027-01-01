@@ -79,6 +79,7 @@ export function RowItem(p: { children: ReactNode; right?: ReactNode; to?: string
 
 export function EmptyState(p: { title: string; body?: ReactNode; action?: ReactNode; icon?: IconName }): JSX.Element;
 export function Skeleton(p: { width?: number | string; height?: number | string; radius?: number }): JSX.Element;
+export function Hold(p: { width: number; height: number; children: ReactNode }): JSX.Element; // children은 숨겨 높이만 잡고 그 자리에 회색 줄
 export function ListSkeleton(p: { rows?: number }): JSX.Element;
 export function TableSkeleton(p: { rows?: number; cols?: number; card?: readonly ('text' | 'badge' | 'photo' | 'button' | 'tall')[]; folded?: number }): JSX.Element; // 767 이하는 DataTable처럼 카드
 export function CardSkeleton(p: { height?: number }): JSX.Element;

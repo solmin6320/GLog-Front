@@ -22,6 +22,7 @@ import {
   ExternalLinkButton,
   Foot,
   GrassHeatmap,
+  Hold,
   Icon,
   InfoBox,
   LinkButton,
@@ -468,19 +469,6 @@ export function ProfileSkeleton({ isOwn, isAdmin }: { isOwn: boolean; isAdmin: b
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-/** 실제 부품(children)은 숨겨 자리만 잡고, 그 자리 왼쪽 가운데에 회색 줄을 놓는다 */
-function Hold({ width, height, children }: { width: number; height: number; children: ReactNode }) {
-  return (
-    // 숨긴 글자가 짧아도 회색 줄은 정한 폭 그대로
-    <div className={s.holdBox} style={{ minWidth: width }}>
-      <div className={s.hold}>{children}</div>
-      <span className={s.holdBar}>
-        <Skeleton width={width} height={height} />
-      </span>
     </div>
   );
 }
