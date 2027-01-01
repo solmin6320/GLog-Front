@@ -24,7 +24,7 @@ export function Avatar({
 }: {
   name: string;
   imageUrl?: string | null;
-  size?: 20 | 28 | 32 | 40 | 44 | 56 | 72 | 88;
+  size?: 20 | 24 | 28 | 32 | 40 | 44 | 56 | 72 | 88;
   shape?: 'circle' | 'square';
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);

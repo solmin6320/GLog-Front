@@ -18,8 +18,10 @@ import s from '../repoView.module.css';
  */
 export const MARKDOWN_MAX_BYTES = 128 * 1024;
 
-/** README와 마크다운 파일 (흐름문구 41-10). 변환하지 못하면 쓴 글자 그대로 보인다 */
-export function Markdown({ docKey, text, context, fileName }: { docKey: string; text: string; context: LinkContext; fileName: string }) {
+type Source = { docKey: string; text: string; context: LinkContext };
+
+/** 보일 준비가 끝나기 전에는 null */
+function useMarkdown({ docKey, text, context }: Source) {
   // 결과에는 링크 주소가 들어 있으므로 주소를 정하는 값도 열쇠다 — 기본 브랜치를 모르고 만든 결과를 안 뒤에 다시 쓰지 않는다
   const { place, repo, defaultBranch } = context;
   const html = useRendered(`md:${docKey}:${JSON.stringify([place.userId, place.org, repo, defaultBranch])}`, async () => {
@@ -29,9 +31,24 @@ export function Markdown({ docKey, text, context, fileName }: { docKey: string; 
   });
   // 그림의 크기를 읽는 동안(0.5초까지)도 뼈대를 둔다 — 그림이 온 뒤 글이 밀리지 않게
   const sized = useImageSizes(html === 'plain' ? null : html);
-  if (html === null || !sized) return <ArticleSkeleton />;
-  if (html === 'plain') return <PlainText text={text} />;
+  return sized ? html : null;
+}
+
+/** README와 마크다운 파일 (흐름문구 41-10). 변환하지 못하면 쓴 글자 그대로 보인다 */
+export function Markdown({ fileName, ...source }: Source & { fileName: string }) {
+  const html = useMarkdown(source);
+  if (html === null) return <ArticleSkeleton />;
+  if (html === 'plain') return <PlainText text={source.text} />;
   return <Article html={html} fileName={fileName} />;
+}
+
+/** 화면에 붙이지 않고 먼저 만든다. 그 뒤 같은 것을 그리면 뼈대 없이 바로 나온다 (41-21 ④) */
+export function PrepareMarkdown({ onReady, ...source }: Source & { onReady: () => void }) {
+  const ready = useMarkdown(source) !== null;
+  useEffect(() => {
+    if (ready) onReady();
+  }, [ready, onReady]);
+  return null;
 }
 
 export function PlainText({ text }: { text: string }) {

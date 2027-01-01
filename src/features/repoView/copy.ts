@@ -5,7 +5,7 @@ export const REPO_COPY = {
   license: '라이선스 보기',
   github: 'GitHub에서 보기',
   copyright: '저작권 공지 보기',
-  freshness: '새 푸시는 보통 다음 날 아침에 반영돼요.',
+  freshness: '새 푸시는 보통 몇 분이면 보여요.',
   files: '파일',
   symlink: '심볼릭 링크',
   submodule: '서브모듈',
@@ -45,10 +45,30 @@ export const REPO_COPY = {
   /** GitHub가 로그인 없이 보는 것을 막은 때(401) */
   blocked: '지금은 GitHub에서만 볼 수 있어요.',
   blockedImage: '이미지 보기',
+  info: '레포 정보',
+  site: '웹사이트',
+  topics: '토픽',
+  languages: '언어',
+  otherLanguages: '그 밖',
+  contributors: '기여자',
+  releases: '릴리스',
+  deployments: '배포',
+  deployed: '성공',
+  deployFailed: '실패',
+  deploying: '진행 중',
+  moreInfo: '정보 더 보기',
+  infoFailed: '레포 정보를 불러오지 못했어요.',
+  infoFailedShort: '불러오지 못했어요',
+  infoPartFailed: '일부 정보를 불러오지 못했어요.',
+  infoRest: '나머지 정보',
 } as const;
 
 export const originText = (nameWithOwner: string) => `출처: GitHub ${nameWithOwner}`;
 export const branchText = (branch: string | null, asOf: string) => (branch ? `${branch} 브랜치 · ${asOf}` : asOf);
+/** 한도에 걸린 것의 이름 (41-20) + 시각. 이름이 모두 받침 없이 끝나 '는'이다 */
+export const infoResumeText = (what: string, at: string) => `${what}는 ${at}부터 볼 수 있어요.`;
+export const moreCount = (n: number, unit: '개' | '명', orMore = false) => `외 ${n.toLocaleString('ko-KR')}${unit}${orMore ? ' 이상' : ''}`;
+export const pushedText = (date: string) => `${date} 푸시`;
 export const resumeText = (at: string) => `${at}부터 다시 볼 수 있어요.`;
 export const contentLabel = (fileName: string) => `${fileName} 내용`;
 export const blockedImageText = (alt: string) => (alt ? `이미지: ${alt}` : REPO_COPY.blockedImage);

@@ -63,7 +63,7 @@ export function EntryList({ entries, truncated, label, fold = false, ...row }: {
   }, [fold, open, key]);
   return (
     <>
-      <ul className={s.list} aria-label={label}>
+      <ul className={s.list} aria-label={label} data-files="">
         {(all ? entries : entries.slice(0, FIRST)).map((entry) => (
           <Row key={entry.name} entry={entry} {...row} />
         ))}

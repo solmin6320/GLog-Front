@@ -10,4 +10,13 @@ describe('ExternalLinkButton', () => {
     expect(a).toHaveAttribute('target', '_blank');
     expect(a).toHaveAttribute('rel', 'noopener noreferrer');
   });
+
+  it('남이 적은 주소는 nofollow를 더한다', () => {
+    render(
+      <ExternalLinkButton href="https://example.com/" nofollow>
+        example.com
+      </ExternalLinkButton>,
+    );
+    expect(screen.getByRole('link')).toHaveAttribute('rel', 'noopener noreferrer nofollow');
+  });
 });

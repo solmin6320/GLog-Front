@@ -1,16 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
-
-function useMedia(query: string): boolean {
-  const subscribe = useCallback(
-    (fn: () => void) => {
-      const mq = window.matchMedia(query);
-      mq.addEventListener('change', fn);
-      return () => mq.removeEventListener('change', fn);
-    },
-    [query],
-  );
-  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
-}
+import { useMedia } from '@/shared/lib/useMedia';
 
 /** 휴대폰 폭 — 채널 목록과 대화가 한 화면씩이다 (흐름문구 49-5) */
 export const usePhone = () => useMedia('(max-width: 767px)');
