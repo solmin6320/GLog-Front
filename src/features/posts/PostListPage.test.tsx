@@ -102,6 +102,7 @@ describe('BD-01 게시판 목록', () => {
     expect(titles(ul)[0]).toBe('Redis TTL이 적용되지 않던 문제');
     expect(screen.getByText('여기까지예요.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
+    expect(within(within(ul).getAllByRole('listitem')[20]!).getAllByRole('link')[0]).toHaveFocus();
   });
 
   it('ACC-HS-07 · ACC-BD01-04 헤더 검색 Enter → q가 채워진 BD-01 · 탭별 건수 3 / 1 · 결과 요약 · <mark> 강조', async () => {

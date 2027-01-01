@@ -26,6 +26,9 @@
   padding: 13px 16px;
   border-bottom: 1px solid var(--line-2);
   vertical-align: middle;
+}
+/* 숫자 칸만 — 이름 · 제목에 걸면 '1'의 사이가 벌어진다 (시각규격 40절 1항) */
+.num {
   font-variant-numeric: tabular-nums;
 }
 .table tbody tr:last-child td {
@@ -39,6 +42,10 @@
 }
 .table .r {
   text-align: right;
+}
+/* [더 보기]로 새로 나온 첫 줄에 초점이 올 때(LoadMore) — 표 상자가 넘침을 잘라 안쪽에 그린다 */
+.table tr:focus-visible {
+  outline-offset: -2px;
 }
 .empty {
   text-align: center;

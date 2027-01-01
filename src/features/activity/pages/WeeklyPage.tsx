@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { GRASS_TODAY_NOTE_SENTENCES } from '@/domain/banner';
 import { useGrassLive } from '@/features/grass/useGrassLive';
+import { Sentences } from '@/features/Sentences';
 import { isNoTeamWeek } from '@/features/teams/lib';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
 import { useClock, useViewer } from '@/session';
@@ -9,7 +11,22 @@ import { usePagedList } from '@/shared/api';
 import { asOfLabel, formatWeekLabel } from '@/shared/lib/format';
 import { addDays, INPUT_DATE_MIN } from '@/shared/lib/kst';
 import { parseWeekParam, paths } from '@/shared/lib/paths';
-import { Card, createNumberMemory, IconButton, PageContainer, PageTitle, QueryBoundary, Skeleton, TableSkeleton } from '@/shared/ui';
+import {
+  Card,
+  createNumberMemory,
+  Foot,
+  Hold,
+  IconButton,
+  PageContainer,
+  PageTitle,
+  QueryBoundary,
+  SectionHeader,
+  Skeleton,
+  StatusBadge,
+  TableSkeleton,
+  WeekStrip,
+  type StripDay,
+} from '@/shared/ui';
 import { cx } from '@/shared/ui/cx';
 import { WeeklyHistoryQuery, WeeklyQuery } from '../api';
 import { JudgmentHistory } from '../components/JudgmentHistory';
@@ -97,7 +114,7 @@ export default function WeeklyPage() {
         loading={week.loading || (!!week.data && !current)}
         error={week.error}
         data={current}
-        skeleton={<WeekSkeleton thisWeek={isThisWeek} />}
+        skeleton={<WeekSkeleton thisWeek={isThisWeek} weekStart={weekStart} today={clock.today} />}
         onRetry={() => void week.refetch().catch(() => undefined)}
       >
         {(d) => <WeekDetail week={d.myWeek} ruleNoticeId={d.grassRuleNotice?.id ?? null} memory={judgeMemory} />}
@@ -113,10 +130,17 @@ export default function WeeklyPage() {
 }
 
 /**
- * ②와 ④가 놓일 자리. ④는 실제 카드와 같은 틀 · 같은 높이다 (시각규격 39절 4항) — 문장 두 줄은 이번 주에만 있다.
- * 읽기에서는 표 뼈대가 '불러오는 중이에요.'를 한 번 말하고 카드 뼈대는 숨긴다
+ * ②와 ④가 놓일 자리 — 받은 뒤와 같은 자리 (시각규격 8절 C-8 · 39절 4항). 글자가 정하는 높이는 실제 부품을 숨겨 잡는다.
+ * 제목 · 7칸 줄 · 각주는 늘 있다. 이번 주에만 있는 것은 제목 옆의 배지 · 기준 시각, 첫째 각주, ④의 문장 두 줄이다.
+ * 받아야 아는 것은 두지 않는다: 배너, 잔디를 못 불러온 주의 안내와 빠지는 각주, 767 이하에서 카드로 펴지는 날 수(통과 기준 3일로 둔다).
+ * 읽기에서는 표 뼈대가 '불러오는 중이에요.'를 한 번 말하고 나머지는 숨긴다
  */
-function WeekSkeleton({ thisWeek }: { thisWeek: boolean }) {
+function WeekSkeleton({ thisWeek, weekStart, today }: { thisWeek: boolean; weekStart: string; today: string }) {
+  const days: StripDay[] = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(weekStart, i);
+    return { date, hasRecord: false, verified: false, isToday: date === today, isFuture: date > today };
+  });
+  const passed = days.filter((d) => !d.isFuture).length;
   const stat = (
     <div>
       <div className={cx(s.skLine, s.skName)}>
@@ -127,7 +151,51 @@ function WeekSkeleton({ thisWeek }: { thisWeek: boolean }) {
   );
   return (
     <div className={s.layout}>
-      <TableSkeleton rows={7} cols={5} />
+      <div className={s.days}>
+        <div aria-hidden="true">
+          <SectionHeader
+            title={WEEKLY_COPY.daysTitle}
+            right={
+              thisWeek ? (
+                <span className={cx(s.headRight, s.hold)}>
+                  <StatusBadge kind="progress" />
+                  <span>오늘 오전 6시 기준</span>
+                </span>
+              ) : undefined
+            }
+          />
+          <div className={cx(s.strip, s.skStrip)}>
+            <div className={s.hold}>
+              <WeekStrip days={days} size={54} />
+            </div>
+            <div className={s.skCells}>
+              {days.map((d) => (
+                <span key={d.date}>
+                  <Skeleton height="100%" />
+                </span>
+              ))}
+            </div>
+            <div className={s.skLegend}>
+              <Skeleton width={220} height={12} />
+            </div>
+          </div>
+        </div>
+        <TableSkeleton rows={7} cols={5} card={['text', 'text', 'text', 'badge']} folded={7 - Math.min(3, passed)} />
+        <div aria-hidden="true">
+          {thisWeek ? (
+            <Hold width={260} height={12}>
+              <Foot>
+                <Sentences items={GRASS_TODAY_NOTE_SENTENCES} />
+              </Foot>
+            </Hold>
+          ) : null}
+          <Hold width={260} height={12}>
+            <Foot>
+              <Sentences items={WEEKLY_COPY.countRule} />
+            </Foot>
+          </Hold>
+        </div>
+      </div>
       <Card className={s.judge} aria-hidden="true">
         <div className={s.cardHead}>
           <Skeleton width={96} height={16} />

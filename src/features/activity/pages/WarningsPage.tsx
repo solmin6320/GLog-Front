@@ -41,10 +41,11 @@ function categoryText(categories: Row['categories']): string {
 }
 
 const COLUMNS: Column<Row>[] = [
-  { key: 'week', header: '발생 주차', render: (r) => formatWeekRange(r.weekStart) },
+  { key: 'week', header: '발생 주차', num: true, render: (r) => formatWeekRange(r.weekStart) },
   {
     key: 'reason',
     header: '사유',
+    num: true,
     render: (r) => (r.verifiedDays == null ? '—' : `인증일 ${r.verifiedDays}일 · 기록글 ${r.recordCount ?? 0}개`),
   },
   { key: 'teams', header: '받은 팀', render: (r) => categoryText(r.categories) },
@@ -190,7 +191,7 @@ function WarningsSkeleton() {
         <CardSkeleton height={150} />
       </div>
       <div className={s.warnHistory}>
-        <TableSkeleton rows={2} cols={4} />
+        <TableSkeleton rows={2} cols={4} card={['text', 'text', 'text', 'badge']} />
       </div>
     </>
   );

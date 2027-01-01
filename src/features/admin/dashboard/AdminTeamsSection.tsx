@@ -93,7 +93,7 @@ export function AdminTeamsSection() {
       </InfoBox>
     );
   } else {
-    body = <TableSkeleton rows={5} cols={5} />;
+    body = <TableSkeleton rows={5} cols={5} card={['tall', 'text', 'text', 'text', 'button']} />;
   }
 
   return (

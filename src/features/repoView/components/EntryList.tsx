@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { GithubEntry } from '@/shared/api/github';
 import { paths, type ProfilePlace } from '@/shared/lib/paths';
@@ -57,37 +57,20 @@ function Row({ entry: { name, type, size }, place, repo, dir, githubFile }: RowP
 export function EntryList({ entries, truncated, label, fold = false, ...row }: { entries: readonly GithubEntry[]; truncated: boolean; label: string; fold?: boolean } & Omit<RowProps, 'entry'>) {
   const { key } = useLocation();
   const [open, setOpen] = useState(() => !fold || markOf(key).expanded === true);
-  const list = useRef<HTMLUListElement>(null);
-  const focusNext = useRef(false);
   const all = open || entries.length <= FIRST;
   useEffect(() => {
     if (fold && open) setMark(key, { expanded: true });
-    // 누른 [더 보기]가 사라지므로 커서를 새로 나온 첫 줄로 옮긴다
-    if (focusNext.current && open) {
-      focusNext.current = false;
-      const next = [...(list.current?.children ?? [])].slice(FIRST).find((li) => li.querySelector('a'));
-      next?.querySelector('a')?.focus({ preventScroll: true });
-    }
   }, [fold, open, key]);
   return (
     <>
-      <ul ref={list} className={s.list} aria-label={label}>
+      <ul className={s.list} aria-label={label}>
         {(all ? entries : entries.slice(0, FIRST)).map((entry) => (
           <Row key={entry.name} entry={entry} {...row} />
         ))}
       </ul>
-      {all ? null : (
-        <div className={s.moreShown}>
-          <LoadMore
-            hasMore
-            loading={false}
-            onLoadMore={() => {
-              focusNext.current = true;
-              setOpen(true);
-            }}
-          />
-        </div>
-      )}
+      <div className={all ? undefined : s.moreShown}>
+        <LoadMore hasMore={!all} loading={false} onLoadMore={() => setOpen(true)} endText={null} />
+      </div>
       {all && truncated ? <p className={s.cut}>{REPO_COPY.entriesCut}</p> : null}
     </>
   );

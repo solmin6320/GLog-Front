@@ -22,6 +22,7 @@ import {
   ExternalLinkButton,
   Foot,
   GrassHeatmap,
+  Hold,
   Icon,
   InfoBox,
   LinkButton,
@@ -335,9 +336,9 @@ function WarningNumbers({ memberId, ws }: { memberId: string; ws: Member['warnin
 type HistoryRow = { id: string; weekStart: string; verifiedDays: number | null; recordCount: number | null; result: ReactNode };
 
 const HISTORY_COLUMNS: Column<HistoryRow>[] = [
-  { key: 'week', header: '주차', render: (r) => formatWeekRange(r.weekStart) },
-  { key: 'days', header: '인증일', render: (r) => (r.verifiedDays == null ? '—' : `${r.verifiedDays}일`) },
-  { key: 'records', header: '기록글', render: (r) => (r.recordCount == null ? '—' : `${r.recordCount}개`) },
+  { key: 'week', header: '주차', num: true, render: (r) => formatWeekRange(r.weekStart) },
+  { key: 'days', header: '인증일', num: true, render: (r) => (r.verifiedDays == null ? '—' : `${r.verifiedDays}일`) },
+  { key: 'records', header: '기록글', num: true, render: (r) => (r.recordCount == null ? '—' : `${r.recordCount}개`) },
   { key: 'result', header: '결과', render: (r) => r.result },
 ];
 
@@ -351,7 +352,7 @@ export function HistorySection({ list: all }: { list: PagedList<ProfileHistoryQu
   const list = useWeekSteps(all);
   let body: ReactNode;
   if (!list.data && list.loading) {
-    body = <TableSkeleton rows={HISTORY_SKELETON_ROWS} cols={4} />;
+    body = <TableSkeleton rows={HISTORY_SKELETON_ROWS} cols={4} card={['text', 'text', 'text', 'badge']} />;
   } else if (!list.data && list.error) {
     body = <SectionError message={PROFILE_COPY.historyFailed} onRetry={list.refetch} />;
   } else if (list.nodes.length === 0 && !list.data?.member?.currentWeek) {
@@ -464,23 +465,10 @@ export function ProfileSkeleton({ isOwn, isAdmin }: { isOwn: boolean; isAdmin: b
           </div>
           <div>
             <SectionHeader title="주간 판정 이력" />
-            <TableSkeleton rows={HISTORY_SKELETON_ROWS} cols={4} />
+            <TableSkeleton rows={HISTORY_SKELETON_ROWS} cols={4} card={['text', 'text', 'text', 'badge']} />
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-/** 실제 부품(children)은 숨겨 자리만 잡고, 그 자리 왼쪽 가운데에 회색 줄을 놓는다 */
-function Hold({ width, height, children }: { width: number; height: number; children: ReactNode }) {
-  return (
-    // 숨긴 글자가 짧아도 회색 줄은 정한 폭 그대로
-    <div className={s.holdBox} style={{ minWidth: width }}>
-      <div className={s.hold}>{children}</div>
-      <span className={s.holdBar}>
-        <Skeleton width={width} height={height} />
-      </span>
     </div>
   );
 }

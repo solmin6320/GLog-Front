@@ -176,6 +176,7 @@ describe('AD-01 회원 관리 — 목록', () => {
     await waitFor(() => expect(names()).toHaveLength(23));
     expect(lists().at(-1)?.args).toMatchObject({ after: '20' });
     expect(screen.getByText('여기까지예요.')).toBeInTheDocument();
+    expect(screen.getByText('회원20').closest('tr')).toHaveFocus();
   });
 });
 
