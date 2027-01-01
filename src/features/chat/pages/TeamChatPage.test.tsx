@@ -428,7 +428,7 @@ describe('CT18 채널 만들기 · 이름 바꾸기 · 삭제 (49-12)', () => {
     await r.user.click(button('일반 채널 메뉴'));
     await r.user.click(screen.getByRole('menuitem', { name: '채널 삭제' }));
     const dialog = screen.getByRole('dialog', { name: "'일반' 채널을 삭제할까요?" });
-    expect(dialog).toHaveTextContent('이 채널의 메시지가 모두 사라져요. 되돌릴 수 없어요.');
+    expect(dialog).toHaveTextContent('이 채널의 메시지가 모두 사라져요. 이 채널에 연결한 레포도 함께 해제돼요. 되돌릴 수 없어요.');
     await r.user.click(within(dialog).getByRole('button', { name: '삭제' }));
     await settle(() => expect(field()).toHaveAccessibleName('자유에 보낼 메시지'));
     expect(at(r)).toBe('/teams/1/chat/12');
