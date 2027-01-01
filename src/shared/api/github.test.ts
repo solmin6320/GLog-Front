@@ -1,7 +1,7 @@
 import { HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installGithub, limited, treeOf } from '@/test/github';
-import { folder, headCommit, imageHead, isRepoName, knownEntry, organization, organizationProjects, organizationRepositories, project, rawFileUrl, readme, repository, resetGithubForTest, textFile } from './github';
+import { canCallUnasked, contributors, deployments, folder, headCommit, imageHead, isRepoName, knownEntry, languages, organization, organizationProjects, organizationRepositories, project, rawFileUrl, readme, releases, repository, resetGithubForTest, textFile } from './github';
 
 const SHA = 'a'.repeat(40);
 const REPO = 'jiwoo/moim';
@@ -254,5 +254,103 @@ describe('못 받았을 때 (41-9)', () => {
     await expect(head('1')).rejects.toMatchObject({ kind: 'failed' });
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     await expect(head('1')).rejects.toMatchObject({ kind: 'offline' });
+  });
+});
+
+describe('레포 정보 (흐름문구 41-20)', () => {
+  const at = `/repos/${REPO}`;
+  const json = (body: unknown, headers?: Record<string, string>) => () => HttpResponse.json(body as object, { headers });
+
+  it('언어: 많은 차례로 5개와 전체 바이트. 색은 없다', async () => {
+    installGithub({ api: { [`${at}/languages`]: json({ A: 1, B: 60, C: 20, D: 10, E: 5, F: 4, G: 'x', H: 0 }) } });
+    expect(await languages(REPO).load()).toEqual({ totalBytes: 100, items: [['B', 60], ['C', 20], ['D', 10], ['E', 5], ['F', 4]].map(([name, bytes]) => ({ name, bytes, color: null })) });
+  });
+
+  it('기여자: 204면 없음, 다음 쪽이 있으면 더 있음. 계정이 없는 것은 버린다', async () => {
+    const github = installGithub({ api: { [`${at}/contributors?per_page=100`]: () => new HttpResponse(null, { status: 204 }) } });
+    expect(await contributors(REPO).load()).toEqual({ people: [], hasMore: false });
+    resetGithubForTest();
+    github.api[`${at}/contributors?per_page=100`] = json(
+      [{ id: 7, login: 'a', type: 'User', avatar_url: 'https://avatars.githubusercontent.com/u/7' }, { id: 8, login: 'b[bot]', type: 'Bot', avatar_url: 'https://evil.example/x' }, { type: 'Anonymous', name: 'c' }],
+      { link: '<https://api.github.com/x?page=2>; rel="next"' },
+    );
+    expect(await contributors(REPO).load()).toEqual({
+      people: [{ id: '7', login: 'a', avatarUrl: 'https://avatars.githubusercontent.com/u/7', isBot: false }, { id: '8', login: 'b[bot]', avatarUrl: null, isBot: true }],
+      hasMore: true,
+    });
+  });
+
+  it('릴리스: 마지막 쪽 번호가 개수다', async () => {
+    const path = `${at}/releases?per_page=1`;
+    const one = { tag_name: 'v2', html_url: 'https://github.com/x', published_at: '2026-01-01T00:00:00Z' };
+    const latest = { tagName: 'v2', url: 'https://github.com/x', publishedAt: '2026-01-01T00:00:00Z' };
+    const github = installGithub({ api: { [path]: json([one], { link: '<https://api.github.com/r?per_page=1&page=2>; rel="next", <https://api.github.com/r?per_page=1&page=1204>; rel="last"' }) } });
+    expect(await releases(REPO).load()).toEqual({ totalCount: 1204, latest });
+    resetGithubForTest();
+    github.api[path] = json([one]);
+    expect(await releases(REPO).load()).toEqual({ totalCount: 1, latest });
+    resetGithubForTest();
+    github.api[path] = json([]);
+    expect(await releases(REPO).load()).toEqual({ totalCount: 0, latest: null });
+  });
+
+  describe('배포', () => {
+    const deployment = (id: number, environment: string) => ({ id, environment, created_at: `2026-01-0${id}T00:00:00Z` });
+    const load = async (all: unknown[], id?: number, statuses: unknown[] = []) => {
+      const github = installGithub({ api: { [`${at}/deployments?per_page=100`]: json(all), ...(id ? { [`${at}/deployments/${id}/statuses?per_page=1`]: json(statuses) } : {}) } });
+      return { value: await deployments(REPO).load(), github };
+    };
+
+    it.each([
+      ['production(대소문자 무시)', ['preview', 'github-pages', 'Production'], 3],
+      ['github-pages', ['preview', 'github-pages', 'Production – web'], 2],
+      ['가장 최근', ['preview', 'staging'], 1],
+    ])('고르는 차례: %s', async (_what, names, id) => {
+      const { value } = await load(names.map((n, i) => deployment(i + 1, n)), id);
+      // 상태 기록이 없으면 배포를 만든 시각
+      expect(value.latest).toEqual({ environment: names[id - 1], state: 'UNKNOWN', updatedAt: `2026-01-0${id}T00:00:00Z` });
+    });
+
+    it.each([
+      ['success', 'SUCCESS'], ['failure', 'FAILURE'], ['error', 'FAILURE'], ['queued', 'IN_PROGRESS'], ['pending', 'IN_PROGRESS'], ['in_progress', 'IN_PROGRESS'], ['waiting', 'IN_PROGRESS'],
+      ['inactive', 'INACTIVE'], ['새 상태', 'UNKNOWN'], ['constructor', 'UNKNOWN'],
+    ])('상태 %s → %s', async (state, expected) => {
+      const { value } = await load([deployment(1, 'production')], 1, [{ state, created_at: '2026-02-01T00:00:00Z' }]);
+      expect(value.latest).toMatchObject({ state: expected, updatedAt: '2026-02-01T00:00:00Z' });
+    });
+
+    it('배포가 없으면 상태를 묻지 않는다. 상태를 못 받으면 배포를 못 받은 것이다', async () => {
+      const none = await load([]);
+      expect(none.value).toEqual({ latest: null });
+      expect(none.github.count()).toBe(1);
+      resetGithubForTest();
+      await expect(load([deployment(1, 'production')])).rejects.toMatchObject({ kind: 'notFound' });
+    });
+  });
+
+  it('남은 횟수가 10번 이하인 것을 알면 저절로 부르지 않는다. 시각이 지나면 다시 부른다', async () => {
+    const reset = Date.now() / 1000 + 600;
+    const left = (n: number, at = reset) => () => new HttpResponse(SHA, { headers: { 'x-ratelimit-remaining': String(n), 'x-ratelimit-reset': String(at) } });
+    const github = installGithub();
+    const hear = async (reply: () => Response) => {
+      github.api[`${at}/commits/HEAD`] = reply;
+      await headCommit(REPO, String(Math.random())).load().catch(() => undefined);
+    };
+    expect(canCallUnasked()).toBe(true);
+    await hear(left(11));
+    expect(canCallUnasked()).toBe(true);
+    await hear(left(10));
+    expect(canCallUnasked()).toBe(false);
+    // 먼저 보낸 것의 답이 늦게 와도 적은 쪽을 믿는다
+    await hear(left(12));
+    expect(canCallUnasked()).toBe(false);
+    await hear(left(59, reset + 3600));
+    expect(canCallUnasked()).toBe(true);
+    await hear(left(3, reset + 3600));
+    vi.setSystemTime(new Date((reset + 3601) * 1000));
+    expect(canCallUnasked()).toBe(true);
+    // 한도에 걸린 뒤에는 부르지 않고 시각을 알 수 있어 된다
+    await hear(limited({ 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset + 7200) }));
+    expect(canCallUnasked()).toBe(true);
   });
 });

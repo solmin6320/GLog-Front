@@ -31,6 +31,8 @@ function install(v: Record<string, unknown> | string = view(), github: Parameter
   });
   backend.on('profile', () => ({ nickname: '박지훈', github: { repositories: [{ name: 'moim', description: '모임 서버', isFork: true }] } }));
   backend.on('systemNotice', () => ({ id: '3' }));
+  // 레포 정보 칸은 따로 시험한다(info.test.tsx). 값이 있으면 접혀 있는 동안 GitHub를 부르지 않는다
+  backend.on('repositoryInfo', () => ({ fetchedAt: '2026-10-01T06:12:00', homepageUrl: null, topics: [], stargazerCount: 0, forkCount: 0, pushedAt: null, languages: { totalBytes: 0, items: [] }, releases: { totalCount: 0, latest: null }, deployments: { latest: null } }));
   return installGithub(github);
 }
 
