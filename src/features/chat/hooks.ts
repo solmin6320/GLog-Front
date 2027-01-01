@@ -22,6 +22,7 @@ export type TeamChatApi = Pick<
   | 'loadNewer'
   | 'toLatest'
   | 'setCovered'
+  | 'loadMembers'
   | 'retryThread'
   | 'setThreadAtBottom'
   | 'loadOlderReplies'

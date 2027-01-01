@@ -15,6 +15,7 @@ import {
   joinsUp,
   mergeMessages,
   type ChatMessage,
+  type ChatPerson,
   type MessagePage,
   type MessageSpan,
 } from '@/domain/chatMessages';
@@ -173,6 +174,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
   const deleting = new Set<string>();
   /** 끊긴 동안 내가 보내 답글 수에 더한 답글 */
   const counted = new Set<string>();
+  let members: Promise<readonly ChatPerson[]> | null = null;
   let onTold: ((t: ChatTold) => void) | null = null;
 
   const marking = (send: (id: string, to: string) => Promise<void>) =>
@@ -954,6 +956,15 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     /** 토스트로 말할 것을 받을 곳 */
     tellTo(fn: (t: ChatTold) => void) {
       onTold = fn;
+    },
+    /** 팀원 고르기의 팀원 전체. 한 번 받으면 채팅을 떠날 때까지 쓴다(49-16) */
+    loadMembers(): Promise<readonly ChatPerson[]> {
+      members ??= api.members(teamId).catch((err: unknown) => {
+        members = null;
+        onRefused(normalizeError(err));
+        throw err;
+      });
+      return members;
     },
     /** 답글 칸의 [다시 시도] */
     retryThread: () => void thread?.sync(true),

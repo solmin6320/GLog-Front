@@ -51,7 +51,7 @@ export function ThreadPanel({
   replaced: boolean;
   onClose: () => void;
 }) {
-  const { view } = shared;
+  const { view, me } = shared;
   const { root, stage } = thread;
   const toWhom = root ? (root.deleted ? '삭제된 메시지에' : `${root.author ? `${root.author.nickname}님의` : '알 수 없는 회원의'} 메시지에`) : '';
   return (
@@ -82,7 +82,7 @@ export function ThreadPanel({
         </div>
       )}
       {root ? (
-        <Composer id={thread.id} label={`${toWhom} 달 답글`} placeholder="답글을 입력하세요" rank={1} composer={view.replyComposer} field={view.actions.reply} fieldRef={fieldRef} />
+        <Composer id={thread.id} label={`${toWhom} 달 답글`} placeholder="답글을 입력하세요" rank={1} me={me.id} composer={view.replyComposer} field={view.actions.reply} loadMembers={view.actions.loadMembers} fieldRef={fieldRef} />
       ) : null}
     </section>
   );

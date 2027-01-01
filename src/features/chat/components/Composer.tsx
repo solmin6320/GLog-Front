@@ -5,12 +5,13 @@ import { useWriteGuard, WriteGuardBox } from '@/features/writing';
 import { Button, useToastAbove } from '@/shared/ui';
 import { cx } from '@/shared/ui/cx';
 import type { DeskChannel } from '../desk';
-import type { FieldApi } from '../hooks';
+import type { FieldApi, TeamChatApi } from '../hooks';
+import { useMentionPicker } from '../useMentionPicker';
 import { MessageField, MessageNote } from './MessageField';
 import s from './chat.module.css';
 
 /**
- * 입력칸과 그 위의 안내 상자 (흐름문구 49-8 · 49-11). 대화와 답글이 같다. 쓰던 글은 칸마다 desk에 있고 여기는 보이기만 한다.
+ * 입력칸과 그 위의 안내 상자 · 팀원 고르기 (흐름문구 49-8 · 49-11 · 49-16). 대화와 답글이 같다. 쓰던 글은 칸마다 desk에 있고 여기는 보이기만 한다.
  * 대화에서는 채널 id로 key를 주지 않는다 — 안내 상자가 있는 동안 뒤로 가기로 채널이 바뀌면 쓰던 칸이 사라진 것으로 본다.
  */
 export function Composer({
@@ -18,8 +19,10 @@ export function Composer({
   label,
   placeholder,
   rank = 0,
+  me,
   composer,
   field,
+  loadMembers,
   fieldRef,
 }: {
   /** 채널이나 원래 메시지의 id */
@@ -28,8 +31,10 @@ export function Composer({
   placeholder: string;
   /** 토스트 자리의 순위 — 답글 칸이 대화보다 먼저다 (시각규격 37절 14-8) */
   rank?: number;
+  me: string;
   composer: DeskChannel;
   field: FieldApi;
+  loadMembers: TeamChatApi['loadMembers'];
   fieldRef: RefObject<HTMLTextAreaElement | null>;
 }) {
   const { text } = composer.draft;
@@ -37,6 +42,8 @@ export function Composer({
   const guard = useWriteGuard({ text: content, written: content !== '', saving: composer.pending.length > 0 });
   const dockRef = useToastAbove(rank);
   const noteId = useId();
+
+  const picker = useMentionPicker({ fieldRef, text, me, disabled: guard.reason !== null, loadMembers, write: field.write });
 
   // 보내지 못한 글이 앞에 끼어들면 커서는 쓰던 자리를 지킨다
   const caret = useRef({ start: 0, end: 0 });
@@ -67,6 +74,7 @@ export function Composer({
   const check = checkMessage(text);
   return (
     <div ref={dockRef} className={s.dock}>
+      {picker.list}
       <WriteGuardBox guard={guard} at="composer" leaveCopy={LEAVE_COPY.message} />
       <div className={cx(s.composer, guard.reason !== null && s.underBox)}>
         <form className={s.form} onSubmit={onSubmit}>
@@ -77,13 +85,24 @@ export function Composer({
             value={text}
             placeholder={placeholder}
             aria-label={label}
+            {...picker.fieldProps}
             onChange={(e) => {
               field.write(e.target.value);
               keepCaret();
+              picker.onText(e.target);
             }}
-            onSelect={keepCaret}
-            onCompositionStart={() => field.setComposing(true)}
-            onCompositionEnd={() => field.setComposing(false)}
+            onSelect={() => {
+              keepCaret();
+              picker.onCaret();
+            }}
+            onCompositionStart={() => {
+              picker.onComposing(true);
+              field.setComposing(true);
+            }}
+            onCompositionEnd={() => {
+              picker.onComposing(false);
+              field.setComposing(false);
+            }}
             onSubmit={submit}
           />
           <Button

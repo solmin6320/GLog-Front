@@ -1,6 +1,7 @@
-import { memo, useLayoutEffect, useRef } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router';
 import { messageTime, type ChatMessage, type ChatPerson, type TimelineItem } from '@/domain/chatMessages';
+import { splitBody, type BodyPart } from '@/domain/chatMentions';
 import { splitLinks } from '@/domain/chatText';
 import { useProfilePath } from '@/features/posts/useProfilePath';
 import { formatDateTime } from '@/shared/lib/format';
@@ -22,11 +23,15 @@ export type RowActions = {
   onFocusedRowGone(key: string): void;
 };
 
-/** 본문 — 글자 그대로 그리고 주소만 링크로 바꾼다 (49-5). 목록에서는 고른 줄의 링크만 Tab으로 들어간다 */
-function Body({ text, tabIndex }: { text: string; tabIndex: number }) {
-  return splitLinks(text).map((part, i) =>
+/** 본문 — 글자 그대로 그리고 주소는 링크로, 부른 글자는 강조로 바꾼다 (흐름문구 49-5 · 49-16). 목록에서는 고른 줄의 링크만 Tab으로 들어간다 */
+function Body({ parts, tabIndex }: { parts: readonly BodyPart[]; tabIndex: number }) {
+  return parts.map((part, i) =>
     part.kind === 'text' ? (
       part.text
+    ) : part.kind !== 'link' ? (
+      <span key={i} className={part.kind === 'me' ? s.atMe : s.at}>
+        {part.text}
+      </span>
     ) : (
       <a key={i} href={part.href} className={s.url} target="_blank" rel="noopener noreferrer" tabIndex={tabIndex}>
         {part.text}
@@ -105,6 +110,7 @@ export const MessageRow = memo(function MessageRow({
       </span>
     ) : null;
   const content = message ? message.content : item.kind === 'pending' ? item.pending.content : '';
+  const parts = useMemo(() => (message ? splitBody(message, me.id) : splitLinks(content)), [message, content, me.id]);
 
   if (message?.deleted) {
     return (
@@ -122,7 +128,7 @@ export const MessageRow = memo(function MessageRow({
   const name = message ? nameOf(message) : me.nickname;
   const time = messageTime(message ? message.createdAt : item.kind === 'pending' ? item.pending.createdAt : '');
   const edited = Boolean(message?.editedAt);
-  const label = [name, mine ? '나' : null, time, content, edited ? '수정됨' : null].filter(Boolean).join(', ');
+  const label = [name, mine ? '나' : null, time, parts.some((p) => p.kind === 'me') ? '나를 부름' : null, content, edited ? '수정됨' : null].filter(Boolean).join(', ');
 
   return (
     <li
@@ -167,7 +173,7 @@ export const MessageRow = memo(function MessageRow({
           <EditForm editor={editor} onClosed={() => (giveBack.current = true)} />
         ) : (
           <p className={s.text}>
-            <Body text={content} tabIndex={tab} />
+            <Body parts={parts} tabIndex={tab} />
             {continued && edited ? <span className={s.meta}> (수정됨)</span> : null}
           </p>
         )}

@@ -101,7 +101,7 @@ export function Room({
         </div>
       )}
       {/* 안내 상자가 떠 있으면 뒤로 가기로 못 연 채널에 와도 칸을 둔다. 없애면 쓰던 화면을 떠난 것이 된다(49-11) */}
-      {channel && (ready || held) ? <Composer id={channel.id} label={`${name}에 보낼 메시지`} placeholder="메시지를 입력하세요" composer={view.composer} field={actions} fieldRef={fieldRef} /> : null}
+      {channel && (ready || held) ? <Composer id={channel.id} label={`${name}에 보낼 메시지`} placeholder="메시지를 입력하세요" me={me.id} composer={view.composer} field={actions} loadMembers={actions.loadMembers} fieldRef={fieldRef} /> : null}
     </section>
   );
 }

@@ -1,12 +1,13 @@
 /**
  * CT-02 답글 · 나를 부르기 · 그 메시지로의 화면 (흐름문구 49-15 · 49-16 · 49-19, CN 표).
  */
-import { act, screen, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, screen, within } from '@testing-library/react';
+import { backend, backendError } from '@/test/backend';
 import { breakRequests } from '@/test/chat';
 import { button, field, heading, inRow, lines, openRoom, replyField, said, scroller, setDevice, threadScroller, type ChatScreenProbe } from '@/test/chatScreen';
 import { chatWorld, messageId, serveChat, type ChatWorld, type MessageFx } from '@/test/fixtures/chat';
 import { serveTeams, teamWorld } from '@/test/fixtures/teams';
-import { quiet, settle, startVisible } from '@/test/grassLive';
+import { count, quiet, settle, startVisible } from '@/test/grassLive';
 import { realtime } from '@/test/realtime';
 
 let world: ChatWorld;
@@ -35,6 +36,7 @@ const copied = async (r: ChatScreenProbe) => {
   await quiet();
   return navigator.clipboard.readText();
 };
+const options = () => screen.queryAllByRole('option').map((o) => o.textContent);
 
 describe('답글 (49-15)', () => {
   it('메시지마다 [답글]이 있고 이름으로 누구의 것인지 읽는다. 누르면 주소가 쌓이고 입력칸에 초점이 간다', async () => {
@@ -188,5 +190,90 @@ describe('답글 (49-15)', () => {
     world.reply(root, '3', '새 답글');
     await quiet();
     expect(said()).toBe('이영희: 새 답글');
+  });
+});
+
+describe('나를 부르기 (49-16)', () => {
+  it('CN4 · CN8: @를 치면 전체와 나를 뺀 팀원이 뜬다. Enter는 고르기이고 보내지 않는다', async () => {
+    const r = await openRoom();
+    expect(count('teamMembers')).toBe(0);
+    await r.user.type(field(), '@');
+    await settle(() => expect(options().length).toBeGreaterThan(1));
+    expect(options()[0]).toContain('전체팀원 모두에게 알려요.');
+    expect(options().join()).not.toContain('handong-gwan');
+    expect(field()).toHaveAttribute('aria-activedescendant', screen.getAllByRole('option')[0]!.id);
+    await r.user.type(field(), '김');
+    expect(options()).toEqual([expect.stringMatching(/김철수@chulsoo-kim$/)]);
+    await r.user.keyboard('{Enter}');
+    expect(field()).toHaveValue('@chulsoo-kim ');
+    expect(options()).toEqual([]);
+    expect(count('sendChatMessage')).toBe(0);
+    await r.user.keyboard('{Enter}');
+    await quiet();
+    expect(count('sendChatMessage')).toBe(1);
+    expect(count('teamMembers')).toBe(1);
+  });
+
+  it('Esc로 닫으면 그 @에서는 다시 열지 않는다. 이메일에는 열지 않는다', async () => {
+    const r = await openRoom();
+    await r.user.type(field(), '@');
+    await settle(() => expect(options().length).toBeGreaterThan(1));
+    await r.user.keyboard('{Escape}');
+    await r.user.type(field(), '김');
+    expect(options()).toEqual([]);
+    await r.user.clear(field());
+    await r.user.type(field(), 'a@');
+    expect(options()).toEqual([]);
+    await r.user.type(field(), ' @');
+    expect(options().length).toBeGreaterThan(1);
+  });
+
+  it('한글 조합 중의 Enter는 고르지 않는다', async () => {
+    const r = await openRoom();
+    await r.user.type(field(), '@김');
+    await settle(() => expect(options()).toHaveLength(1));
+    const enter = createEvent.keyDown(field(), { key: 'Enter', isComposing: true });
+    fireEvent(field(), enter);
+    expect(field()).toHaveValue('@김');
+  });
+
+  it('팀원을 받지 못하면 목록 없이 칠 수 있고, 다음 @에서 다시 청한다', async () => {
+    const r = await openRoom();
+    backend.on('teamMembers', () => {
+      throw backendError('INTERNAL_ERROR');
+    });
+    await r.user.type(field(), '@abc');
+    await quiet();
+    const asked = count('teamMembers');
+    await r.user.type(field(), 'def');
+    await quiet();
+    expect([field().value, options(), count('teamMembers')]).toEqual(['@abcdef', [], asked]);
+    serveTeams(teamWorld());
+    await r.user.type(field(), ' @');
+    await settle(() => expect(options().length).toBeGreaterThan(1));
+  });
+
+  it('답글 입력칸에서도 고른다', async () => {
+    world.put('11', '2', '처음');
+    const r = await openRoom();
+    await openReplies(r, '처음');
+    await r.user.type(replyField(), '@이');
+    await settle(() => expect(options()).toHaveLength(1));
+    await r.user.click(screen.getByRole('option'));
+    expect(replyField()).toHaveValue('@younghee-lee ');
+    expect(replyField()).toHaveFocus();
+  });
+
+  it('CN8: 나를 부른 메시지는 시각 뒤에 나를 부름을 읽고, 내가 나를 부른 것은 보통 글자다', async () => {
+    world.put('11', '2', '@handong-gwan 봐요');
+    world.put('11', '1', '@handong-gwan 나');
+    world.put('11', '3', '@chulsoo-kim @nobody 확인');
+    await openRoom();
+    const row = (i: number) => document.querySelectorAll('.msg')[i]!;
+    expect(row(0).getAttribute('aria-label')).toMatch(/^김철수, .+, 나를 부름, @handong-gwan 봐요$/);
+    expect(row(0).querySelector('.atMe')).toHaveTextContent('@handong-gwan');
+    expect(row(1).getAttribute('aria-label')).not.toContain('나를 부름');
+    expect(row(1).querySelector('.at, .atMe')).toBeNull();
+    expect(Array.from(row(2).querySelectorAll('.at')).map((e) => e.textContent)).toEqual(['@chulsoo-kim']);
   });
 });
