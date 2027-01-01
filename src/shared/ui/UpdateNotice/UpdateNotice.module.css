@@ -1,0 +1,45 @@
+/* 새 내용 안내 (시각규격 28-2절). 자리는 토스트와 같고, 층은 하단 탭(7) · 헤더(8)보다 아래다 */
+.notice {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+/* 안내가 없을 때의 빈 알림 자리. 흐름에서 빼 부모의 간격이 생기지 않게 한다 */
+.closed {
+  position: absolute;
+}
+/* 맨 끝까지 내려도 글이(PageContainer의 아래 여백. 화면 끝에만 더해 아무것도 밀리지 않는다), Tab으로 옮겨도 초점이 가려지지 않게 */
+[data-page-width]:has(.notice) {
+  padding-bottom: 84px;
+}
+:global(html):has(.notice) {
+  scroll-padding-bottom: 84px;
+}
+
+/* 하단 탭(BottomNav, 56 + 안전 영역) 위 12 */
+@media (max-width: 767px) {
+  .notice {
+    bottom: calc(56px + env(safe-area-inset-bottom) + 12px);
+  }
+  [data-page-width]:has(.notice) {
+    padding-bottom: 72px;
+  }
+  :global(html):has(.notice) {
+    scroll-padding-bottom: calc(128px + env(safe-area-inset-bottom));
+  }
+}
