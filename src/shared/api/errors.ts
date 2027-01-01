@@ -43,6 +43,12 @@ export type ErrorCode =
   | 'CHAT_CHANNEL_NAME_REQUIRED'
   | 'CHAT_CHANNEL_NAME_DUPLICATE'
   | 'CHAT_CHANNEL_LIMIT_EXCEEDED'
+  | 'CHAT_ATTACHMENT_INVALID'
+  | 'CHAT_ATTACHMENT_EXECUTABLE'
+  | 'CHAT_ATTACHMENT_DAILY_LIMIT_EXCEEDED'
+  | 'CHAT_ATTACHMENT_PENDING_LIMIT_EXCEEDED'
+  | 'CHAT_ATTACHMENT_UNAVAILABLE'
+  | 'CHAT_ATTACHMENT_UPLOAD_FAILED'
   | 'NO_ANSWER'
   | 'INTERNAL'
   | 'NOT_AVAILABLE'
@@ -116,6 +122,15 @@ const CATEGORY: Record<ErrorCode, ErrorCategory> = {
   CHAT_CHANNEL_NAME_REQUIRED: 'validation',
   CHAT_CHANNEL_NAME_DUPLICATE: 'validation',
   CHAT_CHANNEL_LIMIT_EXCEEDED: 'conflict',
+  /** 채팅의 사진과 파일(흐름문구 49-21). 앞의 넷은 classification BAD_REQUEST지만 칸이 있는 입력 오류가 아니다 */
+  CHAT_ATTACHMENT_INVALID: 'validation',
+  CHAT_ATTACHMENT_EXECUTABLE: 'validation',
+  CHAT_ATTACHMENT_DAILY_LIMIT_EXCEEDED: 'conflict',
+  CHAT_ATTACHMENT_PENDING_LIMIT_EXCEEDED: 'conflict',
+  /** 503 — 저장소가 꺼져 있거나 응답하지 않음 */
+  CHAT_ATTACHMENT_UNAVAILABLE: 'server',
+  /** 서버 코드가 아니다 — 저장소(S3)에 올리지 못함(chatStorage.ts) */
+  CHAT_ATTACHMENT_UPLOAD_FAILED: 'server',
   /** 서버 코드가 아니다 — 메시지 보내기의 답이 GraphQL 답이 아님(앞단의 502 등). 이미 저장됐을 수 있다(흐름문구 49-8) */
   NO_ANSWER: 'server',
   INTERNAL: 'server',

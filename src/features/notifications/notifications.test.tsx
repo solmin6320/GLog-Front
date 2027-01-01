@@ -233,6 +233,13 @@ describe('알림 화면 NF-01', () => {
     expect(within(gone!).getByRole('link')).toHaveAttribute('href', '/teams/1/chat');
   });
 
+  it('미리보기가 빈 글자면 사진이나 파일을 보냈다고 한다. 볼 수 없는 알림에는 없다', async () => {
+    world.putNotification({ preview: '', accessible: false });
+    world.putNotification({ preview: '' });
+    await openList();
+    expect(rows().map((r) => r.querySelector('.preview')?.textContent ?? null)).toEqual(['사진이나 파일을 보냈어요.', null]);
+  });
+
   it('열어 둔 동안 온 알림은 맨 위에 붙는다', async () => {
     world.putNotification({ preview: '먼저' });
     await openList();

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
 import { checkMessage, normalizeMessage } from '@/domain/chatText';
+import { CHAT_FILE_MSG } from '@/domain/messages';
 import { LEAVE_COPY } from '@/domain/writeHold';
 import { useWriteGuard, WriteGuardBox } from '@/features/writing';
 import { Button } from '@/shared/ui';
@@ -23,7 +24,7 @@ export function EditForm({ editor, onClosed }: { editor: MessageEditor; onClosed
     el?.setSelectionRange(el.value.length, el.value.length);
   }, []);
 
-  const check = checkMessage(text);
+  const check = checkMessage(text, message.attachments.length);
   const submit = () => {
     if (guard.intercept() || check === 'empty' || saving) return;
     if (check === 'tooLong') return fieldRef.current?.focus();
@@ -55,6 +56,7 @@ export function EditForm({ editor, onClosed }: { editor: MessageEditor; onClosed
         onSubmit={submit}
       />
       <MessageNote id={noteId} value={text} />
+      {message.attachments.length ? <p className={s.note}>{CHAT_FILE_MSG.editKeeps}</p> : null}
       <WriteGuardBox guard={guard} at="edit" leaveCopy={LEAVE_COPY.message} />
       <div className={s.editBtns}>
         <Button variant="outline" size="sm" disabled={saving} onClick={editor.close}>

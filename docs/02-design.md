@@ -62,7 +62,9 @@ src/
       tokenStore.ts       get/set/clear (localStorage 'glog.token')
       rest.ts             uploadProfileImage(file) — 우리 서버 REST 유일
       github.ts           GitHub 공개 내용 조회(PR-03) — GitHub를 부르는 곳은 여기 하나. 토큰 · 쿠키를 싣지 않는다. 배럴(index.ts)로 내보내지 않는다
-      teamImageStorage.ts 팀 이미지를 저장소(S3)에 PUT(TM-02 · TM-06) — S3로 보내는 곳은 여기 하나. 출처를 확인하고 토큰 · 쿠키를 싣지 않는다
+      teamImageStorage.ts 팀 이미지를 저장소(S3)에 PUT(TM-02 · TM-06). 출처를 확인하고 토큰 · 쿠키를 싣지 않는다
+      chatStorage.ts    채팅의 사진과 파일을 저장소에 PUT(올린 양 · 취소) · 내려받기 전에 주소 확인(CT-01 · CT-02)
+      storageOrigin.ts  둘이 함께 쓰는 저장소의 출처
       usePagedList.ts     커서 목록 훅 (더 보기)
       pagination.ts       nodesConnection() 타입 정책
     lib/
@@ -140,7 +142,7 @@ domain → React · Apollo · shared/ui  금지 (앱 재사용)
 mocks → features  금지 (mocks는 schema · domain · shared/lib만)
 ```
 
-`eslint.config.js`의 `no-restricted-imports` · `no-restricted-globals(fetch)`로 건다. 예외는 `shared/api/rest.ts`(우리 서버) · `shared/api/github.ts`(GitHub 공개 내용) · `shared/api/teamImageStorage.ts`(팀 이미지 저장소) 세 파일. 실시간 연결(`@stomp/*` · `WebSocket`)은 `shared/api/realtime.ts` 한 파일만 다룬다. 연결은 탭마다 하나고 `shared/api/realtimeHub.ts`가 갖는다: 세션이 켜고 끄며, 종(내 알림)과 팀 채팅이 함께 쓴다. 허브만 `realtime.ts`를 `import()`로 나눠 받는다 — 첫 화면에 라이브러리가 딸려 오지 않게.
+`eslint.config.js`의 `no-restricted-imports` · `no-restricted-globals(fetch)`로 건다. 예외는 `shared/api/rest.ts`(우리 서버) · `shared/api/github.ts`(GitHub 공개 내용) · `shared/api/teamImageStorage.ts`(팀 이미지 저장소) · `shared/api/chatStorage.ts`(채팅의 사진과 파일, 올린 양을 알려고 `XMLHttpRequest`) 네 파일. 실시간 연결(`@stomp/*` · `WebSocket`)은 `shared/api/realtime.ts` 한 파일만 다룬다. 연결은 탭마다 하나고 `shared/api/realtimeHub.ts`가 갖는다: 세션이 켜고 끄며, 종(내 알림)과 팀 채팅이 함께 쓴다. 허브만 `realtime.ts`를 `import()`로 나눠 받는다 — 첫 화면에 라이브러리가 딸려 오지 않게.
 
 ---
 
@@ -404,7 +406,8 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 - **Vercel**(`vercel.json`): 빌드 `npm run build`, 게시 `dist`. 리라이트는 SPA용 하나(모든 경로 → `/index.html`)뿐이다. 보안 헤더(CSP 등)도 여기서 준다.
 - 운영 브라우저는 백엔드 GraphQL을 **직접** 부른다(CORS, 2026-12-12 사용자 결정). (지움) ~~리라이트 `/__backend/*` → 백엔드~~ — 백엔드 앞단 Caddy가 접속 IP마다 빈도를 제한해서(로그인 600/분 · 비로그인 30/분), 프록시를 거치면 모든 사용자가 Vercel IP 하나의 한도를 나눠 쓴다.
   - Vercel 환경 변수 `VITE_BRIDGE_ORIGIN`이 운영 백엔드 출처다(`https://15-165-194-139.sslip.io`). CSP `connect-src`에도 같은 출처를 둔다. 팀 채팅의 실시간 연결(`/ws`)에 쓰는 `wss://` 출처도 함께 둔다.
-  - 팀 이미지: 올리기는 브라우저가 S3로 직접 보낸다(`connect-src`에 `https://jandilog-chat-a5be93.s3.ap-northeast-2.amazonaws.com`, `src/shared/api/teamImageStorage.ts`의 `STORAGE_ORIGIN`과 같은 값). 보이기는 백엔드 `/team-images/…`를 쓴다(`img-src`에 운영 백엔드 출처).
+  - 팀 이미지: 올리기는 브라우저가 S3로 직접 보낸다(`connect-src`에 `https://jandilog-chat-a5be93.s3.ap-northeast-2.amazonaws.com`, `src/shared/api/storageOrigin.ts`의 `STORAGE_ORIGIN`과 같은 값). 보이기는 백엔드 `/team-images/…`를 쓴다(`img-src`에 운영 백엔드 출처).
+  - 채팅의 사진과 파일: 올리기와 내려받기 전의 확인은 위와 같은 `connect-src` 출처를 쓴다(`src/shared/api/chatStorage.ts`). 사진 보기는 `img-src`의 `https://*.amazonaws.com`, 보내기 전의 미리보기는 `blob:`이다. 저장소의 CORS는 운영 웹 주소만 허락해 로컬과 프리뷰에서는 올리거나 내려받을 수 없다.
   - 레포 · 조직 · 프로젝트 보기(PR-03 · PR-04 · PR-05)는 브라우저가 GitHub를 직접 부른다: `connect-src`에 `api.github.com` · `raw.githubusercontent.com`. `img-src`의 GitHub · `img.shields.io` 출처는 `src/features/repoView/lib/links.ts`의 `IMAGE_ORIGINS`와 함께 고친다(`links.test.ts`가 맞는지 본다). `github.com/user-attachments`로 올린 이미지는 `github-production-user-asset-6210df.s3.amazonaws.com`으로 넘어간다(2026-12-26 공개 이미지 5개로 확인).
   - 운영 백엔드 CORS는 `https://glog-front.vercel.app` 하나만 허용한다(프리뷰 도메인은 막힘). 허용 헤더 `Authorization` · `Content-Type`, 메서드 GET · POST · OPTIONS.
 - 로컬 개발은 `vite.config.ts`의 `/__backend` 프록시를 그대로 쓴다(로컬 백엔드 CORS가 `WEB_BASE_URL` 하나만 허용, 프록시가 `Origin`을 맞춘다).

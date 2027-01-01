@@ -4,7 +4,7 @@
  * - 오래된 것부터 20개씩 받는다. 새 답글은 끝까지 불러왔을 때(newer === null)만 바로 붙인다. 아니면 [답글 더 보기]가 가져온다
  * - 끊긴 동안의 소식은 오지 않는다. 이어지면 원래 메시지를 다시 묻고, 빈틈이 없던 마지막 답글(sure)부터 이어 읽는다
  */
-import { mergeMessages, type ChatMessage, type MessageSpan } from '@/domain/chatMessages';
+import { keepUrls, mergeMessages, withNewUrls, type ChatMessage, type MessageSpan } from '@/domain/chatMessages';
 import { CHAT } from '@/domain/chatRules';
 import { normalizeError, type AppError } from '@/shared/api/errors';
 import type { RealtimeSession } from '@/shared/api/realtime';
@@ -172,7 +172,8 @@ export function createThread(host: ThreadHost, o: { channelId: string; id: strin
         if (mine !== turn || closed) return;
         if (!now) return vanish();
         // 읽는 동안 온 수정과 답글 수가 더 새것이다
-        root = clean([now])[0] ?? now;
+        const latest = clean([now])[0] ?? now;
+        root = root ? keepUrls(root, latest) : latest;
         rootFresh = true;
         messages = clean(first.span.messages);
         olderCursor = first.span.olderCursor;
@@ -210,10 +211,15 @@ export function createThread(host: ThreadHost, o: { channelId: string; id: strin
         ]);
         if (mine !== turn || closed) return;
         if (!now) return vanish();
-        root = clean([now])[0] ?? now;
+        const latest = clean([now])[0] ?? now;
+        root = root ? keepUrls(root, latest) : latest;
         const from = first.messages[0]?.id;
         const kept = from === undefined || first.olderCursor === null ? [] : messages.filter((m) => m.id < from);
-        messages = mergeMessages(kept, clean(first.messages));
+        const known = new Map(messages.map((m) => [m.id, m]));
+        messages = mergeMessages(
+          kept,
+          clean(first.messages).map((m) => (known.has(m.id) ? keepUrls(known.get(m.id)!, m) : m)),
+        );
         if (!kept.length) olderCursor = first.olderCursor;
         newerCursor = first.newerCursor;
         for (let read = 1; wasEnd && newerCursor !== null && read < CHAT.catchUpPages; read += 1) {
@@ -351,6 +357,12 @@ export function createThread(host: ThreadHost, o: { channelId: string; id: strin
       if (m.id === rootId) root = root ? mergeMessages([root], [m])[0]! : root;
       else if (messages.some((x) => x.id === m.id)) messages = mergeMessages(messages, [m]);
       else return;
+      host.changed();
+    },
+    /** 사진과 파일의 주소를 새로 받았다 */
+    renew(m: ChatMessage) {
+      if (m.id === rootId) root = root && withNewUrls([root], m)[0]!;
+      else messages = withNewUrls(messages, m);
       host.changed();
     },
     /** 답글이 지워졌다 */
