@@ -68,6 +68,7 @@ export { StateArt } from './StateArt';
 export type { StateArtName } from './StateArt';
 export { QueryBoundary } from './QueryBoundary';
 export { LoadMore } from './LoadMore';
+export { UpdateNotice } from './UpdateNotice';
 
 // 오버레이
 export { ToastProvider, useToast, useToastAbove } from './Toast';
