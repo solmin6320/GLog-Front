@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { useClock } from '@/session';
 import type { GithubFolder, GithubReadme } from '@/shared/api/github';
 import { asOfLabel } from '@/shared/lib/format';
@@ -9,7 +9,7 @@ import { fileViewOf } from '../lib/files';
 import type { LinkContext } from '../lib/links';
 import { EntryList } from './EntryList';
 import { GithubButton } from './Failure';
-import { Markdown, PlainText } from './Markdown';
+import { Markdown, PlainText, PrepareMarkdown } from './Markdown';
 import s from '../repoView.module.css';
 
 /** 기준 시각 줄 (41-5의 2). 브라우저가 대신 받은 첫 화면에는 없다 */
@@ -38,13 +38,26 @@ export function RootFiles({ root, place, repo, githubFile }: { root: GithubFolde
 export function ReadmeSection({ title = REPO_COPY.readme, children }: { title?: string; children: ReactNode }) {
   return (
     <section className={s.readme}>
-      <SectionHeader title={title} />
+      <SectionHeader title={title} focusTarget />
       {children}
     </section>
   );
 }
 
-export function Readme({ readme, docKey, context, githubFile }: { readme: GithubReadme | null; docKey: string; context: Omit<LinkContext, 'dir'>; githubFile: GithubLink }) {
+type ReadmeSource = { readme: GithubReadme | null; docKey: string; context: Omit<LinkContext, 'dir'> };
+
+/** 새 README를 먼저 만들고 알린다. 바꾸는 순간 뼈대로 돌아가면 화면이 줄어 보던 자리를 잃는다 (41-21 ④) */
+export function PrepareReadme({ readme, docKey, context, onReady }: ReadmeSource & { onReady: () => void }) {
+  const path = readme?.path.split('/') ?? [];
+  if (!readme?.text || fileViewOf(path.at(-1)!).kind !== 'markdown') return <Ready onReady={onReady} />;
+  return <PrepareMarkdown docKey={docKey} text={readme.text} context={{ ...context, dir: path.slice(0, -1) }} onReady={onReady} />;
+}
+function Ready({ onReady }: { onReady: () => void }) {
+  useEffect(() => onReady(), [onReady]);
+  return null;
+}
+
+export function Readme({ readme, docKey, context, githubFile }: ReadmeSource & { githubFile: GithubLink }) {
   if (!readme) {
     return (
       <ReadmeSection>

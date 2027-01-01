@@ -291,6 +291,7 @@ type Session = { status; viewer?: { id; nickname; githubLogin; profileImageUrl; 
 | `FullState` | `kind: 'forbidden' \| 'notFound' \| 'server' \| 'network'` · `onRetry?` · `backTo?` | 5-2-8 표준형 |
 | `QueryBoundary` | 3-5 | — |
 | `LoadMore` | `hasMore` · `loading` · `error` · `onLoadMore` · 끝이면 "여기까지예요." | E-57 |
+| `UpdateNotice` | `shown` · `busy` · `onUpdate`. 늘 그려 두고 `shown`으로 켠다. 레포 보기 · 프로필이 함께 쓴다 | 흐름문구 41-21 · 38-18 |
 | `Toast` · `useToast()` | `toast.success(msg)` · `toast.error(msg)` · 3초 · `aria-live=polite` | v1 구조 |
 | `ConfirmDialog` · `useConfirm()` | `await confirm({ title, body, confirmLabel, tone: 'danger' \| 'primary' })` → boolean. 포커스 트랩 · Esc | v1 구조 |
 | `Modal` | 공통 대화상자 (규칙 보기 · 이탈 확인) | — |
@@ -365,7 +366,7 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 | NT-02 | `features/notices/pages/NoticeDetailPage.tsx` | `notice(id)` | — |
 | PR-01 | `features/profile/pages/ProfilePage.tsx` (me · :userId 공용) | `member(id)` | — |
 | ~~PR-02~~ | (없앰 — QA 2026-12-05 1-3. `/profile/edit` → `/profile/me`) | — | — |
-| PR-03 | `features/repoView/pages/RepoViewPage.tsx` (첫 화면 · tree · blob 공용) | `repositoryView(memberId, name)` · `repositoryAbout` · `repositoryCopyrightNotice` · GitHub(`shared/api/github.ts`) | — |
+| PR-03 | `features/repoView/pages/RepoViewPage.tsx` (첫 화면 · tree · blob 공용) | `repositoryView(memberId, name)` · `repositoryInfo`(첫 화면만, 따로 부른다. 둘 다 `refreshing`인 동안 `useRecheck`로 다시 묻는다) · `githubMembers` · `repositoryAbout` · `repositoryCopyrightNotice` · GitHub(`shared/api/github.ts`) | — |
 | PR-03 조직 레포 | `features/orgView/pages/OrgRepoPage.tsx` (본문은 `repoView`의 것) | `ProfileGitHub`로 먼저 확인 · GitHub(`shared/api/github.ts`) | — |
 | PR-04 | `features/orgView/pages/OrgPage.tsx` | `ProfileGitHub`로 먼저 확인 · GitHub(`shared/api/github.ts`) | — |
 | PR-05 | `features/orgView/pages/ProjectPage.tsx` (조직 · 개인 공용) | `ProfileGitHub`로 먼저 확인 · GitHub(`shared/api/github.ts`) | — |

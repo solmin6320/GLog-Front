@@ -88,6 +88,26 @@ export function rawFileUrl(nameWithOwner: string, sha: string, path: readonly st
 
 /** API가 풀리는 시각(epoch ms). 그 전에는 부르지 않는다 */
 let apiResumeAt: number | null = null;
+/** 마지막으로 들은 남은 횟수와 그 횟수가 채워지는 시각(epoch ms). 모르면 null */
+let apiQuota: { remaining: number; resetAt: number } | null = null;
+
+/** 함께 보낸 답은 차례가 바뀌어 올 수 있어, 같은 시간대 안에서는 적은 쪽을 믿는다 */
+function rememberQuota(res: Response): void {
+  const remaining = res.headers.get('x-ratelimit-remaining');
+  const resetAt = Number(res.headers.get('x-ratelimit-reset')) * 1000;
+  if (remaining === null || !/^\d+$/.test(remaining) || !(resetAt > 0)) return;
+  const same = apiQuota !== null && apiQuota.resetAt === resetAt;
+  apiQuota = { remaining: same ? Math.min(apiQuota!.remaining, Number(remaining)) : Number(remaining), resetAt };
+}
+
+/** 누르지 않아도 부르는 조회를 남겨 둘 횟수 — 폴더를 여는 일이 먼저다 (레포 정보) */
+const SPARE_CALLS = 10;
+/** 저절로 불러도 되는가. 남은 횟수를 모르면 된다. 이미 한도에 걸렸으면 부르지 않고 바로 시각을 알 수 있어 역시 된다 */
+export function canCallUnasked(): boolean {
+  const now = Date.now();
+  if (apiResumeAt !== null && now < apiResumeAt) return true;
+  return apiQuota === null || now >= apiQuota.resetAt || apiQuota.remaining > SPARE_CALLS;
+}
 
 const unreachable = () => new GithubError(navigator.onLine === false ? 'offline' : 'failed');
 
@@ -123,6 +143,7 @@ function limitOf(res: Response): number | null | undefined {
 async function api(path: string, accept = 'application/vnd.github+json'): Promise<Response> {
   if (apiResumeAt !== null && Date.now() < apiResumeAt) throw new GithubError('limit', apiResumeAt);
   const res = await send(`${API_ORIGIN}${path}`, { accept });
+  rememberQuota(res);
   const limit = limitOf(res);
   if (limit !== undefined) {
     if (limit !== null) apiResumeAt = limit;
@@ -198,11 +219,19 @@ function resource<T>(key: string, fetchIt: () => Promise<T>): GithubResource<T> 
   };
 }
 
+/** 볼 수 없게 된 레포에서 받은 것을 모두 버린다 (41-21 ⑤) */
+export function forgetRepository(nameWithOwner: string): void {
+  // 열쇠는 `종류:owner/name` 뒤에 `@커밋` · `#번호`가 붙거나 끝난다
+  const mine = new RegExp(`^[a-z-]+:${nameWithOwner.replace(/[.]/g, '\\.')}(?:[@#]|$)`, 'i');
+  for (const key of received.keys()) if (mine.test(key)) received.delete(key);
+}
+
 /** 테스트 전용 — 받은 것과 한도 기록을 지운다 */
 export function resetGithubForTest(): void {
   received.clear();
   pending.clear();
   apiResumeAt = null;
+  apiQuota = null;
 }
 
 /* ---------- 조회 ---------- */
@@ -379,6 +408,9 @@ export type GithubRepository = {
   isFork: boolean;
   pushedAt: string | null;
   defaultBranch: string | null;
+  /** 레포 주인이 적은 글자 그대로. 링크로 걸어도 되는지는 화면이 가린다 */
+  homepageUrl: string | null;
+  topics: string[];
 };
 export type GithubProject = { number: number; title: string; shortDescription: string | null; closed: boolean; updatedAt: string | null };
 export type GithubProjectOwner = { type: 'org' | 'user'; login: string };
@@ -412,6 +444,8 @@ function repositoryOf(node: Json): GithubRepository | null {
     isFork: node.fork === true,
     pushedAt: text(node.pushed_at),
     defaultBranch: text(node.default_branch),
+    homepageUrl: text(node.homepage),
+    topics: Array.isArray(node.topics) ? node.topics.map(text).filter((t) => t !== null) : [],
   };
 }
 
@@ -431,6 +465,93 @@ export function repository(nameWithOwner: string): GithubResource<GithubReposito
     const repo = repositoryOf(await json(await api(`/repos/${repoPart(nameWithOwner)}`)));
     if (!repo || repo.nameWithOwner.toLowerCase() !== nameWithOwner.toLowerCase()) throw new GithubError('notFound');
     return repo;
+  });
+}
+
+/* ---------- 레포 정보 (PR-03). 서버가 주는 본인 레포의 모양과 같다 ---------- */
+
+/** 많은 차례로 이만큼 — 서버와 같다 */
+const LANGUAGE_LIMIT = 5;
+
+export type GithubLanguages = { totalBytes: number; items: { name: string; color: string | null; bytes: number }[] };
+export type GithubReleases = { totalCount: number; latest: { tagName: string; url: string; publishedAt: string | null } | null };
+export type GithubDeploymentState = 'SUCCESS' | 'FAILURE' | 'IN_PROGRESS' | 'INACTIVE' | 'UNKNOWN';
+export type GithubDeployments = { latest: { environment: string; state: GithubDeploymentState; updatedAt: string } | null };
+/** id는 바뀌지 않는 GitHub 숫자 id. 봇이면 회원을 찾지 않는다 */
+export type GithubContributor = { id: string; login: string; avatarUrl: string | null; isBot: boolean };
+export type GithubContributors = { people: GithubContributor[]; hasMore: boolean };
+
+const infoKey = (what: string, nameWithOwner: string) => `${what}:${nameWithOwner.toLowerCase()}`;
+
+/** 언어마다 바이트 수. 공개 API는 색을 주지 않는다 */
+export function languages(nameWithOwner: string): GithubResource<GithubLanguages> {
+  return resource(infoKey('languages', nameWithOwner), async () => {
+    const body = await json(await api(`/repos/${repoPart(nameWithOwner)}/languages`));
+    const all = Object.entries(body).flatMap(([name, bytes]) => (count(bytes) ? [{ name, color: null, bytes: bytes as number }] : []));
+    all.sort((a, b) => b.bytes - a.bytes || compareText(a.name, b.name));
+    return { totalBytes: all.reduce((sum, l) => sum + l.bytes, 0), items: all.slice(0, LANGUAGE_LIMIT) };
+  });
+}
+
+const avatarUrl = (v: unknown): string | null => (typeof v === 'string' && v.startsWith('https://avatars.githubusercontent.com/') ? v : null);
+
+/** 많이 기여한 차례로 100명까지. GitHub 계정이 없는 기여자(익명)는 묻지 않는다. 기여가 없으면 204로 본문 없이 온다 */
+export function contributors(nameWithOwner: string): GithubResource<GithubContributors> {
+  return resource(infoKey('contributors', nameWithOwner), async () => {
+    const res = await api(`/repos/${repoPart(nameWithOwner)}/contributors?per_page=${PAGE_LIMIT}`);
+    if (res.status === 204) return { people: [], hasMore: false };
+    const people = (await jsonList(res)).flatMap((p): GithubContributor[] => {
+      const login = text(p.login);
+      const id = count(p.id);
+      return login === null || id === null ? [] : [{ id: String(id), login, avatarUrl: avatarUrl(p.avatar_url), isBot: p.type !== 'User' }];
+    });
+    return { people, hasMore: hasNextPage(res) };
+  });
+}
+
+/** 공개한 릴리스의 수와 최신 하나. 하나씩 나누면 마지막 쪽 번호가 곧 개수다. 쓰는 중인 것은 로그인 없이 오지 않는다 */
+export function releases(nameWithOwner: string): GithubResource<GithubReleases> {
+  return resource(infoKey('releases', nameWithOwner), async () => {
+    const res = await api(`/repos/${repoPart(nameWithOwner)}/releases?per_page=1`);
+    const [first] = await jsonList(res);
+    const last = /[?&]page=(\d+)[^>]*>;\s*rel="last"/.exec(res.headers.get('link') ?? '');
+    const tagName = text(first?.tag_name);
+    return {
+      totalCount: last ? Number(last[1]) : first ? 1 : 0,
+      latest: first && tagName !== null ? { tagName, url: text(first.html_url) ?? '', publishedAt: text(first.published_at) } : null,
+    };
+  });
+}
+
+/** 서버와 같은 묶음. 여기 없는 값 · 기록 없음은 UNKNOWN */
+const DEPLOYMENT_STATE: Record<string, GithubDeploymentState> = {
+  success: 'SUCCESS',
+  failure: 'FAILURE',
+  error: 'FAILURE',
+  queued: 'IN_PROGRESS',
+  pending: 'IN_PROGRESS',
+  in_progress: 'IN_PROGRESS',
+  waiting: 'IN_PROGRESS',
+  inactive: 'INACTIVE',
+};
+
+/** 환경 하나의 마지막 배포. 고르는 차례는 서버와 같다: production → github-pages → 가장 최근. 배포가 있으면 상태를 한 번 더 묻는다 */
+export function deployments(nameWithOwner: string): GithubResource<GithubDeployments> {
+  return resource(infoKey('deployments', nameWithOwner), async () => {
+    const base = `/repos/${repoPart(nameWithOwner)}/deployments`;
+    const all = (await jsonList(await api(`${base}?per_page=${PAGE_LIMIT}`))).flatMap((d) => {
+      const environment = text(d.environment);
+      const id = count(d.id);
+      const createdAt = text(d.created_at);
+      return environment === null || id === null || createdAt === null ? [] : [{ environment, id, createdAt }];
+    });
+    const inEnvironment = (name: string) => all.find((d) => d.environment.toLowerCase() === name);
+    const picked = inEnvironment('production') ?? inEnvironment('github-pages') ?? all[0];
+    if (!picked) return { latest: null };
+    const [status] = await jsonList(await api(`${base}/${picked.id}/statuses?per_page=1`));
+    const state = text(status?.state);
+    const known = state !== null && Object.hasOwn(DEPLOYMENT_STATE, state) ? DEPLOYMENT_STATE[state]! : 'UNKNOWN';
+    return { latest: { environment: picked.environment, state: known, updatedAt: (status && text(status.created_at)) ?? picked.createdAt } };
   });
 }
 

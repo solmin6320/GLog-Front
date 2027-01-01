@@ -122,18 +122,18 @@ describe('보이는 자리 · 조건 (27-2 · 14절 7항 · R11)', () => {
     expect(within(grass).getByText('새로고침을 누르면 다시 불러와요.')).toBeInTheDocument();
   });
 
-  it('남의 프로필: 버튼 없이 기준 시각만 · FAILED도 "매일 아침" 그대로', async () => {
+  it('남의 프로필: 버튼 없이 기준 시각만', async () => {
     renderRoute('/profile/2');
     const grass = await screen.findByRole('region', { name: 'GitHub 잔디' });
     expect(within(grass).getByText('오늘 오전 6시 기준')).toBeInTheDocument();
     expect(within(grass).queryByRole('button', { name: NAME })).not.toBeInTheDocument();
   });
 
-  it('남의 프로필 FAILED: "잔디는 매일 아침 다시 불러와요." · 버튼 없음', async () => {
+  it('남의 프로필 FAILED: "잠시 뒤에 다시 열어 보세요." · 버튼 없음', async () => {
     all['2']!.grass = null;
     renderRoute('/profile/2');
     const grass = await screen.findByRole('region', { name: 'GitHub 잔디' });
-    expect(within(grass).getByText('잔디는 매일 아침 다시 불러와요.')).toBeInTheDocument();
+    expect(within(grass).getByText('잠시 뒤에 다시 열어 보세요.')).toBeInTheDocument();
     expect(within(grass).queryByRole('button')).not.toBeInTheDocument();
   });
 

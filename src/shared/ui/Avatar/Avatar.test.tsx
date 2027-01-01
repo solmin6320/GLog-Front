@@ -11,7 +11,7 @@ const mark = (ui: React.ReactElement) => render(ui).container.firstElementChild 
 const rule = (name: string) => new RegExp(`\\.${name} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
 
 describe('Avatar', () => {
-  it.each([20, 28, 32, 40, 88] as const)('사람(동그라미) %i: 네모 모서리가 붙지 않고 첫 글자를 그대로 쓴다', (size) => {
+  it.each([20, 24, 28, 32, 40, 88] as const)('사람(동그라미) %i: 네모 모서리가 붙지 않고 첫 글자를 그대로 쓴다', (size) => {
     const el = mark(<Avatar name="kim" size={size} />);
     expect(el.className.split(' ')).toEqual(['av', `s${size}`]);
     expect(el).toHaveTextContent(/^k$/);

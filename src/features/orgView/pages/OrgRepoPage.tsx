@@ -67,7 +67,7 @@ function OrgRepo({ at, nameWithOwner, org }: { at: RepoLocation; nameWithOwner: 
   if (state.status === 'error' && state.error.kind === 'notFound') return <NotFound what="repo" />;
   if (state.status === 'ok') {
     const repo = state.data;
-    return <RepoContent view={viewOf(repo)} at={at} head={{ place: at, repo: at.repo, isFork: repo.isFork, noticeId }} description={repo.description} />;
+    return <RepoContent view={viewOf(repo)} info={null} at={at} head={{ place: at, repo: at.repo, isFork: repo.isFork, noticeId }} description={repo.description} />;
   }
   const head = <Head place={at} repo={at.repo} isFork={false} nameWithOwner={nameWithOwner} githubHref={`https://github.com/${nameWithOwner}`} noticeId={noticeId} />;
   if (state.status === 'error') {

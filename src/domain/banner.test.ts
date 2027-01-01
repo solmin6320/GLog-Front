@@ -24,10 +24,10 @@ describe('pickHomeBanner (CM-01 ⑥, ACC-HOME-05)', () => {
     });
   });
 
-  it('D1 = A (흐름문구 27-8): E-32는 홈에서 [새로고침]을 가리키고, 버튼이 없는 화면(주간 활동)은 "매일 아침" 그대로', () => {
+  it('D1 = A (흐름문구 27-8): E-32는 홈에서 [새로고침]을 가리키고, 버튼이 없는 화면(주간 활동)은 다시 열어 보라고 한다 (38-18 ②)', () => {
     const failed = { ...base, grassStatus: 'FAILED' };
     expect(pickHomeBanner(failed)?.text).toBe('잔디를 불러오지 못했어요. 새로고침을 누르면 다시 불러와요.');
-    expect(pickHomeBanner({ ...failed, refreshButton: false })?.text).toBe('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.');
+    expect(pickHomeBanner({ ...failed, refreshButton: false })?.text).toBe('잔디를 불러오지 못했어요. 잠시 뒤에 다시 열어 보세요.');
   });
 
   it('E-08 아이디 변경은 E-32 자리', () => {
@@ -78,7 +78,7 @@ describe('문장 단위 (시각규격 16-6)', () => {
   it('E-32는 두 문장, 반영 안내는 세 문장, 이으면 원래 글자 · 나머지 배너는 한 문장', () => {
     expect(GRASS_TODAY_NOTE_SENTENCES.join(' ')).toBe(GRASS_TODAY_NOTE);
     expect(bannerSentences({ text: BANNER_TEXT.grassFailed })).toEqual(['잔디를 불러오지 못했어요.', '새로고침을 누르면 다시 불러와요.']);
-    expect(bannerSentences({ text: BANNER_TEXT.grassFailedDaily })).toEqual(['잔디를 불러오지 못했어요.', '매일 아침 다시 불러와요.']);
+    expect(bannerSentences({ text: BANNER_TEXT.grassFailedReopen })).toEqual(['잔디를 불러오지 못했어요.', '잠시 뒤에 다시 열어 보세요.']);
     for (const text of [BANNER_TEXT.suspendedWeek, BANNER_TEXT.exempt, BANNER_TEXT.firstWeek, BANNER_TEXT.grassIdentity, BANNER_TEXT.privateContribution]) {
       expect(bannerSentences({ text })).toEqual([text]);
     }

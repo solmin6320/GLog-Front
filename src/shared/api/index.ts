@@ -13,4 +13,5 @@ export { usePagedList, DEFAULT_PAGE_SIZE } from './usePagedList';
 export type { PagedConnection, PagedList } from './usePagedList';
 export { useAction } from './useAction';
 export type { UseActionOptions } from './useAction';
+export { useRecheck } from './useRecheck';
 export { uploadProfileImage } from './rest';

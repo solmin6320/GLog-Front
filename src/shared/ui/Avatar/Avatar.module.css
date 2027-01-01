@@ -33,6 +33,11 @@
   height: 20px;
   font-size: var(--fs-xs);
 }
+.s24 {
+  width: 24px;
+  height: 24px;
+  font-size: var(--fs-xs);
+}
 .s28 {
   width: 28px;
   height: 28px;

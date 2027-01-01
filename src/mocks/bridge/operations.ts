@@ -726,6 +726,8 @@ type BackendGitHubRepo = {
 type BackendGitHub = {
   status: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH';
   fetchedAt: string | null;
+  /** 뒤에서 다시 받는 중 (백엔드 #166) */
+  refreshing: boolean;
   repositoryCount: number | null;
   repositories: BackendGitHubRepo[];
   pinnedRepositories: BackendGitHubRepo[];
@@ -741,7 +743,7 @@ const GITHUB_REPO = 'nameWithOwner name url description primaryLanguage language
 const profileGitHubQuery: Op = async ({ id }, auth) => {
   const { profile } = await ask<{ profile: { id: string; nickname: string; github: BackendGitHub } }>(
     `query($id: ID!) { profile(memberId: $id) { id nickname github {
-      status fetchedAt repositoryCount
+      status fetchedAt refreshing repositoryCount
       repositories { ${GITHUB_REPO} pushedAt }
       pinnedRepositories { ${GITHUB_REPO} ownerIsOrganization }
       organizationsStatus organizations { login url avatarUrl }
@@ -2109,6 +2111,18 @@ const warningsQuery: Op = async (_v, auth) => {
 
 /* ---------------- 레포 보기 (PR-03, 흐름문구 41절) ---------------- */
 
+type BackendRepositoryInfo = {
+  fetchedAt: string;
+  homepageUrl: string | null;
+  topics: string[];
+  stargazerCount: number;
+  forkCount: number;
+  pushedAt: string | null;
+  languages: { totalBytes: number; items: { name: string; color: string | null; bytes: number }[] } | null;
+  releases: { totalCount: number; latest: { tagName: string; url: string; publishedAt: string | null } | null } | null;
+  deployments: { latest: { environment: string; state: 'SUCCESS' | 'FAILURE' | 'IN_PROGRESS' | 'INACTIVE' | 'UNKNOWN'; updatedAt: string } | null } | null;
+};
+
 type BackendRepositoryView = {
   status: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH';
   name: string;
@@ -2121,12 +2135,35 @@ type BackendRepositoryView = {
   entriesTruncated: boolean;
   readme: { path: string; text: string; truncated: boolean } | null;
   licenseFileName: string | null;
+  refreshing: boolean;
 };
+
+/** repositoryViewQuery와 나눠 묻는다 — 합치면 복잡도 51로 한도 50을 넘어 레포 보기가 통째로 거절된다 */
+const repositoryInfoQuery: Op = async ({ memberId, name }, auth) => {
+  const { repositoryInfo: info } = await ask<{ repositoryInfo: BackendRepositoryInfo | null }>(
+    `query($memberId: ID!, $name: String!) { repositoryInfo(memberId: $memberId, name: $name) {
+      fetchedAt homepageUrl topics stargazerCount forkCount pushedAt
+      languages { totalBytes items { name color bytes } }
+      releases { totalCount latest { tagName url publishedAt } }
+      deployments { latest { environment state updatedAt } } } }`,
+    { memberId, name },
+    auth,
+  );
+  return { repositoryInfo: info && infoOf(info) };
+};
+
+const infoOf = ({ languages, releases, deployments, ...info }: BackendRepositoryInfo) => ({
+  __typename: 'RepositoryInfo',
+  ...info,
+  languages: languages && { __typename: 'RepositoryLanguages', ...languages, items: languages.items.map((l) => ({ __typename: 'RepositoryLanguage', ...l })) },
+  releases: releases && { __typename: 'RepositoryReleases', ...releases, latest: releases.latest && { __typename: 'RepositoryRelease', ...releases.latest } },
+  deployments: deployments && { __typename: 'RepositoryDeployments', latest: deployments.latest && { __typename: 'RepositoryDeployment', ...deployments.latest } },
+});
 
 const repositoryViewQuery: Op = async ({ memberId, name }, auth) => {
   const { repositoryView: v } = await ask<{ repositoryView: BackendRepositoryView }>(
     `query($memberId: ID!, $name: String!) { repositoryView(memberId: $memberId, name: $name) {
-      status name nameWithOwner url fetchedAt defaultBranch commitSha entriesTruncated licenseFileName
+      status name nameWithOwner url fetchedAt defaultBranch commitSha entriesTruncated licenseFileName refreshing
       entries { name type size }
       readme { path text truncated } } }`,
     { memberId, name },
@@ -2151,6 +2188,15 @@ const repositoryAboutQuery: Op = async ({ memberId, name }, auth) => {
   );
   const repo = p.github.repositories.find((r) => r.name === name);
   return { repositoryAbout: { __typename: 'RepositoryAbout', nickname: p.nickname, description: repo?.description ?? null, isFork: repo?.isFork ?? null } };
+};
+
+const githubMembersQuery: Op = async ({ githubIds }, auth) => {
+  const { membersByGithubIds: found } = await ask<{ membersByGithubIds: { githubId: string; memberId: string }[] }>(
+    `query($githubIds: [ID!]!) { membersByGithubIds(githubIds: $githubIds) { githubId memberId } }`,
+    { githubIds },
+    auth,
+  );
+  return { githubMembers: found.map((m) => ({ __typename: 'GithubMember', ...m })) };
 };
 
 const repositoryCopyrightNoticeQuery: Op = async (_v, auth) => {
@@ -2258,6 +2304,8 @@ export const BRIDGED: Record<string, Op> = {
   AdminMembersPromote: memberAction('promoteMemberToAdmin'),
   RepoViewQuery: repositoryViewQuery,
   RepoAboutQuery: repositoryAboutQuery,
+  RepoInfoQuery: repositoryInfoQuery,
+  RepoContributorMembersQuery: githubMembersQuery,
   RepoCopyrightNoticeQuery: repositoryCopyrightNoticeQuery,
   ...CHAT_BRIDGED,
   ...NOTIFICATION_BRIDGED,

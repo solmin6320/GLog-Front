@@ -26,7 +26,7 @@ import s from '../profile.module.css';
  * PR-01 프로필 (화면설계서 5-1-9, 목업 W-14) — `/profile/me` · `/profile/:userId` 공용.
  * userId 형식이 틀리면 부르지 않고 404, 없는 회원(null)도 404(E-53, 보조 문장은 흐름문구 40-8). 내 id면 본인 화면.
  * 내 프로필은 보고 있는 동안 ProfileQuery · ActivityLogQuery를 저절로 함께 다시 받는다(흐름문구 43-4 · 43-5). 판정 이력은 빠진다.
- * 맨 아래 GitHub 구역은 조회가 따로다(ProfileGitHubQuery) — 저절로 다시 받지 않고, 다시 열거나 [새로고침]하면 받는다.
+ * 맨 아래 GitHub 구역은 조회가 따로다(ProfileGitHubQuery) — 서버가 새로 받는 중일 때만 그것만 다시 묻는다(38-18 ①).
  * 타인이어도 ⑥~⑫는 그대로 보인다(확정 · 5-1-9). 비공개 팀 표기는 서버가 가려서 준다.
  */
 export default function ProfilePage() {

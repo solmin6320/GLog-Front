@@ -16,6 +16,7 @@ export type SectionStatusFx = 'OK' | 'NO_PERMISSION' | 'ERROR' | 'NOT_LOADED';
 export type GitHubFx = {
   status: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH';
   fetchedAt: string | null;
+  refreshing: boolean;
   repositories: RepoFx[];
   repositoryCount: number | null;
   pinnedRepositories: RepoFx[];
@@ -60,6 +61,7 @@ export function githubFx(o: Partial<GitHubFx> = {}): GitHubFx {
   return {
     status: 'OK',
     fetchedAt: '2026-10-01T06:00:00',
+    refreshing: false,
     repositories: [],
     repositoryCount: o.repositories?.length ?? 0,
     pinnedRepositories: [],

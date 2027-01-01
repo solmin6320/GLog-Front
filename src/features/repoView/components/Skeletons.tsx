@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Card, SectionHeader, Skeleton, VisuallyHidden } from '@/shared/ui';
 import { REPO_COPY } from '../copy';
+import { InfoPlaceholder, WithInfo } from './Info';
 import s from '../repoView.module.css';
 
 /** 불러오는 중은 한 번만 읽는다 (흐름문구 41-11). 문장은 공용 뼈대와 같다 */
@@ -81,14 +82,16 @@ export function RootSkeleton() {
         <Skeleton width={300} />
         <Skeleton width={200} />
       </div>
-      <SectionHeader title={REPO_COPY.files} />
-      <Rows count={10} />
-      <section className={s.readme}>
-        <SectionHeader title={REPO_COPY.readme} />
-        <Card>
-          <ArticleLines />
-        </Card>
-      </section>
+      <WithInfo info={<InfoPlaceholder />}>
+        <SectionHeader title={REPO_COPY.files} />
+        <Rows count={10} />
+        <section className={s.readme}>
+          <SectionHeader title={REPO_COPY.readme} />
+          <Card>
+            <ArticleLines />
+          </Card>
+        </section>
+      </WithInfo>
     </Busy>
   );
 }

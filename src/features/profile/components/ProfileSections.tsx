@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { ProfileHistoryQueryQuery, ProfileQueryQuery } from '@/gql/graphql';
-import { GRASS_REFRESH_HINT, GRASS_RELOAD_DAILY } from '@/domain/banner';
+import { GRASS_REFRESH_HINT, GRASS_REOPEN_HINT } from '@/domain/banner';
 import { FAIL_UNLOADED_NOTE, isUnloadedFail } from '@/domain/weekly';
 import { ActivityCardSkeleton } from '@/features/activityLog/ActivityCard';
 import { GrassRefreshButton } from '@/features/grass/GrassRefreshButton';
@@ -187,8 +187,8 @@ export function GrassSection({ member, isOwn, ruleNoticeId }: { member: Member; 
       <Card>
         <EmptyState
           title={PROFILE_COPY.grassFailed}
-          // 남의 잔디는 캐시만 읽어 버튼이 없다 — '매일 아침' 그대로 (27-8)
-          body={isOwn ? GRASS_REFRESH_HINT : `잔디는 ${GRASS_RELOAD_DAILY}`}
+          // 남의 잔디에는 버튼이 없다. 제목이 이미 잔디라고 말해 GitHub 구역과 같은 글자만 쓴다 (38-18 ②)
+          body={isOwn ? GRASS_REFRESH_HINT : GRASS_REOPEN_HINT}
         />
       </Card>
     );
