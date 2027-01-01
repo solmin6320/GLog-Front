@@ -19,6 +19,8 @@
 }
 /* 채팅: 맨 아래 붙은 입력칸 위에 쌓인다 (시각규격 37절 9항) */
 .composer {
+  /* 좁은 폭에서도 버튼이 글 옆에 남아 메시지 목록을 덜 가린다 */
+  --info-text: 140px;
   flex: none;
   padding: 10px 16px 0;
   border-top: 1px solid var(--line-2);

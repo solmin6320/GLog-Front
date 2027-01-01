@@ -529,6 +529,12 @@
   border-color: var(--green);
   color: var(--ink-2);
 }
+@media (hover: hover) {
+  /* 연 직후에는 마우스가 그 위에 있다 — Button의 올림 테두리(클래스 넷)보다 세게 */
+  .replies > .repliesBtn.repliesOn:hover:not(:disabled) {
+    border-color: var(--green);
+  }
+}
 @media (max-width: 767px), (pointer: coarse) {
   /* 버튼 28 + 위아래 8 = 누름 44. 본문의 주소 · 아래 줄과 겹치지 않는다 */
   .replies {
@@ -601,14 +607,19 @@
     text-decoration: underline;
   }
 }
-/* 알림을 눌러 온 메시지 (14-7). 올림 바탕보다 먼저다. --ink-3은 이 바탕에서 대비 4.44라 시각만 한 단계 진하게 */
-.msg.flash,
-.msg.flash:hover {
+/* 알림을 눌러 온 메시지 (14-7). 올림 바탕보다 먼저다. --ink-3은 이 바탕에서 대비 4.44라 시각과 삭제된 자리의 글자를 한 단계 진하게 */
+.msg.flash {
   background: var(--green-bg);
   box-shadow: inset 3px 0 0 var(--green);
 }
+@media (hover: hover) {
+  .msg.flash:hover {
+    background: var(--green-bg);
+  }
+}
 .flash .meta,
 .flash .sideTime,
+.flash .goneText,
 .flash > .moreMine {
   color: var(--ink-2);
 }
