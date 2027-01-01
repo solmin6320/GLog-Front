@@ -291,6 +291,7 @@ type Session = { status; viewer?: { id; nickname; githubLogin; profileImageUrl; 
 | `FullState` | `kind: 'forbidden' \| 'notFound' \| 'server' \| 'network'` · `onRetry?` · `backTo?` | 5-2-8 표준형 |
 | `QueryBoundary` | 3-5 | — |
 | `LoadMore` | `hasMore` · `loading` · `error` · `onLoadMore` · 끝이면 "여기까지예요." | E-57 |
+| `UpdateNotice` | `shown` · `busy` · `onUpdate`. 늘 그려 두고 `shown`으로 켠다. 레포 보기 · 프로필이 함께 쓴다 | 흐름문구 41-21 · 38-18 |
 | `Toast` · `useToast()` | `toast.success(msg)` · `toast.error(msg)` · 3초 · `aria-live=polite` | v1 구조 |
 | `ConfirmDialog` · `useConfirm()` | `await confirm({ title, body, confirmLabel, tone: 'danger' \| 'primary' })` → boolean. 포커스 트랩 · Esc | v1 구조 |
 | `Modal` | 공통 대화상자 (규칙 보기 · 이탈 확인) | — |

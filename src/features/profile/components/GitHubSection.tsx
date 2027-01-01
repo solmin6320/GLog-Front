@@ -1,16 +1,19 @@
-import { useRef, type ReactNode } from 'react';
-import { useQuery } from '@apollo/client/react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useApolloClient, useQuery } from '@apollo/client/react';
 import { Link } from 'react-router';
+import { MSG } from '@/domain/messages';
 import type { ProfileQueryQuery } from '@/gql/graphql';
 import { useArrival } from '@/features/repoView/lib/useArrival';
 import { useClock } from '@/session';
+import { useRecheck } from '@/shared/api';
 import { asOfLabel } from '@/shared/lib/format';
 import { paths } from '@/shared/lib/paths';
-import { Avatar, Card, EmptyState, InfoBox, SectionHeader, Skeleton, VisuallyHidden } from '@/shared/ui';
+import { Avatar, Card, EmptyState, InfoBox, SectionHeader, Skeleton, UpdateNotice, useToast, VisuallyHidden } from '@/shared/ui';
 import { cx } from '@/shared/ui/cx';
 import { ProfileGitHubQuery } from '../api';
 import { PROFILE_COPY } from '../copy';
 import { dateLabel, moreProjectsUrl, moreRepositoriesUrl, pinnedName, pinnedTarget, projectTarget, type GitHub, type Target } from '../github';
+import { hasLists, onArrival } from '../githubUpdate';
 import g from '../github.module.css';
 import s from '../profile.module.css';
 import { Item, RepoMeta, Rows } from './GitHubRows';
@@ -25,6 +28,8 @@ const count = (n: number) => n.toLocaleString('ko-KR');
 /**
  * 맨 아래 GitHub 구역 — 고정한 레포 · 전체 레포 · 조직 · 프로젝트 (흐름문구 38절 · 41-3, 시각규격 25절).
  * 내 프로필과 남의 프로필이 같다. 다른 것은 조직 빈 상태의 도움말과 아이디가 바뀐 때의 안내뿐이다.
+ * 서버가 뒤에서 새로 받는 중이면(refreshing) 이 조회만 다시 묻는다. 새 값은 대부분 바로 바꾸고, 구역을 보는 중에
+ * 줄이나 차례가 바뀌면 새 내용 안내를 띄워 누를 때까지 둔다 (38-18 ①).
  * 조회가 프로필과 따로라 이 구역만 실패할 수 있다 — 서버가 NOT_LOADED라고 한 때와 같은 말을 한다(회원이 할 일이 같다).
  */
 export function GitHubSection({ member, isOwn }: { member: Member; isOwn: boolean }) {
@@ -32,16 +37,38 @@ export function GitHubSection({ member, isOwn }: { member: Member; isOwn: boolea
   // 줄을 눌러 들어갔다가 뒤로 오면 커서를 그 줄로 돌려놓는다
   const box = useRef<HTMLElement>(null);
   const remember = useArrival(box);
+  const title = useRef<HTMLHeadingElement>(null);
+  const client = useApolloClient();
+  const toast = useToast();
   const q = useQuery(ProfileGitHubQuery, { variables: { id: member.id } });
   // 다시 받기가 실패해도 보이던 목록을 지우지 않는다 (38-4 '이전 목록 · 이전 기준 시각 그대로')
-  const github = (q.data ?? q.previousData)?.member?.github;
+  const latest = (q.data ?? q.previousData)?.member?.github ?? null;
+  const { done } = useRecheck({
+    // 받는 동안은 쉬고, 받은 답이 true면 새로 센다 — 잔디 [새로고침] 뒤에도 잇는다
+    refreshing: !q.loading && latest?.refreshing === true,
+    // 캐시에만 쓴다. 화면의 loading · error가 바뀌지 않아 뼈대나 오류로 돌아가지 않는다
+    ask: async () => {
+      const { data } = await client.query({ query: ProfileGitHubQuery, variables: { id: member.id }, fetchPolicy: 'network-only' });
+      return data?.member?.github.refreshing ?? false;
+    },
+  });
 
-  // 이전 목록 없이 아이디만 바뀐 때(fetchedAt null)와 못 불러온 때는 그릴 목록도 기준 시각도 없다
+  const visible = useVisible(box);
+  const [github, setGithub] = useState(latest);
+  const arrival = onArrival(github, latest, visible);
+  if (arrival === 'swap') setGithub(latest);
+  const update = () => {
+    setGithub(latest);
+    toast.success(MSG.updated);
+    // 누른 버튼이 없어진다. 펼친 목록과 스크롤은 그대로다
+    title.current?.focus({ preventScroll: true });
+  };
+
   const mismatch = github?.status === 'IDENTITY_MISMATCH';
-  const listed = github && github.status !== 'NOT_LOADED' && !(mismatch && !github.fetchedAt) ? github : null;
+  const listed = github && hasLists(github) ? github : null;
 
   let body: ReactNode;
-  if (!github && q.loading) {
+  if (!github ? q.loading : github.status === 'NOT_LOADED' && github.refreshing && (q.loading || !done)) {
     body = (
       <div role="status" aria-busy="true">
         <VisuallyHidden>불러오는 중이에요.</VisuallyHidden>
@@ -82,10 +109,22 @@ export function GitHubSection({ member, isOwn }: { member: Member; isOwn: boolea
 
   return (
     <section ref={box} className={s.section} aria-labelledby={TITLE_ID} onClickCapture={(e) => remember(e.target)}>
-      <SectionHeader id={TITLE_ID} title={PROFILE_COPY.github} right={asOfLabel(listed?.fetchedAt, clock.now) ?? undefined} />
+      <SectionHeader id={TITLE_ID} titleRef={title} title={PROFILE_COPY.github} right={asOfLabel(listed?.fetchedAt, clock.now) ?? undefined} />
+      <UpdateNotice shown={arrival === 'notice'} onUpdate={update} />
       {body}
     </section>
   );
+}
+
+/** 구역이 지금 화면에 조금이라도 보이는가 */
+function useVisible(ref: RefObject<HTMLElement | null>): boolean {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const io = new IntersectionObserver((entries) => setVisible(entries.at(-1)!.isIntersecting));
+    if (ref.current) io.observe(ref.current);
+    return () => io.disconnect();
+  }, [ref]);
+  return visible;
 }
 
 function Notice({ tone, action, spaced, children }: { tone: 'warn' | 'mute'; action?: ReactNode; spaced: boolean; children: string }) {

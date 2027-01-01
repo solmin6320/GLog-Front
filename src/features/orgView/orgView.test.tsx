@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { delay, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetMarksForTest } from '@/features/repoView/lib/marks';
@@ -7,6 +7,7 @@ import { resetGithubForTest } from '@/shared/api/github';
 import { backend, backendError, complexityOf } from '@/test/backend';
 import { githubEmptyFx, githubFx, orgFx, projectFx, repoFx, type GitHubFx } from '@/test/fixtures/github';
 import { installGithub, limited, treeOf } from '@/test/github';
+import { open, pass, quiet, S, settle, startVisible } from '@/test/grassLive';
 import { renderRoute } from '@/test/render';
 import { parse } from 'graphql';
 
@@ -113,7 +114,7 @@ describe('조직 보기', () => {
     renderRoute(ORG);
     await heading('acme');
     expect(query.match(/ownerIsOrganization/g)).toHaveLength(1);
-    expect(complexityOf(parse(query))).toBe(42);
+    expect(complexityOf(parse(query))).toBe(43);
   });
 
   it('OR3: 우리 서버의 답이 오기 전에는 GitHub를 부르지 않고, 주소에 적힌 이름도 보이지 않는다', async () => {
@@ -305,6 +306,204 @@ describe('조직 보기', () => {
     expect(router.state.historyAction).toBe('REPLACE');
     await heading('acme');
     expect(crumbs().slice(0, 2)).toEqual(['홈', '프로필']);
+  });
+});
+
+/** 흐름문구 48-8 '처음 받는 중이면 뼈대로 기다린다'. 다시 묻는 차례 자체는 shared/api/useRecheck.test.tsx가 본다 */
+describe('서버가 처음 받는 중', () => {
+  const FAILED = '조직을 아직 불러오지 못했어요.';
+  const RECEIVING: GitHubFx = { ...githubEmptyFx('NOT_LOADED'), refreshing: true };
+  const LISTED = githubFx({ organizations: [orgFx('acme')], projects: [projectFx('로드맵', { url: 'https://github.com/users/acme/projects/7' })] });
+  const busy = () => main().querySelector('[aria-busy="true"]');
+  const title = () => within(main()).queryByRole('heading', { level: 1 })?.textContent ?? null;
+  const asked = () => backend.calls('profile').length;
+  const retry = () => fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+  let now: GitHubFx | string;
+  /** 답을 붙잡아 둔다 — 오기 전의 화면을 본다 */
+  let held: Promise<void> | null;
+  const hold = () => {
+    let release = () => {};
+    held = new Promise<void>((r) => (release = r));
+    return release;
+  };
+  let github: ReturnType<typeof installGithub>;
+
+  beforeEach(() => {
+    startVisible();
+    now = RECEIVING;
+    held = null;
+    github = install(orgReplies());
+    backend.on('profile', async () => {
+      await held;
+      if (typeof now === 'string') throw backendError(now);
+      return { id: '6', nickname: '박지훈', github: now };
+    });
+  });
+  const start = async (at = ORG) => {
+    const view = open(at);
+    await settle(() => expect(asked()).toBe(1));
+    await quiet();
+    return view;
+  };
+  /** 뼈대뿐이다 — 못 불러왔다는 글도, 주소에 적힌 이름도, GitHub 요청도 없다 */
+  const expectWaiting = () => {
+    expect(busy()).not.toBeNull();
+    expect(title()).toBeNull();
+    expect(screen.queryByText(/아직 불러오지 못했어요/)).toBeNull();
+    expect(crumbs()).toEqual(['홈', '프로필', '박지훈']);
+    expect(github.count()).toBe(0);
+  };
+  const expectFailed = () => {
+    expect(title()).toBe(FAILED);
+    expect(screen.getByText('조금 뒤에 다시 시도해 주세요.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+    expect(busy()).toBeNull();
+    expect(github.count()).toBe(0);
+  };
+
+  it.each([
+    [ORG, '/orgs/acme'],
+    [`${ORG}/repos/kit`, '/repos/acme/kit'],
+    [PROJECT, '/orgs/acme/projectsV2/7'],
+    ['/profile/6/projects/7', '/users/acme/projectsV2/7'],
+  ])('%s: 뼈대로 기다리다가 오면 연다. 그 전에는 GitHub 0번', async (at, first) => {
+    await start(at);
+    expectWaiting();
+    await pass(2 * S);
+    expect(asked()).toBe(2);
+    expectWaiting();
+    now = LISTED;
+    await pass(3 * S);
+    expect(asked()).toBe(3);
+    expect(screen.queryByText(/아직 불러오지 못했어요/)).toBeNull();
+    expect(paths(github).some((p) => p.startsWith(first))).toBe(true);
+    await pass(60 * S);
+    expect(asked()).toBe(3);
+  });
+
+  it('두 번 뒤에도 없으면 못 불러왔다고 하고 더 묻지 않는다', async () => {
+    await start();
+    await pass(2 * S);
+    await pass(2 * S);
+    expectWaiting();
+    await pass(1 * S);
+    expectFailed();
+    expect(crumbs()).toEqual(['홈', '프로필', '박지훈', 'acme']);
+    await pass(60 * S);
+    expect(asked()).toBe(3);
+  });
+
+  it('서버가 더 받지 않으면(false) 기다리지 않고 바로 그렇게 말한다', async () => {
+    await start();
+    now = githubEmptyFx('NOT_LOADED');
+    await pass(2 * S);
+    expectFailed();
+    await pass(60 * S);
+    expect(asked()).toBe(2);
+  });
+
+  it('온 목록에 없으면 없음. GitHub 0번', async () => {
+    await start();
+    now = githubFx({ organizations: [orgFx('other')] });
+    await pass(2 * S);
+    expect(title()).toBe(NONE);
+    expect(github.count()).toBe(0);
+  });
+
+  it.each([
+    ['INTERNAL', 3],
+    ['RATE_LIMITED', 2],
+  ])('다시 묻기가 %s: 실패는 한 번으로 세고, 빈도 제한이면 바로 그친다', async (code, times) => {
+    await start();
+    now = code;
+    await pass(2 * S);
+    if (code === 'INTERNAL') {
+      expectWaiting();
+      await pass(3 * S);
+    }
+    expectFailed();
+    await pass(60 * S);
+    expect(asked()).toBe(times);
+  });
+
+  it.each<[string, GitHubFx, string]>([
+    ['NOT_LOADED + false', githubEmptyFx('NOT_LOADED'), FAILED],
+    ['조직 목록만 ERROR + true', githubFx({ organizationsStatus: 'ERROR', refreshing: true }), FAILED],
+    ['조직 목록만 NO_PERMISSION + true', githubFx({ organizationsStatus: 'NO_PERMISSION', refreshing: true }), FAILED],
+    ['IDENTITY_MISMATCH + true', githubFx({ status: 'IDENTITY_MISMATCH', refreshing: true }), 'GitHub 정보를 불러오지 못했어요.'],
+    ['목록에 없음 + true', githubFx({ refreshing: true }), NONE],
+  ])('%s: 기다리지 않고 다시 묻지도 않는다', async (_what, value, text) => {
+    now = value;
+    await start();
+    expect(title()).toBe(text);
+    await pass(60 * S);
+    expect(asked()).toBe(1);
+    expect(title()).toBe(text);
+    expect(github.count()).toBe(0);
+  });
+
+  it('열린 뒤에는 받는 중이어도 다시 묻지 않는다', async () => {
+    now = { ...LISTED, refreshing: true };
+    await start();
+    await settle(() => expect(title()).toBe('acme'));
+    await pass(60 * S);
+    expect(asked()).toBe(1);
+  });
+
+  it('[다시 시도]의 답이 또 받는 중이면 다시 두 번까지 기다린다', async () => {
+    await start();
+    await pass(2 * S);
+    await pass(3 * S);
+    expectFailed();
+    const release = hold();
+    retry();
+    await quiet();
+    // 답을 기다리는 동안은 누른 버튼이 처리 중이다
+    expect(asked()).toBe(4);
+    expect(title()).toBe(FAILED);
+    expect(within(main()).getByRole('button')).toHaveAttribute('aria-disabled', 'true');
+    release();
+    await quiet();
+    expectWaiting();
+    await pass(2 * S);
+    expectWaiting();
+    await pass(3 * S);
+    expectFailed();
+    expect(asked()).toBe(6);
+    retry();
+    await quiet();
+    expectWaiting();
+    now = LISTED;
+    await pass(2 * S);
+    await settle(() => expect(title()).toBe('acme'));
+  });
+
+  it('[다시 시도]가 실패하면 뼈대로 돌아가지 않는다', async () => {
+    await start();
+    await pass(2 * S);
+    await pass(3 * S);
+    now = 'INTERNAL';
+    retry();
+    await quiet();
+    expectFailed();
+    await pass(60 * S);
+    expectFailed();
+    expect(asked()).toBe(4);
+  });
+
+  it('받아 둔 값이 받는 중이어도 들어가자마자 못 불러왔다고 하지 않는다', async () => {
+    const { router } = await start();
+    await pass(2 * S);
+    await pass(3 * S);
+    expectFailed();
+    const release = hold();
+    await act(() => router.navigate('/profile/6/orgs/other'));
+    await quiet();
+    expect(asked()).toBe(4);
+    expectWaiting();
+    release();
+    await quiet();
+    expectWaiting();
   });
 });
 

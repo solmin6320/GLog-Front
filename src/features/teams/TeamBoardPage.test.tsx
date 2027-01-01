@@ -387,7 +387,7 @@ describe('TM-05 팀 현황판', () => {
     // E-32: 잔디를 못 불러온 팀원은 서버가 인증일 null
     teamA().board!.rows[0]!.verifiedDays = null;
     renderRoute('/teams/1', { bridge: true });
-    expect(await screen.findByText(sentences('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.'))).toBeInTheDocument();
+    expect(await screen.findByText(sentences('잔디를 불러오지 못했어요. 잠시 뒤에 다시 열어 보세요.'))).toBeInTheDocument();
     const rows = await boardRows();
     expect(rows[0]?.[1]).toBe('—');
   });
@@ -420,7 +420,7 @@ describe('TM-05 팀 현황판', () => {
   ])('잔디를 %s 모르면 활동이 없다고 말하지 않는다 — 잔디 안내와 표만 있다 (사용자 결정 2026-12-27)', async (_label, unknown) => {
     teamA().board!.rows = teamA().board!.rows.map((r, i) => ({ ...r, verifiedDays: i < unknown ? null : 0, recordCount: 0, status: 'NOT_YET' as const }));
     renderRoute('/teams/1', { bridge: true });
-    expect(await screen.findByText(sentences('잔디를 불러오지 못했어요. 매일 아침 다시 불러와요.'))).toBeInTheDocument();
+    expect(await screen.findByText(sentences('잔디를 불러오지 못했어요. 잠시 뒤에 다시 열어 보세요.'))).toBeInTheDocument();
     expect((await boardRows()).map((r) => r[1])).toEqual([0, 1, 2, 3].map((i) => (i < unknown ? '—' : '0일')));
     expect(screen.queryByText('이번 주 활동이 아직 없어요.')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '기록 쓰러 가기' })).not.toBeInTheDocument();

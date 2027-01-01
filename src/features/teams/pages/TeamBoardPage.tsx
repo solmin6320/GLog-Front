@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { Link } from 'react-router';
 import type { TeamBoardQueryQuery } from '@/gql/graphql';
-import { GRASS_RELOAD_DAILY, TEAM_GRASS_TODAY_NOTE_SENTENCES } from '@/domain/banner';
+import { GRASS_REOPEN_HINT, TEAM_GRASS_TODAY_NOTE_SENTENCES } from '@/domain/banner';
 import { MSG } from '@/domain/messages';
 import { useChatUnread } from '@/features/chat/unread';
 import { useTeamScope } from '@/guards';
@@ -117,7 +117,7 @@ function WeekBoard({ board, teamId, canWrite }: { board: Board; teamId: string; 
         <div className={s.block}>
           <InfoBox tone="warn" icon="alert" role="status">
             {/* 홈 · 주간 활동 배너와 같은 곳에서 꺾인다 (동일성 ①) */}
-            <Sentences items={['잔디를 불러오지 못했어요.', GRASS_RELOAD_DAILY]} />
+            <Sentences items={['잔디를 불러오지 못했어요.', GRASS_REOPEN_HINT]} />
           </InfoBox>
         </div>
       ) : null}

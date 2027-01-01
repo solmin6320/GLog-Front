@@ -3,10 +3,11 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { addDays } from '@/shared/lib/kst';
 import { backend } from '@/test/backend';
 import { THIS_WEEK } from '@/test/fixtures/activity';
+import { yearLog } from '@/test/fixtures/activityLog';
 import { installHome, myTeam } from '@/test/fixtures/home';
 import { boardFixture, installBoard } from '@/test/fixtures/posts';
 import { installProfiles, profiles, profileWeek, type ProfileFx } from '@/test/fixtures/profile';
-import { count, NEW, NEW_AT, OLD, open, pass, pings, quiet, region, S, settle, spoken, SPOKEN, startVisible, toasts, watchRequests, watchSkeleton } from '@/test/grassLive';
+import { count, inTurn, NEW, NEW_AT, NEW_YEAR, OLD, open, pass, pings, quiet, region, S, settle, spoken, SPOKEN, startVisible, toasts, watchRequests, watchSkeleton } from '@/test/grassLive';
 import { rolling, stubAnimations } from '@/test/roll';
 
 let all: Record<string, ProfileFx>;
@@ -82,7 +83,7 @@ describe('내 프로필 · 남의 프로필', () => {
     all['1']!.grass = { ...all['1']!.grass!, fetchedAt: NEW_AT };
     await pass(131 * S);
     await profileReady(NEW);
-    // GitHub 구역은 새 값을 기다리며 되풀이해 묻지 않는다 (38-4)
+    // GitHub 구역은 refreshing일 때만 따로 묻는다 (38-18 ①)
     expect(before.github).toBe(1);
     expect(read()).toEqual({ profile: before.profile + 1, history: before.history, github: 1, teamWeeks: before.teamWeeks });
     expect(count('myActivityLog')).toBe(2);
@@ -117,6 +118,24 @@ describe('내 프로필 · 남의 프로필', () => {
     await pass(2 * S);
     await profileReady(NEW);
     expect(spoken()).toEqual([SPOKEN]);
+  });
+
+  it('38-18 ③: 최근 1년을 새로 받는 중이면 1년 달력과 활동 그래프가 2초 뒤 함께 바뀐다', async () => {
+    backend.on('myActivityLog', inTurn({ ...yearLog(), grassRefreshing: true }, NEW_YEAR));
+    all['1']!.grassRefreshing = true;
+    open('/profile/me');
+    await profileReady();
+    const total = () => Number(region('GitHub 잔디').querySelector('strong')!.textContent!.replace(',', ''));
+    const october = () => within(within(region(/활동 내역$/)).getByRole('group', { name: '달별 활동' })).getAllByRole('button')[9];
+    const before = total();
+    expect(october()).not.toHaveAccessibleName(/기여 5회/);
+    const grass = all['1']!.grass!;
+    // 1년 달력의 첫날
+    all['1'] = Object.assign(all['1']!, { grassRefreshing: false, grass: { ...grass, fetchedAt: NEW_AT, days: grass.days.map((d, i) => (i === 0 ? { ...d, count: d.count + 4 } : d)) } });
+    await pass(2 * S);
+    await profileReady(NEW);
+    expect(total()).toBe(before + 4);
+    expect(october()).toHaveAccessibleName(/기여 5회/);
   });
 
   it('G11: 남의 프로필은 저절로 다시 나가지 않고 가벼운 조회만 돈다', async () => {
