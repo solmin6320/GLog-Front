@@ -31,6 +31,8 @@ export type SendFailure = {
   alone: boolean;
   /** 그 입력칸이 보이지 않는다 */
   away: boolean;
+  /** 돌려놓은 것이 사진이나 파일뿐이다 */
+  filesOnly: boolean;
 };
 
 /** uploading = 아직 올리는 중, uploadFailed = 올리지 못한 것이 있음, tooManyFiles = 돌려놓은 것과 합쳐 4개를 넘음 */
@@ -43,7 +45,7 @@ export type UploadRefusal = { place: Place; error: AppError };
 export type DeskChannel = { draft: Draft; files: readonly AttachedFile[]; pending: readonly PendingMessage[]; restored: number; inserted: number };
 
 type Item = PendingMessage & { place: SendPlace; files: readonly Upload[]; arrived: () => void; done: Promise<'arrived'> };
-type Slot = { place: Place; view: DeskChannel; files: Upload[]; items: Item[]; busy: boolean; failed: Omit<SendFailure, 'alone' | 'away'> | null; /** 보낼 곳이 없어져 지웠다(forget) */ gone: boolean };
+type Slot = { place: Place; view: DeskChannel; files: Upload[]; items: Item[]; busy: boolean; failed: Omit<SendFailure, 'alone' | 'away' | 'filesOnly'> | null; /** 보낼 곳이 없어져 지웠다(forget) */ gone: boolean };
 
 export type ChatDesk = ReturnType<typeof createChatDesk>;
 
@@ -181,7 +183,7 @@ export function createChatDesk(api: ChatApi, me: string, put: PutFile = putChatF
     const gone = failed.error.code === 'NOT_FOUND';
     if (gone && !viewing.includes(key)) {
       forget(key);
-      return onFailure?.({ ...failed, alone: false, away: true });
+      return onFailure?.({ ...failed, alone: false, away: true, filesOnly: false });
     }
     const back = slot.items.flatMap((i) => i.files);
     const { draft, alone, inserted } = restoreToDraft(
@@ -189,6 +191,7 @@ export function createChatDesk(api: ChatApi, me: string, put: PutFile = putChatF
       slot.items.map((i) => ({ clientId: i.clientId, content: i.content, files: idsOf(i.files) })),
       slot.files.length > 0,
     );
+    const filesOnly = slot.items.every((i) => i.content === '');
     slot.items = [];
     slot.failed = null;
     // 어느 것이 틀렸는지 서버가 알려 주지 않는다 — 돌아온 것을 모두 다시 올리게 한다
@@ -198,7 +201,7 @@ export function createChatDesk(api: ChatApi, me: string, put: PutFile = putChatF
         u.view = { ...u.view, state: 'failed', percent: 0 };
       }
     putFiles(slot, [...back, ...slot.files], { draft, pending: [], restored: slot.view.restored + 1, inserted });
-    onFailure?.({ ...failed, alone, away: !viewing.includes(key) || (key === covered && !gone) });
+    onFailure?.({ ...failed, alone, away: !viewing.includes(key) || (key === covered && !gone), filesOnly });
   };
 
   /** 보낼 곳이 없어졌다 — 쓰던 글과 붙인 것, 기다리던 글을 지운다. 이미 나간 메시지는 답이 올 때까지 본다 */
@@ -225,7 +228,7 @@ export function createChatDesk(api: ChatApi, me: string, put: PutFile = putChatF
       const failure = await deliver(slot, item);
       if (slot.gone) {
         // 보내는 사이에 채널이나 원래 메시지가 삭제됐다. 저장된 뒤에 삭제됐으면(답을 받음) 말하지 않는다
-        if (failure?.error.code === 'NOT_FOUND' && !closed) onFailure?.({ place: item.place, ...failure, alone: false, away: true });
+        if (failure?.error.code === 'NOT_FOUND' && !closed) onFailure?.({ place: item.place, ...failure, alone: false, away: true, filesOnly: false });
         return;
       }
       if (failure && !closed && slot.items.includes(item)) {

@@ -169,20 +169,23 @@ export const TEAM_REPO_COPY = {
 
 const CHAT_KEPT = '쓴 글은 그 채널 입력칸에 있어요.';
 const REPLY_KEPT = '쓴 글은 그 답글 입력칸에 있어요.';
+/** 사진이나 파일만 보냈다 — '쓴 글'이 없다 (49-8, PM 2027-01-01) */
+const CHAT_KEPT_FILES = '보내지 못한 것은 그 채널 입력칸에 있어요.';
+const REPLY_KEPT_FILES = '보내지 못한 것은 그 답글 입력칸에 있어요.';
 
 export const CHAT_MSG = {
   /** 답을 못 받음. 돌려놓은 글이 혼자일 때 · 다른 글과 합쳐졌을 때 */
   sendUnconfirmed: '보냈는지 확인하지 못했어요. 고치지 않고 다시 보내면 두 번 올라가지 않아요.',
   sendUnconfirmedMerged: '보냈는지 확인하지 못했어요. 목록에 있는지 먼저 확인해 주세요.',
   sendFailed: '메시지를 보내지 못했어요. 조금 뒤에 다시 보내 주세요.',
-  /** 다른 채널이나 화면으로 떠난 뒤 */
-  sendFailedAway: (channel: string): string => `'${channel}'에 메시지를 보내지 못했어요. ${CHAT_KEPT}`,
-  sendUnconfirmedAway: (channel: string): string => `'${channel}'에 메시지를 보냈는지 확인하지 못했어요. ${CHAT_KEPT}`,
+  /** 다른 채널이나 화면으로 떠난 뒤. filesOnly = 돌려놓은 것에 글이 하나도 없다 */
+  sendFailedAway: (channel: string, filesOnly = false): string => `'${channel}'에 메시지를 보내지 못했어요. ${filesOnly ? CHAT_KEPT_FILES : CHAT_KEPT}`,
+  sendUnconfirmedAway: (channel: string, filesOnly = false): string => `'${channel}'에 메시지를 보냈는지 확인하지 못했어요. ${filesOnly ? CHAT_KEPT_FILES : CHAT_KEPT}`,
   /** 떠난 채널이 삭제됐다 — 돌려놓을 입력칸이 없다 */
   sendFailedChannelGone: (channel: string): string => `'${channel}' 채널이 삭제돼 메시지를 보내지 못했어요.`,
   /** 답글을 보내고 떠난 뒤(49-15, 2026-12-31 PM 확인). 원래 메시지가 지워졌으면 돌려놓을 입력칸이 없다 */
-  replyFailedAway: (channel: string): string => `'${channel}'에 답글을 보내지 못했어요. ${REPLY_KEPT}`,
-  replyUnconfirmedAway: (channel: string): string => `'${channel}'에 답글을 보냈는지 확인하지 못했어요. ${REPLY_KEPT}`,
+  replyFailedAway: (channel: string, filesOnly = false): string => `'${channel}'에 답글을 보내지 못했어요. ${filesOnly ? REPLY_KEPT_FILES : REPLY_KEPT}`,
+  replyUnconfirmedAway: (channel: string, filesOnly = false): string => `'${channel}'에 답글을 보냈는지 확인하지 못했어요. ${filesOnly ? REPLY_KEPT_FILES : REPLY_KEPT}`,
   replyFailedGone: '메시지가 삭제돼 답글을 보내지 못했어요.',
   messageTooLong: '메시지는 4000자까지 쓸 수 있어요.',
   messageEdited: '메시지를 수정했어요.',
@@ -209,6 +212,8 @@ export const CHAT_FILE_MSG = {
   folder: '폴더는 올릴 수 없어요. 파일을 골라 주세요.',
   someRefused: (n: number): string => `${n}개는 붙이지 못했어요. 크기와 종류를 확인해 주세요.`,
   /** 붙인 것 하나의 상태와 버튼의 읽기 이름 */
+  attach: '사진 · 파일 붙이기',
+  dropHere: '여기에 놓으면 붙어요.',
   waiting: '기다리는 중',
   uploading: (percent: number): string => `올리는 중 ${percent}%`,
   failed: '올리지 못했어요.',
@@ -224,7 +229,8 @@ export const CHAT_FILE_MSG = {
   /** 수정 칸 */
   editKeeps: '붙인 사진과 파일은 바꿀 수 없어요.',
   /** 보기 · 내려받기 */
-  unchecked: '검사하지 않은 파일이에요. 믿을 수 있을 때만 받아 주세요.',
+  /** 좁으면 문장 사이에서 꺾는다 */
+  unchecked: ['검사하지 않은 파일이에요.', '믿을 수 있을 때만 받아 주세요.'],
   imageFailed: '사진을 불러오지 못했어요.',
   downloadFailed: (kind: 'IMAGE' | 'FILE'): string => `${kind === 'IMAGE' ? '사진을' : '파일을'} 내려받지 못했어요. 조금 뒤에 다시 시도해 주세요.`,
   downloadLabel: (name: string, size: string): string => `${name}, ${size}, 내려받기`,
@@ -274,6 +280,8 @@ export type ChatSendFailure = {
   away: boolean;
   /** 답글이다(49-15) */
   reply?: boolean;
+  /** 돌려놓은 것이 사진이나 파일뿐이다 */
+  filesOnly?: boolean;
   channel: string;
 };
 export type ChatNotice = { tone: 'info' | 'error'; text: string };
@@ -283,8 +291,8 @@ export function chatSendFailure(f: ChatSendFailure): ChatNotice | null {
   const error = (text: string): ChatNotice => ({ tone: 'error', text });
   if (f.code === 'UNAUTHENTICATED' || f.code === 'ACCOUNT_SUSPENDED') return null;
   if (f.away && f.code === 'NOT_FOUND') return error(f.reply ? CHAT_MSG.replyFailedGone : CHAT_MSG.sendFailedChannelGone(f.channel));
-  if (f.away && f.reply) return error(f.kind === 'unconfirmed' ? CHAT_MSG.replyUnconfirmedAway(f.channel) : CHAT_MSG.replyFailedAway(f.channel));
-  if (f.away) return error(f.kind === 'unconfirmed' ? CHAT_MSG.sendUnconfirmedAway(f.channel) : CHAT_MSG.sendFailedAway(f.channel));
+  if (f.away && f.reply) return error(f.kind === 'unconfirmed' ? CHAT_MSG.replyUnconfirmedAway(f.channel, f.filesOnly) : CHAT_MSG.replyFailedAway(f.channel, f.filesOnly));
+  if (f.away) return error(f.kind === 'unconfirmed' ? CHAT_MSG.sendUnconfirmedAway(f.channel, f.filesOnly) : CHAT_MSG.sendFailedAway(f.channel, f.filesOnly));
   if (f.kind === 'unconfirmed') return error(f.alone ? CHAT_MSG.sendUnconfirmed : CHAT_MSG.sendUnconfirmedMerged);
   if (f.code === 'NOT_FOUND' || f.code === 'FORBIDDEN') return null;
   if (f.code === 'RATE_LIMITED') return { tone: 'info', text: rateLimitMessage('sendChatMessage', f.retryAfterSeconds) };

@@ -103,7 +103,7 @@ export function useTeamChat(teamId: string, channelId: string | null, { thread: 
   // 화면을 떠난 뒤의 실패도 말해야 해서 풀지 않는다. 다음에 연 채팅이 갈아 끼운다
   useEffect(() => {
     desk.reportTo((f) => {
-      const notice = chatSendFailure({ ...f.error, kind: f.kind, alone: f.alone, away: f.away, reply: f.place.parentId !== null, channel: f.place.name });
+      const notice = chatSendFailure({ ...f.error, kind: f.kind, alone: f.alone, away: f.away, filesOnly: f.filesOnly, reply: f.place.parentId !== null, channel: f.place.name });
       if (notice) toast[notice.tone](notice.text);
       chat.checkAfterSend(f.error, f.place.parentId);
     });

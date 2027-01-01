@@ -224,6 +224,15 @@ describe('팀 채팅 문구 (흐름문구 49-8 · 49-12 · 49-13)', () => {
     expect(chatSendFailure({ ...away, code: 'NOT_FOUND' })?.text).toBe('메시지가 삭제돼 답글을 보내지 못했어요.');
   });
 
+  it('CF34: 사진이나 파일만 보내다 떠났으면 둘째 문장이 쓴 글을 말하지 않는다 (49-8)', () => {
+    const away = { ...failure, away: true, filesOnly: true };
+    const lost = { ...away, code: 'NO_ANSWER', kind: 'unconfirmed' as const };
+    expect(chatSendFailure(away)?.text).toBe("'일반'에 메시지를 보내지 못했어요. 보내지 못한 것은 그 채널 입력칸에 있어요.");
+    expect(chatSendFailure(lost)?.text).toBe("'일반'에 메시지를 보냈는지 확인하지 못했어요. 보내지 못한 것은 그 채널 입력칸에 있어요.");
+    expect(chatSendFailure({ ...away, reply: true })?.text).toBe("'일반'에 답글을 보내지 못했어요. 보내지 못한 것은 그 답글 입력칸에 있어요.");
+    expect(chatSendFailure({ ...lost, reply: true })?.text).toBe("'일반'에 답글을 보냈는지 확인하지 못했어요. 보내지 못한 것은 그 답글 입력칸에 있어요.");
+  });
+
   it('채널 이름 오류는 칸 아래, 나머지는 토스트', () => {
     expect(channelNameError('CHAT_CHANNEL_NAME_DUPLICATE')).toBe('이미 있는 채널 이름이에요.');
     expect(channelNameError('VALIDATION_FAILED')).toBe('채널 이름을 다시 확인해 주세요.');
