@@ -3,6 +3,7 @@
  * - jest-dom 매처
  * - msw/node 서버(가짜 백엔드): 정의 안 된 요청은 실패시킨다(테스트가 모르는 네트워크를 타지 않게)
  * - 테스트마다 localStorage 비우고 가짜 백엔드 응답을 기본값으로 되돌린다
+ * - 실시간 연결은 로그인한 모든 화면에 있다 — 테스트마다 가짜 웹소켓을 놓는다(진짜는 네트워크로 나간다)
  * - jsdom에 없는 브라우저 API 메우기
  * 시간대는 `npm run test:tz`가 TZ 환경변수로 바꿔 가며 돌린다 — 여기서 고정하지 않는다.
  */
@@ -10,6 +11,7 @@ import '@testing-library/jest-dom/vitest';
 import { configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { backend } from './backend';
+import { realtime } from './realtime';
 import { server } from './server';
 
 /* ---------- jsdom 보강 ---------- */
@@ -61,6 +63,7 @@ beforeEach(() => {
   localStorage.clear();
   // 가짜 백엔드 응답을 기본값으로 (테스트가 backend.on으로 채운다)
   backend.reset();
+  realtime.install();
 });
 
 afterEach(() => {

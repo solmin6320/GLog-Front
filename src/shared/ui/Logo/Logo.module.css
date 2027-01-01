@@ -33,3 +33,20 @@
 .link {
   composes: tap from '../../styles/tapTarget.module.css';
 }
+
+/* 누름 44가 보이는 칸과 같아진다 */
+@media screen and (max-width: 359px) {
+  .compact {
+    position: relative;
+    width: var(--tap);
+    height: var(--tap);
+    justify-content: center;
+  }
+  .compact .text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}

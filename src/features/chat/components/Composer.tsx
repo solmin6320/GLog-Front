@@ -5,51 +5,68 @@ import { useWriteGuard, WriteGuardBox } from '@/features/writing';
 import { Button, useToastAbove } from '@/shared/ui';
 import { cx } from '@/shared/ui/cx';
 import type { DeskChannel } from '../desk';
-import type { TeamChatApi } from '../hooks';
+import type { FieldApi, TeamChatApi } from '../hooks';
+import { useMentionPicker } from '../useMentionPicker';
 import { MessageField, MessageNote } from './MessageField';
 import s from './chat.module.css';
 
 /**
- * 입력칸과 그 위의 안내 상자 (흐름문구 49-8 · 49-11). 쓰던 글은 채널마다 desk에 있고 여기는 보이기만 한다.
- * 채널 id로 key를 주지 않는다 — 안내 상자가 있는 동안 뒤로 가기로 채널이 바뀌면 쓰던 칸이 사라진 것으로 본다.
+ * 입력칸과 그 위의 안내 상자 · 팀원 고르기 (흐름문구 49-8 · 49-11 · 49-16). 대화와 답글이 같다. 쓰던 글은 칸마다 desk에 있고 여기는 보이기만 한다.
+ * 대화에서는 채널 id로 key를 주지 않는다 — 안내 상자가 있는 동안 뒤로 가기로 채널이 바뀌면 쓰던 칸이 사라진 것으로 본다.
  */
 export function Composer({
-  channelId,
-  channelName,
+  id,
+  label,
+  placeholder,
+  rank = 0,
+  behind,
+  me,
   composer,
-  actions,
+  field,
+  loadMembers,
   fieldRef,
 }: {
-  channelId: string;
-  channelName: string;
+  /** 채널이나 원래 메시지의 id */
+  id: string;
+  label: string;
+  placeholder: string;
+  /** 토스트 자리의 순위 — 답글 칸이 대화보다 먼저다 (시각규격 37절 14-8) */
+  rank?: number;
+  /** 이 칸에 덮여 보이지 않는 대화에 쓰던 글 — 안내 상자가 함께 맡는다 */
+  behind?: { texts: readonly string[]; saving: boolean };
+  me: string;
   composer: DeskChannel;
-  actions: TeamChatApi;
+  field: FieldApi;
+  loadMembers: TeamChatApi['loadMembers'];
   fieldRef: RefObject<HTMLTextAreaElement | null>;
 }) {
   const { text } = composer.draft;
   const content = normalizeMessage(text);
-  const guard = useWriteGuard({ text: content, written: content !== '', saving: composer.pending.length > 0 });
-  const dockRef = useToastAbove();
+  const written = [...(behind?.texts ?? []).map(normalizeMessage), content].filter(Boolean).join('\n\n');
+  const guard = useWriteGuard({ text: written, written: written !== '', saving: composer.pending.length > 0 || behind?.saving === true });
+  const dockRef = useToastAbove(rank);
   const noteId = useId();
+
+  const picker = useMentionPicker({ fieldRef, text, me, disabled: guard.reason !== null, loadMembers, write: field.write });
 
   // 보내지 못한 글이 앞에 끼어들면 커서는 쓰던 자리를 지킨다
   const caret = useRef({ start: 0, end: 0 });
-  const seen = useRef({ channelId, restored: composer.restored });
+  const seen = useRef({ id, restored: composer.restored });
   const keepCaret = () => {
     const el = fieldRef.current;
     if (el) caret.current = { start: el.selectionStart, end: el.selectionEnd };
   };
   useLayoutEffect(() => {
     const before = seen.current;
-    seen.current = { channelId, restored: composer.restored };
+    seen.current = { id, restored: composer.restored };
     const el = fieldRef.current;
-    if (!el || before.channelId !== channelId || before.restored === composer.restored) return;
+    if (!el || before.id !== id || before.restored === composer.restored) return;
     if (document.activeElement === el) el.setSelectionRange(caret.current.start + composer.inserted, caret.current.end + composer.inserted);
-  }, [channelId, composer.restored, composer.inserted, fieldRef]);
+  }, [id, composer.restored, composer.inserted, fieldRef]);
 
   const submit = () => {
     if (guard.intercept()) return;
-    const result = actions.send();
+    const result = field.send();
     // 키보드로 [보내기]를 눌렀으면 그 버튼은 꺼진다
     if (result === 'tooLong' || document.activeElement?.id === guard.saveId) fieldRef.current?.focus();
   };
@@ -61,6 +78,7 @@ export function Composer({
   const check = checkMessage(text);
   return (
     <div ref={dockRef} className={s.dock}>
+      {picker.list}
       <WriteGuardBox guard={guard} at="composer" leaveCopy={LEAVE_COPY.message} />
       <div className={cx(s.composer, guard.reason !== null && s.underBox)}>
         <form className={s.form} onSubmit={onSubmit}>
@@ -69,15 +87,26 @@ export function Composer({
             fieldRef={fieldRef}
             noteId={noteId}
             value={text}
-            placeholder="메시지를 입력하세요"
-            aria-label={`${channelName}에 보낼 메시지`}
+            placeholder={placeholder}
+            aria-label={label}
+            {...picker.fieldProps}
             onChange={(e) => {
-              actions.write(e.target.value);
+              field.write(e.target.value);
               keepCaret();
+              picker.onText(e.target);
             }}
-            onSelect={keepCaret}
-            onCompositionStart={() => actions.setComposing(true)}
-            onCompositionEnd={() => actions.setComposing(false)}
+            onSelect={() => {
+              keepCaret();
+              picker.onCaret();
+            }}
+            onCompositionStart={() => {
+              picker.onComposing(true);
+              field.setComposing(true);
+            }}
+            onCompositionEnd={() => {
+              picker.onComposing(false);
+              field.setComposing(false);
+            }}
             onSubmit={submit}
           />
           <Button

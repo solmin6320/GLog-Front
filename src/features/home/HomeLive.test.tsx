@@ -68,11 +68,15 @@ describe('홈', () => {
   it('저절로 하는 조회 한 번에 백엔드 요청 3개 — 공지 목록은 다시 부르지 않는다', async () => {
     open('/');
     await homeReady();
-    await quiet();
+    // 실시간 연결이 이어지면 종의 숫자를 한 번 새로 읽는다(49-17). 그 뒤부터 센다
+    await pass(2 * S);
+    const bell = count('unreadNotificationCount');
+    expect(bell).toBe(2);
     const notices = count('notices');
     const requests = watchRequests();
     await pass(131 * S);
     expect(requests()).toBe(3);
+    expect(count('unreadNotificationCount')).toBe(bell);
     expect([count('myWeeklyActivity'), count('myWarningSummary'), count('myActivityLog')]).toEqual([2, 2, 2]);
     expect(count('notices')).toBe(notices);
   });

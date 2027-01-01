@@ -46,6 +46,10 @@ export const REALTIME = {
   retryMaxMs: 30_000,
   /** 간격을 앞뒤로 흩뜨리는 비율 */
   retryJitter: 0.2,
+  /** 채팅이 아닌 화면은 첫 화면이 한가해질 때 라이브러리를 받는다. 이 안에 한가해지지 않으면 그냥 받는다 */
+  idleTimeoutMs: 2_000,
+  /** 한가해짐을 알려 주지 않는 브라우저(Safari)가 기다리는 시간 */
+  idleFallbackMs: 1_000,
 } as const;
 
 /**

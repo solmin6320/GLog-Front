@@ -26,7 +26,8 @@ import { testTokenFor, type PersonaKey } from './personas';
 function lazyLoaders(list: RouteObject[]): (() => unknown)[] {
   return list.flatMap((r) => [...(typeof r.lazy === 'function' ? [r.lazy as () => unknown] : []), ...lazyLoaders(r.children ?? [])]);
 }
-await Promise.all(lazyLoaders(routes).map((load) => load()));
+// 실시간 연결도 나눠 받는 조각이다(realtimeHub.ts)
+await Promise.all([...lazyLoaders(routes).map((load) => load()), import('@/shared/api/realtime')]);
 
 /** bridge 테스트의 기준 시각 (목업과 같은 2026-10-01 목 10:00 KST) */
 export const TEST_NOW = '2026-10-01T10:00:00+09:00';

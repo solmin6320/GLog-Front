@@ -142,9 +142,9 @@ describe('두 버튼으로 드나들기 (49-4)', () => {
     expect(at(r)).toBe(path);
     expect(link()).not.toHaveAccessibleDescription();
     expect(link().querySelector('svg')).not.toBeNull();
-    // 사라진 채팅 화면의 요소에 초점이 남지 않고, 연결도 끊긴다
+    // 사라진 채팅 화면의 요소에 초점이 남지 않고, 연결은 내 알림만 듣는다(49-17)
     expect(document.activeElement).toBe(document.body);
-    expect(realtime.live()).toBe(0);
+    expect(realtime.topics()).toEqual(['/user/queue/notifications']);
   });
 });
 
@@ -307,7 +307,40 @@ describe('없어진 것 (49-10)', () => {
     await r.user.click(button('글 복사'));
     await quiet();
     expect(await copied()).toBe('쓰던 글');
-    expect(realtime.live()).toBe(0);
+    // 채팅은 그만 듣고, 연결은 내 알림만 듣는다
+    expect(realtime.topics()).toEqual(['/user/queue/notifications']);
+  });
+});
+
+describe('채널 알림 끄기 (49-17)', () => {
+  const pick = async (r: Awaited<ReturnType<typeof openRoom>>, name: string) => {
+    await r.user.click(button('일반 채널 메뉴'));
+    await r.user.click(screen.getByRole('menuitem', { name }));
+    await quiet();
+  };
+
+  it('끄면 채널 줄에 표시가 있고 안 읽은 수는 그대로다. 켜면 표시가 없다', async () => {
+    const r = await openRoom();
+    await pick(r, '알림 끄기');
+    expect(toasts()).toEqual(['알림을 껐어요. 나를 부른 메시지는 알려 드려요.']);
+    expect(channelLink('일반')).toHaveAccessibleDescription('알림 꺼짐');
+    expect(world.channels[0]!.mutedBy).toEqual(['1']);
+    world.channels[1]!.mutedBy.push('1');
+    world.say('12', '2', '조용히');
+    await r.user.click(channelLink('자유'));
+    await quiet();
+    await r.user.click(channelLink('일반'));
+    await quiet();
+    await pick(r, '알림 켜기');
+    expect(toasts()).toContain('알림을 켰어요.');
+    expect(channelLink('일반')).not.toHaveAccessibleDescription();
+  });
+
+  it('이미 삭제된 채널이면 그렇게 말한다', async () => {
+    const r = await openRoom();
+    world.channels = world.channels.slice(1);
+    await pick(r, '알림 끄기');
+    expect(toasts()).toEqual(['이미 삭제된 채널이에요.']);
   });
 });
 
@@ -319,10 +352,11 @@ describe('CT18 채널 만들기 · 이름 바꾸기 · 삭제 (49-12)', () => {
     return r;
   };
 
-  it('팀원에게는 버튼과 메뉴가 없다', async () => {
-    await openRoom('/teams/1/chat/11', { as: 'plain' });
+  it('팀원에게는 [채널 만들기]가 없고 메뉴에는 알림만 있다', async () => {
+    const r = await openRoom('/teams/1/chat/11', { as: 'plain' });
     expect(screen.queryByRole('button', { name: '채널 만들기' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /채널 메뉴$/ })).toBeNull();
+    await r.user.click(button('일반 채널 메뉴'));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['알림 끄기']);
   });
 
   it.each([
@@ -346,7 +380,7 @@ describe('CT18 채널 만들기 · 이름 바꾸기 · 삭제 (49-12)', () => {
   });
 
   it('50개면 [채널 만들기] 대신 안내가 있다', async () => {
-    world.channels = Array.from({ length: 50 }, (_, i) => ({ id: String(11 + i), name: `채널${i}`, messages: [], readBy: {} }));
+    world.channels = Array.from({ length: 50 }, (_, i) => ({ id: String(11 + i), name: `채널${i}`, messages: [], readBy: {}, mutedBy: [] }));
     await openRoom();
     expect(screen.queryByRole('button', { name: '채널 만들기' })).toBeNull();
     expect(screen.getByText('채널은 50개까지 만들 수 있어요.')).toBeInTheDocument();

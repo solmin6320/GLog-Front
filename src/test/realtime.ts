@@ -10,6 +10,7 @@
  */
 import { act } from '@testing-library/react';
 import { vi } from 'vitest';
+import { personaByToken } from './personas';
 
 /** accept = 받는다, dead = 열리지 못하고 닫힌다, silent = 아무 답이 없다, refuse = CONNECT를 ERROR로 거부한다 */
 export type ConnectAnswer = 'accept' | 'dead' | 'silent' | 'refuse';
@@ -41,6 +42,8 @@ class FakeSocket {
   readonly url: string;
   /** 구독 id → 주소 */
   readonly topics = new Map<string, string>();
+  /** CONNECT에 실린 토큰의 회원 */
+  memberId: string | null = null;
   private heartbeat: ReturnType<typeof setInterval> | undefined;
 
   constructor(url: string) {
@@ -63,6 +66,7 @@ class FakeSocket {
       realtime.log.push('CONNECT');
       if (realtime.answer === 'silent') return;
       if (realtime.answer === 'refuse' || !headers.Authorization) return this.refuse();
+      this.memberId = personaByToken(headers.Authorization)?.id ?? null;
       this.frame('CONNECTED\nversion:1.2\nheart-beat:10000,0\n\n');
       this.heartbeat = setInterval(() => {
         if (realtime.heartbeats) this.push('\n');
@@ -132,10 +136,10 @@ export const realtime = {
   /** 지금 듣고 있는 주소 — 같은 주소가 두 번이면 두 번 나온다 */
   topics: () => live().flatMap((s) => [...s.topics.values()]),
   /** 소식 하나. 그 주소를 듣는 연결에만 간다. 받은 연결 수를 돌려준다 */
-  emit(destination: string, body: unknown): number {
+  emit(destination: string, body: unknown, to?: string): number {
     let heard = 0;
     act(() => {
-      for (const s of live())
+      for (const s of live().filter((x) => to === undefined || x.memberId === to))
         for (const [id, topic] of s.topics) {
           if (topic !== destination) continue;
           heard += 1;
@@ -144,6 +148,8 @@ export const realtime = {
     });
     return heard;
   },
+  /** 그 회원에게만 가는 알림 소식 (convertAndSendToUser) */
+  emitTo: (memberId: string, body: unknown): number => realtime.emit('/user/queue/notifications', body, memberId),
   /** 열린 연결을 모두 끊는다 */
   drop(code = 1006) {
     act(() => {

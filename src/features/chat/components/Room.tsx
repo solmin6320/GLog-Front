@@ -1,12 +1,12 @@
-import { useId, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useId, useState, type MouseEvent, type RefObject } from 'react';
 import { Link } from 'react-router';
 import type { ChatMessage, ChatPerson } from '@/domain/chatMessages';
-import { CHAT_MSG, MSG } from '@/domain/messages';
-import { Button, CountBadge, FullState, Icon, IconButton, Menu, MenuItem, Skeleton } from '@/shared/ui';
+import { CountBadge, FullState, Icon, IconButton, Menu, MenuItem, Skeleton } from '@/shared/ui';
+import { cx } from '@/shared/ui/cx';
 import type { TeamChatView } from '../hooks';
-import { useHandOver } from '../useHandOver';
 import type { MessageEditor } from '../useMessageEdit';
 import { Composer } from './Composer';
+import { LinkLine } from './LinkLine';
 import { MessageList } from './MessageList';
 import s from './chat.module.css';
 
@@ -22,12 +22,16 @@ export function Room({
   back,
   editor,
   removingId,
+  covered,
+  threadId,
   titleRef,
   fieldRef,
+  onReply,
   onEdit,
   onRemove,
   onRename,
   onDeleteChannel,
+  onMute,
   stop,
   focusField,
 }: {
@@ -40,12 +44,17 @@ export function Room({
   back: BackLink | null;
   editor: MessageEditor;
   removingId: string | null;
+  /** 답글이 대화를 덮고 있다. 자리와 스크롤을 지키려고 숨기기만 한다 */
+  covered: boolean;
+  threadId: string | null;
   titleRef: RefObject<HTMLHeadingElement | null>;
   fieldRef: RefObject<HTMLTextAreaElement | null>;
+  onReply: (m: ChatMessage) => void;
   onEdit: (m: ChatMessage) => void;
   onRemove: (m: ChatMessage) => void;
   onRename: () => void;
   onDeleteChannel: () => void;
+  onMute: (muted: boolean) => void;
   stop: () => boolean;
   focusField: () => void;
 }) {
@@ -53,15 +62,16 @@ export function Room({
   const ready = view.stage === 'ready' && channel?.stage === 'ready';
   const failed = view.stage === 'ready' && channel?.stage === 'failed';
   const name = channel?.name ?? '';
+  const muted = view.channels.some((c) => c.id === channel?.id && c.muted);
   const focusTitle = () => titleRef.current?.focus({ preventScroll: true });
   return (
-    <section className={s.room}>
+    <section className={cx(s.room, covered && s.covered)}>
       <header className={s.roomHead}>
         {back ? <Back back={back} unread={view.unreadElsewhere} /> : null}
         <h2 ref={titleRef} className={s.roomName} tabIndex={-1}>
           {ready || failed ? name : <Skeleton width={80} height={18} />}
         </h2>
-        {leader && (ready || failed) ? <ChannelMenu name={name} onRename={onRename} onDelete={onDeleteChannel} stop={stop} /> : null}
+        {ready || failed ? <ChannelMenu name={name} muted={muted} leader={leader} onMute={onMute} onRename={onRename} onDelete={onDeleteChannel} stop={stop} /> : null}
       </header>
       {ready && view.link !== 'ok' && !held ? <LinkLine offline={view.link === 'offline'} busy={view.reconnecting} onReconnect={actions.reconnect} onGone={focusTitle} /> : null}
       {ready && channel.unreadAbove > 0 ? <p className={s.above}>안 읽은 메시지 {channel.unreadAbove}개</p> : null}
@@ -73,9 +83,11 @@ export function Room({
           me={me}
           touch={touch}
           held={held}
-          editor={editor.edit ? editor : null}
+          editor={editor.edit?.at === 'room' ? editor : null}
           removingId={removingId}
+          threadId={threadId}
           actions={actions}
+          onReply={onReply}
           onEdit={onEdit}
           onRemove={onRemove}
           stop={stop}
@@ -91,7 +103,7 @@ export function Room({
         </div>
       )}
       {/* 안내 상자가 떠 있으면 뒤로 가기로 못 연 채널에 와도 칸을 둔다. 없애면 쓰던 화면을 떠난 것이 된다(49-11) */}
-      {channel && (ready || held) ? <Composer channelId={channel.id} channelName={name} composer={view.composer} actions={actions} fieldRef={fieldRef} /> : null}
+      {channel && (ready || held) ? <Composer id={channel.id} label={`${name}에 보낼 메시지`} placeholder="메시지를 입력하세요" me={me.id} composer={view.composer} field={actions} loadMembers={actions.loadMembers} fieldRef={fieldRef} /> : null}
     </section>
   );
 }
@@ -113,7 +125,24 @@ function Back({ back, unread }: { back: BackLink; unread: number }) {
   );
 }
 
-function ChannelMenu({ name, onRename, onDelete, stop }: { name: string; onRename: () => void; onDelete: () => void; stop: () => boolean }) {
+/** 채널 ⋯ — 알림은 모두, 이름과 삭제는 팀장만 (49-12 · 49-17) */
+function ChannelMenu({
+  name,
+  muted,
+  leader,
+  onMute,
+  onRename,
+  onDelete,
+  stop,
+}: {
+  name: string;
+  muted: boolean;
+  leader: boolean;
+  onMute: (muted: boolean) => void;
+  onRename: () => void;
+  onDelete: () => void;
+  stop: () => boolean;
+}) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const label = `${name} 채널 메뉴`;
   return (
@@ -129,38 +158,15 @@ function ChannelMenu({ name, onRename, onDelete, stop }: { name: string; onRenam
         }}
       />
       <Menu anchor={anchor} onClose={() => setAnchor(null)} label={label} top={56}>
-        <MenuItem onSelect={onRename}>이름 바꾸기</MenuItem>
-        <MenuItem onSelect={onDelete} danger>
-          채널 삭제
-        </MenuItem>
+        <MenuItem onSelect={() => onMute(!muted)}>{muted ? '알림 켜기' : '알림 끄기'}</MenuItem>
+        {leader ? <MenuItem onSelect={onRename}>이름 바꾸기</MenuItem> : null}
+        {leader ? (
+          <MenuItem onSelect={onDelete} danger>
+            채널 삭제
+          </MenuItem>
+        ) : null}
       </Menu>
     </>
-  );
-}
-
-/** 연결 안내 줄 (49-10). 읽는 문장은 useAnnouncer가 맡는다. 줄이 사라질 때 [다시 연결]에 있던 초점은 채널 이름으로 간다 */
-function LinkLine({ offline, busy, onReconnect, onGone }: { offline: boolean; busy: boolean; onReconnect: () => Promise<void>; onGone: () => void }) {
-  return (
-    <div className={s.conn}>
-      <Icon name="alert" size={16} />
-      <span className={s.connText}>{offline ? MSG.network : CHAT_MSG.lost}</span>
-      {offline ? null : (
-        <HandOver onGone={onGone}>
-          <Button variant="outline" size="xs" icon="refresh" loading={busy} loadingStyle="spin" onClick={() => void onReconnect()}>
-            다시 연결
-          </Button>
-        </HandOver>
-      )}
-    </div>
-  );
-}
-
-function HandOver({ onGone, children }: { onGone: () => void; children: ReactNode }) {
-  const ref = useHandOver<HTMLSpanElement>(onGone);
-  return (
-    <span ref={ref} className={s.connAct}>
-      {children}
-    </span>
   );
 }
 

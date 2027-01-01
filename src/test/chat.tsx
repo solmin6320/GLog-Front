@@ -12,6 +12,8 @@ import type { PersonaKey } from './personas';
 import { renderWithProviders } from './render';
 import { server } from './server';
 
+type Where = { team?: string; channel?: string | null; thread?: string | null; message?: string | null; shown?: boolean };
+
 export type ChatProbe = {
   /** 지금 화면이 받은 값 */
   view(): TeamChatView;
@@ -19,32 +21,38 @@ export type ChatProbe = {
   act(fn: (v: TeamChatView) => unknown): Promise<void>;
   /** 서버의 답까지 기다리는 일(수정 · 삭제 · 채널). 그 답을 돌려주거나 던진다 */
   run<T>(fn: (v: TeamChatView) => Promise<T>): Promise<T>;
-  go(to: { team?: string; channel?: string | null; shown?: boolean }): Promise<void>;
+  go(to: Where): Promise<void>;
   unmount(): void;
 };
 
 /** 채팅 화면 자리에 훅만 붙인다. StrictMode라 effect가 두 번 돈다 */
-export function openChat(o: { team?: string; channel?: string | null; as?: PersonaKey } = {}): ChatProbe {
+export function openChat(o: Where & { as?: PersonaKey } = {}): ChatProbe {
   let current: TeamChatView | null = null;
-  let move: (to: { team?: string; channel?: string | null; shown?: boolean }) => void = () => undefined;
-  function Screen({ team, channel }: { team: string; channel: string | null }) {
-    const view = useTeamChat(team, channel);
+  let move: (to: Where) => void = () => undefined;
+  function Screen({ team, channel, thread, message }: { team: string; channel: string | null; thread: string | null; message: string | null }) {
+    const view = useTeamChat(team, channel, { thread, message });
     current = view;
     // 화면은 새로 읽은 목록에 자리를 잡은 뒤 맨 아래인지 알린다(MessageList). 여기서는 늘 맨 아래에 자리 잡은 것으로 한다
     const opened = view.channel?.stage === 'ready' && !view.channel.opening ? view.channel.id : null;
-    const { setAtBottom } = view.actions;
+    const { setAtBottom, setThreadAtBottom } = view.actions;
+    // 주소의 메시지로 열었으면 그 메시지가 가운데라 맨 아래가 아니다
+    const inMiddle = view.channel?.go != null;
     useEffect(() => {
-      if (opened) setAtBottom(true);
-    }, [opened, setAtBottom]);
+      if (opened) setAtBottom(!inMiddle);
+    }, [opened, inMiddle, setAtBottom]);
+    const replies = view.thread?.stage === 'ready' ? view.thread.id : null;
+    useEffect(() => {
+      if (replies) setThreadAtBottom(true);
+    }, [replies, setThreadAtBottom]);
     // 채팅 입력칸은 '쓰는 화면'이다(49-11) — 화면의 useWriteGuard가 할 일
-    useWriteField('text', view.composer.draft.text !== '' || view.composer.pending.length > 0);
+    useWriteField('text', view.composer.draft.text !== '' || view.composer.pending.length > 0 || view.replyComposer.draft.text !== '' || view.replyComposer.pending.length > 0);
     return null;
   }
   function Place() {
     const { viewer } = useSession();
-    const [at, setAt] = useState({ team: o.team ?? '1', channel: o.channel === undefined ? '11' : o.channel, shown: true });
+    const [at, setAt] = useState({ team: o.team ?? '1', channel: o.channel === undefined ? '11' : o.channel, thread: o.thread ?? null, message: o.message ?? null, shown: true });
     move = (to) => setAt((now) => ({ ...now, ...to }));
-    return viewer && at.shown ? <Screen team={at.team} channel={at.channel} /> : null;
+    return viewer && at.shown ? <Screen team={at.team} channel={at.channel} thread={at.thread} message={at.message} /> : null;
   }
   const { unmount } = renderWithProviders(
     <StrictMode>
@@ -97,8 +105,11 @@ export async function openReady(o: Parameters<typeof openChat>[0] = {}): Promise
   return chat;
 }
 
-export const texts = (v: TeamChatView): string[] =>
-  v.timeline.flatMap((i) => (i.kind === 'message' ? [i.message.content] : i.kind === 'pending' ? [`(${i.pending.content})`] : i.kind === 'unread' ? ['---'] : []));
+const textsOf = (items: TeamChatView['timeline']): string[] =>
+  items.flatMap((i) => (i.kind === 'message' ? [i.message.content] : i.kind === 'pending' ? [`(${i.pending.content})`] : i.kind === 'unread' ? ['---'] : []));
+export const texts = (v: TeamChatView): string[] => textsOf(v.timeline);
+/** 답글 칸의 줄. 원래 메시지는 없다 */
+export const replyTexts = (v: TeamChatView): string[] => textsOf(v.replies);
 
 /** times번째까지 이 필드를 부르는 요청에 백엔드 대신 이 답을 준다. 'network' = 연결 끊김 */
 export function breakRequests(field: string, answer: 'network' | number, times = Infinity): () => number {

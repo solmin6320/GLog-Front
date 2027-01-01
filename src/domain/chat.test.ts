@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clientIdFor, EMPTY_DRAFT, restoreToDraft, settleDraft } from './chatDraft';
 import { applyLatest, buildTimeline, findUnreadStart, firstUnreadAfter, isDeliveryOf, mergeMessages, messageTime, type ChatMessage, type PendingMessage } from './chatMessages';
+import { mentionBefore, mentionOptions, mentionText, splitBody } from './chatMentions';
 import { CHAT, reconnectDelay } from './chatRules';
 import { checkChannelName, checkMessage, messageCounter, messageLength, normalizeMessage, splitLinks } from './chatText';
 
@@ -8,8 +9,13 @@ const ME = '1';
 const msg = (id: string, author: string | null = '2', o: Partial<ChatMessage> = {}): ChatMessage => ({
   id,
   channelId: '11',
+  parentId: null,
   author: author === null ? null : { id: author, nickname: `회원${author}`, githubLogin: `m${author}`, profileImageUrl: null },
   content: id,
+  mentions: [],
+  mentionAll: false,
+  replyCount: 0,
+  lastReplyAt: null,
   createdAt: '2026-10-01T09:00:00',
   editedAt: null,
   deleted: false,
@@ -62,6 +68,58 @@ describe('주소 링크 (49-5)', () => {
   it('글자를 하나도 잃지 않는다', () => {
     const s = 'a https://a.com/가나). <b> https://b.com\n끝';
     expect(splitLinks(s).map((p) => p.text).join('')).toBe(s);
+  });
+});
+
+describe('부른 글자 (49-16, 백엔드 ChatMentions와 같게)', () => {
+  const person = (id: string, githubLogin: string) => ({ id, nickname: `회원${id}`, githubLogin, profileImageUrl: null });
+  const kim = person('2', 'Kim-dev');
+  const mine = person(ME, 'me');
+  /** 부른 글자만 [종류:글자]로 */
+  const seen = (content: string, o: Partial<ChatMessage> = {}, author = '3') =>
+    splitBody(msg('a', author, { content, mentions: [kim, mine], ...o }), ME)
+      .map((p) => (p.kind === 'text' ? p.text : `[${p.kind}:${p.text}]`))
+      .join('');
+
+  it('아이디는 대소문자를 가리지 않고, 뒤에 붙은 한글은 넣지 않는다', () => {
+    expect(seen('@kim-DEV님 @me, 확인')).toBe('[at:@kim-DEV]님 [me:@me], 확인');
+    expect(seen('(@me)')).toBe('([me:@me])');
+  });
+  it('이메일 · 긴 아이디 · 부르지 않은 사람은 보통 글자다', () => {
+    expect(seen('a@me b.@me @mee @me-x @other')).toBe('a@me b.@me @mee @me-x @other');
+    expect(seen(`@${'a'.repeat(40)}`)).toBe(`@${'a'.repeat(40)}`);
+  });
+  it('@전체 · @all은 뒤가 끝 · 빈 칸 · 문장부호일 때만이고, 내가 쓴 것은 남을 부른 것이다', () => {
+    expect(seen('@전체 @ALL! @전체분들 @all님', { mentionAll: true })).toBe('[me:@전체] [me:@ALL]! @전체분들 @all님');
+    expect(seen('@전체', { mentionAll: true }, ME)).toBe('[at:@전체]');
+    expect(seen('@전체 @all')).toBe('@전체 @all');
+  });
+  it('내가 나를 부른 것은 보통 글자다', () => {
+    expect(seen('@me @kim-dev', { mentions: [kim] }, ME)).toBe('@me [at:@kim-dev]');
+  });
+  it('주소 안의 @는 주소이고, 글자를 하나도 잃지 않는다', () => {
+    const text = '앞 https://x.dev/@me 뒤@me @me\n@kim-dev';
+    const parts = splitBody(msg('a', '3', { content: text, mentions: [kim, mine] }), ME);
+    expect(parts.map((p) => p.text).join('')).toBe(text);
+    expect(parts.flatMap((p) => (p.kind === 'link' ? [p.text] : []))).toEqual(['https://x.dev/@me']);
+    expect(parts.filter((p) => p.kind === 'me')).toHaveLength(2);
+  });
+
+  it('치고 있는 @를 커서 앞에서 찾는다', () => {
+    expect(mentionBefore('안녕 @한', 5)).toEqual({ from: 3, query: '한' });
+    expect(mentionBefore('@', 1)).toEqual({ from: 0, query: '' });
+    expect(mentionBefore('안녕@', 3)).toEqual({ from: 2, query: '' });
+    expect(mentionBefore('a@b', 3)).toBeNull();
+    expect(mentionBefore('@me ', 4)).toBeNull();
+  });
+  it("닉네임과 아이디로 찾고 맨 위는 '전체', 나는 없다", () => {
+    const list = [mine, kim, person('4', 'lee')];
+    const names = (q: string) => mentionOptions(list, q, ME).map(mentionText);
+    expect(names('')).toEqual(['@전체 ', '@Kim-dev ', '@lee ']);
+    expect(names('DEV')).toEqual(['@Kim-dev ']);
+    expect(names('회원4')).toEqual(['@lee ']);
+    expect(names('al')).toEqual(['@전체 ']);
+    expect(names('me')).toEqual([]);
   });
 });
 

@@ -9,7 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApolloClient } from '@/shared/api/client';
 import { writeAs } from '@/shared/api/sessionIdentity';
 import { fakeFetch, gqlErrorResponse, jsonResponse, networkFailure } from '@/shared/api/fakeFetch.testutil';
+import '@/shared/api/realtime';
 import { tokenStore } from '@/shared/api/tokenStore';
+import { realtime } from '@/test/realtime';
 import { AUTO_CHECK_INTERVAL_MS, useAutoCheck, useAutoCheckReplacement } from './autoCheck';
 import { useSession } from './hooks';
 import { SessionProvider } from './SessionProvider';
@@ -247,11 +249,17 @@ describe('저절로 하는 조회', () => {
 
   it('G22: 다른 탭에서 다른 회원으로 로그인 → 캐시를 비우고 새 회원으로, 안내 토스트 한 번', async () => {
     const { client } = setup();
+    // 실시간 연결이 이어진 뒤다 — 연결하기 전이면 연결이 먼저 누구인지 묻는다(49-17, realtimeHub.ts)
     await wait(0);
+    await wait(2 * S);
+    await vi.dynamicImportSettled();
+    await wait(1 * S);
+    expect(realtime.tokens).toEqual(['Bearer a1']);
     const Secret = parse('query Secret { member(id: "9") { id nickname } }');
     client.writeQuery({ query: Secret, data: { member: { __typename: 'Member', id: '9', nickname: '앞 회원이 보던 값' } } });
     tokenStore.set('b1');
-    await wait(130 * S);
+    // 처음 답에서 2분 10초 (위에서 3초가 갔다)
+    await wait(127 * S);
     // 캐시를 비우는 다음 틱(가짜 시계로 1ms 뒤)까지는 앞 회원도 새 회원도 보이지 않는다
     expect(shown()).toContain('LOADING - 1');
     expect(toast.info).not.toHaveBeenCalled();
