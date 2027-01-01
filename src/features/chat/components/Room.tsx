@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { ChatMessage, ChatPerson } from '@/domain/chatMessages';
 import { CHAT_MSG, MSG } from '@/domain/messages';
 import { Button, CountBadge, FullState, Icon, IconButton, Menu, MenuItem, Skeleton } from '@/shared/ui';
+import { cx } from '@/shared/ui/cx';
 import type { TeamChatView } from '../hooks';
 import { useHandOver } from '../useHandOver';
 import type { MessageEditor } from '../useMessageEdit';
@@ -22,8 +23,11 @@ export function Room({
   back,
   editor,
   removingId,
+  covered,
+  threadId,
   titleRef,
   fieldRef,
+  onReply,
   onEdit,
   onRemove,
   onRename,
@@ -40,8 +44,12 @@ export function Room({
   back: BackLink | null;
   editor: MessageEditor;
   removingId: string | null;
+  /** 답글이 대화를 덮고 있다. 자리와 스크롤을 지키려고 숨기기만 한다 */
+  covered: boolean;
+  threadId: string | null;
   titleRef: RefObject<HTMLHeadingElement | null>;
   fieldRef: RefObject<HTMLTextAreaElement | null>;
+  onReply: (m: ChatMessage) => void;
   onEdit: (m: ChatMessage) => void;
   onRemove: (m: ChatMessage) => void;
   onRename: () => void;
@@ -55,7 +63,7 @@ export function Room({
   const name = channel?.name ?? '';
   const focusTitle = () => titleRef.current?.focus({ preventScroll: true });
   return (
-    <section className={s.room}>
+    <section className={cx(s.room, covered && s.covered)}>
       <header className={s.roomHead}>
         {back ? <Back back={back} unread={view.unreadElsewhere} /> : null}
         <h2 ref={titleRef} className={s.roomName} tabIndex={-1}>
@@ -73,9 +81,11 @@ export function Room({
           me={me}
           touch={touch}
           held={held}
-          editor={editor.edit ? editor : null}
+          editor={editor.edit?.at === 'room' ? editor : null}
           removingId={removingId}
+          threadId={threadId}
           actions={actions}
+          onReply={onReply}
           onEdit={onEdit}
           onRemove={onRemove}
           stop={stop}
@@ -91,7 +101,7 @@ export function Room({
         </div>
       )}
       {/* 안내 상자가 떠 있으면 뒤로 가기로 못 연 채널에 와도 칸을 둔다. 없애면 쓰던 화면을 떠난 것이 된다(49-11) */}
-      {channel && (ready || held) ? <Composer channelId={channel.id} channelName={name} composer={view.composer} actions={actions} fieldRef={fieldRef} /> : null}
+      {channel && (ready || held) ? <Composer id={channel.id} label={`${name}에 보낼 메시지`} placeholder="메시지를 입력하세요" composer={view.composer} field={actions} fieldRef={fieldRef} /> : null}
     </section>
   );
 }
@@ -113,7 +123,18 @@ function Back({ back, unread }: { back: BackLink; unread: number }) {
   );
 }
 
-function ChannelMenu({ name, onRename, onDelete, stop }: { name: string; onRename: () => void; onDelete: () => void; stop: () => boolean }) {
+/** 채널 ⋯ — 팀장만 (49-12) */
+function ChannelMenu({
+  name,
+  onRename,
+  onDelete,
+  stop,
+}: {
+  name: string;
+  onRename: () => void;
+  onDelete: () => void;
+  stop: () => boolean;
+}) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const label = `${name} 채널 메뉴`;
   return (

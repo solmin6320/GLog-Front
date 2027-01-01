@@ -3,6 +3,7 @@
  *
  * - 맨 아래를 보고 있으면(follow) 목록이 길어지거나 칸이 낮아져도(입력칸 · 키보드 · 안내 줄) 맨 아래를 지킨다
  * - 위를 읽고 있으면 보이던 줄들의 자리를 기억했다가, 위아래로 무엇이 바뀌어도 그 줄을 제자리에 둔다
+ * - 아래가 끊어진 목록(free)에서는 맨 아래를 따라가지 않는다. 더 받을 때마다 끝으로 끌려가지 않게 (49-19)
  * React 밖에 둔다: 스크롤 · 크기 변화 · 그리기가 저마다 다른 때에 오고 모두 DOM에서 잰 값만 쓴다.
  */
 
@@ -15,10 +16,12 @@ const GLIDE_MS = 1_500;
 
 export type ScrollKeeper = ReturnType<typeof createScrollKeeper>;
 
-export function createScrollKeeper() {
+/** fromTop = 위에서부터 쌓는 목록(답글) — 처음에 맨 아래로 가지 않는다 */
+export function createScrollKeeper({ fromTop = false } = {}) {
   let box: HTMLElement | null = null;
   let report: (atBottom: boolean) => void = () => undefined;
-  let follow = true;
+  let follow = !fromTop;
+  let free = false;
   /** 보이는 줄과 칸 위끝에서 잰 자리. 첫 줄이 삭제되면 다음 줄로 맞춘다 */
   let marks: { row: Element; top: number }[] = [];
   let size = '';
@@ -54,7 +57,7 @@ export function createScrollKeeper() {
   /** 지금 자리를 기억하고 알린다 */
   const settle = () => {
     if (!box) return;
-    follow = gapBelow(box) <= NEAR;
+    follow = !free && gapBelow(box) <= NEAR;
     marks = follow ? [] : visibleRows(box);
     size = sizeOf(box);
     report(follow);
@@ -139,6 +142,24 @@ export function createScrollKeeper() {
       };
     },
     hold,
+    /** 아래가 끊어져 있나 — 맨 아래에 닿아도 맨 아래로 치지 않는다 */
+    setFree(on: boolean) {
+      free = on;
+      if (on) follow = false;
+    },
+    /** 이 줄을 칸 가운데로 */
+    center(row: Element) {
+      if (!box) return;
+      stopGlide();
+      box.scrollTop += topIn(box, row) - (box.clientHeight - row.getBoundingClientRect().height) / 2;
+      settle();
+    },
+    /** 맨 위로. 회원이 이미 스크롤을 만졌으면 그대로 둔다 */
+    toTop() {
+      if (!box) return;
+      if (!touched) box.scrollTop = 0;
+      settle();
+    },
     /** 처음 자리: 안 읽은 줄이 있으면 목록 위쪽에 오게, 없거나 그 아래가 짧으면 맨 아래 */
     place(line: Element | null) {
       if (!box) return;

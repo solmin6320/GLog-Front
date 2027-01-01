@@ -3,15 +3,18 @@ import { Link } from 'react-router';
 import { messageTime, type ChatMessage, type ChatPerson, type TimelineItem } from '@/domain/chatMessages';
 import { splitLinks } from '@/domain/chatText';
 import { useProfilePath } from '@/features/posts/useProfilePath';
+import { formatDateTime } from '@/shared/lib/format';
 import { Avatar, Button, IconButton, LoadingDots, VisuallyHidden } from '@/shared/ui';
 import { cx } from '@/shared/ui/cx';
-import { nameOf } from '../names';
+import { nameOf, whose } from '../names';
 import type { MessageEditor } from '../useMessageEdit';
 import { isFocusLost, useHandOver } from '../useHandOver';
 import { EditForm } from './EditForm';
 import s from './chat.module.css';
 
 export type RowActions = {
+  /** 답글을 연다. 답글 칸 안의 줄에는 없다 */
+  onReply?(message: ChatMessage): void;
   onEdit(message: ChatMessage): void;
   onRemove(message: ChatMessage): void;
   onMenu(message: ChatMessage, anchor: HTMLElement): void;
@@ -19,7 +22,7 @@ export type RowActions = {
   onFocusedRowGone(key: string): void;
 };
 
-/** 본문 — 글자 그대로 그리고 주소만 링크로 바꾼다 (흐름문구 49-5). 목록에서는 고른 줄의 링크만 Tab으로 들어간다 */
+/** 본문 — 글자 그대로 그리고 주소만 링크로 바꾼다 (49-5). 목록에서는 고른 줄의 링크만 Tab으로 들어간다 */
 function Body({ text, tabIndex }: { text: string; tabIndex: number }) {
   return splitLinks(text).map((part, i) =>
     part.kind === 'text' ? (
@@ -45,6 +48,7 @@ export const MessageRow = memo(function MessageRow({
   menuOpen,
   removing,
   editor,
+  threadOpen = false,
   actions,
 }: {
   item: Extract<TimelineItem, { kind: 'message' | 'pending' }>;
@@ -54,6 +58,8 @@ export const MessageRow = memo(function MessageRow({
   menuOpen: boolean;
   removing: boolean;
   editor: MessageEditor | null;
+  /** 이 메시지의 답글이 열려 있다 */
+  threadOpen?: boolean;
   actions: RowActions;
 }) {
   const profilePath = useProfilePath();
@@ -77,16 +83,41 @@ export const MessageRow = memo(function MessageRow({
   const mine = item.kind === 'pending' || item.mine;
   const tab = active ? 0 : -1;
 
+  const { onReply } = actions;
+  const replies =
+    message && onReply && message.replyCount > 0 ? (
+      <span className={s.replies}>
+        <Button
+          variant="outline"
+          size="xs"
+          icon="chat"
+          className={cx(s.repliesBtn, threadOpen && s.repliesOn)}
+          tabIndex={tab}
+          data-replies={message.id}
+          aria-expanded={threadOpen}
+          onClick={() => onReply(message)}
+        >
+          <span>
+            <b>답글 {message.replyCount}개</b>
+            {message.lastReplyAt ? ` · 마지막 ${formatDateTime(message.lastReplyAt)}` : null}
+          </span>
+        </Button>
+      </span>
+    ) : null;
+  const content = message ? message.content : item.kind === 'pending' ? item.pending.content : '';
+
   if (message?.deleted) {
     return (
-      <li ref={rowRef} data-row={item.key} tabIndex={tab} className={s.msg}>
+      <li ref={rowRef} data-row={item.key} data-message={message.id} tabIndex={tab} className={s.msg}>
         <span className={s.gutter} />
-        <p className={cx(s.main, s.goneText)}>삭제된 메시지예요.</p>
+        <div className={s.main}>
+          <p className={s.goneText}>삭제된 메시지예요.</p>
+          {replies}
+        </div>
       </li>
     );
   }
 
-  const content = message ? message.content : item.kind === 'pending' ? item.pending.content : '';
   const author = message ? message.author : me;
   const name = message ? nameOf(message) : me.nickname;
   const time = messageTime(message ? message.createdAt : item.kind === 'pending' ? item.pending.createdAt : '');
@@ -97,6 +128,7 @@ export const MessageRow = memo(function MessageRow({
     <li
       ref={rowRef}
       data-row={item.key}
+      data-message={message?.id}
       tabIndex={tab}
       aria-label={label}
       className={cx(s.msg, mine && s.mine, continued && s.cont, item.kind === 'pending' && s.sending)}
@@ -144,15 +176,16 @@ export const MessageRow = memo(function MessageRow({
             보내는 중 <LoadingDots size="sm" />
           </span>
         ) : null}
+        {replies}
       </div>
-      {message && mine && !editing ? (
+      {message && (mine || onReply) && !editing ? (
         touch ? (
           <IconButton
             data-more=""
             className={s.moreMine}
             size="sm"
             icon="more"
-            label={`내 메시지 메뉴, ${time}`}
+            label={`${whose(message, me.id)} 메시지 메뉴, ${time}`}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             tabIndex={tab}
@@ -160,12 +193,21 @@ export const MessageRow = memo(function MessageRow({
           />
         ) : (
           <span className={s.acts}>
-            <Button ref={buttonRef} variant="outline" size="xs" tabIndex={tab} aria-label={`내 메시지 수정, ${time}`} onClick={() => actions.onEdit(message)}>
-              수정
-            </Button>
-            <Button variant="danger" size="xs" tabIndex={tab} loading={removing} aria-label={`내 메시지 삭제, ${time}`} onClick={() => actions.onRemove(message)}>
-              삭제
-            </Button>
+            {onReply ? (
+              <Button variant="outline" size="xs" tabIndex={tab} aria-label={`${whose(message, me.id)} 메시지에 답글, ${time}`} onClick={() => onReply(message)}>
+                답글
+              </Button>
+            ) : null}
+            {mine ? (
+              <>
+                <Button ref={buttonRef} variant="outline" size="xs" tabIndex={tab} aria-label={`내 메시지 수정, ${time}`} onClick={() => actions.onEdit(message)}>
+                  수정
+                </Button>
+                <Button variant="danger" size="xs" tabIndex={tab} loading={removing} aria-label={`내 메시지 삭제, ${time}`} onClick={() => actions.onRemove(message)}>
+                  삭제
+                </Button>
+              </>
+            ) : null}
           </span>
         )
       ) : null}

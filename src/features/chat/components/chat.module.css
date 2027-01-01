@@ -167,6 +167,32 @@
   color: var(--green);
 }
 
+/* ---------- 대화와 답글 (14-2) ---------- */
+.stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.stage[data-beside] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.thread {
+  border-left: 1px solid var(--line);
+}
+/* 1280 미만은 대화를 덮는다. 대화는 숨기기만 해서 닫으면 보던 자리 그대로다. 뒤의 .room이 이기지 않게 겹쳐 쓴다 */
+.room.cover {
+  position: absolute;
+  inset: 0;
+  border-left: 0;
+}
+.covered {
+  visibility: hidden;
+}
+
 /* ---------- 대화 머리와 안내 줄 (6항) ---------- */
 .room {
   position: relative;
@@ -198,6 +224,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 손가락 기기에서 답글을 열 때 초점을 두는 자리다. 테두리를 그리지 않는다 (14-2) */
+.threadTitle:focus,
+.threadTitle:focus-visible {
+  outline: none;
+}
 .back {
   composes: press from '../../../shared/styles/press.module.css'; /* 시각규격 38절 1항 */
   transition: transform 150ms;
@@ -211,6 +242,11 @@
   padding-right: 4px;
   border-radius: var(--radius);
   color: var(--ink-2);
+}
+/* 대화를 덮은 답글 칸은 [대화로 돌아가기]로 시작한다 */
+.roomHead.threadHead {
+  gap: 10px;
+  padding-left: 12px;
 }
 .conn {
   flex: none;
@@ -267,6 +303,9 @@
   margin-top: auto;
   padding: 8px 0 12px;
 }
+.threadMsgs {
+  padding: 8px 0 12px;
+}
 .noticeScroll {
   flex: 1;
   min-height: 0;
@@ -295,6 +334,16 @@
 .more {
   padding: 12px 20px 4px;
   text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+/* 이어 받을 것이 남은 아래끝 (14-7). 비어 있어도 높이가 있어야 화면에 들어온 것을 안다 */
+.moreBelow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 12px 20px 4px;
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
@@ -330,6 +379,31 @@
 .fresh::before,
 .fresh::after {
   background: var(--h2);
+}
+/* 원래 메시지와 답글 사이 (14-2) */
+.count {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px 6px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.count::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.countNone {
+  gap: 0;
+}
+.none {
+  padding: 24px 20px;
+  text-align: center;
+  font-size: var(--fs-md);
+  color: var(--ink-3);
 }
 .jump {
   position: absolute;
@@ -413,6 +487,31 @@
   color: var(--link);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+/* 답글 N개 (14-1) */
+.replies {
+  display: block;
+  margin: 4px 0 6px;
+}
+.replies > .repliesBtn {
+  max-width: 100%;
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.repliesBtn b {
+  font-weight: 700;
+  color: var(--green);
+}
+.replies > .repliesOn {
+  background: var(--green-bg);
+  border-color: var(--green);
+  color: var(--ink-2);
+}
+@media (max-width: 767px), (pointer: coarse) {
+  /* 버튼 28 + 위아래 8 = 누름 44. 본문의 주소 · 아래 줄과 겹치지 않는다 */
+  .replies {
+    margin: 8px 0;
+  }
 }
 .goneText {
   font-size: var(--fs-md);
@@ -632,14 +731,20 @@
   }
   .msg,
   .day,
-  .fresh {
+  .fresh,
+  .count {
     padding-inline: 12px;
   }
   .msg {
     gap: 10px;
   }
-  .mine {
+  .mine,
+  .msg:has(> .moreMine) {
     padding-right: 8px;
+  }
+  .roomHead.threadHead {
+    gap: 10px;
+    padding-left: 8px;
   }
   .composer {
     padding: 6px 8px;

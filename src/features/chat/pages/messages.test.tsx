@@ -255,11 +255,11 @@ describe('입력칸 (49-8)', () => {
 });
 
 describe('수정과 삭제 (49-9)', () => {
-  it('고쳐서 Enter로 저장하면 [수정]으로 초점이 돌아온다. 남의 메시지에는 버튼이 없다', async () => {
+  it('고쳐서 Enter로 저장하면 [수정]으로 초점이 돌아온다. 남의 메시지에는 [답글]만 있다', async () => {
     world.put('11', '2', '남의 글');
     world.put('11', '1', '내 글');
     const r = await openRoom();
-    expect(inRow('남의 글').queryByRole('button', { hidden: true })).toBeNull();
+    expect(inRow('남의 글').getAllByRole('button', { hidden: true }).map((b) => b.textContent)).toEqual(['답글']);
     await r.user.click(inRow('내 글').getByRole('button', { name: /^내 메시지 수정/ }));
     expect(editField()).toHaveFocus();
     expect(editField().selectionStart).toBe('내 글'.length);
@@ -333,7 +333,7 @@ describe('수정과 삭제 (49-9)', () => {
     world.put('11', '1', '내 글');
     const r = await openRoom();
     await r.user.click(button(/^내 메시지 메뉴/));
-    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['수정', '삭제']);
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['답글', '수정', '삭제']);
     await r.user.click(screen.getByRole('menuitem', { name: '수정' }));
     expect(editField()).toHaveFocus();
     await r.user.click(button('취소'));
