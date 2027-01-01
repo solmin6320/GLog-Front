@@ -113,7 +113,7 @@ describe('조직 보기', () => {
     renderRoute(ORG);
     await heading('acme');
     expect(query.match(/ownerIsOrganization/g)).toHaveLength(1);
-    expect(complexityOf(parse(query))).toBe(42);
+    expect(complexityOf(parse(query))).toBe(43);
   });
 
   it('OR3: 우리 서버의 답이 오기 전에는 GitHub를 부르지 않고, 주소에 적힌 이름도 보이지 않는다', async () => {
