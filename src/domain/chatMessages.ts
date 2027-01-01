@@ -124,6 +124,13 @@ export type MessagePage = { messages: readonly ChatMessage[]; nextCursor: string
  */
 export type MessageSpan = { messages: readonly ChatMessage[]; olderCursor: string | null; newerCursor: string | null };
 
+/** 그 메시지가 지워졌나 — 가진 구간 안인데 없다. 구간 밖이면 아직(또는 더는) 갖고 있지 않은 것이라 모른다 */
+export function isGoneFrom(o: { messages: readonly ChatMessage[]; older: string; newer: string }, id: string): boolean {
+  const { messages: list } = o;
+  if (list.some((m) => m.id === id)) return false;
+  return (o.older === 'end' || (list[0]?.id ?? id) < id) && (o.newer === 'end' || (list[list.length - 1]?.id ?? id) > id);
+}
+
 /** 새로 읽은 것이 가진 것과 이어지나 — 겹치는 메시지가 있거나, 채널의 처음까지 읽었다 */
 export const joinsUp = (list: readonly ChatMessage[], page: MessagePage): boolean =>
   page.nextCursor === null || page.messages.some((m) => list.some((k) => k.id === m.id));

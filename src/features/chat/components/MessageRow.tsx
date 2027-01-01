@@ -2,16 +2,18 @@ import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router';
 import { messageTime, type ChatMessage, type ChatPerson, type TimelineItem } from '@/domain/chatMessages';
 import { splitBody, type BodyPart } from '@/domain/chatMentions';
+import { spokenFiles } from '@/domain/chatFiles';
 import { splitLinks } from '@/domain/chatText';
 import { useProfilePath } from '@/features/posts/useProfilePath';
 import { formatDateTime } from '@/shared/lib/format';
-import { Avatar, Button, IconButton, LoadingDots, VisuallyHidden } from '@/shared/ui';
+import { Avatar, Button, ExternalLinkButton, Icon, IconButton, LoadingDots, VisuallyHidden } from '@/shared/ui';
 import { cx } from '@/shared/ui/cx';
 import { nameOf, whose } from '../names';
 import type { Flash } from '../useFlash';
 import type { MessageEditor } from '../useMessageEdit';
 import { isFocusLost, useHandOver } from '../useHandOver';
 import { EditForm } from './EditForm';
+import { MessageFiles, PendingFiles, type FileActions } from './MessageFiles';
 import s from './chat.module.css';
 
 export type RowActions = {
@@ -20,6 +22,7 @@ export type RowActions = {
   onEdit(message: ChatMessage): void;
   onRemove(message: ChatMessage): void;
   onMenu(message: ChatMessage, anchor: HTMLElement): void;
+  files: FileActions;
   /** 초점이 있던 줄이 목록에서 빠진다 */
   onFocusedRowGone(key: string): void;
 };
@@ -56,6 +59,7 @@ export const MessageRow = memo(function MessageRow({
   editor,
   threadOpen = false,
   flash = null,
+  downloading,
   actions,
 }: {
   item: Extract<TimelineItem, { kind: 'message' | 'pending' }>;
@@ -68,6 +72,8 @@ export const MessageRow = memo(function MessageRow({
   /** 이 메시지의 답글이 열려 있다 */
   threadOpen?: boolean;
   flash?: Flash['phase'] | null;
+  /** 내려받는 중인 첨부 */
+  downloading: ReadonlySet<string>;
   actions: RowActions;
 }) {
   const profilePath = useProfilePath();
@@ -114,7 +120,7 @@ export const MessageRow = memo(function MessageRow({
     ) : null;
   const lit = flash === 'on' ? s.flash : flash === 'out' ? s.flashOut : null;
   const content = message ? message.content : item.kind === 'pending' ? item.pending.content : '';
-  const parts = useMemo(() => (message ? splitBody(message, me.id) : splitLinks(content)), [message, content, me.id]);
+  const parts = useMemo(() => (message ? message.bot ? splitLinks(content) : splitBody(message, me.id) : splitLinks(content)), [message, content, me.id]);
 
   if (message?.deleted) {
     return (
@@ -132,7 +138,9 @@ export const MessageRow = memo(function MessageRow({
   const name = message ? nameOf(message) : me.nickname;
   const time = messageTime(message ? message.createdAt : item.kind === 'pending' ? item.pending.createdAt : '');
   const edited = Boolean(message?.editedAt);
-  const label = [name, mine ? '나' : null, time, parts.some((p) => p.kind === 'me') ? '나를 부름' : null, content, edited ? '수정됨' : null].filter(Boolean).join(', ');
+  const bot = message?.bot ?? null;
+  const spoken = spokenFiles(message ? message.attachments : item.kind === 'pending' ? item.pending.attachments : []);
+  const label = [name, bot ? '이슈 소식' : mine ? '나' : null, time, parts.some((p) => p.kind === 'me') ? '나를 부름' : null, content, spoken, edited ? '수정됨' : null].filter(Boolean).join(', ');
 
   return (
     <li
@@ -147,6 +155,10 @@ export const MessageRow = memo(function MessageRow({
         {continued ? (
           <span className={s.sideTime} aria-hidden="true">
             {time}
+          </span>
+        ) : bot ? (
+          <span className={s.botMark}>
+            <Icon name="github" size={18} />
           </span>
         ) : (
           <Avatar name={name} imageUrl={author?.profileImageUrl} size={32} />
@@ -166,6 +178,7 @@ export const MessageRow = memo(function MessageRow({
             ) : (
               <span className={s.name}>{name}</span>
             )}
+            {bot ? <span className={s.tag}>이슈 소식</span> : null}
             {mine ? <span className={s.meta}>나</span> : null}
             <span className={s.meta}>
               {time}
@@ -175,12 +188,19 @@ export const MessageRow = memo(function MessageRow({
         )}
         {editor ? (
           <EditForm editor={editor} onClosed={() => (giveBack.current = true)} />
-        ) : (
+        ) : content || (continued && edited) ? (
           <p className={s.text}>
             <Body parts={parts} tabIndex={tab} />
             {continued && edited ? <span className={s.meta}> (수정됨)</span> : null}
           </p>
-        )}
+        ) : null}
+        {message?.attachments.length ? <MessageFiles message={message} tabIndex={tab} busy={downloading} actions={actions.files} /> : null}
+        {item.kind === 'pending' && item.pending.attachments.length ? <PendingFiles attachments={item.pending.attachments} /> : null}
+        {bot?.issueUrl ? (
+          <ExternalLinkButton href={bot.issueUrl} size="xs" className={s.issue} tabIndex={tab}>
+            이슈 보기
+          </ExternalLinkButton>
+        ) : null}
         {item.kind === 'pending' && item.pending.slow ? (
           <span className={s.sendingNote}>
             보내는 중 <LoadingDots size="sm" />

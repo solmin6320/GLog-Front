@@ -8,6 +8,7 @@ import { useAutoLoad } from '../useAutoLoad';
 import { useFlash } from '../useFlash';
 import type { MessageEditor } from '../useMessageEdit';
 import { rowsIn, useRowNav } from '../useRowNav';
+import type { FileActions } from './MessageFiles';
 import { MessageRow, type RowActions } from './MessageRow';
 import { MoreButton } from './MoreButton';
 import { useRowMenu } from './RowMenu';
@@ -26,6 +27,8 @@ export const MessageList = memo(function MessageList({
   editor,
   removingId,
   threadId,
+  downloading,
+  files,
   actions,
   onReply,
   onEdit,
@@ -43,6 +46,8 @@ export const MessageList = memo(function MessageList({
   removingId: string | null;
   /** 답글이 열린 메시지 */
   threadId: string | null;
+  downloading: ReadonlySet<string>;
+  files: FileActions;
   actions: TeamChatApi;
   onReply: (m: ChatMessage) => void;
   onEdit: (m: ChatMessage) => void;
@@ -119,7 +124,7 @@ export const MessageList = memo(function MessageList({
   useLayoutEffect(() => {
     rowGone.current = nav.rowGone;
   });
-  const rowActions = useMemo<RowActions>(() => ({ onReply, onEdit, onRemove, onMenu, onFocusedRowGone: (key) => rowGone.current(key) }), [onReply, onEdit, onRemove, onMenu]);
+  const rowActions = useMemo<RowActions>(() => ({ onReply, onEdit, onRemove, onMenu, files, onFocusedRowGone: (key) => rowGone.current(key) }), [onReply, onEdit, onRemove, onMenu, files]);
 
   const empty = timeline.length === 0 && older === 'end' && !cut;
   return (
@@ -171,6 +176,7 @@ export const MessageList = memo(function MessageList({
                       editor={id !== null && editor?.edit?.message.id === id ? editor : null}
                       threadOpen={id !== null && threadId === id}
                       flash={id !== null && flash?.id === id ? flash.phase : null}
+                      downloading={downloading}
                       actions={rowActions}
                     />
                   );

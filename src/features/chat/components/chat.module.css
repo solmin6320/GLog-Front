@@ -203,6 +203,7 @@
 
 /* ---------- 대화 머리와 안내 줄 (6항) ---------- */
 .room {
+  --room-head: 60px;
   position: relative;
   flex: 1;
   min-width: 0;
@@ -217,7 +218,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 60px;
+  height: var(--room-head);
   padding: 0 12px 0 20px;
   border-bottom: 1px solid var(--line-2);
 }
@@ -483,6 +484,29 @@
   font-weight: 400;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
+}
+/* 이슈 소식 (15-1) */
+.botMark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  background: var(--dark);
+  color: var(--surface);
+}
+.tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--mute-bg);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 18px;
+}
+.main > .issue {
+  margin: 6px 0 4px;
 }
 .text {
   max-width: var(--w-md);
@@ -792,6 +816,10 @@
   flex: none;
   height: var(--tap);
 }
+.form > .attach {
+  width: var(--tap);
+  height: var(--tap);
+}
 .note {
   display: flex;
   justify-content: space-between;
@@ -842,8 +870,10 @@
     border: 0;
     border-radius: 0;
   }
+  .room {
+    --room-head: 48px;
+  }
   .roomHead {
-    height: 48px;
     padding: 0 4px;
     gap: 4px;
   }
@@ -934,9 +964,11 @@
     border: 0;
     border-radius: 0;
   }
-  :global(html[data-view-low]) .team,
-  :global(html[data-view-low]) .roomHead {
+  :global(html[data-view-low]) .team {
     height: 48px;
+  }
+  :global(html[data-view-low]) .room {
+    --room-head: 48px;
   }
   :global(html[data-view-low]) .panel .teamBtn {
     border-top-left-radius: 0;
