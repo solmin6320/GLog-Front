@@ -8,6 +8,7 @@ import { formatDateTime } from '@/shared/lib/format';
 import { Avatar, Button, IconButton, LoadingDots, VisuallyHidden } from '@/shared/ui';
 import { cx } from '@/shared/ui/cx';
 import { nameOf, whose } from '../names';
+import type { Flash } from '../useFlash';
 import type { MessageEditor } from '../useMessageEdit';
 import { isFocusLost, useHandOver } from '../useHandOver';
 import { EditForm } from './EditForm';
@@ -43,7 +44,7 @@ function Body({ parts, tabIndex }: { parts: readonly BodyPart[]; tabIndex: numbe
 
 /**
  * 메시지 한 줄 (흐름문구 49-5 · 시각규격 37절 7항). 보내는 중인 줄도 같은 부품이라 메시지로 바뀌어도 줄이 새로 생기지 않는다.
- * active = 지금 Tab으로 들어오는 줄. editor는 고치는 줄에만 준다.
+ * active = 지금 Tab으로 들어오는 줄. editor는 고치는 줄에만 준다. flash = 알림을 눌러 온 메시지(49-19)
  */
 export const MessageRow = memo(function MessageRow({
   item,
@@ -54,6 +55,7 @@ export const MessageRow = memo(function MessageRow({
   removing,
   editor,
   threadOpen = false,
+  flash = null,
   actions,
 }: {
   item: Extract<TimelineItem, { kind: 'message' | 'pending' }>;
@@ -65,6 +67,7 @@ export const MessageRow = memo(function MessageRow({
   editor: MessageEditor | null;
   /** 이 메시지의 답글이 열려 있다 */
   threadOpen?: boolean;
+  flash?: Flash['phase'] | null;
   actions: RowActions;
 }) {
   const profilePath = useProfilePath();
@@ -109,12 +112,13 @@ export const MessageRow = memo(function MessageRow({
         </Button>
       </span>
     ) : null;
+  const lit = flash === 'on' ? s.flash : flash === 'out' ? s.flashOut : null;
   const content = message ? message.content : item.kind === 'pending' ? item.pending.content : '';
   const parts = useMemo(() => (message ? splitBody(message, me.id) : splitLinks(content)), [message, content, me.id]);
 
   if (message?.deleted) {
     return (
-      <li ref={rowRef} data-row={item.key} data-message={message.id} tabIndex={tab} className={s.msg}>
+      <li ref={rowRef} data-row={item.key} data-message={message.id} tabIndex={tab} className={cx(s.msg, lit)}>
         <span className={s.gutter} />
         <div className={s.main}>
           <p className={s.goneText}>삭제된 메시지예요.</p>
@@ -137,7 +141,7 @@ export const MessageRow = memo(function MessageRow({
       data-message={message?.id}
       tabIndex={tab}
       aria-label={label}
-      className={cx(s.msg, mine && s.mine, continued && s.cont, item.kind === 'pending' && s.sending)}
+      className={cx(s.msg, mine && s.mine, continued && s.cont, item.kind === 'pending' && s.sending, lit)}
     >
       <span className={s.gutter}>
         {continued ? (

@@ -38,6 +38,7 @@ export function ChatScreen() {
   const { channelId = null } = useParams();
   const [query] = useSearchParams();
   const threadId = channelId === null ? null : query.get('thread') || null;
+  const message = query.get('message') || null;
   const viewer = useViewer();
   const phone = usePhone();
   const wide = useWide();
@@ -48,7 +49,7 @@ export function ChatScreen() {
   const toast = useToast();
   const confirm = useConfirm();
   const { held, stop } = useHoldGate();
-  const view = useTeamChat(team.id, channelId, { thread: threadId });
+  const view = useTeamChat(team.id, channelId, { thread: threadId, message });
   const { stage, channel, channels, actions, defaultChannelId } = view;
   // 주소가 막 바뀐 첫 그리기에는 앞 스레드가 남아 있다. 채널이 없어지면 스토어가 스레드를 닫는다
   const thread = threadId !== null && view.thread?.id === threadId ? view.thread : null;
@@ -93,6 +94,16 @@ export function ChatScreen() {
     // 없어진 채널의 주소에 머물지 않는다 — 채널이 만들어지면 그 채널이 열린다
     else if (none && channelId !== null) void navigate(list, { replace: true });
   }, [opensDefault, none, channelId, list, navigate, team.id]);
+
+  // 맨 아래로 간 뒤에 새로고침하면 옛 메시지로 돌아가지 않게 주소에서 뺀다(49-19)
+  const jump = channel?.id === channelId ? channel?.jump : undefined;
+  const lastJump = useRef(jump);
+  useEffect(() => {
+    const before = lastJump.current;
+    lastJump.current = jump;
+    if (before === undefined || jump === undefined || before === jump || channelId === null || threadId !== null || message === null) return;
+    void navigate(paths.teamChatChannel(team.id, channelId), { replace: true, state: { fromList } });
+  }, [jump, channelId, threadId, message, fromList, navigate, team.id]);
 
   // 목록에서 온 기록까지는 답글을 열었으면 두 칸이다
   const goToList = () => void (fromList ? navigate(opened && threadId !== null ? -2 : -1) : navigate(list, { replace: true }));

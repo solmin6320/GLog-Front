@@ -593,6 +593,27 @@
     text-decoration: underline;
   }
 }
+/* 알림을 눌러 온 메시지 (14-7). 올림 바탕보다 먼저다. --ink-3은 이 바탕에서 대비 4.44라 시각만 한 단계 진하게 */
+.msg.flash,
+.msg.flash:hover {
+  background: var(--green-bg);
+  box-shadow: inset 3px 0 0 var(--green);
+}
+.flash .meta,
+.flash .sideTime,
+.flash > .moreMine {
+  color: var(--ink-2);
+}
+.flashOut {
+  transition:
+    background-color 600ms,
+    box-shadow 600ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flashOut {
+    transition: none;
+  }
+}
 @media (pointer: coarse) {
   /* 손가락에는 이어 쓴 줄의 시각을 보이지 않는다 */
   .msg .sideTime {

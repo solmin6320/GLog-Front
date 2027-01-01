@@ -6,6 +6,7 @@ import type { TeamChatView } from '../hooks';
 import { createScrollKeeper } from '../scrollKeeper';
 import type { ThreadView } from '../thread';
 import { useAutoLoad } from '../useAutoLoad';
+import { useFlash } from '../useFlash';
 import type { MessageEditor } from '../useMessageEdit';
 import { useRowNav } from '../useRowNav';
 import { Composer } from './Composer';
@@ -95,19 +96,29 @@ function Replies({ view, me, touch, held, editor, removingId, onEdit, onRemove, 
   const [keeper] = useState(() => createScrollKeeper({ fromTop: true }));
   const { actions, replies } = view;
   const { setThreadAtBottom, loadOlderReplies, loadNewerReplies } = actions;
-  const { stage, older, newer, jump, count } = thread;
+  const { stage, older, newer, jump, go, count } = thread;
   const ready = stage === 'ready';
 
   /* ---------- 자리 ---------- */
 
   useLayoutEffect(() => keeper.attach(boxRef.current!, contentRef.current!, setThreadAtBottom), [keeper, setThreadAtBottom]);
   const placed = useRef(false);
+  const went = useRef<typeof go>(null);
   useLayoutEffect(() => {
     keeper.setFree(!ready || newer !== 'end');
+    if (ready && go && went.current !== go) {
+      const row = contentRef.current?.querySelector<HTMLElement>(`[data-message="${CSS.escape(go.id)}"]`);
+      went.current = go;
+      if (row) {
+        placed.current = true;
+        keeper.center(row);
+        return row.focus({ preventScroll: true });
+      }
+    }
     if (placed.current || !ready) return keeper.hold();
     placed.current = true;
     keeper.toTop();
-  }, [keeper, ready, replies, older, newer]);
+  }, [keeper, ready, replies, older, newer, go]);
   const lastJump = useRef(jump);
   useLayoutEffect(() => {
     if (lastJump.current === jump) return;
@@ -125,6 +136,7 @@ function Replies({ view, me, touch, held, editor, removingId, onEdit, onRemove, 
   const rootItem = useMemo(() => buildTimeline({ messages: [root], pending: [], unreadLine: null, me: me.id }).find((i) => i.kind === 'message')!, [root, me.id]);
   const keys = useMemo(() => [rootItem.key, ...replies.flatMap((i) => (i.kind === 'message' || i.kind === 'pending' ? [i.key] : []))], [rootItem.key, replies]);
   const nav = useRowNav({ keys, boxRef, listRef: contentRef, focusField });
+  const flash = useFlash(ready ? go : null);
   const messages = useMemo(() => [root, ...thread.messages], [root, thread.messages]);
   const menu = useRowMenu({ messages, me: me.id, stop, onEdit, onRemove });
   const { onMenu } = menu;
@@ -146,6 +158,7 @@ function Replies({ view, me, touch, held, editor, removingId, onEdit, onRemove, 
         menuOpen={id !== null && menu.openId === id}
         removing={id !== null && removingId === id}
         editor={id !== null && editor.edit?.at === 'thread' && editor.edit.message.id === id ? editor : null}
+        flash={id !== null && flash?.id === id ? flash.phase : null}
         actions={rowActions}
       />
     );

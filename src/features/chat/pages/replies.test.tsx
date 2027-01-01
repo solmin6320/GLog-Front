@@ -4,10 +4,10 @@
 import { act, createEvent, fireEvent, screen, within } from '@testing-library/react';
 import { backend, backendError } from '@/test/backend';
 import { breakRequests } from '@/test/chat';
-import { button, field, heading, inRow, lines, openRoom, replyField, said, scroller, setDevice, threadScroller, type ChatScreenProbe } from '@/test/chatScreen';
+import { button, fakeLayout, field, heading, inRow, lines, openRoom, replyField, rowOf, said, scroller, scrollTo, setDevice, threadScroller, type ChatScreenProbe } from '@/test/chatScreen';
 import { chatWorld, messageId, serveChat, type ChatWorld, type MessageFx } from '@/test/fixtures/chat';
 import { serveTeams, teamWorld } from '@/test/fixtures/teams';
-import { count, quiet, settle, startVisible } from '@/test/grassLive';
+import { count, pass, quiet, settle, startVisible, toasts } from '@/test/grassLive';
 import { realtime } from '@/test/realtime';
 
 let world: ChatWorld;
@@ -275,5 +275,66 @@ describe('나를 부르기 (49-16)', () => {
     expect(row(1).getAttribute('aria-label')).not.toContain('나를 부름');
     expect(row(1).querySelector('.at, .atMe')).toBeNull();
     expect(Array.from(row(2).querySelectorAll('.at')).map((e) => e.textContent)).toEqual(['@chulsoo-kim']);
+  });
+});
+
+describe('그 메시지로 (49-19)', () => {
+  const many = () => range(1, 60).map((t) => world.put('11', '2', `m${t}`));
+
+  it('CN3: 그 메시지가 가운데에 보이고 초점과 강조가 있다. 그동안 온 것은 붙지 않고 읽음을 보내지 않는다', async () => {
+    fakeLayout();
+    const all = many();
+    world.readTo('11', '1', all[59]!.id);
+    await openRoom(`/teams/1/chat/11?message=${all[19]!.id}`);
+    const row = rowOf('m20');
+    expect(row).toHaveFocus();
+    expect(row).toHaveClass('flash');
+    expect(row.getBoundingClientRect().top).toBe(180);
+    expect(button('최근 메시지로')).toBeInTheDocument();
+    world.say('11', '3', '새것');
+    await pass(3000);
+    expect(lines()).not.toContain('새것');
+    expect(button('새 메시지 1개, 맨 아래로')).toBeInTheDocument();
+    expect(count('markChannelRead')).toBe(0);
+    expect(row).not.toHaveClass('flash');
+    expect(row).not.toHaveClass('flashOut');
+  });
+
+  it('[최근 메시지로]를 누르면 맨 아래로 가고 주소에서 message를 뺀다', async () => {
+    fakeLayout();
+    const all = many();
+    const r = await openRoom(`/teams/1/chat/11?message=${all[19]!.id}`);
+    await r.user.click(button('최근 메시지로'));
+    await quiet();
+    expect(at(r)).toBe('/teams/1/chat/11');
+    expect(rowOf('m60')).toHaveFocus();
+    expect(scroller().scrollTop).toBe(scroller().scrollHeight - scroller().clientHeight);
+    expect(screen.queryByRole('button', { name: '최근 메시지로' })).toBeNull();
+  });
+
+  it('아래가 끊어져 있으면 맨 아래까지 내려도 읽음이 아니다', async () => {
+    fakeLayout();
+    const all = many();
+    await openRoom(`/teams/1/chat/11?message=${all[19]!.id}`);
+    scrollTo(10_000);
+    await pass(3000);
+    expect(count('markChannelRead')).toBe(0);
+  });
+
+  it('답글 알림의 주소는 그 답글이 보이고 초점이 거기 있다', async () => {
+    fakeLayout();
+    const root = world.put('11', '1', '내 글');
+    const replies = putReplies(root, 30);
+    await openRoom(`/teams/1/chat/11?thread=${root.id}&message=${replies[14]!.id}`);
+    await settle(() => expect(rowById(replies[14]!.id)).toHaveFocus());
+    expect(rowById(replies[14]!.id)).toHaveClass('flash');
+    expect(button('이전 답글 더 보기')).toBeInTheDocument();
+  });
+
+  it('지워진 메시지면 맨 아래로 열고 말한다', async () => {
+    many();
+    await openRoom(`/teams/1/chat/11?message=${messageId(999)}`);
+    expect(toasts()).toEqual(['이미 삭제된 메시지예요.']);
+    expect(lines()).toContain('m60');
   });
 });
