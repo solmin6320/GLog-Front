@@ -160,9 +160,15 @@ export const TEAM_REPO_COPY = {
   duplicate: '이미 연결한 레포예요.',
   channelGone: '없어진 채널이에요. 다른 채널을 골라 주세요.',
   secretTitle: '비밀값을 새로 만들까요?',
-  secretBody: '옛 값은 바로 쓸 수 없게 돼요. GitHub에도 새 값을 넣어 주세요.',
+  secretBody: ['옛 값은 바로 쓸 수 없게 돼요.', 'GitHub에도 새 값을 넣어 주세요.'],
+  secretRenewed: '비밀값을 새로 만들었어요. GitHub에도 넣어 주세요.',
+  secretHidden: '가려 둔 비밀값',
   unlinkTitle: (repo: string): string => `'${repo}' 연결을 해제할까요?`,
-  unlinkBody: '이슈 소식이 더 올라오지 않아요. 올라온 소식은 남아요.',
+  unlinkBody: ['이슈 소식이 더 올라오지 않아요.', '올라온 소식은 남아요.'],
+  unlinked: '연결을 해제했어요.',
+  /** 다른 탭에서 이미 해제한 연결 */
+  gone: '이미 해제된 연결이에요.',
+  rowChannel: (repo: string): string => `${repo} 소식을 올릴 채널`,
 } as const;
 
 /* ---------- 팀 채팅 (흐름문구 49-8 ~ 49-13) ---------- */

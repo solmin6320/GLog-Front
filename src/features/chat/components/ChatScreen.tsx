@@ -279,7 +279,7 @@ export function ChatScreen() {
     const { id, name } = channel;
     const ok = await confirm({
       title: `'${name}' 채널을 삭제할까요?`,
-      body: <Sentences items={['이 채널의 메시지가 모두 사라져요.', '되돌릴 수 없어요.']} />,
+      body: <Sentences items={['이 채널의 메시지가 모두 사라져요.', '이 채널에 연결한 레포도 함께 해제돼요.', '되돌릴 수 없어요.']} />,
       confirmLabel: '삭제',
       tone: 'danger',
     });

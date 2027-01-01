@@ -356,7 +356,7 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 | TM-03 | `features/teams/pages/TeamJoinPage.tsx` | — | `joinTeamByInviteCode` |
 | TM-04 | `features/teams/pages/InvitationsPage.tsx` | `myInvitations` | `respondInvitation` |
 | TM-05 | `features/teams/pages/TeamBoardPage.tsx` | `team(id){ currentWeekBoard recentPosts }` | — |
-| TM-06 | `features/teams/pages/TeamManagePage.tsx` | `team(id){ members pendingInvitations managedContents inviteCode }` | `inviteMember` · `cancelInvitation` · `kickMember` · `transferLeadership` · `setTeamVisibility` · `createTeamImageUpload` → `shared/api/teamImageStorage.ts` → `setTeamImage` · `removeTeamImage` · `leaveTeam` · `deleteTeam` |
+| TM-06 | `features/teams/pages/TeamManagePage.tsx` | `team(id){ members pendingInvitations managedContents inviteCode }` | `inviteMember` · `cancelInvitation` · `kickMember` · `transferLeadership` · `setTeamVisibility` · `createTeamImageUpload` → `shared/api/teamImageStorage.ts` → `setTeamImage` · `removeTeamImage` · `leaveTeam` · `deleteTeam` · 레포 연결(`features/teams/repoLinks.ts`, 팀장만): `teamRepoLinks` · `teamChannels` · `linkTeamRepo` · `changeTeamRepoChannel` · `regenerateTeamRepoSecret` · `unlinkTeamRepo` |
 | TM-08 | `features/teams/pages/TeamExemptionPage.tsx` | `team(id){ members exemptionRequests }` | `requestPersonalExemption` |
 | BD-01 | `features/posts/pages/PostListPage.tsx` | `posts` · `postTypeCounts` · `popularTags` | — |
 | BD-03 | `features/posts/pages/PostDetailPage.tsx` | `post(id)` | `deletePost` · `addComment` · `updateComment` · `deleteComment` |

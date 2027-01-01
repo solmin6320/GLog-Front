@@ -171,6 +171,8 @@ type Backend = {
   /** 루트 필드 응답. 함수를 주면 (args, ctx)로 부르고, 값을 주면 늘 그 값 */
   on(field: string, resolver: Resolver): Backend;
   on(field: string, value: unknown): Backend;
+  /** 이미 등록했나 — 도우미가 기본값을 줄 때 먼저 등록한 것을 덮지 않게 */
+  has(field: string): boolean;
   calls(field?: string): BackendCall[];
 };
 
@@ -186,6 +188,7 @@ export const backend: Backend = {
     resolvers.set(field, typeof resolver === 'function' ? (resolver as Resolver) : () => resolver);
     return backend;
   },
+  has: (field: string) => resolvers.has(field),
   /** 그 필드로 들어온 호출들 (없으면 전체) */
   calls(field?: string): BackendCall[] {
     return field ? log.filter((c) => c.field === field) : [...log];

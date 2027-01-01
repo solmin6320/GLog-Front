@@ -59,6 +59,8 @@ export type TeamFx = {
   /** 이용이 정지된 팀원 — 목록에는 그대로 나오고(서버가 상태를 싣지 않는다) 팀장을 이어받지 못한다 */
   suspendedIds?: string[];
   inviteCode: string;
+  /** 레포 연결 상한. 없으면 20. 연결과 채널은 fixtures/repoLinks.ts */
+  repoLinkLimit?: number;
   /** 이 팀 카테고리의 유효 경고가 남은 사람이 있다(옛 팀원 포함) → 팀장의 deleteTeam은 TEAM_HAS_ACTIVE_WARNINGS */
   hasActiveWarnings?: boolean;
   weekSummary?: { passCount: number; failCount: number; notYetCount: number };
@@ -200,6 +202,7 @@ export const toBackendTeam = (t: TeamFx, viewer: string, admin = false) => ({
   description: t.description ?? null,
   imageUrl: t.imageUrl ?? null,
   isPublic: t.isPublic,
+  repoLinkLimit: t.repoLinkLimit ?? 20,
   leader: person(t.leaderId),
   isLeader: t.leaderId === viewer,
   nextLeader: (t.leaderId === viewer || admin) && successorOf(t) ? person(successorOf(t)!) : null,
@@ -244,6 +247,13 @@ function toBoard(t: TeamFx, viewer: string) {
 
 /** 팀 영역 조회 필드를 모두 등록한다. 응답은 매번 world를 다시 읽는다 */
 export function serveTeams(w: TeamWorld) {
+  // 팀 관리의 레포 연결 구역이 함께 묻는다. 채널은 0개다 — 있는 팀은 serveRepoLinks · serveChat으로 덮는다
+  if (!backend.has('teamChannels')) backend.on('teamChannels', []);
+  // 그 팀 팀장만, 관리자도 예외 없다 (team-repo-link.graphqls)
+  backend.on('teamRepoLinks', ({ teamId }, ctx) => {
+    leaderTeam(w, teamId, ctx, false);
+    return [];
+  });
   backend
     .on('myTeams', (_a, ctx) => {
       const me = viewerId(ctx);

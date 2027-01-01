@@ -37,12 +37,17 @@ export type TeamRepoLinksApi = {
   /** 처음 받는 중이거나 받지 못했으면 null */
   data: RepoLinks | null;
   error: AppError | null;
-  reload(): Promise<void>;
-  /** 쓰기는 모두 AppError로 던진다. 목록에는 이미 옮겨져 있다 */
+  /** [다시 시도] */
+  reload(): void;
+  /**
+   * 쓰기는 모두 AppError로 던진다. 그때 목록에는 이미 옮겨져 있고, 그새 바뀐 것이면 다시 받은 뒤다.
+   * gone = 다른 탭에서 이미 해제한 연결. 그 줄은 목록에 없다
+   */
   link(repoFullName: string, channelId: string): Promise<RepoLink>;
-  changeChannel(linkId: string, channelId: string): Promise<RepoLink>;
-  regenerateSecret(linkId: string): Promise<RepoLink>;
-  unlink(linkId: string): Promise<void>;
+  /** NOT_FOUND로 던지면 없어진 것은 연결이 아니라 채널이다 */
+  changeChannel(linkId: string, channelId: string): Promise<RepoLink | 'gone'>;
+  regenerateSecret(linkId: string): Promise<RepoLink | 'gone'>;
+  unlink(linkId: string): Promise<'unlinked' | 'gone'>;
 };
 
 /** 그새 바뀐 것이라 목록과 채널을 다시 받는다 — 없어진 채널이나 연결, 상한 */
@@ -54,8 +59,18 @@ export function useTeamRepoLinks(teamId: string): TeamRepoLinksApi {
   const { writer } = context;
   const [data, setData] = useState<RepoLinks | null>(null);
   const [error, setError] = useState<AppError | null>(null);
+  /** 기다린 뒤에 보는 지금의 목록 */
+  const latest = useRef<RepoLinks | null>(null);
   const turn = useRef(0);
   const reading = useRef(false);
+
+  const show = useCallback((next: RepoLinks | null) => {
+    latest.current = next;
+    setData(next);
+  }, []);
+  const setLinks = (change: (links: readonly RepoLink[]) => readonly RepoLink[]) => {
+    if (latest.current) show({ ...latest.current, links: change(latest.current.links) });
+  };
 
   /** 물은 답을 화면에 옮기는 함수를 돌려준다. 그새 다시 물었으면 아무것도 하지 않는 함수다 */
   const ask = useCallback(async (): Promise<() => void> => {
@@ -67,7 +82,7 @@ export function useTeamRepoLinks(teamId: string): TeamRepoLinksApi {
       if (!team || !links || !channels) throw appError('NOT_FOUND');
       return () => {
         if (mine !== turn.current) return;
-        setData({ links, limit: team.repoLinkLimit, channels });
+        show({ links, limit: team.repoLinkLimit, channels });
         setError(null);
       };
     } catch (err) {
@@ -77,35 +92,45 @@ export function useTeamRepoLinks(teamId: string): TeamRepoLinksApi {
     } finally {
       if (mine === turn.current) reading.current = false;
     }
-  }, [client, teamId, writer]);
-  const reload = useCallback(async () => (await ask())(), [ask]);
+  }, [client, show, teamId, writer]);
+  const refresh = async () => (await ask())();
 
   useEffect(() => {
-    void ask().then((show) => show());
+    void ask().then((apply) => apply());
     return () => void (turn.current += 1);
   }, [ask]);
 
   /** 쓰는 동안 나가 있던 조회의 답은 옛것이라 버리고 다시 받는다 */
-  const write = async <T>(work: () => Promise<{ data?: T | null }>, apply: (links: readonly RepoLink[], answer: T) => readonly RepoLink[]): Promise<T> => {
+  const write = async <T>(work: () => Promise<{ data?: T | null }>, move: (links: readonly RepoLink[], answer: T) => readonly RepoLink[]): Promise<T> => {
     try {
       const { data: answer } = await work();
       if (!answer) throw appError('INTERNAL');
-      if (reading.current) void reload();
-      setData((d) => d && { ...d, links: apply(d.links, answer) });
+      if (reading.current) void refresh();
+      setLinks((links) => move(links, answer));
       return answer;
     } catch (err) {
       const e = normalizeError(err);
-      if (STALE.has(e.code)) void reload();
+      if (STALE.has(e.code)) await refresh();
       throw e;
     }
   };
+  /** 연결이 없어졌으면 그 줄을 뺀다. 다시 받지 못했어도 없는 줄을 남기지 않는다 */
+  const orGone = async <T>(linkId: string, work: Promise<T>): Promise<T | 'gone'> =>
+    work.catch((e: AppError) => {
+      if (e.code !== 'NOT_FOUND') throw e;
+      setLinks((links) => links.filter((l) => l.id !== linkId));
+      return 'gone';
+    });
   const replace = (links: readonly RepoLink[], l: RepoLink) => links.map((x) => (x.id === l.id ? l : x));
   const options = { context, fetchPolicy: 'no-cache' } as const;
 
   return {
     data,
     error,
-    reload,
+    reload: () => {
+      setError(null);
+      void refresh();
+    },
     link: async (repoFullName, channelId) =>
       (
         await write(
@@ -113,25 +138,38 @@ export function useTeamRepoLinks(teamId: string): TeamRepoLinksApi {
           (links, a) => [...links, a.linkTeamRepo],
         )
       ).linkTeamRepo,
-    changeChannel: async (linkId, channelId) =>
-      (
-        await write(
+    changeChannel: async (linkId, channelId) => {
+      try {
+        const a = await write(
           () => client.mutate({ mutation: TeamChangeRepoChannelMutation, variables: { linkId, channelId }, ...options }),
-          (links, a) => replace(links, a.changeTeamRepoChannel),
-        )
-      ).changeTeamRepoChannel,
-    regenerateSecret: async (linkId) =>
-      (
-        await write(
+          (links, answer) => replace(links, answer.changeTeamRepoChannel),
+        );
+        return a.changeTeamRepoChannel;
+      } catch (err) {
+        // 연결이 없어진 것과 채널이 없어진 것의 코드가 같다 — 다시 받은 목록으로 가른다
+        if (normalizeError(err).code === 'NOT_FOUND' && !latest.current?.links.some((l) => l.id === linkId)) return 'gone';
+        throw err;
+      }
+    },
+    regenerateSecret: async (linkId) => {
+      const a = await orGone(
+        linkId,
+        write(
           () => client.mutate({ mutation: TeamRegenerateRepoSecretMutation, variables: { linkId }, ...options }),
-          (links, a) => replace(links, a.regenerateTeamRepoSecret),
-        )
-      ).regenerateTeamRepoSecret,
-    unlink: async (linkId) => {
-      await write(
-        () => client.mutate({ mutation: TeamUnlinkRepoMutation, variables: { linkId }, ...options }),
-        (links) => links.filter((l) => l.id !== linkId),
+          (links, answer) => replace(links, answer.regenerateTeamRepoSecret),
+        ),
       );
+      return a === 'gone' ? a : a.regenerateTeamRepoSecret;
+    },
+    unlink: async (linkId) => {
+      const a = await orGone(
+        linkId,
+        write(
+          () => client.mutate({ mutation: TeamUnlinkRepoMutation, variables: { linkId }, ...options }),
+          (links) => links.filter((l) => l.id !== linkId),
+        ),
+      );
+      return a === 'gone' ? a : 'unlinked';
     },
   };
 }
