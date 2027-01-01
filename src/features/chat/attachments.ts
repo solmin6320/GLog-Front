@@ -42,9 +42,9 @@ export function useFileDownload(renew: Renew): { busy: ReadonlySet<string>; down
           now = renewed.attachments.find((a) => a.id === file.id);
         }
         if (now && (await isFileReady(now.downloadUrl))) openDownload(now.downloadUrl);
-        else toast.error(CHAT_FILE_MSG.downloadFailed);
+        else toast.error(CHAT_FILE_MSG.downloadFailed(file.kind));
       } catch {
-        toast.error(CHAT_FILE_MSG.downloadFailed);
+        toast.error(CHAT_FILE_MSG.downloadFailed(file.kind));
       } finally {
         working.current.delete(file.id);
         setBusy(new Set(working.current));

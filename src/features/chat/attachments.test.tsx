@@ -378,6 +378,14 @@ describe('보기와 내려받기 (49-22)', () => {
     expect([clicked, window.location.href, chat.view().stage, texts(chat.view())]).toEqual([[], place, 'ready', ['---', '']]);
   });
 
+  it('사진을 내려받지 못하면 사진이라고 말한다', async () => {
+    const { press } = await openDownloads({ attachments: [fileFx('1.png')] });
+    storage.get = () => new HttpResponse('<Error/>', { status: 403 });
+    press();
+    await settle(() => expect(toasts()).toEqual([expect.stringContaining('사진을 내려받지 못했어요. 조금 뒤에 다시 시도해 주세요.')]));
+    expect(clicked).toEqual([]);
+  });
+
   it('그새 지워진 메시지면 말하고 목록에서 뺀다', async () => {
     const { chat, press } = await openDownloads();
     world.channel('11').messages = [];

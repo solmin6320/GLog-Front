@@ -226,7 +226,7 @@ export const CHAT_FILE_MSG = {
   /** 보기 · 내려받기 */
   unchecked: '검사하지 않은 파일이에요. 믿을 수 있을 때만 받아 주세요.',
   imageFailed: '사진을 불러오지 못했어요.',
-  downloadFailed: '파일을 내려받지 못했어요. 조금 뒤에 다시 시도해 주세요.',
+  downloadFailed: (kind: 'IMAGE' | 'FILE'): string => `${kind === 'IMAGE' ? '사진을' : '파일을'} 내려받지 못했어요. 조금 뒤에 다시 시도해 주세요.`,
   downloadLabel: (name: string, size: string): string => `${name}, ${size}, 내려받기`,
   /** 알림의 미리보기가 빈 글자일 때 */
   previewEmpty: '사진이나 파일을 보냈어요.',
