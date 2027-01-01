@@ -1,16 +1,11 @@
-import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useId, useRef } from 'react';
+import { type MouseEvent, type ReactNode, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '../cx';
 import { IconButton } from '../IconButton';
-import { lockScroll } from '../scrollLock';
 import { focusables } from './focusable';
 import styles from './Modal.module.css';
+import { useDialog } from './useDialog';
 import { useMoreBelow } from './useMoreBelow';
-
-/** 창이 하나라도 열려 있는 동안 body에 둔다 — 토스트가 창 아래 자리로 간다(Toast.module.css). 뒤 화면 스크롤 잠금은 전체 메뉴와 함께 센다(scrollLock.ts) */
-const OPEN_CLASS = 'modal-open';
-/** 열린 대화상자 스택 — Esc는 맨 위 것만 닫는다 */
-const stack: symbol[] = [];
 
 /**
  * 공통 대화상자. body로 포털, role=dialog · aria-modal.
@@ -73,61 +68,11 @@ function ModalDialog({
   const requestClose = () => {
     if (!locked) onClose();
   };
-  const onCloseRef = useRef(requestClose);
-  useEffect(() => {
-    onCloseRef.current = requestClose;
+  const trapTab = useDialog({
+    dialogRef,
+    onClose: requestClose,
+    firstFocus: () => focusables(contentRef.current)[0] ?? focusables(dialogRef.current)[0] ?? dialogRef.current,
   });
-
-  // 첫 포커스 + 닫힐 때 포커스 복귀
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const dialog = dialogRef.current;
-    const target = focusables(contentRef.current)[0] ?? focusables(dialog)[0] ?? dialog;
-    target?.focus();
-    return () => {
-      if (opener && opener !== document.body && opener.isConnected) opener.focus();
-    };
-  }, []);
-
-  // Esc(맨 위 대화상자만) + 스크롤 잠금
-  useEffect(() => {
-    const token = Symbol('modal');
-    stack.push(token);
-    const unlock = lockScroll();
-    document.body.classList.add(OPEN_CLASS);
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape' || stack[stack.length - 1] !== token) return;
-      e.preventDefault();
-      onCloseRef.current();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      const i = stack.indexOf(token);
-      if (i >= 0) stack.splice(i, 1);
-      unlock();
-      if (stack.length === 0) document.body.classList.remove(OPEN_CLASS);
-    };
-  }, []);
-
-  const trapTab = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'Tab') return;
-    const items = focusables(dialogRef.current);
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (!first || !last) {
-      e.preventDefault();
-      return;
-    }
-    const active = document.activeElement;
-    if (e.shiftKey && (active === first || active === dialogRef.current)) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && active === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
 
   const onOverlayDown = (e: MouseEvent<HTMLDivElement>) => {
     downOnOverlay.current = e.target === e.currentTarget;
