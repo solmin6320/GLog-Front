@@ -87,8 +87,8 @@ export function Composer({
   };
 
   const { files } = composer;
-  // 올리는 중이거나 실패한 것뿐이어도 끄지 않는다 — 누르면 까닭을 말한다(49-21)
-  const check = checkMessage(text, files.length);
+  // 글이 없어도 다 올라간 것이 하나 있으면 켜진다. 나머지가 올리는 중이거나 실패면 누를 때 까닭을 말한다(49-21)
+  const check = checkMessage(text, files.filter((f) => f.state === 'done').length);
   return (
     <div ref={dockRef} className={s.dock}>
       {picker.list}

@@ -96,6 +96,8 @@ describe('붙이기 (49-20 · 49-21)', () => {
     expect(button('a.png 올리기 취소')).toBeTruthy();
     expect(tray()[0]!.textContent).toContain('올리는 중 0%');
     expect(tray()[1]!.textContent).toContain('기다리는 중');
+    // 글이 없으면 다 올라간 것이 있을 때 켜진다
+    expect(button('보내기')).toBeDisabled();
     await r.user.click(button('a.png 올리기 취소'));
     await quiet();
     expect([trayText(), document.activeElement === field()]).toEqual([['1.pdf'], true]);
@@ -103,6 +105,7 @@ describe('붙이기 (49-20 · 49-21)', () => {
     await uploaded(1);
     expect(said()).toContain('1.pdf, 올렸어요.');
     expect(button('1.pdf 빼기')).toBeTruthy();
+    expect(button('보내기')).toBeEnabled();
   });
 
   it('CF5 실패한 것만 [다시 시도]가 되고 [보내기]는 까닭을 말한다. 키보드로 눌러도 초점이 남는다', async () => {
