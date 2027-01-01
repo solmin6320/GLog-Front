@@ -726,6 +726,8 @@ type BackendGitHubRepo = {
 type BackendGitHub = {
   status: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH';
   fetchedAt: string | null;
+  /** 뒤에서 다시 받는 중 (백엔드 #166) */
+  refreshing: boolean;
   repositoryCount: number | null;
   repositories: BackendGitHubRepo[];
   pinnedRepositories: BackendGitHubRepo[];
@@ -741,7 +743,7 @@ const GITHUB_REPO = 'nameWithOwner name url description primaryLanguage language
 const profileGitHubQuery: Op = async ({ id }, auth) => {
   const { profile } = await ask<{ profile: { id: string; nickname: string; github: BackendGitHub } }>(
     `query($id: ID!) { profile(memberId: $id) { id nickname github {
-      status fetchedAt repositoryCount
+      status fetchedAt refreshing repositoryCount
       repositories { ${GITHUB_REPO} pushedAt }
       pinnedRepositories { ${GITHUB_REPO} ownerIsOrganization }
       organizationsStatus organizations { login url avatarUrl }

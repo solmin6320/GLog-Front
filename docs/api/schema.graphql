@@ -336,6 +336,8 @@ type ProfileGitHub {
   status: ProfileGitHubStatus!
   "기준 시각. 캐시가 없으면 null"
   fetchedAt: DateTime
+  "받은 지 10분이 지났거나 캐시가 없어 서버가 뒤에서 다시 받는 중이다. 잠시 뒤 다시 물으면 새 값이 온다 (흐름문구 38-18 ①)"
+  refreshing: Boolean!
   "본인 소유 공개 레포, 최근 푸시순 최대 30개, 포크 포함"
   repositories: [GitHubRepository!]!
   "본인 소유 공개 레포 전체 수. 캐시가 없으면 null"
