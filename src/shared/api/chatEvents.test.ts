@@ -26,7 +26,7 @@ describe('parseChatEvent', () => {
   });
 
   it('첨부에는 주소를 받은 때를 적고, 이슈 소식은 레포와 이슈만 남긴다', () => {
-    const attachment = { id: 'f1', kind: 'FILE', name: '회의록.pdf', size: 820, url: 'https://storage/f1' };
+    const attachment = { id: 'f1', kind: 'FILE', name: '회의록.pdf', size: 820, url: 'https://storage/f1', downloadUrl: 'https://storage/f1?d' };
     const bot = { repo: 'dongari/web', issueNumber: 3, issueUrl: 'https://github.com/dongari/web/issues/3' };
     const body = { ...message, author: null, bot: { ...bot, event: 'opened', issueTitle: '제목', actorLogin: 'one' }, attachments: [{ ...attachment, contentType: 'application/octet-stream' }] };
     const before = Date.now();

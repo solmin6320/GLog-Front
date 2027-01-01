@@ -9,7 +9,7 @@ import { ask, BackendUnreachable, BridgeError, callBackend, type GqlError, type 
 type Op = (vars: Record<string, unknown>, auth: string | null) => Promise<Record<string, unknown>>;
 
 const PERSON_FIELDS = 'id nickname githubLogin profileImageUrl';
-const MESSAGE_FIELDS = `id channelId parentId author { ${PERSON_FIELDS} } bot { repo issueNumber issueUrl } content mentions { ${PERSON_FIELDS} } mentionAll replyCount lastReplyAt createdAt editedAt deleted attachments { id kind name size url } clientId`;
+const MESSAGE_FIELDS = `id channelId parentId author { ${PERSON_FIELDS} } bot { repo issueNumber issueUrl } content mentions { ${PERSON_FIELDS} } mentionAll replyCount lastReplyAt createdAt editedAt deleted attachments { id kind name size url downloadUrl } clientId`;
 const PAGE_FIELDS = `items { ${MESSAGE_FIELDS} } nextCursor prevCursor`;
 const CHANNEL_FIELDS = 'id name unreadCount muted';
 

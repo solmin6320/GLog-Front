@@ -207,7 +207,7 @@ describe('그릴 차례 (49-5)', () => {
 
 describe('사진과 파일의 주소 (49-22)', () => {
   const MIN = 60_000;
-  const file = (url: string, receivedAt: number) => ({ id: 'f', kind: 'IMAGE' as const, name: 'a.png', size: 1, url, receivedAt });
+  const file = (url: string, receivedAt: number) => ({ id: 'f', kind: 'IMAGE' as const, name: 'a.png', size: 1, url, downloadUrl: `${url}?d`, receivedAt });
   const urlOf = (list: readonly ChatMessage[]) => list[0]!.attachments[0]!.url;
   const at = (url: string, receivedAt: number, o: Partial<ChatMessage> = {}) => msg('a', '2', { attachments: [file(url, receivedAt)], ...o });
 

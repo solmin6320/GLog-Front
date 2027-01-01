@@ -40,7 +40,7 @@ export const toChatMessage = (m: BackendChatMessage, receivedAt: number): ChatMe
   createdAt: m.createdAt,
   editedAt: m.editedAt ?? null,
   deleted: m.deleted,
-  attachments: (m.attachments ?? []).map(({ id, kind, name, size, url }) => ({ id, kind, name, size, url, receivedAt })),
+  attachments: (m.attachments ?? []).map(({ id, kind, name, size, url, downloadUrl }) => ({ id, kind, name, size, url, downloadUrl, receivedAt })),
   clientId: m.clientId ?? null,
 });
 

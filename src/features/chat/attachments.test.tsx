@@ -340,20 +340,29 @@ describe('보기와 내려받기 (49-22)', () => {
     press();
     expect([...hook.result.current.busy]).toEqual([message().attachments[0]!.id]);
     press();
-    await settle(() => expect(clicked).toEqual([message().attachments[0]!.url]));
-    expect(storage.gets).toEqual([message().attachments[0]!.url]);
+    await settle(() => expect(clicked).toEqual([message().attachments[0]!.downloadUrl]));
+    expect(storage.gets).toEqual([message().attachments[0]!.downloadUrl]);
     expect([count('chatMessage'), hook.result.current.busy.size, window.location.href, chat.view().stage]).toEqual([0, 0, place, 'ready']);
+  });
+
+  it('사진은 보는 주소가 아니라 내려받는 주소로 받는다', async () => {
+    const { message, press } = await openDownloads({ attachments: [fileFx('1.png')] });
+    const { url, downloadUrl } = message().attachments[0]!;
+    press();
+    await settle(() => expect(clicked).toEqual([downloadUrl]));
+    expect(downloadUrl).not.toBe(url);
+    expect(storage.gets).toEqual([downloadUrl]);
   });
 
   it('CF9 받은 지 50분이 넘었으면 chatMessage 한 번 뒤 새 주소로 받는다', async () => {
     const { message, press } = await openDownloads();
-    const old = message().attachments[0]!.url;
+    const old = message().attachments[0]!.downloadUrl;
     vi.setSystemTime(Date.now() + 51 * MIN);
     press();
     await settle(() => expect(clicked).toHaveLength(1));
     expect(count('chatMessage')).toBe(1);
     expect(clicked[0]).not.toBe(old);
-    expect(message().attachments[0]!.url).toBe(clicked[0]);
+    expect(message().attachments[0]!.downloadUrl).toBe(clicked[0]);
   });
 
   it('CF9 실패하면 열지 않고 말한다 — 주소와 화면이 그대로다', async () => {

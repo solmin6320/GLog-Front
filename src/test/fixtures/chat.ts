@@ -71,10 +71,11 @@ export const fileFx = (name: string, o: Partial<AttachmentFx> = {}): AttachmentF
   attachmentSerial += 1;
   return { id: messageId(0xf0000 + attachmentSerial), kind: /\.(png|jpe?g|gif|webp)$/i.test(name) ? 'IMAGE' : 'FILE', name, size: 820 * 1024, ...o };
 };
-/** 보는 주소는 읽을 때마다 새로 서명한다 */
+/** 주소는 읽을 때마다 새로 서명한다. 사진은 보는 것과 내려받는 것이 다르고, 파일은 같다 */
 const gqlAttachment = (a: AttachmentFx) => {
   signed += 1;
-  return { id: a.id, kind: a.kind, name: a.name, contentType: a.kind === 'IMAGE' ? 'image/png' : 'application/octet-stream', size: a.size, url: `${CHAT_STORAGE}/chat/${a.id}?X-Amz-Signature=${signed}` };
+  const downloadUrl = `${CHAT_STORAGE}/chat/${a.id}?response-content-disposition=attachment&X-Amz-Signature=${signed}`;
+  return { id: a.id, kind: a.kind, name: a.name, contentType: a.kind === 'IMAGE' ? 'image/png' : 'application/octet-stream', size: a.size, url: a.kind === 'IMAGE' ? `${CHAT_STORAGE}/chat/${a.id}?X-Amz-Signature=${signed}` : downloadUrl, downloadUrl };
 };
 
 const compact = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null));

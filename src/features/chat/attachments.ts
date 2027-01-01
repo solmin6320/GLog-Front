@@ -12,7 +12,7 @@ import type { TeamChatApi } from './hooks';
 type Renew = TeamChatApi['renewFiles'];
 
 /**
- * 같은 탭에서 연다. 저장소가 파일을 '내려받기'(Content-Disposition: attachment)로 주므로 보던 화면은 그대로이고, 새 탭과 달리 팝업으로 막히지 않는다.
+ * 같은 탭에서 연다. downloadUrl은 저장소가 '내려받기'(Content-Disposition: attachment)로 주므로 보던 화면은 그대로이고, 새 탭과 달리 팝업으로 막히지 않는다.
  * 저장소의 오류 글이 화면을 덮지 않게 주소가 살아 있는지 먼저 본다(isFileReady)
  */
 function openDownload(url: string) {
@@ -22,7 +22,7 @@ function openDownload(url: string) {
   a.click();
 }
 
-/** 파일 내려받기. busy에 있는 첨부의 줄은 처리 중이다 */
+/** 사진과 파일 내려받기. busy에 있는 첨부는 처리 중이다. 사진의 url은 화면을 덮으므로 downloadUrl만 연다 */
 export function useFileDownload(renew: Renew): { busy: ReadonlySet<string>; download(message: ChatMessage, file: ChatAttachment): Promise<void> } {
   const toast = useToast();
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
@@ -41,7 +41,7 @@ export function useFileDownload(renew: Renew): { busy: ReadonlySet<string>; down
           if (!renewed) return;
           now = renewed.attachments.find((a) => a.id === file.id);
         }
-        if (now && (await isFileReady(now.url))) openDownload(now.url);
+        if (now && (await isFileReady(now.downloadUrl))) openDownload(now.downloadUrl);
         else toast.error(CHAT_FILE_MSG.downloadFailed);
       } catch {
         toast.error(CHAT_FILE_MSG.downloadFailed);

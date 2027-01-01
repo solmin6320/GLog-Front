@@ -18,8 +18,10 @@ export type ChatAttachment = {
   name: string;
   /** 바이트 */
   size: number;
-  /** 저장소 주소. 1시간 뒤에는 열리지 않는다 */
+  /** 보는 주소. 1시간 뒤에는 열리지 않는다 */
   url: string;
+  /** 내려받는 주소. 사진도 이것은 열리지 않고 내려받는다. 1시간 */
+  downloadUrl: string;
   /** 주소를 받은 때(이 기기의 시각) */
   receivedAt: number;
 };

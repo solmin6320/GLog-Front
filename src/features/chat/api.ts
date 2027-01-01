@@ -45,6 +45,7 @@ export const ChatMessageFields = graphql(`
       name
       size
       url
+      downloadUrl
     }
     clientId
   }

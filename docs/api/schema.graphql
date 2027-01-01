@@ -1552,8 +1552,10 @@ type ChatAttachment {
   name: String!
   "바이트"
   size: Int!
-  "저장소(S3) 주소. 1시간. 읽을 때마다 새로 온다. FILE은 이 이름으로 내려받게 서명돼 있다"
+  "보는 저장소(S3) 주소. 1시간. 읽을 때마다 새로 온다"
   url: String!
+  "내려받는 저장소 주소. 1시간. 열면 화면이 바뀌지 않고 name으로 내려받는다. FILE은 url과 같다"
+  downloadUrl: String!
 }
 
 type ChatAttachmentUpload {
