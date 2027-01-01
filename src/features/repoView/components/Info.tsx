@@ -361,7 +361,7 @@ function ReleaseAndDeployment({ releases, deployments, nameWithOwner, now }: { r
         <Section part="deployments" title={REPO_COPY.deployments}>
           <p className={s.line}>
             <span className={s.deployed}>
-              {state ? <Icon name={state.icon} size={14} strokeWidth={2.6} className={state.tone} /> : null}
+              {state ? <Icon name={state.icon} size={14} strokeWidth={state.icon === 'clock' ? undefined : 2.6} className={state.tone} /> : null}
               {deployment.state === 'SUCCESS' ? <VisuallyHidden>{`${REPO_COPY.deployed}, `}</VisuallyHidden> : null}
               <span className={s.name}>{deployment.environment}</span>
             </span>
