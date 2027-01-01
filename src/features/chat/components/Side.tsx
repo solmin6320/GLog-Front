@@ -152,7 +152,7 @@ function ChannelList({
     >
       {channels.map((c) => {
         const current = c.id === currentId;
-        const description = unreadText(c.unread);
+        const description = [unreadText(c.unread), c.muted ? '알림 꺼짐' : null].filter(Boolean).join(', ');
         return (
           <li key={c.id}>
             <Link
@@ -168,6 +168,7 @@ function ChannelList({
               onClick={(e) => onPick(e, c.id)}
             >
               <span className={s.chName}>{c.name}</span>
+              {c.muted ? <Icon name="bellOff" size={16} className={s.muted} /> : null}
               <CountBadge count={c.unread} />
               {phone ? <Icon name="chevR" size={18} className={s.chChev} /> : null}
             </Link>

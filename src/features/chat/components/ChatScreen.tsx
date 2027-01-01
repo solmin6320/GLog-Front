@@ -271,6 +271,17 @@ export function ChatScreen() {
     else void navigate(list, { replace: true });
   };
 
+  const mute = useAction((id: string, muted: boolean) => actions.setMuted(id, muted), {
+    errorOverrides: { FORBIDDEN: MSG.server },
+    onError: (e) => e.code === 'FORBIDDEN' && !actions.isStillMember(),
+  });
+  const onMute = async (muted: boolean) => {
+    if (!channel || mute.pending) return;
+    const result = await mute.run(channel.id, muted);
+    if (result === 'gone') toast.info(CHAT_MSG.channelGone);
+    if (result === 'saved') toast.success(muted ? CHAT_MSG.muted : CHAT_MSG.unmuted);
+  };
+
   const onPickTeam = (teamId: string) => {
     if (!stop()) void navigate(paths.teamChat(teamId));
   };
@@ -345,6 +356,7 @@ export function ChatScreen() {
                 onRemove={onRemove}
                 onRename={onRename}
                 onDeleteChannel={() => void onDeleteChannel()}
+                onMute={(muted) => void onMute(muted)}
                 stop={stop}
                 focusField={focusField}
               />

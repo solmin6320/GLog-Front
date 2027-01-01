@@ -32,6 +32,7 @@ export function Room({
   onRemove,
   onRename,
   onDeleteChannel,
+  onMute,
   stop,
   focusField,
 }: {
@@ -54,6 +55,7 @@ export function Room({
   onRemove: (m: ChatMessage) => void;
   onRename: () => void;
   onDeleteChannel: () => void;
+  onMute: (muted: boolean) => void;
   stop: () => boolean;
   focusField: () => void;
 }) {
@@ -61,6 +63,7 @@ export function Room({
   const ready = view.stage === 'ready' && channel?.stage === 'ready';
   const failed = view.stage === 'ready' && channel?.stage === 'failed';
   const name = channel?.name ?? '';
+  const muted = view.channels.some((c) => c.id === channel?.id && c.muted);
   const focusTitle = () => titleRef.current?.focus({ preventScroll: true });
   return (
     <section className={cx(s.room, covered && s.covered)}>
@@ -69,7 +72,7 @@ export function Room({
         <h2 ref={titleRef} className={s.roomName} tabIndex={-1}>
           {ready || failed ? name : <Skeleton width={80} height={18} />}
         </h2>
-        {leader && (ready || failed) ? <ChannelMenu name={name} onRename={onRename} onDelete={onDeleteChannel} stop={stop} /> : null}
+        {ready || failed ? <ChannelMenu name={name} muted={muted} leader={leader} onMute={onMute} onRename={onRename} onDelete={onDeleteChannel} stop={stop} /> : null}
       </header>
       {ready && view.link !== 'ok' && !held ? <LinkLine offline={view.link === 'offline'} busy={view.reconnecting} onReconnect={actions.reconnect} onGone={focusTitle} /> : null}
       {ready && channel.unreadAbove > 0 ? <p className={s.above}>안 읽은 메시지 {channel.unreadAbove}개</p> : null}
@@ -123,14 +126,20 @@ function Back({ back, unread }: { back: BackLink; unread: number }) {
   );
 }
 
-/** 채널 ⋯ — 팀장만 (49-12) */
+/** 채널 ⋯ — 알림은 모두, 이름과 삭제는 팀장만 (49-12 · 49-17) */
 function ChannelMenu({
   name,
+  muted,
+  leader,
+  onMute,
   onRename,
   onDelete,
   stop,
 }: {
   name: string;
+  muted: boolean;
+  leader: boolean;
+  onMute: (muted: boolean) => void;
   onRename: () => void;
   onDelete: () => void;
   stop: () => boolean;
@@ -150,10 +159,13 @@ function ChannelMenu({
         }}
       />
       <Menu anchor={anchor} onClose={() => setAnchor(null)} label={label} top={56}>
-        <MenuItem onSelect={onRename}>이름 바꾸기</MenuItem>
-        <MenuItem onSelect={onDelete} danger>
-          채널 삭제
-        </MenuItem>
+        <MenuItem onSelect={() => onMute(!muted)}>{muted ? '알림 켜기' : '알림 끄기'}</MenuItem>
+        {leader ? <MenuItem onSelect={onRename}>이름 바꾸기</MenuItem> : null}
+        {leader ? (
+          <MenuItem onSelect={onDelete} danger>
+            채널 삭제
+          </MenuItem>
+        ) : null}
       </Menu>
     </>
   );

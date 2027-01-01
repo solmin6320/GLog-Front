@@ -312,6 +312,38 @@ describe('없어진 것 (49-10)', () => {
   });
 });
 
+describe('채널 알림 끄기 (49-17)', () => {
+  const pick = async (r: Awaited<ReturnType<typeof openRoom>>, name: string) => {
+    await r.user.click(button('일반 채널 메뉴'));
+    await r.user.click(screen.getByRole('menuitem', { name }));
+    await quiet();
+  };
+
+  it('끄면 채널 줄에 표시가 있고 안 읽은 수는 그대로다. 켜면 표시가 없다', async () => {
+    const r = await openRoom();
+    await pick(r, '알림 끄기');
+    expect(toasts()).toEqual(['알림을 껐어요. 나를 부른 메시지는 알려 드려요.']);
+    expect(channelLink('일반')).toHaveAccessibleDescription('알림 꺼짐');
+    expect(world.channels[0]!.mutedBy).toEqual(['1']);
+    world.channels[1]!.mutedBy.push('1');
+    world.say('12', '2', '조용히');
+    await r.user.click(channelLink('자유'));
+    await quiet();
+    await r.user.click(channelLink('일반'));
+    await quiet();
+    await pick(r, '알림 켜기');
+    expect(toasts()).toContain('알림을 켰어요.');
+    expect(channelLink('일반')).not.toHaveAccessibleDescription();
+  });
+
+  it('이미 삭제된 채널이면 그렇게 말한다', async () => {
+    const r = await openRoom();
+    world.channels = world.channels.slice(1);
+    await pick(r, '알림 끄기');
+    expect(toasts()).toEqual(['이미 삭제된 채널이에요.']);
+  });
+});
+
 describe('CT18 채널 만들기 · 이름 바꾸기 · 삭제 (49-12)', () => {
   const nameField = () => screen.getByRole<HTMLInputElement>('textbox', { name: /채널 이름/ });
   const openCreate = async () => {
@@ -320,10 +352,11 @@ describe('CT18 채널 만들기 · 이름 바꾸기 · 삭제 (49-12)', () => {
     return r;
   };
 
-  it('팀원에게는 버튼과 메뉴가 없다', async () => {
-    await openRoom('/teams/1/chat/11', { as: 'plain' });
+  it('팀원에게는 [채널 만들기]가 없고 메뉴에는 알림만 있다', async () => {
+    const r = await openRoom('/teams/1/chat/11', { as: 'plain' });
     expect(screen.queryByRole('button', { name: '채널 만들기' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /채널 메뉴$/ })).toBeNull();
+    await r.user.click(button('일반 채널 메뉴'));
+    expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['알림 끄기']);
   });
 
   it.each([

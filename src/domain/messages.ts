@@ -183,6 +183,9 @@ export const CHAT_MSG = {
   channelDeleted: '채널을 삭제했어요.',
   channelGone: '이미 삭제된 채널이에요.',
   channelLeaderOnly: '팀장만 할 수 있어요.',
+  /** 채널 알림 끄기 · 켜기(49-17) */
+  muted: '알림을 껐어요. 나를 부른 메시지는 알려 드려요.',
+  unmuted: '알림을 켰어요.',
 } as const;
 
 /** 채널 이름 칸 아래에 보이는 오류(49-12). tooLong은 화면이 보내기 전에 본다 */

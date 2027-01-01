@@ -159,6 +159,14 @@
   font-weight: 700;
   color: var(--ink);
 }
+/* 알림을 끈 채널 (14-7). 지금 채널이면 그 줄의 글자색이다 */
+.muted {
+  flex: none;
+  color: var(--ink-3);
+}
+.on > .muted {
+  color: inherit;
+}
 /* 드로어의 지금 그룹과 같은 표시: 옅은 초록 + 왼쪽 막대 */
 .on {
   background: var(--green-bg);
