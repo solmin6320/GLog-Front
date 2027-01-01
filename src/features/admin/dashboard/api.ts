@@ -56,6 +56,21 @@ export const AdminTeamsQuery = graphql(`
   }
 `);
 
+/** GitHub 호출 기록 (기능명세서 9장). 다른 조회와 나눠 묻는다 — 실패하거나 늦어도 처리 대기 · 판정 · 전체 팀은 그대로다 */
+export const AdminGitHubUsageQuery = graphql(`
+  query AdminGitHubUsageQuery {
+    adminGitHubUsage {
+      hourlyBudget
+      hours {
+        hour
+        budgetCalls
+        graphqlCalls
+        restCalls
+      }
+    }
+  }
+`);
+
 /** ⑥⑦ 한 주차의 판정 결과. weekStart 생략 = 가장 최근 판정 주 (M-07). 목록은 usePagedList(first · after) */
 export const AdminDashboardWeekQuery = graphql(`
   query AdminDashboardWeekQuery($weekStart: Date, $filter: AdminJudgmentFilter, $search: String, $first: Int, $after: String) {
