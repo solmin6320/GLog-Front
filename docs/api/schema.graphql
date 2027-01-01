@@ -1828,6 +1828,8 @@ type RepositoryView {
   readme: RepositoryReadme
   "맨 위 폴더의 라이선스 파일 이름. 500개로 자르기 전에 찾는다. 없으면 null"
   licenseFileName: String
+  "서버가 뒤에서 이 레포를 다시 받는 중이다. 이 값과 repositoryInfo를 잠시 뒤 다시 묻는다(41-21)"
+  refreshing: Boolean!
 }
 
 "겹치면 IDENTITY_MISMATCH > NOT_LOADED > OK"

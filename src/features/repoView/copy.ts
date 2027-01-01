@@ -5,7 +5,7 @@ export const REPO_COPY = {
   license: '라이선스 보기',
   github: 'GitHub에서 보기',
   copyright: '저작권 공지 보기',
-  freshness: '새 푸시는 보통 다음 날 아침에 반영돼요.',
+  freshness: '새 푸시는 보통 몇 분이면 보여요.',
   files: '파일',
   symlink: '심볼릭 링크',
   submodule: '서브모듈',

@@ -26,6 +26,7 @@ export const RepoViewQuery = graphql(`
         truncated
       }
       licenseFileName
+      refreshing
     }
   }
 `);

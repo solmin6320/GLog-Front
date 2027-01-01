@@ -219,6 +219,13 @@ function resource<T>(key: string, fetchIt: () => Promise<T>): GithubResource<T> 
   };
 }
 
+/** 볼 수 없게 된 레포에서 받은 것을 모두 버린다 (41-21 ⑤) */
+export function forgetRepository(nameWithOwner: string): void {
+  // 열쇠는 `종류:owner/name` 뒤에 `@커밋` · `#번호`가 붙거나 끝난다
+  const mine = new RegExp(`^[a-z-]+:${nameWithOwner.replace(/[.]/g, '\\.')}(?:[@#]|$)`, 'i');
+  for (const key of received.keys()) if (mine.test(key)) received.delete(key);
+}
+
 /** 테스트 전용 — 받은 것과 한도 기록을 지운다 */
 export function resetGithubForTest(): void {
   received.clear();

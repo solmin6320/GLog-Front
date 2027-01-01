@@ -2133,6 +2133,7 @@ type BackendRepositoryView = {
   entriesTruncated: boolean;
   readme: { path: string; text: string; truncated: boolean } | null;
   licenseFileName: string | null;
+  refreshing: boolean;
 };
 
 /** repositoryViewQuery와 나눠 묻는다 — 합치면 복잡도 51로 한도 50을 넘어 레포 보기가 통째로 거절된다 */
@@ -2160,7 +2161,7 @@ const infoOf = ({ languages, releases, deployments, ...info }: BackendRepository
 const repositoryViewQuery: Op = async ({ memberId, name }, auth) => {
   const { repositoryView: v } = await ask<{ repositoryView: BackendRepositoryView }>(
     `query($memberId: ID!, $name: String!) { repositoryView(memberId: $memberId, name: $name) {
-      status name nameWithOwner url fetchedAt defaultBranch commitSha entriesTruncated licenseFileName
+      status name nameWithOwner url fetchedAt defaultBranch commitSha entriesTruncated licenseFileName refreshing
       entries { name type size }
       readme { path text truncated } } }`,
     { memberId, name },

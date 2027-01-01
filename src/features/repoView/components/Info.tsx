@@ -16,6 +16,7 @@ import { languageShares, releaseHref, siteOf } from '../lib/info';
 import { markOf, setMark } from '../lib/marks';
 import { resumeLabel, usePassed } from '../lib/resume';
 import { type InfoPart, useInfoParts } from '../lib/useInfoParts';
+import { useLatch } from '../lib/useLatch';
 import s from '../info.module.css';
 
 /** 오른쪽 칸을 둘 만큼 넓다. 그 아래는 접힌 한 줄이다 */
@@ -43,17 +44,11 @@ export const WithInfo = ({ info, children }: { info: ReactNode; children: ReactN
   </div>
 );
 
-/** 한 번 켜지면 꺼지지 않는다 */
-function useLatch(on: boolean): boolean {
-  const [was, setWas] = useState(on);
-  if (on && !was) setWas(true);
-  return was || on;
-}
-
 /**
  * 레포 정보 칸 (PR-03 첫 화면, 흐름문구 41-20 · 시각규격 28-1). 여기서 실패한 것은 이 칸 안에서만 말한다.
  * server가 있으면 그 값을 쓰고 기여자만 GitHub에서 받는다. null이면 모두 GitHub에서 받되,
  * 레포 정보 한 번 말고는 [정보 더 보기]를 누를 때 받는다 — 로그인 없이는 한 시간에 60번뿐이다.
+ * 열 때 갱신으로 server가 나중에 바뀌거나 생길 수 있다(41-21 ②). 바로 바꾸고, 서버가 못 받은 것은 GitHub에서 받은 것을 둔다.
  * ready: 파일과 README를 다 받았다. 그 전에는 저절로 부르지 않는다
  */
 export function RepoInfo({ nameWithOwner, server, ready }: { nameWithOwner: string; server: ServerInfo; ready: boolean }) {
@@ -66,7 +61,11 @@ export function RepoInfo({ nameWithOwner, server, ready }: { nameWithOwner: stri
 
   const [more, setMore] = useState(false);
   const [refill, setRefill] = useState(false);
-  const unasked = useLatch(ready && canCallUnasked() && (server === null || (server !== undefined && open)));
+  const may = ready && canCallUnasked();
+  /** 저절로 부른다: 서버 값이 없으면 레포 정보를, 있으면 칸이 펼쳐졌을 때 기여자를 */
+  const repoUnasked = useLatch(may && server === null);
+  const peopleUnasked = useLatch(may && !!server && open);
+  const unasked = server ? peopleUnasked : repoUnasked;
   /** 서버가 못 받은 것. [다시 시도]를 누르면 GitHub에서 받는다 */
   const serverMissed = server ? REST.filter((p) => p !== 'contributors' && server[p as 'languages' | 'releases' | 'deployments'] === null) : [];
   const viaGithub = server === null;
@@ -87,7 +86,7 @@ export function RepoInfo({ nameWithOwner, server, ready }: { nameWithOwner: stri
 
   const [pressed, setPressed] = useState<'more' | 'retry' | null>(null);
   const working = github.settled ? null : pressed;
-  const failed = wanted.filter((p) => github.errors[p]).concat(refill ? [] : serverMissed);
+  const failed = wanted.filter((p) => github.errors[p]).concat(refill ? [] : serverMissed.filter((p) => !github[p]));
   const limited = failed.filter((p) => github.errors[p]?.kind === 'limit' && github.errors[p].resumeAt !== null);
   const resumeAt = limited.length ? Math.max(...limited.map((p) => github.errors[p]!.resumeAt!)) : null;
   const passed = usePassed(resumeAt);
@@ -110,10 +109,16 @@ export function RepoInfo({ nameWithOwner, server, ready }: { nameWithOwner: stri
     asked.current = null;
     if (document.activeElement !== document.body) return;
     const find = (selector: string) => box.current?.querySelector<HTMLElement>(selector);
-    const target = REST.filter((p) => parts.includes(p)).map((p) => find(`[data-info="${p}"]`)).find(Boolean) ?? find('h2 > button') ?? find('h2');
-    if (target && target.tagName === 'H2') target.tabIndex = -1;
-    target?.focus({ preventScroll: true });
+    const target = REST.filter((p) => parts.includes(p)).map((p) => find(`[data-info="${p}"]`)).find(Boolean);
+    if (target) target.focus({ preventScroll: true });
+    else focusTitle(box.current);
   }, [settled]);
+
+  // 새 값이 와서 커서가 있던 것이 없어졌으면 칸의 제목으로 (41-21 ⑦)
+  const hadFocus = useRef(false);
+  useEffect(() => {
+    if (hadFocus.current && !asked.current && document.activeElement === document.body) focusTitle(box.current);
+  }, [server]);
 
   const press = (by: 'more' | 'retry', parts: readonly InfoPart[]) => {
     asked.current = parts;
@@ -148,7 +153,14 @@ export function RepoInfo({ nameWithOwner, server, ready }: { nameWithOwner: stri
       : '';
 
   return (
-    <section className={s.info} aria-label={REPO_COPY.info} ref={box}>
+    <section
+      className={s.info}
+      aria-label={REPO_COPY.info}
+      data-repo-info=""
+      ref={box}
+      onFocus={() => (hadFocus.current = true)}
+      onBlur={() => (hadFocus.current = false)}
+    >
       {beside ? (
         <SectionHeader title={REPO_COPY.info} />
       ) : (
@@ -200,6 +212,13 @@ export function RepoInfo({ nameWithOwner, server, ready }: { nameWithOwner: stri
       ) : null}
     </section>
   );
+}
+
+/** 넓으면 h2 '레포 정보', 좁으면 접는 버튼 */
+function focusTitle(box: HTMLElement | null) {
+  const title = box?.querySelector<HTMLElement>('h2 > button') ?? box?.querySelector<HTMLElement>('h2');
+  if (title?.tagName === 'H2') title.tabIndex = -1;
+  title?.focus({ preventScroll: true });
 }
 
 function Section({ part, title, count, children }: { part: InfoPart; title: string; count?: string; children: ReactNode }) {
