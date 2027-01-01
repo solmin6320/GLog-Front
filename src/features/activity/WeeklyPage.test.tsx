@@ -357,6 +357,8 @@ describe('AC-01 주간 활동', () => {
       expect(weeks()).toBe(25);
       expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
       expect(server.asked).toHaveLength(2);
+      // 버튼이 사라지면 새로 나온 첫 줄로 (머리글 줄이 0번)
+      expect(within(screen.getByRole('table', { name: '지난 판정' })).getAllByRole('row')[25]).toHaveFocus();
     });
 
     it('다음 쪽을 못 받으면 보이던 줄은 그대로고 [다시 시도]로 이어진다', async () => {

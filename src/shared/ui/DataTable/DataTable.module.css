@@ -43,6 +43,10 @@
 .table .r {
   text-align: right;
 }
+/* [더 보기]로 새로 나온 첫 줄에 초점이 올 때(LoadMore) — 표 상자가 넘침을 잘라 안쪽에 그린다 */
+.table tr:focus-visible {
+  outline-offset: -2px;
+}
 .empty {
   text-align: center;
   color: var(--ink-3);

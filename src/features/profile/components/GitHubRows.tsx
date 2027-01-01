@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { markOf, setMark } from '@/features/repoView/lib/marks';
 import { ExternalLinkButton, Icon, LoadMore, Pill, VisuallyHidden } from '@/shared/ui';
@@ -33,32 +33,22 @@ export function Rows<T>({
 }) {
   const mark = `${useLocation().key}#${labelledBy}`;
   const [expanded, setExpanded] = useState(() => markOf(mark).expanded === true);
-  const listRef = useRef<HTMLUListElement>(null);
-  const pressed = useRef(false);
-  // 누른 [더 보기]가 사라지므로 커서를 새로 펼친 첫 줄로 옮긴다. 링크가 없는 줄이면 줄 자체로. 펼친 채로 돌아온 때는 옮기지 않는다
-  useEffect(() => {
-    if (!expanded || !pressed.current) return;
-    pressed.current = false;
-    const row = listRef.current?.children[FIRST_SHOWN];
-    (row?.querySelector('a') ?? (row as HTMLElement | undefined))?.focus();
-  }, [expanded]);
 
   if (items.length === 0) return <>{empty}</>;
   const hasMore = !expanded && items.length > FIRST_SHOWN;
   return (
     <>
-      <ul ref={listRef} className={g.list} aria-labelledby={labelledBy}>
+      <ul className={g.list} aria-labelledby={labelledBy}>
         {(hasMore ? items.slice(0, FIRST_SHOWN) : items).map((item) => {
           const to = targetOf(item);
           return (
-            <li key={keyOf(item)} className={cx(g.row, to && g.rowLift)} tabIndex={to ? undefined : -1}>
+            <li key={keyOf(item)} className={cx(g.row, to && g.rowLift)}>
               {children(item, to)}
             </li>
           );
         })}
       </ul>
       <LoadMore hasMore={hasMore} loading={false} onLoadMore={() => {
-          pressed.current = true;
           setMark(mark, { expanded: true });
           setExpanded(true);
         }} endText={null} />
