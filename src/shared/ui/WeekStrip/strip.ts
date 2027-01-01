@@ -47,7 +47,7 @@ export function stripDayText(d: StripDay): string {
   if (d.hasRecord) parts.push(d.recordCount ? `기록글 ${d.recordCount}개` : '기록글 있음');
   else parts.push('기록글 없음');
   // 잔디를 모르면 기록글 없는 날의 인증 여부도 알 수 없다(verified null) (design-b flow-copy 1-5절)
-  // 오늘 칸의 false는 확정이 아니다 — 오늘 기여는 내일 아침에 들어온다. "아직 인증 전" (design-b flow-copy 17절 H-01)
+  // 오늘 칸의 false는 확정이 아니다 — 오늘은 남아 있고, GitHub 기여는 조금 늦게 들어온다. "아직 인증 전" (design-b flow-copy 17절 H-01)
   parts.push(
     d.verified ? '인증됨' : d.verified === null ? '인증 알 수 없음' : d.isToday ? '아직 인증 전' : '인증 안 됨',
   );

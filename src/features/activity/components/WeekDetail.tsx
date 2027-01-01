@@ -113,7 +113,7 @@ const DAY_COLUMNS: Column<Day>[] = [
       if (d.isFuture) return null;
       // 잔디와 기록글이 둘 다 있어도 1일 (서버 verified). 기록글이 없고 잔디를 모르면 null → '—' (QA 1-5)
       if (d.verified == null) return <span className={s.dash}>—</span>;
-      // 오늘 false는 확정이 아니다(오늘 기여는 내일 아침 반영) → '아직', 같은 흐린 글자 (H-01)
+      // 오늘 false는 확정이 아니다(오늘은 남아 있고, GitHub 기여는 조금 늦게 들어온다) → '아직', 같은 흐린 글자 (H-01)
       return d.verified ? (
         <Pill tone="ok" icon="check">
           인증됨
@@ -266,7 +266,7 @@ export function WeekDetail({ week, ruleNoticeId, memory }: { week: Week; ruleNot
         skipReason: week.live?.skipReason ?? null,
         liveStatus: week.live?.status ?? null,
         privateContributionSuspected: week.privateContributionSuspected,
-        // 주간 활동에는 잔디 [새로고침]이 없다(흐름문구 27-2: 홈 · 내 프로필 두 곳) — E-32는 '매일 아침' 문장 그대로
+        // 주간 활동에는 잔디 [새로고침]이 없다(흐름문구 27-2: 홈 · 내 프로필 두 곳) — E-32는 '잠시 뒤에 다시 열어 보세요.'로 쓴다(38-18 ②)
         refreshButton: false,
       })
     : null;

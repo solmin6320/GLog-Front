@@ -21,7 +21,7 @@ export type HomeBannerInput = {
   liveStatus?: string | null;
   privateContributionSuspected: boolean;
   /**
-   * 같은 화면에 잔디 [새로고침]이 있는가. 기본 true(홈 ②). false면 E-32를 '매일 아침 다시 불러와요.'로 쓴다 —
+   * 같은 화면에 잔디 [새로고침]이 있는가. 기본 true(홈 ②). false면 E-32를 '잠시 뒤에 다시 열어 보세요.'로 쓴다 —
    * 주간 활동처럼 버튼이 없는 화면에서 '새로고침을 누르면'이라고 하지 않는다
    */
   refreshButton?: boolean;
@@ -34,8 +34,11 @@ export type HomeBanner = {
   text: string;
 };
 
-/** 잔디를 못 불러왔을 때 다음 갱신 안내. 남의 잔디 · 팀원 잔디 · 버튼이 없는 화면(주간 활동)은 이 문장이다 */
-export const GRASS_RELOAD_DAILY = '매일 아침 다시 불러와요.';
+/**
+ * 잔디를 못 불러왔을 때, [새로고침]이 없는 화면(남의 프로필 · 팀 현황판 · 주간 활동)의 안내 (흐름문구 38-18 ②).
+ * 열면 서버가 뒤에서 채우고 다음에 열 때 보인다 — 저절로 채워진다고 쓰지 않는다
+ */
+export const GRASS_REOPEN_HINT = '잠시 뒤에 다시 열어 보세요.';
 
 /**
  * 본인 잔디를 못 불러왔을 때 — 기준 시각 자리의 [새로고침]을 가리킨다(D1 = A, 흐름문구 27-8).
@@ -58,7 +61,7 @@ export const GRASS_TODAY_NOTE = GRASS_TODAY_NOTE_SENTENCES.join(' ');
 /** 팀 현황판 TM-05용 — 남의 잔디는 1시간 기준이고 보는 동안 저절로 바뀌지 않아 '몇 분'이 맞지 않는다 (PM 판단 2026-12-23, 43-8) */
 export const TEAM_GRASS_TODAY_NOTE_SENTENCES = ['팀원의 오늘 GitHub 기여는 조금 늦게 보일 수 있어요.', '기록글은 바로 반영돼요.'] as const;
 
-/** E-32 첫 문장 — 다음 갱신 안내(GRASS_REFRESH_HINT · GRASS_RELOAD_DAILY)가 뒤에 붙는다 */
+/** E-32 첫 문장 — 다음 갱신 안내(GRASS_REFRESH_HINT · GRASS_REOPEN_HINT)가 뒤에 붙는다 */
 const GRASS_FAILED_LEAD = '잔디를 불러오지 못했어요.';
 
 export const BANNER_TEXT = {
@@ -67,7 +70,7 @@ export const BANNER_TEXT = {
   privateContribution: 'GitHub에서 비공개 기여 표시를 켜야 잔디가 반영돼요.', // E-39
   grassFailed: `${GRASS_FAILED_LEAD} ${GRASS_REFRESH_HINT}`, // E-32 홈 (D1 = A)
   /** E-32 — [새로고침]이 없는 화면(주간 활동 AC-01) */
-  grassFailedDaily: `${GRASS_FAILED_LEAD} ${GRASS_RELOAD_DAILY}`,
+  grassFailedReopen: `${GRASS_FAILED_LEAD} ${GRASS_REOPEN_HINT}`,
   grassIdentity: 'GitHub 아이디가 바뀌었어요. 다시 로그인하면 잔디가 연결돼요.', // E-08
   firstWeek: '처음 팀에 들어간 주라 이번 주는 인증하지 않아도 괜찮아요.', // E-36
   /** E-46 — 첫 주 배너와 같은 꼴(흐름문구 33 W9 = A, PM 판단 P-H1 2026-12-14). 홈 · 주간 활동이 함께 쓴다(동일성 ①) */
@@ -83,7 +86,7 @@ export function pickHomeBanner(i: HomeBannerInput): HomeBanner | null {
     return { key: 'privateContribution', tone: 'warn', text: BANNER_TEXT.privateContribution };
   }
   if (i.grassStatus === 'FAILED') {
-    return { key: 'grassFailed', tone: 'warn', text: i.refreshButton === false ? BANNER_TEXT.grassFailedDaily : BANNER_TEXT.grassFailed };
+    return { key: 'grassFailed', tone: 'warn', text: i.refreshButton === false ? BANNER_TEXT.grassFailedReopen : BANNER_TEXT.grassFailed };
   }
   if (i.grassStatus === 'IDENTITY_MISMATCH') return { key: 'grassIdentity', tone: 'warn', text: BANNER_TEXT.grassIdentity };
   if (i.skipReason === 'FIRST_WEEK') return { key: 'firstWeek', tone: 'blue', text: BANNER_TEXT.firstWeek };
