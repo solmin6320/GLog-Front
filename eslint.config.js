@@ -19,7 +19,8 @@ const screenRestrictions = {
   ],
   'no-restricted-globals': [
     'error',
-    { name: 'fetch', message: 'REST는 shared/api/rest.ts, GitHub 공개 내용은 shared/api/github.ts, 팀 이미지 저장소는 shared/api/teamImageStorage.ts만 호출한다.' },
+    { name: 'fetch', message: 'REST는 shared/api/rest.ts, GitHub 공개 내용은 shared/api/github.ts, 저장소는 shared/api의 teamImageStorage.ts · chatStorage.ts만 호출한다.' },
+    { name: 'XMLHttpRequest', message: '저장소에 올리기는 shared/api/chatStorage.ts만 한다.' },
     { name: 'WebSocket', message: '실시간 연결은 shared/api/realtime.ts에서만 다룬다.' },
   ],
 };
