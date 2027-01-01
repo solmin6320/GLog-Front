@@ -365,7 +365,7 @@ toBadge('penalty')                       // { tone:'solid', icon:'alert', label:
 | NT-02 | `features/notices/pages/NoticeDetailPage.tsx` | `notice(id)` | — |
 | PR-01 | `features/profile/pages/ProfilePage.tsx` (me · :userId 공용) | `member(id)` | — |
 | ~~PR-02~~ | (없앰 — QA 2026-12-05 1-3. `/profile/edit` → `/profile/me`) | — | — |
-| PR-03 | `features/repoView/pages/RepoViewPage.tsx` (첫 화면 · tree · blob 공용) | `repositoryView(memberId, name)` · `repositoryAbout` · `repositoryCopyrightNotice` · GitHub(`shared/api/github.ts`) | — |
+| PR-03 | `features/repoView/pages/RepoViewPage.tsx` (첫 화면 · tree · blob 공용) | `repositoryView(memberId, name)` · `repositoryInfo`(첫 화면만, 따로 부른다) · `githubMembers` · `repositoryAbout` · `repositoryCopyrightNotice` · GitHub(`shared/api/github.ts`) | — |
 | PR-03 조직 레포 | `features/orgView/pages/OrgRepoPage.tsx` (본문은 `repoView`의 것) | `ProfileGitHub`로 먼저 확인 · GitHub(`shared/api/github.ts`) | — |
 | PR-04 | `features/orgView/pages/OrgPage.tsx` | `ProfileGitHub`로 먼저 확인 · GitHub(`shared/api/github.ts`) | — |
 | PR-05 | `features/orgView/pages/ProjectPage.tsx` (조직 · 개인 공용) | `ProfileGitHub`로 먼저 확인 · GitHub(`shared/api/github.ts`) | — |

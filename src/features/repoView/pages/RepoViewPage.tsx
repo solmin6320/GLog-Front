@@ -9,7 +9,7 @@ import { isBigintId } from '@/shared/lib/ids';
 import { isBareInside, parseRepoLocation, paths, type RepoLocation } from '@/shared/lib/paths';
 import { CrumbLeaf, useMarkCrumbOwner } from '@/shared/lib/profileCrumb';
 import { FullState, PageContainer, QueryBoundary } from '@/shared/ui';
-import { RepoAboutQuery, RepoCopyrightNoticeQuery, RepoViewQuery } from '../api';
+import { RepoAboutQuery, RepoCopyrightNoticeQuery, RepoInfoQuery, RepoViewQuery } from '../api';
 import { IdentityMismatch, NotFound, NotLoaded } from '../components/FullStates';
 import { Head } from '../components/Head';
 import { InsideLoading, RepoContent, type RepoContentView } from '../components/RepoContent';
@@ -46,6 +46,9 @@ function RepoScreen({ at }: { at: RepoLocation }) {
   // repositoryView는 혼자 부른다(41-16). 닉네임 · 설명 · 포크 · 공지는 실패해도 레포가 보인다
   const q = useQuery(RepoViewQuery, valid ? { variables } : skipToken);
   const about = useQuery(RepoAboutQuery, valid ? { variables } : skipToken).data?.repositoryAbout ?? null;
+  // 하루 한 번 바뀌는 값이라 이 탭에서는 다시 묻지 않는다. 실패는 말하지 않고 없는 것과 같이 다룬다 (41-20)
+  const infoQuery = useQuery(RepoInfoQuery, valid && at.view === 'root' ? { variables, fetchPolicy: 'cache-first' } : skipToken);
+  const info = infoQuery.data ? infoQuery.data.repositoryInfo : infoQuery.error ? null : undefined;
   const noticeId = useQuery(RepoCopyrightNoticeQuery, valid ? {} : skipToken).data?.repositoryCopyrightNotice?.id ?? null;
   useMarkCrumbOwner(about?.nickname ?? null);
 
@@ -89,7 +92,7 @@ function RepoScreen({ at }: { at: RepoLocation }) {
                 </>
               );
             }
-            return <RepoContent view={v} at={at} head={head} description={about?.description ?? null} />;
+            return <RepoContent view={v} info={info} at={at} head={head} description={about?.description ?? null} />;
           }}
         </QueryBoundary>
       )}

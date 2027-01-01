@@ -1799,6 +1799,13 @@ extend type Query {
   repositoryView(memberId: ID!, name: String!): RepositoryView!
   "레포 머리 · 경로 표시에 쓰는 프로필 값. repositoryView와 따로 부른다 — 이 조회가 실패해도 레포는 보인다(41-16)"
   repositoryAbout(memberId: ID!, name: String!): RepositoryAbout!
+  """
+  첫 화면의 레포 정보 칸(41-20). repositoryView와 한 요청에 묶지 않는다 — 합치면 서버의 복잡도 한도를 넘는다.
+  null = 서버가 아직 받지 못했거나 읽지 못했다. 실패로 말하지 않고 화면이 조직 레포처럼 GitHub에서 읽는다
+  """
+  repositoryInfo(memberId: ID!, name: String!): RepositoryInfo
+  "GitHub 숫자 id(1~6개)로 찾은 활성 회원. 없는 · 정지된 회원은 빠진다. 차례는 정해지지 않았다"
+  githubMembers(githubIds: [ID!]!): [GithubMember!]!
   "고정 공지 '레포 보기와 저작권'. 서버가 아직 만들지 못했으면 null(41-4)"
   repositoryCopyrightNotice: Notice
 }
@@ -1859,4 +1866,70 @@ type RepositoryAbout {
   description: String
   "프로필 GitHub 정보를 모르면 null — 화면은 '포크' 표시를 뺀다(41-4)"
   isFork: Boolean
+}
+
+"서버가 하루 한 번 받아 둔 값. 안쪽 칸이 null이면 그것만 못 받은 것이고, 없는 것은 빈 값으로 온다"
+type RepositoryInfo {
+  "이 값들을 받은 때"
+  fetchedAt: DateTime!
+  "레포 주인이 적은 글자 그대로. 링크로 걸어도 되는지는 화면이 가린다"
+  homepageUrl: String
+  topics: [String!]!
+  stargazerCount: Int!
+  forkCount: Int!
+  pushedAt: DateTime
+  languages: RepositoryLanguages
+  releases: RepositoryReleases
+  deployments: RepositoryDeployments
+}
+
+"많은 차례로 5개. 비율과 '그 밖'은 화면이 계산한다"
+type RepositoryLanguages {
+  "32비트를 넘을 수 있어 Float다. 값은 늘 정수"
+  totalBytes: Float!
+  items: [RepositoryLanguage!]!
+}
+
+type RepositoryLanguage {
+  name: String!
+  "'#rrggbb'가 아니면 null"
+  color: String
+  bytes: Float!
+}
+
+type RepositoryReleases {
+  totalCount: Int!
+  latest: RepositoryRelease
+}
+
+type RepositoryRelease {
+  tagName: String!
+  url: String!
+  publishedAt: DateTime
+}
+
+type RepositoryDeployments {
+  "환경 하나의 마지막 배포. null이면 배포한 적이 없다"
+  latest: RepositoryDeployment
+}
+
+type RepositoryDeployment {
+  environment: String!
+  state: RepositoryDeploymentState!
+  updatedAt: DateTime!
+}
+
+enum RepositoryDeploymentState {
+  SUCCESS
+  FAILURE
+  IN_PROGRESS
+  "다음 배포로 바뀌어 내려간 것"
+  INACTIVE
+  "상태 기록이 없거나 모르는 값"
+  UNKNOWN
+}
+
+type GithubMember {
+  githubId: ID!
+  memberId: ID!
 }

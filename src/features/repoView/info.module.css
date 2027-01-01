@@ -1,0 +1,107 @@
+/* PR-03 레포 정보 칸 — 시각규격 28-1절. 1024 이상은 오른쪽 칸, 그 아래는 접힌 한 줄 */
+@media (min-width: 1024px) {
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 264px; column-gap: 24px; align-items: start; }
+  .info { grid-column: 2; grid-row: 1; min-width: 0; }
+  .main { grid-column: 1; grid-row: 1; }
+}
+.main { min-width: 0; }
+
+.body { padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.info h2:focus, .head:focus { outline: none; }   /* 누른 버튼이 사라진 뒤 커서를 받는 자리 */
+.body > * + * { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line-2); }
+.body > * + .asOf { margin-top: 16px; padding-top: 12px; }
+
+/* 접힌 한 줄 */
+.foldHead { margin: 0; font-size: inherit; }
+.fold { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 9px 14px; border: 0; border-radius: 11px; background: none; color: var(--ink); text-align: left; }
+button.fold { cursor: pointer; }
+.fold strong { flex: none; font-size: var(--fs-md); font-weight: 700; line-height: 22px; }
+.summary { flex: 1 1 auto; min-width: 0; font-size: var(--fs-sm); font-weight: 400; line-height: 20px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold > svg { flex: none; margin-left: auto; color: var(--ink-3); transition: transform 150ms; }
+.fold[aria-expanded='true'] > svg { transform: rotate(180deg); }
+
+/* 구역 */
+.sec { min-width: 0; }
+.head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; margin: 0 0 8px; font-size: var(--fs-sm); font-weight: 700; line-height: 20px; color: var(--ink); }
+.head span { font-weight: 500; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.top { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.top > p { margin-top: 0; }
+.more { align-self: center; font-size: var(--fs-xs); color: var(--ink-3); }
+
+/* 웹 주소 · 릴리스: 공용 버튼 위에 얹는다. 자르지 않고 줄을 바꾼다 */
+.top .site { justify-content: space-between; width: 100%; height: auto; min-height: var(--control-sm); padding-block: 6px; line-height: 18px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.top .site > span:first-child, .line .release > span:first-child { min-width: 0; }
+.top .site > svg { flex: none; color: var(--ink-3); }
+.top .siteText { margin: 0; font-size: var(--fs-sm); line-height: 20px; color: var(--ink-2); overflow-wrap: anywhere; }
+.line .release { max-width: 100%; height: auto; min-height: var(--control-xs); padding-block: 4px; line-height: 18px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.line .release > svg { flex: none; }
+
+.topics { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.topics > li { min-width: 0; max-width: 100%; }
+/* 토픽은 50자까지다 */
+.topics > li > span { max-width: 100%; height: auto; min-height: 24px; padding-block: 3px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
+
+/* 언어 */
+.bar { display: flex; gap: 2px; height: 8px; margin-bottom: 10px; }
+.bar i { flex: 1 1 0; min-width: 3px; box-shadow: inset 0 0 0 1px rgba(23, 32, 27, 0.18); }
+.bar i:first-child { border-radius: 4px 0 0 4px; }
+.bar i:last-child { border-radius: 0 4px 4px 0; }
+.bar i:only-child { border-radius: 4px; }
+.langs { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-xs); line-height: 18px; color: var(--ink-2); }
+.langs li { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.langs b { font-weight: 600; }
+.langs span { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.dot { flex: none; width: 10px; height: 10px; border: 1px solid var(--line-input); border-radius: 50%; }
+
+/* 기여자. 회원이든 아니든 자리의 크기가 같다(테두리만 투명) */
+.people { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); line-height: 24px; }
+.people li { max-width: 100%; }
+.people .more { padding-left: 4px; }
+.peopleLines { flex-direction: column; }
+.who { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 3px 8px 3px 3px; border: 1px solid transparent; border-radius: var(--radius); color: var(--ink-2); vertical-align: top; }
+.who > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.member {
+  composes: tap from '../../shared/styles/tapTarget.module.css';
+  composes: chip from '../../shared/styles/lift.module.css';
+}
+.people .member { border-color: var(--line); background: var(--surface); color: var(--ink); }
+
+/* 릴리스 · 배포 */
+.pair { display: grid; gap: 16px; }
+.pair > * + * { padding-top: 16px; border-top: 1px solid var(--line-2); }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: var(--fs-sm); line-height: 20px; color: var(--ink-2); }
+.line small { font-size: var(--fs-xs); color: var(--ink-3); }
+.deployed { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.deployed svg { flex: none; color: var(--ink-3); }
+.deployed .ok { color: var(--green); }
+.deployed .bad { color: var(--red); }
+.name { min-width: 0; overflow-wrap: anywhere; }
+
+.asOf { margin: 0; font-size: var(--fs-xs); line-height: 18px; color: var(--ink-3); }
+.note { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: var(--fs-sm); line-height: 20px; color: var(--ink-2); }
+.note p { margin: 0; }
+
+@media (max-width: 1023px) {
+  .info { margin-bottom: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+  .body { padding: 16px 14px; border: 0; border-top: 1px solid var(--line-2); border-radius: 0; background: none; }
+}
+/* 768 ~ 1023에서 펼치면 두 단 */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 32px; padding: 18px 16px; }
+  .body > * + *, .pair > * + * { margin: 0; padding: 0; border: 0; }
+  .body > .asOf, .body > .note { grid-column: 1 / -1; }
+  .body > * + .asOf { margin-top: 0; padding-top: 0; }
+}
+@media (max-width: 767px) {
+  .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pair > :only-child { grid-column: 1 / -1; }
+  .pair > * + * { padding-top: 0; border-top: 0; }
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .top .site { min-height: var(--tap); }
+  /* 높이 32인 자리의 누름 44가 위아래로 맞닿고 겹치지 않게 */
+  .people { row-gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold > svg { transition: none; }
+}

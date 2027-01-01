@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import type { RepoViewQueryQuery } from '@/gql/graphql';
+import type { RepoInfoQueryQuery, RepoViewQueryQuery } from '@/gql/graphql';
 import { folder, headCommit, readme, rememberRootFolder } from '@/shared/api/github';
 import type { RepoLocation } from '@/shared/lib/paths';
 import { useMarkCrumbLeaf } from '@/shared/lib/profileCrumb';
@@ -10,6 +10,7 @@ import { useGithub } from '../lib/useGithub';
 import { Failure, Gone } from './Failure';
 import { NotFound } from './FullStates';
 import { Head, RepoPath } from './Head';
+import { RepoInfo, WithInfo } from './Info';
 import { InsideTitle, RepoFile, RepoFolder } from './Inside';
 import { Readme, ReadmeSection, RootFiles, Stamp } from './Root';
 import { ArticleSkeleton, CodeSkeleton, FolderSkeleton, RootSkeleton } from './Skeletons';
@@ -48,11 +49,14 @@ const encodePath = (path: readonly string[]) => path.map(encodeURIComponent).joi
 
 export function RepoContent({
   view,
+  info,
   at,
   head,
   description,
 }: {
   view: RepoContentView;
+  /** 서버가 준 레포 정보. 아직 안 왔으면 undefined, 없으면 null(조직 레포는 늘 null) */
+  info: RepoInfoQueryQuery['repositoryInfo'] | undefined;
   at: RepoLocation;
   head: Pick<Parameters<typeof Head>[0], 'place' | 'repo' | 'isFork' | 'noticeId'>;
   description: string | null;
@@ -101,8 +105,10 @@ export function RepoContent({
         <>
           {headNode}
           <Stamp branch={view.defaultBranch} fetchedAt={view.fetchedAt} />
-          <RootFiles root={{ entries: view.entries, truncated: view.entriesTruncated, licenseFileName: view.licenseFileName }} place={at} repo={at.repo} githubFile={githubFile} />
-          <Readme readme={view.readme} docKey={`${nameWithOwner}@${sha}:README`} context={context} githubFile={githubFile} />
+          <WithInfo info={<RepoInfo nameWithOwner={context.nameWithOwner} server={info} ready />}>
+            <RootFiles root={{ entries: view.entries, truncated: view.entriesTruncated, licenseFileName: view.licenseFileName }} place={at} repo={at.repo} githubFile={githubFile} />
+            <Readme readme={view.readme} docKey={`${nameWithOwner}@${sha}:README`} context={context} githubFile={githubFile} />
+          </WithInfo>
         </>
       );
     }
@@ -119,20 +125,22 @@ export function RepoContent({
     return (
       <>
         {headNode}
-        <RootFiles root={top.data} place={at} repo={at.repo} githubFile={githubFile} />
-        {doc.status === 'ok' ? (
-          <Readme readme={doc.data} docKey={`${nameWithOwner}@${sha}:README`} context={context} githubFile={githubFile} />
-        ) : (
-          <ReadmeSection>
-            {doc.status === 'error' ? (
-              <Failure error={doc.error} href={repoUrl} onRetry={doc.retry} />
-            ) : (
-              <Card>
-                <ArticleSkeleton />
-              </Card>
-            )}
-          </ReadmeSection>
-        )}
+        <WithInfo info={<RepoInfo nameWithOwner={context.nameWithOwner} server={info} ready={doc.status === 'ok' || doc.status === 'error'} />}>
+          <RootFiles root={top.data} place={at} repo={at.repo} githubFile={githubFile} />
+          {doc.status === 'ok' ? (
+            <Readme readme={doc.data} docKey={`${nameWithOwner}@${sha}:README`} context={context} githubFile={githubFile} />
+          ) : (
+            <ReadmeSection>
+              {doc.status === 'error' ? (
+                <Failure error={doc.error} href={repoUrl} onRetry={doc.retry} />
+              ) : (
+                <Card>
+                  <ArticleSkeleton />
+                </Card>
+              )}
+            </ReadmeSection>
+          )}
+        </WithInfo>
       </>
     );
   }

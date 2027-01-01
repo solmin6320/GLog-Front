@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigationType } from 'react-router';
 import type { GithubError } from '@/shared/api/github';
-import { hourLabel } from '@/shared/lib/format';
 import { useStateDocumentTitle } from '@/shared/lib/documentTitle';
-import { kstPartsOf } from '@/shared/lib/kst';
 import { paths, type ProfilePlace } from '@/shared/lib/paths';
 import { Button, EmptyState, ExternalLinkButton, LinkButton } from '@/shared/ui';
 import { REPO_COPY, resumeText } from '../copy';
+import { resumeLabel, usePassed } from '../lib/resume';
 import s from '../repoView.module.css';
 
 export function GithubButton({ href, size = 'sm' }: { href: string | null; size?: 'xs' | 'sm' }) {
@@ -15,23 +14,6 @@ export function GithubButton({ href, size = 'sm' }: { href: string | null; size?
       {REPO_COPY.github}
     </ExternalLinkButton>
   ) : null;
-}
-
-/** 풀리는 시각이 지났는지. 지나는 순간 다시 그린다 */
-function usePassed(at: number | null): boolean {
-  const [passedAt, setPassedAt] = useState(() => (at !== null && Date.now() >= at ? at : null));
-  useEffect(() => {
-    if (at === null) return;
-    const timer = setTimeout(() => setPassedAt(at), Math.max(0, at - Date.now()));
-    return () => clearTimeout(timer);
-  }, [at]);
-  return at === null || passedAt === at;
-}
-
-/** 분은 올림, KST. 'N분 뒤'로 쓰지 않는다 — 기기 시계가 틀려도 적힌 시각은 맞다 (흐름문구 41-9) */
-function resumeLabel(at: number): string {
-  const p = kstPartsOf(new Date(Math.ceil(at / 60_000) * 60_000).toISOString());
-  return hourLabel(p.hour, p.minute);
 }
 
 /** GitHub에서 못 받았을 때 본문 자리 (41-9). 머리 · 레포 안 위치는 부르는 쪽이 그대로 둔다 */

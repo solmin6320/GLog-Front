@@ -41,6 +41,53 @@ export const RepoAboutQuery = graphql(`
   }
 `);
 
+/** 레포 정보 칸 (41-20). 첫 화면에서만, 레포 보기와 따로 부른다. null이거나 실패하면 화면이 GitHub에서 읽는다 */
+export const RepoInfoQuery = graphql(`
+  query RepoInfoQuery($memberId: ID!, $name: String!) {
+    repositoryInfo(memberId: $memberId, name: $name) {
+      fetchedAt
+      homepageUrl
+      topics
+      stargazerCount
+      forkCount
+      pushedAt
+      languages {
+        totalBytes
+        items {
+          name
+          color
+          bytes
+        }
+      }
+      releases {
+        totalCount
+        latest {
+          tagName
+          url
+          publishedAt
+        }
+      }
+      deployments {
+        latest {
+          environment
+          state
+          updatedAt
+        }
+      }
+    }
+  }
+`);
+
+/** 보이는 기여자(최대 6명) 가운데 잔디로그 회원. 실패하면 모두 누를 수 없는 모양으로 둔다 */
+export const RepoContributorMembersQuery = graphql(`
+  query RepoContributorMembersQuery($githubIds: [ID!]!) {
+    githubMembers(githubIds: $githubIds) {
+      githubId
+      memberId
+    }
+  }
+`);
+
 /** [저작권 공지 보기]가 갈 공지. null이면 버튼째 없다 (41-4) */
 export const RepoCopyrightNoticeQuery = graphql(`
   query RepoCopyrightNoticeQuery {

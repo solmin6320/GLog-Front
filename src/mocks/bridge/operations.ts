@@ -2109,6 +2109,18 @@ const warningsQuery: Op = async (_v, auth) => {
 
 /* ---------------- 레포 보기 (PR-03, 흐름문구 41절) ---------------- */
 
+type BackendRepositoryInfo = {
+  fetchedAt: string;
+  homepageUrl: string | null;
+  topics: string[];
+  stargazerCount: number;
+  forkCount: number;
+  pushedAt: string | null;
+  languages: { totalBytes: number; items: { name: string; color: string | null; bytes: number }[] } | null;
+  releases: { totalCount: number; latest: { tagName: string; url: string; publishedAt: string | null } | null } | null;
+  deployments: { latest: { environment: string; state: 'SUCCESS' | 'FAILURE' | 'IN_PROGRESS' | 'INACTIVE' | 'UNKNOWN'; updatedAt: string } | null } | null;
+};
+
 type BackendRepositoryView = {
   status: 'OK' | 'NOT_LOADED' | 'IDENTITY_MISMATCH';
   name: string;
@@ -2122,6 +2134,28 @@ type BackendRepositoryView = {
   readme: { path: string; text: string; truncated: boolean } | null;
   licenseFileName: string | null;
 };
+
+/** repositoryViewQuery와 나눠 묻는다 — 합치면 복잡도 51로 한도 50을 넘어 레포 보기가 통째로 거절된다 */
+const repositoryInfoQuery: Op = async ({ memberId, name }, auth) => {
+  const { repositoryInfo: info } = await ask<{ repositoryInfo: BackendRepositoryInfo | null }>(
+    `query($memberId: ID!, $name: String!) { repositoryInfo(memberId: $memberId, name: $name) {
+      fetchedAt homepageUrl topics stargazerCount forkCount pushedAt
+      languages { totalBytes items { name color bytes } }
+      releases { totalCount latest { tagName url publishedAt } }
+      deployments { latest { environment state updatedAt } } } }`,
+    { memberId, name },
+    auth,
+  );
+  return { repositoryInfo: info && infoOf(info) };
+};
+
+const infoOf = ({ languages, releases, deployments, ...info }: BackendRepositoryInfo) => ({
+  __typename: 'RepositoryInfo',
+  ...info,
+  languages: languages && { __typename: 'RepositoryLanguages', ...languages, items: languages.items.map((l) => ({ __typename: 'RepositoryLanguage', ...l })) },
+  releases: releases && { __typename: 'RepositoryReleases', ...releases, latest: releases.latest && { __typename: 'RepositoryRelease', ...releases.latest } },
+  deployments: deployments && { __typename: 'RepositoryDeployments', latest: deployments.latest && { __typename: 'RepositoryDeployment', ...deployments.latest } },
+});
 
 const repositoryViewQuery: Op = async ({ memberId, name }, auth) => {
   const { repositoryView: v } = await ask<{ repositoryView: BackendRepositoryView }>(
@@ -2151,6 +2185,15 @@ const repositoryAboutQuery: Op = async ({ memberId, name }, auth) => {
   );
   const repo = p.github.repositories.find((r) => r.name === name);
   return { repositoryAbout: { __typename: 'RepositoryAbout', nickname: p.nickname, description: repo?.description ?? null, isFork: repo?.isFork ?? null } };
+};
+
+const githubMembersQuery: Op = async ({ githubIds }, auth) => {
+  const { membersByGithubIds: found } = await ask<{ membersByGithubIds: { githubId: string; memberId: string }[] }>(
+    `query($githubIds: [ID!]!) { membersByGithubIds(githubIds: $githubIds) { githubId memberId } }`,
+    { githubIds },
+    auth,
+  );
+  return { githubMembers: found.map((m) => ({ __typename: 'GithubMember', ...m })) };
 };
 
 const repositoryCopyrightNoticeQuery: Op = async (_v, auth) => {
@@ -2258,6 +2301,8 @@ export const BRIDGED: Record<string, Op> = {
   AdminMembersPromote: memberAction('promoteMemberToAdmin'),
   RepoViewQuery: repositoryViewQuery,
   RepoAboutQuery: repositoryAboutQuery,
+  RepoInfoQuery: repositoryInfoQuery,
+  RepoContributorMembersQuery: githubMembersQuery,
   RepoCopyrightNoticeQuery: repositoryCopyrightNoticeQuery,
   ...CHAT_BRIDGED,
   ...NOTIFICATION_BRIDGED,
