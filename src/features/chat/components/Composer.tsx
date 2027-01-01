@@ -93,7 +93,7 @@ export function Composer({
     <div ref={dockRef} className={s.dock}>
       {picker.list}
       <WriteGuardBox guard={guard} at="composer" leaveCopy={LEAVE_COPY.message} />
-      <div className={cx(s.composer, guard.reason !== null && s.underBox)}>
+      <div className={cx(s.composer, files.length > 0 && s.withFiles, guard.reason !== null && s.underBox)}>
         <FilesTray files={files} field={field} attachRef={attachRef} />
         <form className={s.form} onSubmit={onSubmit}>
           <IconButton
