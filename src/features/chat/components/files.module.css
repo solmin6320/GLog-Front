@@ -31,7 +31,9 @@ button.pic {
   height: 100%;
   object-fit: cover;
 }
+/* 자르지 않는다 — 작은 칸에서는 [다시 시도]의 누름 44가 칸 아래로 5px 나가고(칸 사이 6), 자르면 초점이 갈 때 칸 안이 밀린다 */
 .picBad {
+  overflow: visible;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -289,11 +291,12 @@ a.file:active:not([aria-busy]) {
 [data-narrow] .upBad {
   width: 100%;
 }
-/* 키보드가 열려 낮다 — 한 줄만 보이고 나머지는 밀어서 본다. 위 7은 [빼기]가 나간 만큼이다 */
+/* 키보드가 열려 낮다 — 한 줄만 보이고 나머지는 밀어서 본다.
+   위 17 · 오른쪽 18은 [빼기]의 누름 44가 나간 만큼이다. 미는 칸은 밖을 자르므로 입력칸 묶음의 여백까지 넓혀 둔다 */
 :global(html[data-view-tiny]) .tray {
-  max-height: 81px;
-  margin-top: -7px;
-  padding-top: 7px;
+  max-height: 91px;
+  margin: -6px -8px 0 0;
+  padding: 17px 18px 10px 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }

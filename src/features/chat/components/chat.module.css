@@ -561,7 +561,8 @@
 }
 @media (max-width: 767px), (pointer: coarse) {
   /* 버튼 28 + 위아래 8 = 누름 44. 본문의 주소 · 아래 줄과 겹치지 않는다 */
-  .replies {
+  .replies,
+  .main > .issue {
     margin: 8px 0;
   }
 }
