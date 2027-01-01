@@ -22,7 +22,7 @@ const LIMIT = limited({ 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': RESET
 
 const view = (over: Record<string, unknown> = {}) => ({
   status: 'OK', name: 'moim', nameWithOwner: NWO, url: `https://github.com/${NWO}`, fetchedAt: '2026-09-20T06:00:00', defaultBranch: 'main', commitSha: SHA,
-  entries: [{ name: 'src', type: 'DIRECTORY', size: null }], entriesTruncated: false, readme: { path: 'README.txt', text: '리드미 글', truncated: false }, licenseFileName: null, ...over,
+  entries: [{ name: 'src', type: 'DIRECTORY', size: null }], entriesTruncated: false, readme: { path: 'README.txt', text: '리드미 글', truncated: false }, licenseFileName: null, refreshing: false, ...over,
 });
 const info = (over: Record<string, unknown> = {}) => ({
   fetchedAt: '2026-10-01T06:12:00', homepageUrl: 'https://moim.dev/', topics: ['java', 'graphql'], stargazerCount: 1204, forkCount: 3, pushedAt: '2026-09-30T22:10:00',

@@ -19,7 +19,7 @@ const dir = (name: string) => ({ name, type: 'DIRECTORY', size: null });
 const view = (over: Record<string, unknown> = {}) => ({
   status: 'OK', name: 'moim', nameWithOwner: NWO, url: `https://github.com/${NWO}`, fetchedAt: '2026-10-01T06:12:00+09:00', defaultBranch: 'main', commitSha: SHA,
   entries: [dir('src'), file('README.md', 7000), file('LICENSE', 1000)], entriesTruncated: false,
-  readme: { path: 'README.md', text: '# 모임\n\n글', truncated: false }, licenseFileName: 'LICENSE', ...over,
+  readme: { path: 'README.md', text: '# 모임\n\n글', truncated: false }, licenseFileName: 'LICENSE', refreshing: false, ...over,
 });
 const notLoaded = (over: Record<string, unknown> = {}) =>
   view({ status: 'NOT_LOADED', fetchedAt: null, defaultBranch: null, commitSha: null, entries: [], readme: null, licenseFileName: null, ...over });
@@ -98,7 +98,7 @@ describe('첫 화면 (RV3 · RV4 · RV5 · RV11 · RV12 · RV13 · RV22)', () =>
     expect(await heading('moim')).toBeInTheDocument();
     expect(screen.getByText(`출처: GitHub ${NWO}`)).toBeInTheDocument();
     expect(screen.getByText('main 브랜치 · 오늘 오전 6시 12분 기준')).toBeInTheDocument();
-    expect(screen.getByText('새 푸시는 보통 다음 날 아침에 반영돼요.')).toBeInTheDocument();
+    expect(screen.getByText('새 푸시는 보통 몇 분이면 보여요.')).toBeInTheDocument();
     expect(await screen.findByText('모임 서버')).toBeInTheDocument();
     expect(screen.getByText('포크')).toBeInTheDocument();
     expect(await heading('모임', 3)).toBeInTheDocument();

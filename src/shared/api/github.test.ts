@@ -1,7 +1,7 @@
 import { HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installGithub, limited, treeOf } from '@/test/github';
-import { canCallUnasked, contributors, deployments, folder, headCommit, imageHead, isRepoName, knownEntry, languages, organization, organizationProjects, organizationRepositories, project, rawFileUrl, readme, releases, repository, resetGithubForTest, textFile } from './github';
+import { canCallUnasked, contributors, deployments, folder, forgetRepository, headCommit, imageHead, isRepoName, knownEntry, languages, organization, organizationProjects, organizationRepositories, project, rawFileUrl, readme, releases, repository, resetGithubForTest, textFile } from './github';
 
 const SHA = 'a'.repeat(40);
 const REPO = 'jiwoo/moim';
@@ -15,6 +15,22 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-10-01T10:00:00+09:00'));
 });
 afterEach(() => vi.unstubAllGlobals());
+
+it('볼 수 없게 된 레포의 것만 모두 버린다 (흐름문구 41-21 ⑤)', async () => {
+  const other = `${REPO}-2`;
+  const sources = (name: string) => [headCommit(name, '1'), folder(name, SHA, []), textFile(name, SHA, ['a.txt']), imageHead(name, SHA, ['a.png']), languages(name)];
+  const one = (name: string) => ({
+    [`/repos/${name}/commits/HEAD`]: () => new HttpResponse(SHA),
+    [`/repos/${name}/git/trees/${SHA}`]: treeOf([{ path: 'a.txt', size: 1 }]),
+    [`/repos/${name}/languages`]: () => HttpResponse.json({ Go: 1 }),
+  });
+  const file = (name: string) => ({ [`/${name}/${SHA}/a.txt`]: () => new HttpResponse('a'), [`/${name}/${SHA}/a.png`]: () => new HttpResponse(new Uint8Array(4)) });
+  installGithub({ api: { ...one(REPO), ...one(other) }, raw: { ...file(REPO), ...file(other) } });
+  for (const r of [...sources(REPO), ...sources(other)]) await r.load();
+  forgetRepository('JiWoo/moim');
+  expect(sources(REPO).map((r) => r.peek())).toEqual(Array(5).fill(undefined));
+  expect(sources(other).every((r) => r.peek() !== undefined)).toBe(true);
+});
 
 describe('요청 모양 (흐름문구 41-8, RV9)', () => {
   it('토큰 · 쿠키 · 보던 주소를 넣지 않고 넘어가는 응답을 따라가지 않는다', async () => {
