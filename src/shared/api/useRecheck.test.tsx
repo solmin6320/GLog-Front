@@ -10,8 +10,8 @@ const setVisible = (v: boolean) => {
 };
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-function Screen({ refreshing = true, resetKey, ask }: { refreshing?: boolean; resetKey?: string; ask: () => Promise<boolean> }) {
-  const { asked, done } = useRecheck({ refreshing, resetKey, ask });
+function Screen({ refreshing = true, resetKey, max, ask }: { refreshing?: boolean; resetKey?: string; max?: number; ask: () => Promise<boolean> }) {
+  const { asked, done } = useRecheck({ refreshing, resetKey, max, ask });
   return <p>{`${asked}번 ${done ? '그침' : '잇는 중'}`}</p>;
 }
 const state = () => screen.getByText(/번/).textContent;
@@ -45,6 +45,17 @@ describe('useRecheck', () => {
     }
     expect(at).toEqual([2, 5, 8, 11, 14]);
     expect(state()).toBe('5번 그침');
+  });
+
+  it('max를 주면 그만큼만 묻는다. 간격은 같다', async () => {
+    const ask = vi.fn(() => Promise.resolve(true));
+    render(<Screen max={2} ask={ask} />);
+    await wait(2 * S);
+    expect(state()).toBe('1번 잇는 중');
+    await wait(3 * S);
+    expect(state()).toBe('2번 그침');
+    await wait(60 * S);
+    expect(ask).toHaveBeenCalledTimes(2);
   });
 
   it('새 답이 false면 그친다', async () => {
