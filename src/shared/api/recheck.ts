@@ -1,7 +1,7 @@
 /**
  * 서버가 뒤에서 새로 받는 중(refreshing)일 때 다시 묻는 차례 (흐름문구 41-21 ① · 43-5). React를 모른다.
- * 내 잔디(grassLive) · 레포 보기 · 프로필 GitHub 구역이 함께 쓴다 — 화면은 useRecheck로 쓴다.
- * - 답을 받고 2초 뒤, 그 뒤 3초마다, 최대 5번. 앞 답이 오기 전에 다음을 묻지 않는다. 다 쓰면 말없이 그친다
+ * 내 잔디(grassLive) · 레포 보기 · 프로필 GitHub 구역 · 조직과 프로젝트의 문이 함께 쓴다 — 화면은 useRecheck로 쓴다.
+ * - 답을 받고 2초 뒤, 그 뒤 3초마다, 최대 5번(max로 줄일 수 있다). 앞 답이 오기 전에 다음을 묻지 않는다. 다 쓰면 말없이 그친다
  * - 실패는 한 번으로 세고 잇는다. 빈도 제한이면 ask가 'stop'을 돌려주어 바로 그친다
  * - 탭이 숨거나 연결이 끊기면 멈췄다가, 돌아오면 남은 횟수로 잇는다
  */
@@ -26,10 +26,13 @@ export type Recheck = {
 
 export function createRecheck({
   ask,
+  max = RECHECK_MAX,
   onAsked,
   onWake,
 }: {
   ask: () => Promise<RecheckAnswer>;
+  /** 최대 횟수 */
+  max?: number;
   /** 차례대로 한 번 물은 뒤(그사이 stop했어도 부른다). left = 남은 횟수(0이면 그쳤다) */
   onAsked?: (left: number) => void;
   /** 탭 · 연결이 바뀌었다 */
@@ -84,14 +87,14 @@ export function createRecheck({
   return {
     start() {
       if (left > 0) return false;
-      left = RECHECK_MAX;
+      left = max;
       schedule(RECHECK_FIRST_MS);
       return true;
     },
     async now() {
       if (paused || asking) return;
       cancel();
-      left = (await askOnce()) === 'more' ? RECHECK_MAX : 0;
+      left = (await askOnce()) === 'more' ? max : 0;
       schedule(RECHECK_FIRST_MS);
     },
     pause() {
