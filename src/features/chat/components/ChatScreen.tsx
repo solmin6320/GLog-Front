@@ -168,7 +168,8 @@ export function ChatScreen() {
     [channelId, threadId, touch, stop, navigate, team.id, fromList, opened],
   );
   const closeThread = () => {
-    if (channelId === null || stop()) return;
+    // 원래 메시지가 없으면 입력칸도 상자도 없다. 상자가 있는 대화로 돌아가게 둔다
+    if (channelId === null || (thread?.root && stop())) return;
     if (opened) void navigate(-1);
     else void navigate(paths.teamChatChannel(team.id, channelId), { replace: true, state: { fromList } });
   };

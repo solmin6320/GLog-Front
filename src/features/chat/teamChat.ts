@@ -622,7 +622,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
   /** keep = 회원이 닫은 것이 아니라 채널이나 팀이 없어졌다. 쓰던 답글은 [글 복사] 상자가 있는 동안 둔다 */
   const closeThread = (keep = false) => {
     if (!thread) return;
-    if (!keep) threadMarks.flush();
+    if (!keep && !paused) threadMarks.flush();
     // 원래 메시지가 없으면 쓰던 답글을 보낼 곳도 없다
     if (!keep && thread.stage() === 'gone') desk.forget(thread.id);
     thread.close();

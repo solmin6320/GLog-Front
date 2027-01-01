@@ -10,6 +10,7 @@ import { useFlash } from '../useFlash';
 import type { MessageEditor } from '../useMessageEdit';
 import { useRowNav } from '../useRowNav';
 import { Composer } from './Composer';
+import { LinkLine } from './LinkLine';
 import { MessageRow, type RowActions } from './MessageRow';
 import { MoreButton } from './MoreButton';
 import { ThreadGone } from './Notices';
@@ -52,9 +53,11 @@ export function ThreadPanel({
   replaced: boolean;
   onClose: () => void;
 }) {
-  const { view, me } = shared;
+  const { view, me, held, editor } = shared;
   const { root, stage } = thread;
   const toWhom = root ? (root.deleted ? '삭제된 메시지에' : `${root.author ? `${root.author.nickname}님의` : '알 수 없는 회원의'} 메시지에`) : '';
+  // 덮인 대화에 쓰던 글 때문에 화면이 남았으면 그 상자는 보이지 않는다 — 여기서 보인다(49-11)
+  const behind = covers ? { texts: [view.composer.draft.text, editor.edit?.at === 'room' ? editor.written : ''], saving: view.composer.pending.length > 0 } : undefined;
   return (
     <section className={cx(s.room, s.thread, covers && s.cover)} aria-label="답글">
       <header className={cx(s.roomHead, covers && s.threadHead)}>
@@ -68,6 +71,9 @@ export function ThreadPanel({
         </h2>
         {covers ? null : <IconButton label="답글 닫기" icon="x" onClick={onClose} />}
       </header>
+      {covers && stage === 'ready' && view.link !== 'ok' && !held ? (
+        <LinkLine offline={view.link === 'offline'} busy={view.reconnecting} onReconnect={view.actions.reconnect} onGone={() => titleRef.current?.focus({ preventScroll: true })} />
+      ) : null}
       {stage === 'gone' ? (
         <ThreadGone texts={kept} replaced={replaced} action={
             <Button variant="outline" onClick={onClose}>
@@ -83,7 +89,7 @@ export function ThreadPanel({
         </div>
       )}
       {root ? (
-        <Composer id={thread.id} label={`${toWhom} 달 답글`} placeholder="답글을 입력하세요" rank={1} me={me.id} composer={view.replyComposer} field={view.actions.reply} loadMembers={view.actions.loadMembers} fieldRef={fieldRef} />
+        <Composer id={thread.id} label={`${toWhom} 달 답글`} placeholder="답글을 입력하세요" rank={1} behind={behind} me={me.id} composer={view.replyComposer} field={view.actions.reply} loadMembers={view.actions.loadMembers} fieldRef={fieldRef} />
       ) : null}
     </section>
   );

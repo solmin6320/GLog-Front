@@ -19,6 +19,7 @@ export function Composer({
   label,
   placeholder,
   rank = 0,
+  behind,
   me,
   composer,
   field,
@@ -31,6 +32,8 @@ export function Composer({
   placeholder: string;
   /** 토스트 자리의 순위 — 답글 칸이 대화보다 먼저다 (시각규격 37절 14-8) */
   rank?: number;
+  /** 이 칸에 덮여 보이지 않는 대화에 쓰던 글 — 안내 상자가 함께 맡는다 */
+  behind?: { texts: readonly string[]; saving: boolean };
   me: string;
   composer: DeskChannel;
   field: FieldApi;
@@ -39,7 +42,8 @@ export function Composer({
 }) {
   const { text } = composer.draft;
   const content = normalizeMessage(text);
-  const guard = useWriteGuard({ text: content, written: content !== '', saving: composer.pending.length > 0 });
+  const written = [...(behind?.texts ?? []).map(normalizeMessage), content].filter(Boolean).join('\n\n');
+  const guard = useWriteGuard({ text: written, written: written !== '', saving: composer.pending.length > 0 || behind?.saving === true });
   const dockRef = useToastAbove(rank);
   const noteId = useId();
 

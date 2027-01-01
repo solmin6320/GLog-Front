@@ -1,13 +1,12 @@
-import { useId, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useId, useState, type MouseEvent, type RefObject } from 'react';
 import { Link } from 'react-router';
 import type { ChatMessage, ChatPerson } from '@/domain/chatMessages';
-import { CHAT_MSG, MSG } from '@/domain/messages';
-import { Button, CountBadge, FullState, Icon, IconButton, Menu, MenuItem, Skeleton } from '@/shared/ui';
+import { CountBadge, FullState, Icon, IconButton, Menu, MenuItem, Skeleton } from '@/shared/ui';
 import { cx } from '@/shared/ui/cx';
 import type { TeamChatView } from '../hooks';
-import { useHandOver } from '../useHandOver';
 import type { MessageEditor } from '../useMessageEdit';
 import { Composer } from './Composer';
+import { LinkLine } from './LinkLine';
 import { MessageList } from './MessageList';
 import s from './chat.module.css';
 
@@ -168,32 +167,6 @@ function ChannelMenu({
         ) : null}
       </Menu>
     </>
-  );
-}
-
-/** 연결 안내 줄 (49-10). 읽는 문장은 useAnnouncer가 맡는다. 줄이 사라질 때 [다시 연결]에 있던 초점은 채널 이름으로 간다 */
-function LinkLine({ offline, busy, onReconnect, onGone }: { offline: boolean; busy: boolean; onReconnect: () => Promise<void>; onGone: () => void }) {
-  return (
-    <div className={s.conn}>
-      <Icon name="alert" size={16} />
-      <span className={s.connText}>{offline ? MSG.network : CHAT_MSG.lost}</span>
-      {offline ? null : (
-        <HandOver onGone={onGone}>
-          <Button variant="outline" size="xs" icon="refresh" loading={busy} loadingStyle="spin" onClick={() => void onReconnect()}>
-            다시 연결
-          </Button>
-        </HandOver>
-      )}
-    </div>
-  );
-}
-
-function HandOver({ onGone, children }: { onGone: () => void; children: ReactNode }) {
-  const ref = useHandOver<HTMLSpanElement>(onGone);
-  return (
-    <span ref={ref} className={s.connAct}>
-      {children}
-    </span>
   );
 }
 

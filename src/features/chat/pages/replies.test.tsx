@@ -2,12 +2,14 @@
  * CT-02 답글 · 나를 부르기 · 그 메시지로의 화면 (흐름문구 49-15 · 49-16 · 49-19, CN 표).
  */
 import { act, createEvent, fireEvent, screen, within } from '@testing-library/react';
+import { tokenStore } from '@/shared/api/tokenStore';
 import { backend, backendError } from '@/test/backend';
 import { breakRequests } from '@/test/chat';
 import { button, fakeLayout, field, heading, inRow, lines, openRoom, replyField, rowOf, said, scroller, scrollTo, setDevice, threadScroller, type ChatScreenProbe } from '@/test/chatScreen';
 import { chatWorld, messageId, serveChat, type ChatWorld, type MessageFx } from '@/test/fixtures/chat';
 import { serveTeams, teamWorld } from '@/test/fixtures/teams';
-import { count, pass, quiet, settle, startVisible, toasts } from '@/test/grassLive';
+import { count, pass, quiet, setVisible, settle, startVisible, toasts } from '@/test/grassLive';
+import { testTokenFor } from '@/test/personas';
 import { realtime } from '@/test/realtime';
 
 let world: ChatWorld;
@@ -193,6 +195,56 @@ describe('답글 (49-15)', () => {
   });
 });
 
+describe('대화를 덮은 답글 칸 (1280 미만)', () => {
+  const openCovering = async (draft = '') => {
+    setDevice({ width: 1024 });
+    world.put('11', '2', '처음');
+    const r = await openRoom();
+    if (draft) await r.user.type(field(), draft);
+    await openReplies(r, '처음');
+    return r;
+  };
+  const inThread = () => within(document.querySelector<HTMLElement>('.thread')!);
+
+  it('끊기면 답글 칸의 머리 아래에도 안내 줄과 [다시 연결]이 있다 (49-10)', async () => {
+    const r = await openCovering();
+    realtime.answer = 'dead';
+    act(() => realtime.drop());
+    await pass(4000);
+    expect(inThread().getByText('연결이 끊겨 새 메시지가 늦을 수 있어요.', { selector: '.connText' })).toBeInTheDocument();
+    realtime.answer = 'accept';
+    await r.user.click(inThread().getByRole('button', { name: '다시 연결' }));
+    await settle(() => expect(document.querySelector('.conn')).toBeNull());
+    expect(heading('답글')).toHaveFocus();
+  });
+
+  it('1280에서는 대화의 안내 줄 하나뿐이다', async () => {
+    world.put('11', '2', '처음');
+    const r = await openRoom();
+    await openReplies(r, '처음');
+    realtime.answer = 'dead';
+    act(() => realtime.drop());
+    await pass(4000);
+    expect(document.querySelectorAll('.conn')).toHaveLength(1);
+    expect(inThread().queryByRole('button', { name: '다시 연결' })).toBeNull();
+  });
+
+  it('덮인 대화에 쓰던 글이 있어 화면이 남으면 상자가 답글 입력칸 위에 보인다 (49-11)', async () => {
+    await openCovering('쓰던 글');
+    const key = Object.keys(localStorage).find((k) => localStorage.getItem(k) === testTokenFor('member'))!;
+    act(() => {
+      tokenStore.clear();
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue: null, storageArea: localStorage }));
+    });
+    setVisible(false);
+    await pass(10_000);
+    setVisible(true);
+    await pass(1000);
+    await settle(() => void inThread().getByRole('group', { name: /^로그인이 풀렸어요/ }));
+    expect(inThread().getByRole('link', { name: /로그인/ })).toBeInTheDocument();
+  });
+});
+
 describe('나를 부르기 (49-16)', () => {
   it('CN4 · CN8: @를 치면 전체와 나를 뺀 팀원이 뜬다. Enter는 고르기이고 보내지 않는다', async () => {
     const r = await openRoom();
@@ -329,6 +381,26 @@ describe('그 메시지로 (49-19)', () => {
     await settle(() => expect(rowById(replies[14]!.id)).toHaveFocus());
     expect(rowById(replies[14]!.id)).toHaveClass('flash');
     expect(button('이전 답글 더 보기')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['마우스', false, () => field()],
+    ['손가락', true, () => heading('일반')],
+  ])('답글 알림으로 덮인 대화는 닫을 때까지 읽음이 아니다. 원래 메시지가 목록에 없으면 초점은 입력칸 · 채널 이름이다 (%s)', async (_n, touch, landing) => {
+    setDevice({ width: 1024, touch });
+    const root = world.put('11', '1', '오래된 글');
+    const [reply] = putReplies(root, 1);
+    const later = many();
+    world.readTo('11', '1', later[58]!.id);
+    const r = await openRoom(`/teams/1/chat/11?thread=${root.id}&message=${reply!.id}`);
+    await settle(() => expect(rowById(reply!.id)).toHaveFocus());
+    await pass(4000);
+    expect([count('markChannelRead'), count('markChatThreadRead')]).toEqual([0, 1]);
+    await r.user.click(button('대화로 돌아가기'));
+    await pass(4000);
+    expect(rowById(root.id)).toBeNull();
+    expect(landing()).toHaveFocus();
+    expect(count('markChannelRead')).toBe(1);
   });
 
   it('지워진 메시지면 맨 아래로 열고 말한다', async () => {
