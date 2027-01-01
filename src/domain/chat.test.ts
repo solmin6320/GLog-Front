@@ -152,6 +152,17 @@ describe('메시지 합치기 (49-6 · 49-10)', () => {
     expect(ids(r.messages)).toEqual(['x', 'y', 'z']);
   });
 
+  it('수정하지 않은 메시지는 새로 읽은 답글 수를 따르고, 이미 받은 수정과 삭제는 되돌리지 않는다', () => {
+    const shown = [msg('a', '2', { replyCount: 1 }), msg('b', '2', { content: '고침', editedAt: '2026-10-01T10:00:00' }), msg('c', null, { deleted: true })];
+    const page = [msg('a', '2', { replyCount: 4, lastReplyAt: '2026-10-01T11:00:00' }), msg('b'), msg('c')];
+    const r = applyLatest(shown, null, { messages: page, nextCursor: null }, new Set());
+    expect(r.messages.map((m) => [m.replyCount, m.content, m.deleted])).toEqual([
+      [4, 'a', false],
+      [0, '고침', false],
+      [0, 'c', true],
+    ]);
+  });
+
   it('clientId가 같아도 남의 메시지는 내 것이 아니다', () => {
     expect(isDeliveryOf(msg('a', ME, { clientId: 'k' }), 'k', ME)).toBe(true);
     expect(isDeliveryOf(msg('a', '2', { clientId: 'k' }), 'k', ME)).toBe(false);

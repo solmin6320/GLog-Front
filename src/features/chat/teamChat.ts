@@ -388,7 +388,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
       list.filter((m) => !log.gone.has(m.id)),
       list.flatMap((m) => log.edits.get(m.id) ?? []),
     ).map((m) => ({ ...m, ...log.threads.get(m.id) }));
-  const arrivedOf = (log: Log, fresh: ReadonlyMap<string, ChatMessage>) => [...fresh.values()].filter((m) => !log.gone.has(m.id));
+  const arrivedOf = (log: Log, fresh: ReadonlyMap<string, ChatMessage>) => upToDate(log, [...fresh.values()]);
   /** 조회 하나가 끝났다 */
   const landed = (log: Log, fresh: Map<string, ChatMessage>) => {
     log.inFlight.delete(fresh);
