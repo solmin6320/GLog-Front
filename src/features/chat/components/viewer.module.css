@@ -120,9 +120,7 @@
 .next {
   right: 14px;
 }
-/* :hover까지 적는 까닭: 공용 IconButton의 올림 바탕(밝은 회색)보다 세게 */
-.viewer .arrow,
-.viewer .arrow:hover:not(:disabled) {
+.viewer .arrow {
   background: var(--ink-2);
 }
 .viewer .arrow[aria-disabled] {
@@ -130,7 +128,9 @@
   cursor: default;
 }
 @media (hover: hover) {
-  .viewer .close:hover:not(:disabled) {
+  /* 공용 IconButton의 올림 바탕(밝은 회색)보다 세게. 흐린 앞뒤 버튼은 올려도 그대로다 */
+  .viewer .close:hover:not(:disabled),
+  .viewer .arrow:hover:not(:disabled) {
     background: var(--ink-2);
   }
   .viewer .arrow:hover:not(:disabled):not([aria-disabled]) {
