@@ -3,6 +3,7 @@
  * 상태가 있는 목록(게시물 · 공지 등)은 작은 메모리 저장소로 두고, 뮤테이션 응답이 그 저장소를 바꿔 재조회가 새 상태를 보게 한다.
  */
 import { backend, backendError } from '@/test/backend';
+import { usageFx } from '@/test/fixtures/githubUsage';
 import { PERSONAS, type TestPersona } from '@/test/personas';
 
 /** AdminMemberBrief */
@@ -315,6 +316,8 @@ export function installJudgments(jw: JudgmentWorld = judgmentWorld()) {
   backend
     // 대시보드 맨 아래 ⑧ 전체 팀 (Q-18). 팀을 다루는 시험은 serveTeams나 직접 on('adminTeams')로 덮는다
     .on('adminTeams', adminOnly(() => ({ items: [], nextCursor: null })))
+    // GitHub 호출 기록 (흐름문구 51절). 이 구역을 다루는 시험은 직접 on('adminGitHubUsage')로 덮는다
+    .on('adminGitHubUsage', adminOnly(() => usageFx()))
     .on('adminPenaltyTargets', adminOnly(() => ({ items: jw.penaltyTargets, nextCursor: null, totalCount: jw.penaltyTargets.length })))
     .on('personalExemptionRequests', adminOnly(() => ({ items: Array.from({ length: jw.pendingExemptions }, (_, i) => ({ id: String(i + 1) })), nextCursor: null })))
     .on(
