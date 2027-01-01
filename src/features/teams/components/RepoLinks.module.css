@@ -159,3 +159,21 @@
     flex-basis: 100%;
   }
 }
+
+/* 고르기 칸 아래에 오류가 떠도 레포 이름과 버튼은 칸과 한 선이다. 칸의 높이(40, 손가락 44)는 Select와 같다 */
+@media (min-width: 768px) {
+  .row:has(select[aria-invalid='true']) {
+    --field: 40px;
+    align-items: flex-start;
+  }
+  .row:has(select[aria-invalid='true']) > :is(.repo, .btns) {
+    display: flex;
+    align-items: center;
+    min-height: var(--field);
+  }
+}
+@media (min-width: 768px) and (pointer: coarse) {
+  .row:has(select[aria-invalid='true']) {
+    --field: var(--tap);
+  }
+}
