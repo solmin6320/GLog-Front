@@ -159,12 +159,46 @@
   font-weight: 700;
   color: var(--ink);
 }
+/* 알림을 끈 채널 (14-7). 지금 채널이면 그 줄의 글자색이다 */
+.muted {
+  flex: none;
+  color: var(--ink-3);
+}
+.on > .muted {
+  color: inherit;
+}
 /* 드로어의 지금 그룹과 같은 표시: 옅은 초록 + 왼쪽 막대 */
 .on {
   background: var(--green-bg);
   box-shadow: inset 3px 0 0 var(--green);
   font-weight: 700;
   color: var(--green);
+}
+
+/* ---------- 대화와 답글 (14-2) ---------- */
+.stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.stage[data-beside] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.thread {
+  border-left: 1px solid var(--line);
+}
+/* 1280 미만은 대화를 덮는다. 대화는 숨기기만 해서 닫으면 보던 자리 그대로다. 뒤의 .room이 이기지 않게 겹쳐 쓴다 */
+.room.cover {
+  position: absolute;
+  inset: 0;
+  border-left: 0;
+}
+.covered {
+  visibility: hidden;
 }
 
 /* ---------- 대화 머리와 안내 줄 (6항) ---------- */
@@ -198,6 +232,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 손가락 기기에서 답글을 열 때 초점을 두는 자리다. 테두리를 그리지 않는다 (14-2) */
+.threadTitle:focus,
+.threadTitle:focus-visible {
+  outline: none;
+}
 .back {
   composes: press from '../../../shared/styles/press.module.css'; /* 시각규격 38절 1항 */
   transition: transform 150ms;
@@ -211,6 +250,11 @@
   padding-right: 4px;
   border-radius: var(--radius);
   color: var(--ink-2);
+}
+/* 대화를 덮은 답글 칸은 [대화로 돌아가기]로 시작한다 */
+.roomHead.threadHead {
+  gap: 10px;
+  padding-left: 12px;
 }
 .conn {
   flex: none;
@@ -267,6 +311,9 @@
   margin-top: auto;
   padding: 8px 0 12px;
 }
+.threadMsgs {
+  padding: 8px 0 12px;
+}
 .noticeScroll {
   flex: 1;
   min-height: 0;
@@ -295,6 +342,16 @@
 .more {
   padding: 12px 20px 4px;
   text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+/* 이어 받을 것이 남은 아래끝 (14-7). 비어 있어도 높이가 있어야 화면에 들어온 것을 안다 */
+.moreBelow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 12px 20px 4px;
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
@@ -330,6 +387,31 @@
 .fresh::before,
 .fresh::after {
   background: var(--h2);
+}
+/* 원래 메시지와 답글 사이 (14-2) */
+.count {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px 6px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.count::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.countNone {
+  gap: 0;
+}
+.none {
+  padding: 24px 20px;
+  text-align: center;
+  font-size: var(--fs-md);
+  color: var(--ink-3);
 }
 .jump {
   position: absolute;
@@ -414,6 +496,51 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* 부른 글자 (14-3). 나를 부른 것은 검색에서 찾은 글자와 같은 바탕이다 */
+.at {
+  color: var(--green);
+  font-weight: 600;
+}
+.atMe {
+  padding: 1px 3px;
+  border-radius: var(--radius-sm);
+  background: var(--mark);
+  color: var(--ink);
+  font-weight: 700;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* 답글 N개 (14-1) */
+.replies {
+  display: block;
+  margin: 4px 0 6px;
+}
+.replies > .repliesBtn {
+  max-width: 100%;
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.repliesBtn b {
+  font-weight: 700;
+  color: var(--green);
+}
+.replies > .repliesOn {
+  background: var(--green-bg);
+  border-color: var(--green);
+  color: var(--ink-2);
+}
+@media (hover: hover) {
+  /* 연 직후에는 마우스가 그 위에 있다 — Button의 올림 테두리(클래스 넷)보다 세게 */
+  .replies > .repliesBtn.repliesOn:hover:not(:disabled) {
+    border-color: var(--green);
+  }
+}
+@media (max-width: 767px), (pointer: coarse) {
+  /* 버튼 28 + 위아래 8 = 누름 44. 본문의 주소 · 아래 줄과 겹치지 않는다 */
+  .replies {
+    margin: 8px 0;
+  }
+}
 .goneText {
   font-size: var(--fs-md);
   line-height: 22px;
@@ -480,6 +607,32 @@
     text-decoration: underline;
   }
 }
+/* 알림을 눌러 온 메시지 (14-7). 올림 바탕보다 먼저다. --ink-3은 이 바탕에서 대비 4.44라 시각과 삭제된 자리의 글자를 한 단계 진하게 */
+.msg.flash {
+  background: var(--green-bg);
+  box-shadow: inset 3px 0 0 var(--green);
+}
+@media (hover: hover) {
+  .msg.flash:hover {
+    background: var(--green-bg);
+  }
+}
+.flash .meta,
+.flash .sideTime,
+.flash .goneText,
+.flash > .moreMine {
+  color: var(--ink-2);
+}
+.flashOut {
+  transition:
+    background-color 600ms,
+    box-shadow 600ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flashOut {
+    transition: none;
+  }
+}
 @media (pointer: coarse) {
   /* 손가락에는 이어 쓴 줄의 시각을 보이지 않는다 */
   .msg .sideTime {
@@ -529,7 +682,74 @@
 
 /* ---------- 입력칸 (9항) ---------- */
 .dock {
+  position: relative;
   flex: none;
+}
+/* 팀원 고르기 (14-4) — 11항의 메뉴와 같은 상자 */
+.picker {
+  position: absolute;
+  z-index: 5;
+  left: 16px;
+  bottom: calc(100% - 4px);
+  width: min(360px, calc(100% - 32px));
+  max-height: var(--picker-max, 252px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+.person[aria-selected='true'] {
+  background: var(--green-tint);
+}
+.personName {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+/* 길면 아이디가 먼저 준다 */
+.personSub {
+  flex: 0 2 auto;
+  min-width: 4.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+.personKey {
+  margin-left: auto;
+  display: inline-flex;
+}
+.everyone {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--green-bg);
+  color: var(--green);
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .person {
+    min-height: var(--tap);
+  }
 }
 .composer {
   padding: 12px 16px;
@@ -632,14 +852,25 @@
   }
   .msg,
   .day,
-  .fresh {
+  .fresh,
+  .count {
     padding-inline: 12px;
   }
   .msg {
     gap: 10px;
   }
-  .mine {
+  .mine,
+  .msg:has(> .moreMine) {
     padding-right: 8px;
+  }
+  .roomHead.threadHead {
+    gap: 10px;
+    padding-left: 8px;
+  }
+  .picker {
+    left: 8px;
+    bottom: 100%;
+    width: calc(100% - 16px);
   }
   .composer {
     padding: 6px 8px;

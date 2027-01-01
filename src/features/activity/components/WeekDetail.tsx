@@ -96,11 +96,13 @@ const DAY_COLUMNS: Column<Day>[] = [
   {
     key: 'date',
     header: '날짜',
+    num: true,
     render: (d) => <span className={d.isFuture ? s.dateFuture : s.date}>{formatMDW(d.date)}</span>,
   },
   {
     key: 'grass',
     header: 'GitHub 잔디',
+    num: true,
     render: (d) => (d.isFuture ? <span className={s.futureText}>{WEEKLY_COPY.future}</span> : <GrassCell d={d} />),
   },
   { key: 'record', header: '기록글', render: (d) => (d.isFuture ? null : <RecordCell d={d} />) },
@@ -297,7 +299,7 @@ export function WeekDetail({ week, ruleNoticeId, memory }: { week: Week; ruleNot
         <section className={s.days} aria-labelledby="weekly-days-title">
           <SectionHeader
             id="weekly-days-title"
-            title="날짜별 인증"
+            title={WEEKLY_COPY.daysTitle}
             right={
               // 지난 주의 판정 배지는 ④ 카드 제목 옆에 있다 — 한 화면에 한 번만 (흐름문구 50-1)
               current ? (
@@ -319,7 +321,7 @@ export function WeekDetail({ week, ruleNoticeId, memory }: { week: Week; ruleNot
             <WeekStrip days={toStripDays(week.days)} size={54} fallbackLevel={PAST_GRASS_LEVEL} />
           </div>
           <DataTable
-            caption="날짜별 인증"
+            caption={WEEKLY_COPY.daysTitle}
             columns={DAY_COLUMNS}
             rows={week.days}
             rowKey={(d) => d.date}

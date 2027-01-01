@@ -7,6 +7,16 @@ const columns: Column<Row>[] = [
   { key: 'n', header: '수', render: () => '1', align: 'right' },
 ];
 
+describe('DataTable 숫자 칸', () => {
+  it('num인 칸에만 숫자 폭을 맞춘다 — 이름 칸과 머리글은 그대로', () => {
+    const cols: Column<Row>[] = [columns[0]!, { ...columns[1]!, num: true }];
+    render(<DataTable columns={cols} rows={[{ id: '1', name: '정글111' }]} rowKey={(r) => r.id} />);
+    expect(screen.getByRole('cell', { name: '정글111' })).not.toHaveClass('num');
+    expect(screen.getByRole('cell', { name: '1' })).toHaveClass('num', 'r');
+    expect(screen.getByRole('columnheader', { name: '수' })).not.toHaveClass('num');
+  });
+});
+
 describe('DataTable 빈 줄', () => {
   it('행이 없으면 모든 열을 덮는 빈 줄 하나를 그린다', () => {
     render(<DataTable columns={columns} rows={[]} rowKey={(r) => r.id} empty="아직 만든 팀이 없어요." />);

@@ -37,6 +37,10 @@
   letter-spacing: -0.035em;
   line-height: 1.3;
 }
+/* 초점을 옮겨 두는 자리일 뿐 누르는 것이 아니다 (시각규격 37절 10항) */
+.pt:focus {
+  outline: none;
+}
 .sub {
   font-size: var(--fs-md);
   color: var(--ink-3);

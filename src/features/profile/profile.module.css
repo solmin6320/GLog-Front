@@ -258,15 +258,6 @@
 .hold {
   visibility: hidden;
 }
-.holdBox {
-  position: relative;
-}
-.holdBar {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-}
 /* 사진 자리는 줄지 않는다 — 줄면 320에서 옆의 버튼이 실제와 다르게 꺾인다 */
 .skAvatar {
   flex: none;

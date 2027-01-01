@@ -123,6 +123,21 @@ describe('자리와 읽음 (49-7)', () => {
     expect(topOf('m32')).toBe(top);
   });
 
+  it('CH-21: 폭이 좁아져 위가 잘린 줄이 길어져도 온전히 보이던 줄은 제자리다', async () => {
+    const layout = fakeLayout();
+    for (let i = 1; i <= 20; i += 1) world.put('11', i % 2 ? '1' : '2', `m${i}`);
+    world.readTo('11', '1', messageId(20));
+    await openRoom();
+    scrollTo(210);
+    const first = Array.from(scroller().querySelectorAll('.msg')).find((el) => el.getBoundingClientRect().bottom > 0)!;
+    expect(first.getBoundingClientRect().top).toBeLessThan(0);
+    const next = first.nextElementSibling!;
+    const top = next.getBoundingClientRect().top;
+    layout.extra = (el) => (el === first ? 22 : 0);
+    layout.resized();
+    expect(next.getBoundingClientRect().top).toBe(top);
+  });
+
   it('CT12: 안 읽은 셋 위에 줄이 있고, 그 줄이 목록 위쪽에 오게 연다. 아래까지 보기 전에는 읽음을 보내지 않는다', async () => {
     fakeLayout();
     for (let i = 1; i <= 6; i += 1) world.put('11', '2', `읽음${i}`);
@@ -255,11 +270,11 @@ describe('입력칸 (49-8)', () => {
 });
 
 describe('수정과 삭제 (49-9)', () => {
-  it('고쳐서 Enter로 저장하면 [수정]으로 초점이 돌아온다. 남의 메시지에는 버튼이 없다', async () => {
+  it('고쳐서 Enter로 저장하면 [수정]으로 초점이 돌아온다. 남의 메시지에는 [답글]만 있다', async () => {
     world.put('11', '2', '남의 글');
     world.put('11', '1', '내 글');
     const r = await openRoom();
-    expect(inRow('남의 글').queryByRole('button', { hidden: true })).toBeNull();
+    expect(inRow('남의 글').getAllByRole('button', { hidden: true }).map((b) => b.textContent)).toEqual(['답글']);
     await r.user.click(inRow('내 글').getByRole('button', { name: /^내 메시지 수정/ }));
     expect(editField()).toHaveFocus();
     expect(editField().selectionStart).toBe('내 글'.length);
@@ -333,7 +348,7 @@ describe('수정과 삭제 (49-9)', () => {
     world.put('11', '1', '내 글');
     const r = await openRoom();
     await r.user.click(button(/^내 메시지 메뉴/));
-    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['수정', '삭제']);
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['답글', '수정', '삭제']);
     await r.user.click(screen.getByRole('menuitem', { name: '수정' }));
     expect(editField()).toHaveFocus();
     await r.user.click(button('취소'));

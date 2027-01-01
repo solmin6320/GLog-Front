@@ -964,6 +964,47 @@ enum SystemNoticeKey {
   REPO_COPYRIGHT
 }
 
+"사이트 안 알림의 종류 (백엔드 그대로, 흐름문구 49-17)"
+enum NotificationType {
+  CHANNEL_MESSAGE
+  MENTION
+  THREAD_REPLY
+  BOT
+  TEAM_LEADER_ASSIGNED
+}
+
+type NotificationActor {
+  id: ID!
+  nickname: String!
+  profileImageUrl: String
+}
+
+"사이트 안 알림 (NF-01). 공지(Notice)와 다르다. 누르면 가는 주소는 화면이 만든다(49-19)"
+type Notification {
+  id: ID!
+  type: NotificationType!
+  "지금 그 팀의 팀원인가. false면 아래 팀 ~ 미리보기가 모두 null이다"
+  accessible: Boolean!
+  teamId: ID
+  teamName: String
+  channelId: ID
+  "채널이 지워졌으면 null"
+  channelName: String
+  messageId: ID
+  "답글이면 원래(최상위) 메시지 id"
+  parentId: ID
+  "이슈 소식 · 팀장이 됨 · 모르는 회원이면 null"
+  actor: NotificationActor
+  preview: String
+  createdAt: DateTime!
+  read: Boolean!
+}
+
+type NotificationConnection {
+  nodes: [Notification!]!
+  pageInfo: PageInfo!
+}
+
 type NoticeConnection {
   nodes: [Notice!]!
   pageInfo: PageInfo!
@@ -1363,6 +1404,11 @@ type Query {
   "BD-03 · BD-04 수정 모드"
   post(id: ID!): PostLookup
 
+  # --- 알림 (종 · NF-01, 흐름문구 49-17) --------------------------------
+  "최신순. 30일이 지난 알림은 서버가 지운다. 백엔드는 한 번에 20개로 고정이다"
+  myNotifications(first: Int = 20, after: String): NotificationConnection!
+  unreadNotificationCount: Int!
+
   # --- 공지 (NT-01 · NT-02 · CM-01 ⑦) --------------------------------
   "고정 공지가 먼저, 그다음 최신순(NT-01 ①②). CM-01 ⑦은 first: 3"
   notices(first: Int = 20, after: String): NoticeConnection!
@@ -1426,30 +1472,51 @@ type Query {
 
 
 # ---------------------------------------------------------------------
-# 14-1. 팀 채팅 (CT-01, 흐름문구 49절 1단계) — 답글 · 알림 끄기 · 첨부는 2 · 3단계
+# 14-1. 팀 채팅 (CT-01 · CT-02, 흐름문구 49절 1 · 2단계) — 첨부 · 이슈 소식은 3단계
 # ---------------------------------------------------------------------
 
 extend type Query {
   "만든 순서. 지금 팀원만(관리자도 팀원이 아니면 FORBIDDEN), 없는 팀은 NOT_FOUND"
   teamChannels(teamId: ID!): [ChatChannel!]!
-  "최신순 20개. after = 앞 답의 nextCursor(더 옛날 쪽)"
-  chatMessages(channelId: ID!, after: String): ChatMessagePage!
+  """
+  채널의 최상위 메시지, 최신순 20개. after · before · around 중 하나만 준다.
+  after = nextCursor(더 옛날 쪽), before = prevCursor(더 새것 쪽), around = 그 메시지를 가운데 둔 페이지(지워졌으면 NOT_FOUND)
+  """
+  chatMessages(channelId: ID!, after: String, before: String, around: ID): ChatMessagePage!
+  """
+  답글, 오래된 순 20개. messageId는 최상위 메시지. after · before · around 중 하나만 준다.
+  **채널과 방향이 반대다**: after = nextCursor(더 새것 쪽), before = prevCursor(더 옛날 쪽), around = 답글 id(지워졌으면 NOT_FOUND)
+  """
+  chatThread(messageId: ID!, after: String, before: String, around: ID): ChatMessagePage!
+  "메시지 하나(최상위 · 답글). 답글이 남은 삭제 메시지는 deleted, 흔적 없이 지워졌으면 NOT_FOUND"
+  chatMessage(id: ID!): ChatMessage!
 }
 
 type ChatChannel {
   id: ID!
   name: String!
-  "내 메시지와 삭제된 메시지는 세지 않는다"
+  "내 메시지 · 답글 · 삭제된 메시지는 세지 않는다. 알림을 꺼도 센다"
   unreadCount: Int!
+  "내가 이 채널의 알림을 껐나"
+  muted: Boolean!
 }
 
 type ChatMessage {
   id: ID!
   channelId: ID!
+  "답글이면 최상위 메시지 id"
+  parentId: ID
   "삭제된 자리이거나 모르는 회원이면 null"
   author: TeamPerson
   "글자 그대로. 삭제된 자리는 빈 문자열"
   content: String!
+  "보낼 때 부른 팀원(쓴 사람은 빠진다). 수정으로 새로 부른 사람은 들어 있지 않다"
+  mentions: [TeamPerson!]!
+  "@전체 · @all"
+  mentionAll: Boolean!
+  "최상위 메시지의 남은 답글 수"
+  replyCount: Int!
+  lastReplyAt: DateTime
   createdAt: DateTime!
   "수정했으면 그 시각"
   editedAt: DateTime
@@ -1461,21 +1528,33 @@ type ChatMessage {
 
 type ChatMessagePage {
   items: [ChatMessage!]!
+  "after로 이어 읽을 자리. 그쪽에 더 없으면 null"
   nextCursor: String
+  "before로 이어 읽을 자리. 그쪽에 더 없으면 null"
+  prevCursor: String
 }
 
 extend type Mutation {
   """
   4000자. clientId는 메시지마다 새로 만드는 값(영문 · 숫자 · - · _ 1~64자).
-  같은 값으로 다시 보내면 저장하지 않고 처음 메시지를 돌려준다. 회원당 1분 30번 · 하루 1000번, 넘으면 RATE_LIMITED
+  같은 값으로 다시 보내면 저장하지 않고 처음 메시지를 돌려준다(다른 채널 · 다른 스레드에 쓰면 VALIDATION_FAILED).
+  parentId = 답글을 달 최상위 메시지. 회원당 1분 30번 · 하루 1000번, 넘으면 RATE_LIMITED
   """
-  sendChatMessage(channelId: ID!, content: String!, clientId: String!): ChatMessage!
+  sendChatMessage(channelId: ID!, content: String!, clientId: String!, parentId: ID): ChatMessage!
   "쓴 사람만"
   editChatMessage(messageId: ID!, content: String!): ChatMessage!
   "쓴 사람만"
   deleteChatMessage(messageId: ID!): Boolean!
   "읽은 자리를 그 메시지까지 옮긴다. 앞으로만 간다"
   markChannelRead(channelId: ID!, messageId: ID!): ChatChannel!
+  "그 스레드(최상위 messageId)를 답글 replyId까지 읽었다. THREAD_REPLY 알림만 읽음이 된다. 남은 안 읽은 알림 수"
+  markChatThreadRead(messageId: ID!, replyId: ID!): Int!
+  "고른 알림을 읽음으로(한 번에 100개까지). 남은 안 읽은 알림 수"
+  markNotificationsRead(ids: [ID!]!): Int!
+  "내 알림을 모두 읽음으로. 남은 안 읽은 알림 수"
+  markAllNotificationsRead: Int!
+  "채널 알림 끄기 · 켜기. 꺼도 나를 부른 메시지는 알림이 온다"
+  setChannelMuted(channelId: ID!, muted: Boolean!): ChatChannel!
   "팀장만. 이름 20자, 같은 팀에서 겹치지 않게(대소문자 무시), 팀당 50개"
   createChatChannel(teamId: ID!, name: String!): ChatChannel!
   "팀장만"

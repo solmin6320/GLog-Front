@@ -56,7 +56,7 @@ export function NoticeList() {
   ];
 
   return (
-    <QueryBoundary loading={list.loading} error={list.error} data={list.data} skeleton={<TableSkeleton rows={5} cols={4} />} onRetry={list.refetch}>
+    <QueryBoundary loading={list.loading} error={list.error} data={list.data} skeleton={<TableSkeleton rows={5} cols={4} card={['text', 'text', 'button', 'button']} />} onRetry={list.refetch}>
       {() =>
         list.nodes.length === 0 ? (
           <EmptyState

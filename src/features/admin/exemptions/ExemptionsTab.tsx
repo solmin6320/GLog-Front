@@ -142,7 +142,7 @@ function PeriodsSection({
         </h3>
         <span className={s.meta}>{COPY.periodsHint}</span>
       </div>
-      <QueryBoundary loading={list.loading} error={list.error} data={list.data} skeleton={<TableSkeleton rows={3} cols={3} />} onRetry={list.refetch}>
+      <QueryBoundary loading={list.loading} error={list.error} data={list.data} skeleton={<TableSkeleton rows={3} cols={3} card={['text', 'text', 'button']} />} onRetry={list.refetch}>
         {() =>
           list.nodes.length === 0 ? (
             <p className={s.empty}>{COPY.emptyPeriods}</p>
@@ -285,7 +285,7 @@ function RequestsSection({
           />
         </div>
       </div>
-      <QueryBoundary loading={list.loading} error={list.error} data={list.data} skeleton={<TableSkeleton rows={2} cols={4} />} onRetry={list.refetch}>
+      <QueryBoundary loading={list.loading} error={list.error} data={list.data} skeleton={<TableSkeleton rows={2} cols={4} card={['text', 'text', 'text', 'button']} />} onRetry={list.refetch}>
         {() =>
           list.nodes.length === 0 ? (
             <p className={s.empty}>{status === 'PENDING' ? COPY.emptyRequests : status === 'APPROVED' ? COPY.emptyApproved : COPY.emptyRejected}</p>

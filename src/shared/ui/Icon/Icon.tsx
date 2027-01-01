@@ -6,7 +6,7 @@ export type IconName =
   | 'chevL' | 'chevR' | 'chevD' | 'pin' | 'check' | 'alert' | 'lock' | 'copy' | 'pencil'
   | 'ext' | 'info' | 'shield' | 'clock' | 'more' | 'minus' | 'ring' | 'half' | 'hash'
   | 'enter' | 'github' | 'logout' | 'trash' | 'plus' | 'calendar' | 'refresh'
-  | 'star' | 'fork' | 'folder' | 'chat';
+  | 'star' | 'fork' | 'folder' | 'chat' | 'bell' | 'bellOff';
 
 const PATHS: Record<IconName, ReactNode> = {
   menu: (
@@ -225,6 +225,21 @@ const PATHS: Record<IconName, ReactNode> = {
   ),
   // 팀 채팅 — lucide message-square (시각규격 37절 3항)
   chat: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
+  // 알림 · 채널 알림 꺼짐 — lucide bell · bell-off (시각규격 37절 14-5 · 14-7)
+  bell: (
+    <>
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </>
+  ),
+  bellOff: (
+    <>
+      <path d="M8.7 3A6 6 0 0 1 18 8c0 2.6.4 4.5.9 5.8" />
+      <path d="M17 17H3s3-2 3-9c0-.7.1-1.3.3-1.9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+      <path d="m2 2 20 20" />
+    </>
+  ),
 };
 
 export function Icon({

@@ -11,9 +11,18 @@ export type ChatPerson = { id: string; nickname: string; githubLogin: string; pr
 export type ChatMessage = {
   id: string;
   channelId: string;
+  /** 답글이면 원래(최상위) 메시지 id */
+  parentId: string | null;
   /** 삭제된 자리이거나 모르는 회원이면 null */
   author: ChatPerson | null;
   content: string;
+  /** 보낼 때 부른 팀원 — 쓴 사람과 수정으로 새로 부른 사람은 없다 */
+  mentions: readonly ChatPerson[];
+  /** @전체 · @all */
+  mentionAll: boolean;
+  /** 남은 답글 수와 마지막 답글 시각. 답글 자신은 늘 0 · null */
+  replyCount: number;
+  lastReplyAt: string | null;
   createdAt: string;
   editedAt: string | null;
   /** 답글이 남은 삭제 메시지 — '삭제된 메시지예요.' */
@@ -62,12 +71,19 @@ export function mergeMessages(list: readonly ChatMessage[], incoming: readonly C
 
 export type MessagePage = { messages: readonly ChatMessage[]; nextCursor: string | null };
 
+/**
+ * 목록의 한 구간(49-15 · 49-19). 채널이든 답글이든 오래된 것이 앞이다. 커서는 그쪽으로 이어 읽을 자리이고, 더 없으면 null이다.
+ * 이어 읽은 답이 비었으면 두 커서가 모두 null이다 — 반대쪽 커서는 가지고 있던 것을 그대로 쓴다
+ */
+export type MessageSpan = { messages: readonly ChatMessage[]; olderCursor: string | null; newerCursor: string | null };
+
 /** 새로 읽은 것이 가진 것과 이어지나 — 겹치는 메시지가 있거나, 채널의 처음까지 읽었다 */
 export const joinsUp = (list: readonly ChatMessage[], page: MessagePage): boolean =>
   page.nextCursor === null || page.messages.some((m) => list.some((k) => k.id === m.id));
 
 /**
  * 맨 아래쪽을 새로 읽은 답을 목록에 옮긴다. page가 덮는 구간은 page가 옳다 — 거기 없는 것은 그새 삭제된 것이다.
+ * - 답글 수가 바뀌어도 editedAt은 그대로라, 같은 시각이면 가진 것이 아니라 page를 고른다
  * - 이어지면 그보다 오래된 것을 남긴다. 이어지지 않으면 새것으로 바꾼다(가운데가 빈 목록을 만들지 않는다)
  * - fresh = 이 답을 기다리는 동안 실시간이나 보내기의 답으로 온 id. page에 없어도 남긴다
  * - solid = 빈틈 없이 이어진 목록. 끊겼다가 받은 것을 뺀 것이고, 이어지는지는 이것으로 본다
@@ -84,8 +100,8 @@ export function applyLatest(
   // 채널의 처음까지 읽었으면 그보다 오래된 것은 없다
   const kept = page.nextCursor === null ? [] : older;
   const known = new Set(page.messages.map((m) => m.id));
-  const overlay = list.filter((m) => fresh.has(m.id) || known.has(m.id));
-  return { messages: mergeMessages([...kept, ...page.messages], overlay), nextCursor: kept.length ? cursor : page.nextCursor };
+  const held = list.filter((m) => fresh.has(m.id) || known.has(m.id));
+  return { messages: mergeMessages([...kept, ...held], page.messages), nextCursor: kept.length ? cursor : page.nextCursor };
 }
 
 /* ---------- 안 읽은 자리 (49-7) ---------- */

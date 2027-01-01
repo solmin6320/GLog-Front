@@ -62,6 +62,8 @@ const memberRoutes: RouteObject[] = [
   { path: 'posts/:postId', lazy: page(() => import('@/features/posts/pages/PostDetailPage')) },
   { path: 'posts/:postId/edit', lazy: page(() => import('@/features/posts/pages/PostEditorPage')) },
 
+  { path: 'notifications', lazy: page(() => import('@/features/notifications/pages/NotificationsPage')) },
+
   { path: 'notices', lazy: page(() => import('@/features/notices/pages/NoticeListPage')) },
   { path: 'notices/:noticeId', lazy: page(() => import('@/features/notices/pages/NoticeDetailPage')) },
 

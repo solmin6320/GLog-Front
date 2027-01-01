@@ -357,6 +357,8 @@ describe('AC-01 주간 활동', () => {
       expect(weeks()).toBe(25);
       expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
       expect(server.asked).toHaveLength(2);
+      // 버튼이 사라지면 새로 나온 첫 줄로 (머리글 줄이 0번)
+      expect(within(screen.getByRole('table', { name: '지난 판정' })).getAllByRole('row')[25]).toHaveFocus();
     });
 
     it('다음 쪽을 못 받으면 보이던 줄은 그대로고 [다시 시도]로 이어진다', async () => {
@@ -466,6 +468,39 @@ describe('AC-01 주간 활동', () => {
       expect(card).toHaveAttribute('aria-hidden', 'true');
       expect(card.querySelectorAll('[data-skeleton]')).toHaveLength(bars);
       expect(card.closest('.layout')!.querySelectorAll('[role="status"]')).toHaveLength(1);
+    });
+  });
+
+  // 시각규격 8절 C-8 — 높이는 실제 Chrome으로 잰다. 여기서는 늘 있는 것만 자리를 두는지와 읽기에서 빠지는지를 본다
+  describe('날짜별 인증 뼈대 (C-8)', () => {
+    const TODAY_NOTE = '오늘 GitHub 기여는 보통 몇 분이면 보여요.';
+    const COUNT_RULE = '잔디와 기록글이 둘 다 있어도 인증일은 1일로만 세요.';
+    const open = async (path: string) => {
+      backend.on('myWeeklyActivity', () => new Promise(() => undefined));
+      renderRoute(path);
+      return waitFor(() => {
+        const e = document.querySelector<HTMLElement>('.layout > .days');
+        expect(e).not.toBeNull();
+        return e!;
+      });
+    };
+
+    it('이번 주: 제목 · 배지와 기준 시각 · 7칸 줄 · 각주 둘의 자리가 있고, 읽히는 것은 불러오는 중 하나다', async () => {
+      const sk = await open('/weekly');
+      for (const part of ['날짜별 인증', '진행 중', '오늘 오전 6시 기준', '오늘', '남은 날', TODAY_NOTE, COUNT_RULE]) expect(sk).toHaveTextContent(part);
+      expect(sk.querySelectorAll('.skCells [data-skeleton]')).toHaveLength(7);
+      expect(within(sk).queryAllByRole('heading')).toHaveLength(0);
+      expect(within(sk).queryAllByRole('listitem')).toHaveLength(0);
+      expect(within(sk).getAllByRole('status')).toHaveLength(1);
+      // 카드로 펴지는 날 수 · [더 보기] · 잔디를 못 불러온 주의 안내는 받아야 안다
+      expect(sk).not.toHaveTextContent('더 보기');
+      expect(sk).not.toHaveTextContent('이 주의 잔디를 불러오지 못했어요.');
+    });
+
+    it('지난 주: 배지 · 기준 시각 · 오늘 각주 · 오늘과 남은 날 범례의 자리는 두지 않는다', async () => {
+      const sk = await open('/weekly?week=2026-09-21');
+      for (const part of ['날짜별 인증', COUNT_RULE]) expect(sk).toHaveTextContent(part);
+      for (const part of ['진행 중', '기준', TODAY_NOTE, '남은 날']) expect(sk).not.toHaveTextContent(part);
     });
   });
 

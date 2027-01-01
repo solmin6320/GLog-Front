@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { ChatMessage } from '@/domain/chatMessages';
 import { CHAT_MSG, MSG } from '@/domain/messages';
 import { Sentences } from '@/features/Sentences';
@@ -17,12 +17,13 @@ import type { ChatChannel } from '../api';
 import { useTeamChat } from '../hooks';
 import { useAnnouncer } from '../useAnnouncer';
 import { isFocusLost } from '../useHandOver';
-import { usePhone, useTouch } from '../useMedia';
+import { usePhone, useTouch, useWide } from '../useMedia';
 import { useMessageEdit } from '../useMessageEdit';
 import { ChannelNameDialog } from './ChannelNameDialog';
 import { ChannelNotice, LeftTeam, NoChannels } from './Notices';
 import { Room } from './Room';
 import { Side } from './Side';
+import { ThreadPanel } from './ThreadPanel';
 import s from './chat.module.css';
 
 /** 화면 제목 — 휴대폰의 채널 목록에서만 보인다 (49-3) */
@@ -35,17 +36,27 @@ function Title({ shown }: { shown: boolean }) {
 export function ChatScreen() {
   const { team, refetch } = useTeamScope();
   const { channelId = null } = useParams();
+  const [query] = useSearchParams();
+  const threadId = channelId === null ? null : query.get('thread') || null;
+  const message = query.get('message') || null;
   const viewer = useViewer();
   const phone = usePhone();
+  const wide = useWide();
   const touch = useTouch();
   const navigate = useNavigate();
-  const fromList = (useLocation().state as { fromList?: boolean } | null)?.fromList === true;
+  // fromList = 휴대폰의 목록에서 왔다, opened = 대화에서 답글을 열었다 — 되돌릴 기록이 있다
+  const { fromList = false, opened = false } = (useLocation().state as { fromList?: boolean; opened?: boolean } | null) ?? {};
   const toast = useToast();
   const confirm = useConfirm();
   const { held, stop } = useHoldGate();
-  const view = useTeamChat(team.id, channelId);
+  const view = useTeamChat(team.id, channelId, { thread: threadId, message });
   const { stage, channel, channels, actions, defaultChannelId } = view;
-  const spoken = useAnnouncer(view, viewer.id, held);
+  // 주소가 막 바뀐 첫 그리기에는 앞 스레드가 남아 있다. 채널이 없어지면 스토어가 스레드를 닫는다
+  const thread = threadId !== null && view.thread?.id === threadId ? view.thread : null;
+  const covered = thread !== null && !wide;
+  const { setCovered } = actions;
+  useLayoutEffect(() => setCovered(covered), [setCovered, covered]);
+  const spoken = useAnnouncer(view, viewer.id, held, covered);
   const leader = team.viewerRole === 'LEADER';
   const me = useMemo(
     () => ({ id: viewer.id, nickname: viewer.nickname, githubLogin: viewer.githubLogin, profileImageUrl: viewer.profileImageUrl }),
@@ -58,14 +69,19 @@ export function ChatScreen() {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const focusField = useCallback(() => fieldRef.current?.focus({ preventScroll: true }), []);
+  const threadTitleRef = useRef<HTMLHeadingElement>(null);
+  const replyRef = useRef<HTMLTextAreaElement>(null);
+  const focusFieldOf = useCallback((m: ChatMessage) => (m.parentId ? replyRef : fieldRef).current?.focus({ preventScroll: true }), []);
 
   /* ---------- 고치던 글 · 쓰던 글 ---------- */
 
-  const editor = useMessageEdit(view, channelId, focusField);
+  const editor = useMessageEdit(view, channelId, threadId, focusFieldOf);
   const draft = view.composer.draft.text.trim() ? view.composer.draft.text : '';
-  const kept = [draft, editor.written].filter(Boolean);
+  const replyDraft = view.replyComposer.draft.text.trim() ? view.replyComposer.draft.text : '';
+  const kept = [draft, replyDraft, editor.written].filter(Boolean);
+  const keptReplies = [replyDraft, editor.edit?.at === 'thread' ? editor.written : ''].filter(Boolean);
   // 보내던 글은 거절된 뒤에 입력칸으로 돌아온다. 그때까지 안내를 바꾸지 않는다
-  const keeping = kept.length > 0 || view.composer.pending.length > 0;
+  const keeping = kept.length > 0 || view.composer.pending.length > 0 || view.replyComposer.pending.length > 0;
 
   /* ---------- 주소 (49-3) ---------- */
 
@@ -79,7 +95,18 @@ export function ChatScreen() {
     else if (none && channelId !== null) void navigate(list, { replace: true });
   }, [opensDefault, none, channelId, list, navigate, team.id]);
 
-  const goToList = () => void (fromList ? navigate(-1) : navigate(list, { replace: true }));
+  // 맨 아래로 간 뒤에 새로고침하면 옛 메시지로 돌아가지 않게 주소에서 뺀다(49-19)
+  const jump = channel?.id === channelId ? channel?.jump : undefined;
+  const lastJump = useRef(jump);
+  useEffect(() => {
+    const before = lastJump.current;
+    lastJump.current = jump;
+    if (before === undefined || jump === undefined || before === jump || channelId === null || threadId !== null || message === null) return;
+    void navigate(paths.teamChatChannel(team.id, channelId), { replace: true, state: { fromList } });
+  }, [jump, channelId, threadId, message, fromList, navigate, team.id]);
+
+  // 목록에서 온 기록까지는 답글을 열었으면 두 칸이다
+  const goToList = () => void (fromList ? navigate(opened && threadId !== null ? -2 : -1) : navigate(list, { replace: true }));
   const back = phone
     ? {
         to: list,
@@ -118,6 +145,49 @@ export function ChatScreen() {
     }
   }, [channelId, phone]);
 
+  /* ---------- 답글 (49-15) ---------- */
+
+  /** 회원이 연 스레드. 열리면 마우스 기기는 답글 입력칸, 손가락 기기는 제목으로 초점을 옮긴다 */
+  const pickedThread = useRef<string | null>(null);
+  const hasField = thread?.root != null;
+  useLayoutEffect(() => {
+    if (pickedThread.current === null || pickedThread.current !== thread?.id) return;
+    const el = touch ? threadTitleRef.current : replyRef.current;
+    if (!el) return;
+    pickedThread.current = null;
+    el.focus({ preventScroll: true });
+  }, [thread?.id, hasField, touch]);
+  const openThread = useCallback(
+    (m: ChatMessage) => {
+      if (channelId === null || stop()) return;
+      if (threadId === m.id) return touch ? undefined : replyRef.current?.focus({ preventScroll: true });
+      pickedThread.current = m.id;
+      // 답글을 연 채로 다른 답글을 열면 기록을 더 쌓지 않는다 — 닫으면 대화다
+      void navigate(paths.teamChatChannel(team.id, channelId, { thread: m.id }), { replace: threadId !== null, state: { fromList, opened: threadId === null || opened } });
+    },
+    [channelId, threadId, touch, stop, navigate, team.id, fromList, opened],
+  );
+  const closeThread = () => {
+    // 원래 메시지가 없으면 입력칸도 상자도 없다. 상자가 있는 대화로 돌아가게 둔다
+    if (channelId === null || (thread?.root && stop())) return;
+    if (opened) void navigate(-1);
+    else void navigate(paths.teamChatChannel(team.id, channelId), { replace: true, state: { fromList } });
+  };
+
+  // 닫으면 그 메시지의 '답글 N개' → ⋯ → 메시지로. 메뉴와 마우스 버튼은 닫을 때 보이지 않는다
+  const threadBefore = useRef({ channelId, threadId });
+  const roomRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const before = threadBefore.current;
+    threadBefore.current = { channelId, threadId };
+    if (before.threadId === null || threadId !== null || before.channelId !== channelId || !isFocusLost()) return;
+    const id = CSS.escape(before.threadId);
+    const back = [`[data-replies="${id}"]`, `[data-message="${id}"] [data-more]`, `[data-message="${id}"]`].map((q) => roomRef.current?.querySelector<HTMLElement>(q)).find(Boolean);
+    if (back) back.focus({ preventScroll: true });
+    else if (touch) titleRef.current?.focus({ preventScroll: true });
+    else focusField();
+  }, [channelId, threadId, touch, focusField]);
+
   const onPick = (e: MouseEvent, id: string) => {
     // 새 탭으로 여는 것은 막지 않는다
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -125,7 +195,8 @@ export function ChatScreen() {
     if (id !== channelId) picked.current = id;
     else {
       e.preventDefault();
-      if (!touch) focusField();
+      if (covered) closeThread();
+      else if (!touch) focusField();
     }
   };
   const openChannel = (id: string, replace = false) => {
@@ -136,7 +207,8 @@ export function ChatScreen() {
   /* ---------- 메시지 ---------- */
 
   const { open: openEdit } = editor;
-  const onEdit = useCallback((m: ChatMessage) => !stop() && openEdit(m), [stop, openEdit]);
+  const onEdit = useCallback((m: ChatMessage) => !stop() && openEdit(m, 'room'), [stop, openEdit]);
+  const onEditInThread = useCallback((m: ChatMessage) => !stop() && openEdit(m, 'thread'), [stop, openEdit]);
 
   const [removingId, setRemovingId] = useState<string | null>(null);
   const { run: runRemove } = useAction((m: ChatMessage) => actions.remove(m), {
@@ -200,6 +272,17 @@ export function ChatScreen() {
     else void navigate(list, { replace: true });
   };
 
+  const mute = useAction((id: string, muted: boolean) => actions.setMuted(id, muted), {
+    errorOverrides: { FORBIDDEN: MSG.server },
+    onError: (e) => e.code === 'FORBIDDEN' && !actions.isStillMember(),
+  });
+  const onMute = async (muted: boolean) => {
+    if (!channel || mute.pending) return;
+    const result = await mute.run(channel.id, muted);
+    if (result === 'gone') toast.info(CHAT_MSG.channelGone);
+    if (result === 'saved') toast.success(muted ? CHAT_MSG.muted : CHAT_MSG.unmuted);
+  };
+
   const onPickTeam = (teamId: string) => {
     if (!stop()) void navigate(paths.teamChat(teamId));
   };
@@ -240,40 +323,67 @@ export function ChatScreen() {
           />
         ) : null}
         {showRoom ? (
-          stage === 'ready' && (channelStage === 'deleted' || channelStage === 'missing') ? (
-            <ChannelNotice
-              key={channelStage}
-              kind={channelStage}
-              texts={channelStage === 'deleted' ? kept : []}
-              replaced={channelStage === 'deleted' || fromList}
-              action={
-                phone ? (
-                  <Button variant="outline" onClick={goToList}>
-                    채널 목록으로
-                  </Button>
-                ) : undefined
-              }
-            />
-          ) : (
-            <Room
-              view={view}
-              me={me}
-              leader={leader}
-              touch={touch}
-              held={held}
-              back={back}
-              editor={editor}
-              removingId={removingId}
-              titleRef={titleRef}
-              fieldRef={fieldRef}
-              onEdit={onEdit}
-              onRemove={onRemove}
-              onRename={onRename}
-              onDeleteChannel={() => void onDeleteChannel()}
-              stop={stop}
-              focusField={focusField}
-            />
-          )
+          <div ref={roomRef} className={s.stage} data-beside={thread && wide ? '' : undefined}>
+            {stage === 'ready' && (channelStage === 'deleted' || channelStage === 'missing') ? (
+              <ChannelNotice
+                key={channelStage}
+                kind={channelStage}
+                texts={channelStage === 'deleted' ? kept : []}
+                replaced={channelStage === 'deleted' || fromList}
+                action={
+                  phone ? (
+                    <Button variant="outline" onClick={goToList}>
+                      채널 목록으로
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <Room
+                view={view}
+                me={me}
+                leader={leader}
+                touch={touch}
+                held={held}
+                back={back}
+                editor={editor}
+                removingId={removingId}
+                covered={covered}
+                threadId={threadId}
+                titleRef={titleRef}
+                fieldRef={fieldRef}
+                onReply={openThread}
+                onEdit={onEdit}
+                onRemove={onRemove}
+                onRename={onRename}
+                onDeleteChannel={() => void onDeleteChannel()}
+                onMute={(muted) => void onMute(muted)}
+                stop={stop}
+                focusField={focusField}
+              />
+            )}
+            {thread ? (
+              <ThreadPanel
+                key={thread.id}
+                view={view}
+                thread={thread}
+                covers={covered}
+                me={me}
+                touch={touch}
+                held={held}
+                editor={editor}
+                removingId={removingId}
+                titleRef={threadTitleRef}
+                fieldRef={replyRef}
+                kept={keptReplies}
+                replaced={opened}
+                onEdit={onEditInThread}
+                onRemove={onRemove}
+                stop={stop}
+                onClose={closeThread}
+              />
+            ) : null}
+          </div>
         ) : null}
       </div>
       {dialog ? (

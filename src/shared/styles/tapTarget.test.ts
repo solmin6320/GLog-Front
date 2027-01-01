@@ -46,6 +46,9 @@ const PHONE_ONLY = [
   'HeaderSearch .option',
   'HeaderSearch .stateText',
   'IconButton .ib:not(.sm)',
+  // 누르는 것이 아니라 위 DataTable 카드 줄의 자리를 잡아 두는 뼈대
+  'Skeleton .button',
+  'Skeleton .tall',
 ];
 
 /** 누름 영역 44를 공용 규칙으로 넓히는 것 */

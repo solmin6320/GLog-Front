@@ -29,16 +29,20 @@ export function setDevice({ width = 1280, touch = false, reduced = true }: { wid
   );
 }
 
-export const scroller = () => document.querySelector<HTMLElement>('.scroll')!;
-const heightOf = (el: Element) => (el.matches('.day, .fresh') ? 30 : 40);
-const blocksIn = (el: Element) => Array.from(el.querySelectorAll('.more, .day, .fresh, .msg'));
+export const scroller = () => document.querySelector<HTMLElement>('.room:not(.thread) .scroll')!;
+/** 답글 칸의 목록 */
+export const threadScroller = () => document.querySelector<HTMLElement>('.thread .scroll')!;
+const BLOCKS = '.more, .moreBelow, .day, .fresh, .count, .none, .msg';
+const heightOf = (el: Element) => (el.matches('.day, .fresh, .count') ? 30 : 40);
+const blocksIn = (el: Element) => Array.from(el.querySelectorAll(BLOCKS));
 
-/** 메시지 목록에 높이를 준다. view를 바꾸면 칸이 낮아지거나 높아진 것이다 */
+/** 메시지 목록에 높이를 준다. view를 바꾸면 칸이 낮아지거나 높아진 것이다. extra는 폭이 좁아져 늘어난 줄의 높이 */
 export function fakeLayout(view = 400) {
-  const layout = { view, resized: () => undefined as void };
+  const layout = { view, extra: (_el: Element) => 0, resized: () => undefined as void };
+  const tall = (el: Element) => heightOf(el) + layout.extra(el);
   const tops = new WeakMap<Element, number>();
   const list = (el: Element) => el.matches('.scroll');
-  const full = (el: Element) => blocksIn(el).reduce((n, b) => n + heightOf(b), 0);
+  const full = (el: Element) => blocksIn(el).reduce((n, b) => n + tall(b), 0);
   const own = (name: 'scrollHeight' | 'clientHeight', get: (el: Element) => number) => {
     const was = Object.getOwnPropertyDescriptor(Element.prototype, name)!;
     vi.spyOn(Element.prototype, name, 'get').mockImplementation(function (this: Element) {
@@ -58,13 +62,14 @@ export function fakeLayout(view = 400) {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     if (list(this)) return new DOMRect(0, 0, 600, layout.view);
     const box = this.closest('.scroll');
-    if (!box || !this.matches('.more, .day, .fresh, .msg')) return rect.call(this);
-    let top = Math.max(0, layout.view - full(box));
+    if (!box || !this.matches(BLOCKS)) return rect.call(this);
+    // 대화는 아래에, 답글은 위에 붙는다
+    let top = box.closest('.thread') ? 0 : Math.max(0, layout.view - full(box));
     for (const b of blocksIn(box)) {
       if (b === this) break;
-      top += heightOf(b);
+      top += tall(b);
     }
-    return new DOMRect(0, top - box.scrollTop, 600, heightOf(this));
+    return new DOMRect(0, top - box.scrollTop, 600, tall(this));
   });
   // 크기가 바뀐 것을 알리는 때를 테스트가 정한다
   const watchers = new Set<() => void>();
@@ -89,9 +94,8 @@ export function fakeLayout(view = 400) {
 }
 
 /** 회원이 스크롤을 옮긴다 */
-export const scrollTo = (top: number) =>
+export const scrollTo = (top: number, el = scroller()) =>
   act(() => {
-    const el = scroller();
     el.dispatchEvent(new Event('wheel'));
     el.scrollTop = top;
     el.dispatchEvent(new Event('scroll'));
@@ -107,6 +111,7 @@ export async function openChatScreen(path: string, o: RenderRouteOptions = {}): 
   return { ...r, user: userEvent.setup({ delay: null }) };
 }
 
+export const replyField = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: /에 달 답글$/ });
 export const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: /에 보낼 메시지$/ });
 /** 대화까지 그려질 때를 기다린다 */
 export async function openRoom(path = '/teams/1/chat/11', o: RenderRouteOptions = {}): Promise<ChatScreenProbe> {
@@ -119,7 +124,7 @@ export async function openRoom(path = '/teams/1/chat/11', o: RenderRouteOptions 
 export const button = (name: string | RegExp) => screen.getByRole('button', { name });
 export const heading = (name: string | RegExp) => screen.getByRole('heading', { name });
 /** 메시지 목록에 보이는 줄의 글 */
-export const lines = () => blocksIn(document.body).map((b) => (b.matches('.msg') ? (b.querySelector('.text, .goneText')?.textContent ?? '(수정 중)') : b.textContent));
+export const lines = (el: Element = scroller()) => blocksIn(el).map((b) => (b.matches('.msg') ? (b.querySelector('.text, .goneText')?.textContent ?? '(수정 중)') : b.textContent));
 export const rowOf = (text: string) => screen.getByText(text, { selector: '.text' }).closest('li')!;
 export const inRow = (text: string) => within(rowOf(text));
 export const said = () => document.querySelector('[data-chat] > [aria-live="polite"]')?.textContent;

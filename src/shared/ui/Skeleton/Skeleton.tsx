@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { cx } from '../cx';
 import { VisuallyHidden } from '../VisuallyHidden';
 import styles from './Skeleton.module.css';
 
@@ -13,6 +14,22 @@ export function Skeleton({ width = '100%', height = 14, radius }: { width?: numb
       aria-hidden="true"
       data-skeleton=""
     />
+  );
+}
+
+/**
+ * 글자가 정하는 높이는 실제 부품(children)을 숨겨 자리만 잡고, 그 자리 왼쪽 가운데에 회색 줄을 놓는다 (시각규격 8절 C-8).
+ * 읽기에서 빼는 것(aria-hidden)은 쓰는 쪽이 뼈대 전체에 건다.
+ */
+export function Hold({ width, height, children }: { width: number; height: number; children: ReactNode }) {
+  return (
+    // 숨긴 글자가 짧아도 회색 줄은 정한 폭 그대로
+    <div className={styles.holdBox} style={{ minWidth: width }}>
+      <div className={styles.hold}>{children}</div>
+      <span className={styles.holdBar}>
+        <Skeleton width={width} height={height} />
+      </span>
+    </div>
   );
 }
 
@@ -42,10 +59,23 @@ export function ListSkeleton({ rows = 5 }: { rows?: number }) {
   );
 }
 
-export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: number }) {
+/** 카드 한 칸의 높이를 정하는 것 — 글자 한 줄 · 배지 · 사진 · 버튼 · 두 줄(누름 44) */
+type CardCell = 'text' | 'badge' | 'photo' | 'button' | 'tall';
+
+/**
+ * 767 이하에서는 DataTable이 줄마다 카드로 쌓이므로 뼈대도 카드로 쌓는다 — 받은 뒤 아래가 밀리지 않게 (시각규격 8절 C-8).
+ * card: 칸 차례대로 그 칸에 놓일 것. 적지 않은 칸은 글자 한 줄이다.
+ * folded: 카드가 아니라 한 줄로 접히는 줄 수, 뒤에서부터 (주간 활동의 활동 없는 날). 768 이상은 둘과 상관없이 표 모양이다.
+ */
+export function TableSkeleton({ rows = 5, cols = 4, card = [], folded = 0 }: { rows?: number; cols?: number; card?: readonly CardCell[]; folded?: number }) {
   const cells = (h: number) =>
     Array.from({ length: cols }, (_, c) => (
-      <span key={c} className={styles.tCell}>
+      <span key={c} className={cx(styles.tCell, styles[card[c] ?? 'text'])}>
+        {c === 0 ? null : (
+          <span className={styles.tLabel}>
+            <Skeleton width={40} height={12} />
+          </span>
+        )}
         <Skeleton width={c === 0 ? '80%' : '50%'} height={h} />
       </span>
     ));
@@ -55,7 +85,7 @@ export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: nu
         {cells(12)}
       </div>
       {Array.from({ length: rows }, (_, r) => (
-        <div key={r} className={styles.tRow} aria-hidden="true">
+        <div key={r} className={cx(styles.tRow, r >= rows - folded && styles.folded)} aria-hidden="true">
           {cells(16)}
         </div>
       ))}

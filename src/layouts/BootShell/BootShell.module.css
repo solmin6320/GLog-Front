@@ -18,18 +18,24 @@
   padding-left: 74px;
 }
 
+/* 1023 이하 AppLayout: 헤더 gap 8 → padding 20 + ☰ 40 + gap 8 = 68 (시각규격 37절 14-5) */
+@media screen and (max-width: 1023px) {
+  .app {
+    padding-left: 68px;
+  }
+}
 @media screen and (max-width: 767px) {
   .bar {
     padding: 0 16px;
   }
-  /* 767 이하 AppLayout: padding 12 + ☰ 44 + gap 8 = 64 */
-  .app {
-    padding-left: 64px;
-  }
-}
-/* 359 이하 AppLayout: 헤더 gap 4 → padding 12 + ☰ 44 + gap 4 = 60 (design-a visual 4-4절) */
-@media screen and (max-width: 359px) {
+  /* 767 이하 AppLayout: padding 12 + ☰ 44 + gap 4 = 60 */
   .app {
     padding-left: 60px;
+  }
+}
+/* 359 이하 AppLayout: padding 8 + ☰ 44 + gap 4 = 56. 로고는 글자 없이 44 칸의 가운데라 표시는 69에서 시작한다 */
+@media screen and (max-width: 359px) {
+  .app {
+    padding-left: 56px;
   }
 }

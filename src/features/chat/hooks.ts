@@ -4,18 +4,45 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { useApolloClient } from '@apollo/client/react';
-import { buildTimeline, type TimelineItem } from '@/domain/chatMessages';
-import { chatSendFailure, MSG } from '@/domain/messages';
+import { buildTimeline, type PendingMessage, type TimelineItem } from '@/domain/chatMessages';
+import { CHAT_MSG, chatSendFailure, messageFor, MSG } from '@/domain/messages';
 import { useViewer, useWriteHold } from '@/session';
 import { useToast } from '@/shared/ui';
 import { memberChat, type DeskChannel, type SendResult } from './desk';
 import { readLastChannel, rememberChannel } from './lastChannel';
-import { createTeamChat, type TeamChat, type TeamChatState } from './teamChat';
+import { createTeamChat, type ChatPlace, type TeamChat, type TeamChatState } from './teamChat';
 
 export type TeamChatApi = Pick<
   TeamChat,
-  'retry' | 'reconnect' | 'retryChannel' | 'setAtBottom' | 'loadOlder' | 'edit' | 'putBack' | 'isStillMember' | 'remove' | 'createChannel' | 'renameChannel' | 'deleteChannel'
-> & {
+  | 'retry'
+  | 'reconnect'
+  | 'retryChannel'
+  | 'setAtBottom'
+  | 'loadOlder'
+  | 'loadNewer'
+  | 'toLatest'
+  | 'setCovered'
+  | 'loadMembers'
+  | 'retryThread'
+  | 'setThreadAtBottom'
+  | 'loadOlderReplies'
+  | 'loadNewerReplies'
+  | 'edit'
+  | 'putBack'
+  | 'isStillMember'
+  | 'remove'
+  | 'createChannel'
+  | 'renameChannel'
+  | 'setMuted'
+  | 'deleteChannel'
+> &
+  FieldApi & {
+    /** 답글의 입력칸 */
+    reply: FieldApi;
+  };
+
+/** 입력칸 하나가 하는 일 */
+export type FieldApi = {
   /** 입력칸의 글을 보낸다. 오프라인이면 토스트로 말하고 글은 그대로 둔다 */
   send(): SendResult;
   write(text: string): void;
@@ -28,6 +55,10 @@ export type TeamChatView = TeamChatState & {
   timeline: readonly TimelineItem[];
   /** 이 채널의 입력칸 */
   composer: DeskChannel;
+  /** 답글 칸에 그릴 차례. 원래 메시지는 없다 */
+  replies: readonly TimelineItem[];
+  /** 이 스레드의 입력칸 */
+  replyComposer: DeskChannel;
   /** 주소에 채널이 없을 때 열 채널. 마지막에 본 것, 없으면 맨 위. 채널이 없거나 아직 모르면 null */
   defaultChannelId: string | null;
   /** 열지 않은 채널의 안 읽은 수의 합 — 휴대폰 [뒤로] */
@@ -36,9 +67,10 @@ export type TeamChatView = TeamChatState & {
 };
 
 const NO_CHANNEL = '';
+const NOTHING_PENDING: readonly PendingMessage[] = [];
 
-/** 팀 하나의 채팅. channelId = 주소의 채널, 목록만 보는 화면이면 null. RequireActiveMember 아래에서 쓴다 */
-export function useTeamChat(teamId: string, channelId: string | null): TeamChatView {
+/** 팀 하나의 채팅. channelId = 주소의 채널, 목록만 보는 화면이면 null. at = 주소의 스레드와 메시지. RequireActiveMember 아래에서 쓴다 */
+export function useTeamChat(teamId: string, channelId: string | null, { thread: threadId = null, message = null }: ChatPlace = {}): TeamChatView {
   const client = useApolloClient();
   const { id: memberId } = useViewer();
   const { reason } = useWriteHold();
@@ -50,12 +82,18 @@ export function useTeamChat(teamId: string, channelId: string | null): TeamChatV
   const state = useSyncExternalStore(chat.subscribe, chat.getState);
   const composer = useSyncExternalStore(desk.subscribe, () => desk.channel(channelId ?? NO_CHANNEL));
 
+  const replyComposer = useSyncExternalStore(desk.subscribe, () => desk.channel(threadId ?? NO_CHANNEL));
+
   // 화면을 떠난 뒤의 실패도 말해야 해서 풀지 않는다. 다음에 연 채팅이 갈아 끼운다
   useEffect(() => {
     desk.reportTo((f) => {
-      const notice = chatSendFailure({ ...f.error, kind: f.kind, alone: f.alone, away: f.away, channel: f.channel.name });
+      const notice = chatSendFailure({ ...f.error, kind: f.kind, alone: f.alone, away: f.away, reply: f.place.parentId !== null, channel: f.place.name });
       if (notice) toast[notice.tone](notice.text);
-      chat.checkAfterSend(f.error);
+      chat.checkAfterSend(f.error, f.place.parentId);
+    });
+    chat.tellTo((t) => {
+      if (t.kind === 'messageGone') toast.info(CHAT_MSG.messageGone);
+      else toast.error(messageFor(t.error));
     });
   }, [desk, chat, toast]);
 
@@ -64,7 +102,7 @@ export function useTeamChat(teamId: string, channelId: string | null): TeamChatV
     if (reason) chat.pause();
     else chat.resume();
   }, [chat, reason]);
-  useLayoutEffect(() => chat.open(channelId), [chat, channelId]);
+  useLayoutEffect(() => chat.open(channelId, { thread: threadId, message }), [chat, channelId, threadId, message]);
   useEffect(() => {
     chat.start();
     return () => chat.stop();
@@ -79,27 +117,46 @@ export function useTeamChat(teamId: string, channelId: string | null): TeamChatV
   const last = readLastChannel(memberId, teamId);
   const defaultChannelId = (state.channels.find((c) => c.id === last) ?? state.channels[0])?.id ?? null;
 
-  const send = useCallback((): SendResult => {
-    const result = chat.send();
-    if (result === 'offline') toast.error(MSG.network);
-    return result;
-  }, [chat, toast]);
+  const told = useCallback(
+    (result: SendResult): SendResult => {
+      if (result === 'offline') toast.error(MSG.network);
+      return result;
+    },
+    [toast],
+  );
   const actions = useMemo<TeamChatApi>(
     () => ({
       ...chat,
-      send,
+      send: () => told(chat.send()),
       write: (text) => {
-        if (channelId) desk.write(channelId, text);
+        if (channelId) desk.write({ channelId, parentId: null }, text);
       },
-      setComposing: desk.setComposing,
+      setComposing: (on) => desk.setComposing(channelId ?? NO_CHANNEL, on),
+      reply: {
+        send: () => told(chat.sendReply()),
+        write: (text) => {
+          if (channelId && threadId) desk.write({ channelId, parentId: threadId }, text);
+        },
+        setComposing: (on) => desk.setComposing(threadId ?? NO_CHANNEL, on),
+      },
     }),
-    [chat, desk, send, channelId],
+    [chat, desk, told, channelId, threadId],
   );
 
   const messages = state.channel?.messages;
   const unreadLine = state.channel?.unreadLine ?? null;
-  const timeline = useMemo(() => buildTimeline({ messages: messages ?? [], pending: composer.pending, unreadLine, me: memberId }), [messages, composer.pending, unreadLine, memberId]);
+  // 아래가 끊어져 있으면 보내는 중인 줄을 그 끝에 붙이지 않는다
+  const pending = (state.channel?.newer ?? 'end') === 'end' ? composer.pending : NOTHING_PENDING;
+  const timeline = useMemo(() => buildTimeline({ messages: messages ?? [], pending, unreadLine, me: memberId }), [messages, pending, unreadLine, memberId]);
+  const { thread } = state;
+  const answers = thread?.messages;
+  const sending = thread?.stage === 'ready' && thread.newer === 'end' ? replyComposer.pending : NOTHING_PENDING;
+  const replies = useMemo(() => {
+    const items = buildTimeline({ messages: answers ?? [], pending: sending, unreadLine: null, me: memberId });
+    // 첫 답글 위에는 날짜 줄이 없다(시각규격 37절 14-2)
+    return items[0]?.kind === 'date' ? items.slice(1) : items;
+  }, [answers, sending, memberId]);
   const unreadElsewhere = useMemo(() => state.channels.reduce((n, c) => (c.id === channelId ? n : n + c.unread), 0), [state.channels, channelId]);
 
-  return { ...state, timeline, composer, defaultChannelId, unreadElsewhere, actions };
+  return { ...state, timeline, composer, replies, replyComposer, defaultChannelId, unreadElsewhere, actions };
 }

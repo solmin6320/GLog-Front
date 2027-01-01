@@ -25,7 +25,10 @@ beforeEach(() => {
   serveChat(world);
 });
 
-const TOPICS = ['/topic/teams/1/channels', '/topic/channels/11', '/topic/channels/12'];
+/** 사이트 전체가 듣는 내 알림. 채팅은 같은 연결에 자기 주소를 더한다(49-17) */
+const QUEUE = '/user/queue/notifications';
+const CHAT_TOPICS = ['/topic/teams/1/channels', '/topic/channels/11', '/topic/channels/12'];
+const TOPICS = [QUEUE, ...CHAT_TOPICS];
 const clientIds = () => backend.calls('sendChatMessage').map((c) => c.args.clientId);
 const readUpTo = () => backend.calls('markChannelRead').map((c) => c.args.messageId);
 
@@ -40,7 +43,7 @@ describe('여는 순서 (49-6)', () => {
     });
     const chat = await openReady();
     expect(order[0]).toBe('channels:0');
-    expect(order[order.length - 1]).toBe('channels:3');
+    expect(order[order.length - 1]).toBe('channels:4');
     expect(realtime.topics()).toEqual(TOPICS);
     expect(realtime.tokens).toEqual(['Bearer test.member']);
     expect(realtime.urls()[0]).toBe('ws://localhost:3000/__backend/ws');
@@ -100,14 +103,14 @@ describe('여는 순서 (49-6)', () => {
     const made = world.channels[0]!;
     world.channels = [];
     const chat = await openReady({ channel: null });
-    expect(realtime.topics()).toEqual([TOPICS[0]]);
+    expect(realtime.topics()).toEqual(TOPICS.slice(0, 2));
     expect(chat.view().defaultChannelId).toBeNull();
     world.channels = [made];
     world.tellChannel('CHANNEL_CREATED', made);
     await quiet();
     expect(chat.view().channels.map((c) => c.name)).toEqual(['일반']);
     expect(chat.view().defaultChannelId).toBe('11');
-    expect(realtime.topics()).toEqual([TOPICS[0], '/topic/channels/11']);
+    expect(realtime.topics()).toEqual(TOPICS.slice(0, 3));
   });
 });
 
@@ -672,8 +675,10 @@ describe('CT15 거절당한 연결', () => {
     const chat = await openReady();
     await chat.act((v) => v.actions.write('쓰던 글'));
     world.memberIds = ['2'];
-    const subscribed = realtime.log.filter((l) => l.startsWith('SUBSCRIBE')).length;
     refuse();
+    await pass(1500);
+    realtime.answer = 'accept';
+    const from = realtime.log.length;
     await pass(5000);
     const v = chat.view();
     expect(v.stage).toBe('left');
@@ -681,11 +686,10 @@ describe('CT15 거절당한 연결', () => {
     expect(texts(v)).toEqual([]);
     expect(v.channel!.name).toBe('');
     expect(v.composer.draft.text).toBe('쓰던 글');
-    expect(realtime.live()).toBe(0);
-    const attempts = realtime.attempts();
+    // 팀을 떠나도 내 알림은 계속 듣는다
     await pass(60_000);
-    expect(realtime.attempts()).toBe(attempts);
-    expect(realtime.log.filter((l) => l.startsWith('SUBSCRIBE'))).toHaveLength(subscribed);
+    expect(realtime.topics()).toEqual([QUEUE]);
+    expect(realtime.log.slice(from).filter((l) => l.startsWith('SUBSCRIBE /topic'))).toEqual([]);
   });
 
   it('아직 팀원이면 채널 목록을 맞춘 뒤 다시 연결한다', async () => {
@@ -695,7 +699,7 @@ describe('CT15 거절당한 연결', () => {
     realtime.drop(1008);
     await pass(100);
     expect(count('me')).toBe(asked + 1);
-    expect(realtime.topics()).toEqual(TOPICS.slice(0, 2));
+    expect(realtime.topics()).toEqual(TOPICS.slice(0, 3));
     expect(chat.view().stage).toBe('ready');
   });
 
@@ -726,16 +730,37 @@ describe('CT15 거절당한 연결', () => {
 });
 
 describe('CT19 답글 소식', () => {
-  it('목록에도 안 읽은 수에도 들어가지 않는다', async () => {
+  it('목록에도 채널의 안 읽은 수에도 들어가지 않고 원래 메시지의 답글 수만 바뀐다', async () => {
     const root = world.put('11', '1', '처음');
     const chat = await openReady();
-    const reply = (channelId: string) => ({ id: messageId(900), channelId, authorId: '2', content: '답글', createdAt: '2026-10-01T09:30:00', editedAt: null, deleted: false, clientId: null });
-    expect(world.tell(reply('11'), 'MESSAGE_CREATED', { parentId: root.id })).toBe(1);
-    world.tell(reply('12'), 'MESSAGE_CREATED', { parentId: root.id });
-    realtime.emit('/topic/channels/11', { type: 'THREAD_UPDATED', channelId: '11', messageId: root.id, replyCount: 1 });
+    const reply = world.reply(root, '2', '답글');
+    world.tell(reply, 'MESSAGE_UPDATED');
+    world.tellDeleted('11', reply.id, root.id);
     await quiet();
     expect(texts(chat.view())).toEqual(['처음']);
+    expect(chat.view().channel!.messages[0]).toMatchObject({ replyCount: 1, lastReplyAt: reply.createdAt });
     expect(chat.view().channels.map((c) => c.unread)).toEqual([0, 0]);
+  });
+});
+
+describe('채널 알림 끄기 (49-17)', () => {
+  it('CN6 껐다가 켠다. 꺼도 안 읽은 수는 그대로 는다', async () => {
+    const chat = await openReady();
+    expect(chat.view().channels.map((c) => c.muted)).toEqual([false, false]);
+    expect(await chat.run((v) => v.actions.setMuted('12', true))).toBe('saved');
+    expect(chat.view().channels.map((c) => c.muted)).toEqual([false, true]);
+    world.say('12', '2', '조용히');
+    await quiet();
+    expect(chat.view().channels.map((c) => c.unread)).toEqual([0, 1]);
+    await chat.run((v) => v.actions.setMuted('12', false));
+    expect(chat.view().channels[1]).toEqual({ id: '12', name: '자유', unread: 1, muted: false });
+  });
+
+  it('이미 삭제된 채널이면 목록에서 빼고 알린다', async () => {
+    const chat = await openReady();
+    world.channels = world.channels.filter((c) => c.id !== '12');
+    expect(await chat.run((v) => v.actions.setMuted('12', true))).toBe('gone');
+    expect(chat.view().channels.map((c) => c.id)).toEqual(['11']);
   });
 });
 
@@ -752,9 +777,9 @@ describe('CT21 팀 바꾸기와 StrictMode', () => {
     await chat.go({ team: '2', channel: '21' });
     await settle(() => expect(chat.view().channel?.stage).toBe('ready'));
     const log = realtime.log.slice(before);
-    expect(asked[0]).toBe('2:0');
-    expect(log.slice(0, 4)).toEqual([...TOPICS.map((t) => `UNSUBSCRIBE ${t}`), 'CLOSE']);
-    expect(realtime.topics()).toEqual(['/topic/teams/2/channels', '/topic/channels/21']);
+    expect(asked[0]).toBe('2:1');
+    expect(log).toEqual([...CHAT_TOPICS.map((t) => `UNSUBSCRIBE ${t}`), 'SUBSCRIBE /topic/teams/2/channels', 'SUBSCRIBE /topic/channels/21']);
+    expect(realtime.topics()).toEqual([QUEUE, '/topic/teams/2/channels', '/topic/channels/21']);
   });
 
   it('effect가 두 번 돌아도 연결 하나에 주소마다 한 번만 구독한다', async () => {
@@ -776,13 +801,12 @@ describe('CT21 팀 바꾸기와 StrictMode', () => {
     expect(realtime.log).toEqual(log);
   });
 
-  it('화면을 떠나면 끊는다', async () => {
+  it('화면을 떠나면 채팅의 구독만 풀고 연결은 둔다', async () => {
     const chat = await openReady();
     await chat.go({ shown: false });
-    expect(realtime.live()).toBe(0);
-    const attempts = realtime.attempts();
     await pass(60_000);
-    expect(realtime.attempts()).toBe(attempts);
+    expect(realtime.topics()).toEqual([QUEUE]);
+    expect(realtime.attempts()).toBe(1);
   });
 });
 
@@ -863,7 +887,7 @@ describe('채널 (49-10 · 49-12)', () => {
     expect(chat.view().channel!.stage).toBe('deleted');
     expect(chat.view().channels.map((c) => c.id)).toEqual(['12']);
     expect(chat.view().composer.draft.text).toBe('쓰던 글');
-    expect(realtime.topics()).toEqual([TOPICS[0], TOPICS[2]]);
+    expect(realtime.topics()).toEqual([QUEUE, CHAT_TOPICS[0], CHAT_TOPICS[2]]);
     await chat.go({ channel: '12' });
     await chat.go({ channel: '11' });
     expect(chat.view().composer.draft.text).toBe('');

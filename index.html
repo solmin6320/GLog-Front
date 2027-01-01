@@ -35,12 +35,16 @@
       .boot-mark i { display: block; width: 8px; height: 8px; border-radius: 4px; background: #c0e3cd; }
       .boot-mark i:nth-child(1), .boot-mark i:nth-child(4) { background: #3a9a5e; }
       .boot-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+      @media screen and (max-width: 1023px) {
+        html[data-shell='app'] .boot-bar { padding-left: 68px; }
+      }
       @media screen and (max-width: 767px) {
         .boot-bar { padding: 0 16px; }
-        html[data-shell='app'] .boot-bar { padding-left: 64px; }
+        html[data-shell='app'] .boot-bar { padding-left: 60px; }
       }
       @media screen and (max-width: 359px) {
-        html[data-shell='app'] .boot-bar { padding-left: 60px; }
+        html[data-shell='app'] .boot-bar { padding-left: 69px; }
+        html[data-shell='app'] .boot-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
       }
     </style>
   </head>
@@ -48,7 +52,7 @@
     <div id="root">
       <div class="boot">
         <div class="boot-bar" role="status">
-          <span class="boot-logo"><span class="boot-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>잔디로그</span>
+          <span class="boot-logo"><span class="boot-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="boot-name">잔디로그</span></span>
           <span class="boot-sr">불러오는 중이에요.</span>
         </div>
       </div>

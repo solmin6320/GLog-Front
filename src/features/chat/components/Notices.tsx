@@ -60,6 +60,19 @@ export function ChannelNotice({ kind, texts, replaced, action }: { kind: 'delete
   );
 }
 
+/** 답글 칸의 안내 — 원래 메시지가 없다 (49-15) */
+export function ThreadGone({ texts, replaced, action }: { texts: readonly string[]; replaced: boolean; action: ReactNode }) {
+  const ref = useTitleFocus(replaced);
+  return (
+    <div className={s.noticeScroll}>
+      <div className={s.center}>
+        <EmptyState inset title="삭제된 메시지예요." action={action} titleRef={ref} />
+        <KeptTexts texts={texts} />
+      </div>
+    </div>
+  );
+}
+
 /** 채널 0개 — 목록과 대화를 나누지 않고 안내 하나만 (49-6) */
 export function NoChannels({
   team,

@@ -59,7 +59,7 @@ export { RowItem, RowList } from './RowList';
 
 // 상태
 export { EmptyState } from './EmptyState';
-export { CardSkeleton, ListSkeleton, PageSkeleton, Skeleton, TableSkeleton } from './Skeleton';
+export { CardSkeleton, Hold, ListSkeleton, PageSkeleton, Skeleton, TableSkeleton } from './Skeleton';
 export { LoadingDots, type LoadingDotsSize } from './LoadingDots';
 export { Spinner } from './Spinner';
 export { FullState } from './FullState';

@@ -157,7 +157,7 @@ export function MembersTab() {
         loading={list.loading}
         error={list.error}
         data={list.data}
-        skeleton={<TableSkeleton rows={5} cols={4} />}
+        skeleton={<TableSkeleton rows={5} cols={4} card={['tall', 'text', 'text', 'button']} />}
         onRetry={list.refetch}
       >
         {() =>

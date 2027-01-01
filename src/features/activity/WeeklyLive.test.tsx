@@ -36,10 +36,14 @@ describe('주간 활동', () => {
   it('저절로 하는 조회 한 번에 백엔드 요청 1개', async () => {
     open('/weekly');
     await weekReady();
-    await quiet();
+    // 실시간 연결이 이어지면 종의 숫자를 한 번 새로 읽는다(49-17). 그 뒤부터 센다
+    await pass(2 * S);
+    const bell = count('unreadNotificationCount');
+    expect(bell).toBe(2);
     const requests = watchRequests();
     await pass(131 * S);
     expect(requests()).toBe(1);
+    expect(count('unreadNotificationCount')).toBe(bell);
     expect(count('myWeeklyActivity')).toBe(2);
     expect(count('notices')).toBe(0);
   });

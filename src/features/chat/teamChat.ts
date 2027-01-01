@@ -1,10 +1,11 @@
 /**
- * 팀 하나의 채팅 상태 (흐름문구 49-6 ~ 49-10) — 구독 → 조회 → 합치기, 안 읽은 수와 자리, 읽음, 옛 메시지, 채널, 팀을 떠남.
+ * 팀 하나의 채팅 상태 (흐름문구 49-6 ~ 49-10 · 49-15 ~ 49-19) — 구독 → 조회 → 합치기, 안 읽은 수와 자리, 읽음, 옛 메시지, 그 메시지로, 채널, 팀을 떠남.
  * React 밖에 둔다: 실시간 소식 · 타이머 · 여러 조회의 답이 저마다 다른 때에 와서, 늘 지금 값을 보고 바꿔야 한다. 화면은 hooks.ts로 본다.
  *
  * - 순서: teamChannels로 팀원 확인 → 연결 · 구독 → teamChannels와 chatMessages를 다시 읽어 id로 합친다.
  *   3초 안에 연결되지 않으면 기다리지 않고 읽고, 나중에 연결되면 다시 읽는다. 끊긴 동안의 소식은 오지 않으므로 이어질 때마다 다시 읽는다
- * - 보내는 줄 · 쓰던 글은 desk.ts에 있다
+ * - 알림을 눌러 오래된 메시지로 가면 목록의 아래가 끊어져 있다(Log.newer). 그동안은 새 메시지를 붙이지 않고 수만 세고, 읽음을 보내지 않는다(49-19)
+ * - 열어 둔 스레드의 답글은 thread.ts에, 보내는 줄 · 쓰던 글은 desk.ts에 있다
  */
 import {
   applyLatest,
@@ -14,17 +15,21 @@ import {
   joinsUp,
   mergeMessages,
   type ChatMessage,
+  type ChatPerson,
   type MessagePage,
+  type MessageSpan,
 } from '@/domain/chatMessages';
 import { CHAT } from '@/domain/chatRules';
 import { normalizeMessage } from '@/domain/chatText';
 import { chatTopics, parseChatEvent } from '@/shared/api/chatEvents';
 import { normalizeError, type AppError } from '@/shared/api/errors';
-import { createRealtime, type RealtimeLink, type RealtimeSession } from '@/shared/api/realtime';
+import type { RealtimeLink, RealtimeSession } from '@/shared/api/realtime';
+import { realtimeHub } from '@/shared/api/realtimeHub';
 import { isBigintId } from '@/shared/lib/ids';
 import type { ChatChannel } from './api';
 import type { MemberChat, SendResult } from './desk';
 import { createReadMarks } from './readMarks';
+import { createThread, type GoTo, type MoreState, type Thread, type ThreadView } from './thread';
 
 /**
  * loading = 뼈대, ready = 쓸 수 있음, failed = teamChannels를 받지 못함(error), forbidden = 처음부터 팀원이 아님,
@@ -47,9 +52,15 @@ export type ChannelView = {
   unreadAbove: number;
   /** 위를 읽는 동안 아래에 온 남의 메시지 수 — '새 메시지 {N}개' */
   newBelow: number;
-  /** 바뀌면 맨 아래로 간다(내가 보냄 · 이어 읽지 못해 목록을 바꿈) */
+  /** 바뀌면 맨 아래로 간다(내가 보냄 · 이어 읽지 못해 목록을 바꿈 · 최근 메시지로) */
   jump: number;
-  older: 'more' | 'loading' | 'failed' | 'end';
+  /** 바뀌면 그 메시지로 간다(49-19) */
+  go: GoTo | null;
+  older: MoreState;
+  /** end가 아니면 아래가 끊어져 있다 — '최근 메시지로' */
+  newer: MoreState;
+  /** '최근 메시지로'를 처리하는 중 */
+  latest: boolean;
   /** 연 뒤 아직 새로 읽지 못했다. false가 되면 unreadLine이 정해졌다 — 화면이 처음 자리를 잡고 setAtBottom으로 알린다 */
   opening: boolean;
 };
@@ -65,17 +76,29 @@ export type TeamChatState = {
   reconnecting: boolean;
   /** 주소의 채널. 채널 목록만 보고 있으면 null */
   channel: ChannelView | null;
+  /** 주소의 스레드. 열지 않았으면 null */
+  thread: ThreadView | null;
 };
+
+/** 주소의 나머지(49-19). thread = 답글을 연 원래 메시지, message = 가서 강조할 메시지(thread가 있으면 그 답글) */
+export type ChatPlace = { thread?: string | null; message?: string | null };
+
+/** 화면이 토스트로 말할 것 — 주소의 메시지가 이미 지워짐 · '최근 메시지로'가 실패함 */
+export type ChatTold = { kind: 'messageGone' } | { kind: 'latestFailed'; error: AppError };
 
 /** 채널마다 가진 메시지. 다른 채널로 가도 남는다 */
 type Log = {
   loaded: boolean;
   messages: readonly ChatMessage[];
   cursor: string | null;
-  /** 지금 나가 있는 조회마다, 그 사이에 실시간이나 보내기의 답으로 온 id */
-  inFlight: Set<Set<string>>;
+  /** 더 새것 쪽으로 이어 읽을 자리. null이면 맨 아래까지 있다 */
+  newer: string | null;
+  /** 지금 나가 있는 조회마다, 그 사이에 실시간이나 보내기의 답으로 온 메시지 */
+  inFlight: Set<Map<string, ChatMessage>>;
   /** 조회가 나가 있는 동안 온 수정 — 아직 목록에 없는 메시지의 것도 잃지 않게 */
   edits: Map<string, ChatMessage>;
+  /** 조회가 나가 있는 동안 바뀐 답글 수 — 그 전에 만들어진 답이 되돌리지 않게 */
+  threads: Map<string, Replies>;
   /** 삭제된 id. 삭제되기 전에 만들어진 답에 섞여 와도 다시 그리지 않는다 */
   gone: Set<string>;
   /** 이어진 연결에서 읽어 빈틈이 없다. 끊기면 false */
@@ -85,6 +108,8 @@ type Log = {
   asked: number;
   applied: number;
 };
+
+type Replies = Pick<ChatMessage, 'replyCount' | 'lastReplyAt'>;
 
 /** 보고 있는 채널에만 있는 것. 채널을 바꾸면 새로 시작한다 */
 type Look = {
@@ -105,11 +130,21 @@ type Look = {
   bottomId: string | null;
   jump: number;
   older: 'idle' | 'loading' | 'failed';
+  newer: 'idle' | 'loading' | 'failed';
+  latest: boolean;
+  /** 아직 가지 못한 주소의 메시지. asked = 마지막으로 가려던 것 — 스레드를 닫아 같은 주소로 돌아와도 다시 가지 않는다 */
+  target: string | null;
+  asked: string | null;
+  go: GoTo | null;
+  /** 아래가 끊어진 동안, 열 때의 안 읽은 수 — 그 뒤에 온 것만 센다 */
+  unreadBase: number;
   /** 탭이 숨을 때의 가장 새 메시지. 그 뒤 처음 온 남의 메시지 위로 줄을 옮기면 null이 된다 */
   away: { after: string | null } | null;
 };
 
-const INITIAL: TeamChatState = { stage: 'loading', error: null, channels: [], link: 'ok', reconnecting: false, channel: null };
+const INITIAL: TeamChatState = { stage: 'loading', error: null, channels: [], link: 'ok', reconnecting: false, channel: null, thread: null };
+/** 답글이 남은 메시지를 지운 자리 (서버의 ChatMessageViews와 같은 모양) */
+const toDeleted = (m: ChatMessage): ChatMessage => ({ ...m, author: null, content: '', mentions: [], mentionAll: false, editedAt: null, deleted: true });
 
 const isVisible = () => document.visibilityState === 'visible';
 const newestId = (list: readonly ChatMessage[]) => list[list.length - 1]?.id ?? null;
@@ -122,6 +157,9 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
   const listeners = new Set<() => void>();
   const logs = new Map<string, Log>();
   let look: Look | null = null;
+  let thread: Thread | null = null;
+  /** 답글이 대화를 덮고 있다 — 대화는 보이지 않으니 읽음으로 바꾸지 않는다 */
+  let covered = false;
   let session: RealtimeSession | null = null;
   /** start마다 새 값. 멈춘 뒤나 다시 시작한 뒤에 온 옛 답을 버린다 */
   let run = 0;
@@ -134,29 +172,47 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
   let channelsReadAt = -Infinity;
   /** 내가 삭제하는 중인 채널 — 소식이 답보다 먼저 와도 '채널이 삭제됐어요.'를 보이지 않는다 */
   const deleting = new Set<string>();
+  /** 끊긴 동안 내가 보내 답글 수에 더한 답글 */
+  const counted = new Set<string>();
+  let members: Promise<readonly ChatPerson[]> | null = null;
+  let onTold: ((t: ChatTold) => void) | null = null;
 
-  const marks = createReadMarks((channelId, messageId) =>
-    api.markRead(channelId, messageId).catch((err: unknown) => {
-      onRefused(normalizeError(err));
-      throw err;
-    }),
-  );
+  const marking = (send: (id: string, to: string) => Promise<void>) =>
+    createReadMarks((id, to) =>
+      send(id, to).catch((err: unknown) => {
+        onRefused(normalizeError(err));
+        throw err;
+      }),
+    );
+  const marks = marking(api.markRead);
+  const threadMarks = marking(api.markThreadRead);
+  const flushMarks = () => {
+    marks.flush();
+    threadMarks.flush();
+  };
 
   /* ---------- 상태 ---------- */
 
   const emit = () => {
     for (const fn of [...listeners]) fn();
   };
+  const unreadOf = (channelId: string) => state.channels.find((c) => c.id === channelId)?.unread ?? 0;
+  /** 아래가 끊어진 동안 새로 온 수. 다른 탭에서 읽어 줄었으면 거기서부터 다시 센다 */
+  const newSince = (l: Look) => {
+    l.unreadBase = Math.min(l.unreadBase, unreadOf(l.id));
+    return unreadOf(l.id) - l.unreadBase;
+  };
   const viewOf = (l: Look | null): ChannelView | null => {
     if (!l) return null;
     const log = l.stage === 'ready' ? logs.get(l.id) : undefined;
     const messages = log?.messages ?? [];
-    const newBelow = l.atBottom ? 0 : messages.filter((m) => !m.deleted && !isMine(m, me) && (l.bottomId === null || m.id > l.bottomId)).length;
-    const older = log && log.cursor !== null ? (l.older === 'idle' ? 'more' : l.older) : 'end';
-    return { id: l.id, name: l.name, stage: l.stage, error: l.error, messages, unreadLine: l.unreadLine, unreadAbove: l.unreadAbove, newBelow, jump: l.jump, older, opening: l.opening };
+    const newBelow = log && log.newer !== null ? newSince(l) : l.atBottom ? 0 : messages.filter((m) => !m.deleted && !isMine(m, me) && (l.bottomId === null || m.id > l.bottomId)).length;
+    const side = (cursor: string | null | undefined, s: Look['older']): MoreState => (cursor == null ? 'end' : s === 'idle' ? 'more' : s);
+    return { id: l.id, name: l.name, stage: l.stage, error: l.error, messages, unreadLine: l.unreadLine, unreadAbove: l.unreadAbove, newBelow, jump: l.jump, go: l.go, older: side(log?.cursor, l.older), newer: side(log?.newer, l.newer), latest: l.latest, opening: l.opening };
   };
   const set = (patch: Partial<TeamChatState> = {}) => {
-    state = { ...state, ...patch, channel: viewOf(look) };
+    state = { ...state, ...patch };
+    state = { ...state, channel: viewOf(look), thread: thread?.view() ?? null };
     emit();
   };
   const setUnread = (channelId: string, next: (n: number) => number) =>
@@ -165,7 +221,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
   const logOf = (channelId: string): Log => {
     let log = logs.get(channelId);
     if (!log) {
-      log = { loaded: false, messages: [], cursor: null, inFlight: new Set(), edits: new Map(), gone: new Set(), synced: false, loose: new Set(), asked: 0, applied: 0 };
+      log = { loaded: false, messages: [], cursor: null, newer: null, inFlight: new Set(), edits: new Map(), threads: new Map(), gone: new Set(), synced: false, loose: new Set(), asked: 0, applied: 0 };
       logs.set(channelId, log);
     }
     return log;
@@ -175,7 +231,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
   /* ---------- 읽음과 안 읽은 자리 ---------- */
 
   const readIfSeen = () => {
-    if (!look || look.stage !== 'ready' || look.opening || look.placing || !look.atBottom || paused || !isVisible()) return;
+    if (!look || look.stage !== 'ready' || look.opening || look.placing || !look.atBottom || covered || paused || !isVisible() || logs.get(look.id)?.newer != null) return;
     const { id } = look;
     const channel = state.channels.find((c) => c.id === id);
     const newest = newestId(logs.get(id)?.messages ?? []);
@@ -221,10 +277,11 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     realtime.stop();
     session = null;
     connectWait?.();
+    closeThread(true);
     for (const c of state.channels) {
       marks.forget(c.id);
       // 보고 있던 채널에 쓰던 글은 [글 복사] 상자가 있는 동안 둔다
-      if (!isLooking(c.id)) desk.forget(c.id);
+      if (!isLooking(c.id)) desk.forgetChannel(c.id);
     }
     logs.clear();
     if (look) Object.assign(look, { name: '', stage: 'loading', error: null, unreadLine: null, unreadAbove: 0 });
@@ -234,8 +291,9 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
   const removeChannel = (channelId: string) => {
     logs.delete(channelId);
     marks.forget(channelId);
+    if (isLooking(channelId)) closeThread(true);
     if (look && look.id === channelId && !deleting.has(channelId)) Object.assign(look, { stage: 'deleted', error: null, unreadLine: null, unreadAbove: 0 });
-    else if (!isLooking(channelId)) desk.forget(channelId);
+    else if (!isLooking(channelId)) desk.forgetChannel(channelId);
     set({ channels: state.channels.filter((c) => c.id !== channelId) });
     follow();
   };
@@ -294,16 +352,52 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     for (const m of seen) desk.settle(m);
   };
 
-  /** 실시간이나 보내기의 답으로 온 메시지 하나 */
+  /** 답글 수와 마지막 시각을 원래 메시지에 적는다 */
+  const countReplies = (channelId: string, id: string, replies: Replies) => {
+    const log = logs.get(channelId);
+    if (log?.inFlight.size) log.threads.set(id, replies);
+    if (log) log.messages = log.messages.map((m) => (m.id === id ? { ...m, ...replies } : m));
+    if (thread?.id === id) thread.count(replies.replyCount, replies.lastReplyAt);
+    set();
+  };
+  const rootOf = (channelId: string, id: string) => logs.get(channelId)?.messages.find((m) => m.id === id) ?? (thread?.id === id ? thread.root() : null);
+
+  /** 보내기의 답. 끊긴 동안에는 답글 수의 소식이 오지 않으니 여기서 센다 */
+  const delivered = (m: ChatMessage) => {
+    if (!m.parentId) return receive(m);
+    if (thread?.id === m.parentId) thread.receive(m);
+    const root = session === null && !counted.has(m.id) ? rootOf(m.channelId, m.parentId) : null;
+    if (!root) return;
+    counted.add(m.id);
+    countReplies(m.channelId, root.id, { replyCount: root.replyCount + 1, lastReplyAt: m.createdAt });
+  };
+
+  /** 실시간이나 보내기의 답으로 온 최상위 메시지 하나. 아래가 끊어져 있으면 붙이지 않는다 */
   const receive = (m: ChatMessage) => {
     const log = logs.get(m.channelId);
     if (!log || log.gone.has(m.id)) return;
-    for (const fresh of log.inFlight) fresh.add(m.id);
+    for (const fresh of log.inFlight) fresh.set(m.id, m);
+    if (log.newer !== null) return desk.settle(m);
     if (!log.synced) log.loose.add(m.id);
     putMessages(m.channelId, log, mergeMessages(log.messages, [m]), [m]);
   };
 
-  const solidOf = (log: Log, fresh?: ReadonlySet<string>) => log.messages.filter((m) => !log.loose.has(m.id) && !fresh?.has(m.id));
+  /** 읽은 답에, 읽는 동안 온 수정 · 삭제 · 답글 수를 덮는다 */
+  const upToDate = (log: Log, list: readonly ChatMessage[]): ChatMessage[] =>
+    mergeMessages(
+      list.filter((m) => !log.gone.has(m.id)),
+      list.flatMap((m) => log.edits.get(m.id) ?? []),
+    ).map((m) => ({ ...m, ...log.threads.get(m.id) }));
+  const arrivedOf = (log: Log, fresh: ReadonlyMap<string, ChatMessage>) => upToDate(log, [...fresh.values()]);
+  /** 조회 하나가 끝났다 */
+  const landed = (log: Log, fresh: Map<string, ChatMessage>) => {
+    log.inFlight.delete(fresh);
+    if (log.inFlight.size) return;
+    log.edits.clear();
+    log.threads.clear();
+  };
+
+  const solidOf = (log: Log, fresh?: ReadonlyMap<string, unknown>) => log.messages.filter((m) => !log.loose.has(m.id) && !fresh?.has(m.id));
 
   /** 위를 읽는 중이면 가진 메시지가 나올 때까지 이어 읽는다(49-10). 다섯 번을 읽어도 이어지지 않으면 있는 데까지 */
   const readUntilJoined = async (channelId: string, log: Log, first: MessagePage, mine: number): Promise<MessagePage> => {
@@ -317,12 +411,20 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     return page;
   };
 
+  /** 맨 아래까지 있는 목록에서 안 읽은 자리를 찾는다 */
+  const seekFromOpening = (l: Look, log: Log) => {
+    const count = unreadOf(l.id);
+    seekUnread(l, log.messages, count);
+    l.unreadAbove = l.unreadLeft > 0 ? count : 0;
+    l.placing = l.unreadLine !== null;
+  };
+
   /** 맨 아래쪽을 새로 읽어 합친다. after = 함께 나간 채널 목록 — 안 읽은 자리를 그 수로 찾는다 */
-  const readLatest = async (channelId: string, after?: Promise<unknown>): Promise<void> => {
+  const readLatest = async (channelId: string, after?: Promise<unknown>): Promise<AppError | null> => {
     const mine = run;
     const log = logOf(channelId);
     const seq = (log.asked += 1);
-    const fresh = new Set<string>();
+    const fresh = new Map<string, ChatMessage>();
     const connected = session;
     log.inFlight.add(fresh);
     const isStale = () => mine !== run || logs.get(channelId) !== log || seq < log.applied;
@@ -334,21 +436,23 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
       failure = normalizeError(err);
     }
     await after;
-    log.inFlight.delete(fresh);
     if (isStale()) {
-      if (!log.inFlight.size) log.edits.clear();
-      return;
+      landed(log, fresh);
+      return failure;
     }
     if (page) {
       log.applied = seq;
-      const arrived = { ...page, messages: mergeMessages(page.messages.filter((m) => !log.gone.has(m.id)), page.messages.flatMap((m) => log.edits.get(m.id) ?? [])) };
+      const arrived = { ...page, messages: upToDate(log, page.messages) };
       const solid = solidOf(log, fresh);
       const replaced = log.loaded && solid.length > 0 && !joinsUp(solid, page);
-      const next = applyLatest(log.messages, log.cursor, arrived, fresh, solid);
+      // 아래가 끊어져 있었으면 그동안 온 것이 목록에 없다
+      const next = applyLatest(mergeMessages(log.messages, arrivedOf(log, fresh)), log.cursor, arrived, new Set(fresh.keys()), solid);
+      if (look && look.id === channelId && log.newer !== null) look.opening = true;
+      log.newer = null;
       log.loaded = true;
       // 구독한 뒤에 읽기 시작했고 그 연결이 그대로여야 빈틈이 없다
       log.synced = connected !== null && connected === session;
-      log.loose = new Set(log.synced ? [] : [...fresh].filter((id) => !arrived.messages.some((m) => m.id === id)));
+      log.loose = new Set(log.synced ? [] : [...fresh.keys()].filter((id) => !arrived.messages.some((m) => m.id === id)));
       log.cursor = next.nextCursor;
       if (look && look.id === channelId) {
         if (look.stage === 'loading' || look.stage === 'failed') Object.assign(look, { stage: 'ready', error: null });
@@ -357,25 +461,101 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
           if (!look.atBottom) Object.assign(look, { atBottom: true, bottomId: null, jump: look.jump + 1 });
         }
       }
-      if (!log.inFlight.size) log.edits.clear();
+      landed(log, fresh);
       putMessages(channelId, log, next.messages, arrived.messages);
       if (look && look.id === channelId && replaced && look.unreadLeft > 0) look.opening = true;
-    } else if (look && look.id === channelId && !log.loaded) {
-      Object.assign(look, { stage: 'failed', error: failure });
+    } else {
+      landed(log, fresh);
+      if (look && look.id === channelId && !log.loaded) Object.assign(look, { stage: 'failed', error: failure });
     }
     if (look && look.id === channelId) {
-      if (look.opening && log.loaded) {
+      // 주소의 메시지가 이 목록에 없으면 그 앞뒤를 받을 때까지 자리를 잡지 않는다
+      const { target } = look;
+      if (look.opening && log.loaded && (target === null || log.messages.some((m) => m.id === target))) {
         look.opening = false;
-        const count = state.channels.find((c) => c.id === channelId)?.unread ?? 0;
-        seekUnread(look, log.messages, count);
-        look.unreadAbove = look.unreadLeft > 0 ? count : 0;
-        look.placing = look.unreadLine !== null;
+        seekFromOpening(look, log);
+        if (target !== null) goTo(look, target);
       }
       if (isVisible() && page) look.away = null;
     }
     set();
     if (failure) onRefused(failure);
     readIfSeen();
+    return failure;
+  };
+
+  const goTo = (l: Look, id: string) => {
+    l.target = null;
+    l.go = { id, n: (l.go?.n ?? 0) + 1 };
+    // 화면이 그 자리를 알릴 때까지 맨 아래를 본 것으로 치지 않는다
+    l.placing = true;
+  };
+
+  /** 이어 읽은 끝이 맨 아래에 닿았다 — 그동안 온 것을 붙이고 안 읽은 자리를 찾는다 */
+  const reachBottom = (l: Look, log: Log, fresh: ReadonlyMap<string, ChatMessage>, connected: RealtimeSession | null) => {
+    const below = newSince(l);
+    const known = new Set(log.messages.map((m) => m.id));
+    log.messages = mergeMessages(log.messages, arrivedOf(log, fresh));
+    log.synced = connected !== null && connected === session;
+    log.loose = new Set(log.synced ? [] : [...fresh.keys()].filter((id) => !known.has(id)));
+    seekFromOpening(l, log);
+    // 떠 있는 버튼의 수가 그대로 이어지게 — 새로 온 첫 메시지의 바로 앞까지를 본 것으로 한다
+    const first = findUnreadStart(log.messages, below, me);
+    l.bottomId = first ? (log.messages.findLast((m) => m.id < first)?.id ?? null) : newestId(log.messages);
+  };
+
+  /** 주소의 메시지를 가운데 둔 구간으로 목록을 바꾼다(49-19). 지워졌으면 맨 아래로 열고 말한다 */
+  const readAround = async (l: Look, id: string, after?: Promise<unknown>): Promise<void> => {
+    const mine = run;
+    const log = logOf(l.id);
+    const seq = (log.asked += 1);
+    const fresh = new Map<string, ChatMessage>();
+    const connected = session;
+    log.inFlight.add(fresh);
+    let span: MessageSpan | null = null;
+    let failure: AppError | null = null;
+    try {
+      span = await api.messagesAt(l.id, { around: id });
+    } catch (err) {
+      failure = normalizeError(err);
+    }
+    await after;
+    const stale = mine !== run || look !== l || logs.get(l.id) !== log || seq < log.applied || l.target !== id;
+    if (stale || !span) {
+      landed(log, fresh);
+      if (stale || !failure) return;
+      if (failure.code === 'NOT_FOUND' || failure.code === 'VALIDATION_FAILED') {
+        // 다른 곳의 메시지(VALIDATION_FAILED)는 지워진 것이 아니라 말하지 않는다
+        l.target = null;
+        if (!(await readLatest(l.id)) && failure.code === 'NOT_FOUND') onTold?.({ kind: 'messageGone' });
+        return;
+      }
+      Object.assign(l, { stage: 'failed', error: failure });
+      set();
+      return onRefused(failure);
+    }
+    log.applied = seq;
+    Object.assign(log, { loaded: true, messages: upToDate(log, span.messages), cursor: span.olderCursor, newer: span.newerCursor, synced: false, loose: new Set() });
+    Object.assign(l, { stage: 'ready', error: null, opening: false, atBottom: false, older: 'idle', newer: 'idle', unreadLine: null, unreadAbove: 0, unreadLeft: 0, unreadBase: unreadOf(l.id) });
+    if (isVisible()) l.away = null;
+    if (log.newer === null) reachBottom(l, log, fresh, connected);
+    goTo(l, id);
+    landed(log, fresh);
+    putMessages(l.id, log, log.messages, log.messages);
+  };
+
+  /** 보고 있는 채널을 읽는다 — 주소의 메시지가 있으면 거기로, 없으면 맨 아래 */
+  const readLooked = async (l: Look, after?: Promise<unknown>): Promise<void> => {
+    const { target } = l;
+    const log = logs.get(l.id);
+    // 끊어진 목록은 회원이 이어 읽거나 [최근 메시지로]를 누를 때 새로 읽는다
+    if (target === null && log?.loaded && log.newer !== null) return void (await after);
+    if (target === null) return void (await readLatest(l.id, after));
+    if (log?.loaded && log.newer === null) {
+      await readLatest(l.id, after);
+      if (look !== l || l.target !== target) return;
+    }
+    await readAround(l, target, after);
   };
 
   /** 구독했거나 연결을 기다리지 않기로 했다 — 채널 목록과 보고 있는 채널을 새로 읽는다 */
@@ -383,7 +563,8 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     const channels = readChannels();
     // 아직 목록에 없는 채널이면(주소로 바로 들어옴) 목록을 받은 뒤에 본다
     const known = look !== null && look.stage !== 'missing' && look.stage !== 'deleted' && state.channels.some((c) => c.id === look!.id);
-    const reading = known ? readLatest(look!.id, channels) : null;
+    void thread?.sync(true);
+    const reading = known ? readLooked(look!, channels) : null;
     const failure = await channels;
     await (reading ?? openLooked());
     return failure;
@@ -391,8 +572,11 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
 
   /* ---------- 채널 열기 ---------- */
 
-  const lookAt = (channelId: string) => {
+  const lookAt = (channelId: string, target: string | null) => {
     const known = state.channels.find((c) => c.id === channelId);
+    // 아래가 끊어졌거나 갈 메시지가 없는 목록은 처음부터 받는다
+    const has = logs.get(channelId);
+    if (has && (has.newer !== null || (target !== null && !has.messages.some((m) => m.id === target)))) logs.delete(channelId);
     const loaded = logs.get(channelId)?.loaded === true;
     look = {
       id: channelId,
@@ -406,8 +590,14 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
       atBottom: true,
       placing: false,
       bottomId: null,
-      jump: 0,
+      jump: look?.id === channelId ? look.jump : 0,
       older: 'idle',
+      newer: 'idle',
+      latest: false,
+      target,
+      asked: target,
+      go: null,
+      unreadBase: 0,
       away: isVisible() ? null : { after: newestId(logs.get(channelId)?.messages ?? []) },
     };
   };
@@ -424,8 +614,45 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
         return set();
       }
     }
-    await readLatest(mine.id);
+    await readLooked(mine);
   };
+
+  /* ---------- 답글 (49-15) ---------- */
+
+  /** keep = 회원이 닫은 것이 아니라 채널이나 팀이 없어졌다. 쓰던 답글은 [글 복사] 상자가 있는 동안 둔다 */
+  const closeThread = (keep = false) => {
+    if (!thread) return;
+    if (!keep && !paused) threadMarks.flush();
+    // 원래 메시지가 없으면 쓰던 답글을 보낼 곳도 없다
+    if (!keep && thread.stage() === 'gone') desk.forget(thread.id);
+    thread.close();
+    thread = null;
+  };
+  const openThread = (channelId: string, id: string, target: string | null) => {
+    if (thread?.id === id) {
+      if (target !== null && target !== thread.asked()) thread.goTo(target);
+      return;
+    }
+    closeThread();
+    const log = logs.get(channelId);
+    const root = log?.messages.find((m) => m.id === id) ?? null;
+    thread = createThread(
+      {
+        api,
+        mayAsk: () => running && !paused && state.stage === 'ready',
+        session: () => session,
+        changed: () => set(),
+        settle: (list) => list.forEach(desk.settle),
+        refused: onRefused,
+        targetGone: () => onTold?.({ kind: 'messageGone' }),
+        read: (replyId) => threadMarks.mark(id, replyId),
+      },
+      { channelId, id, root, fresh: log?.synced === true, target },
+    );
+    void thread.sync();
+  };
+  /** 보이는 입력칸을 desk에 알린다 */
+  const showFields = () => desk.view([look?.id, thread?.id].filter((x) => x !== undefined), covered ? (look?.id ?? null) : null);
 
   /* ---------- 실시간 ---------- */
 
@@ -443,20 +670,32 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
       }
       case 'updated': {
         const log = logs.get(e.message.channelId);
+        if (thread?.id === e.message.id) thread.update(e.message);
         if (!log) return;
+        // 답글이 남은 메시지를 지웠다 — 내가 지우고 먼저 뺀 것이면 그 자리를 되살린다
+        const back = e.message.deleted && log.gone.delete(e.message.id);
         if (log.inFlight.size) log.edits.set(e.message.id, e.message);
-        if (log.messages.some((m) => m.id === e.message.id)) putMessages(e.message.channelId, log, mergeMessages(log.messages, [e.message]), []);
+        if (back || log.messages.some((m) => m.id === e.message.id)) putMessages(e.message.channelId, log, mergeMessages(log.messages, [e.message]), []);
         return;
       }
       case 'deleted':
         return dropMessage(e.channelId, e.messageId);
+      case 'replyCreated':
+        if (thread?.id === e.message.parentId) thread.receive(e.message);
+        return desk.settle(e.message);
+      case 'replyUpdated':
+        return thread?.id === e.message.parentId ? thread.update(e.message) : undefined;
+      case 'replyDeleted':
+        return thread?.id === e.parentId ? thread.drop(e.messageId) : undefined;
+      case 'threadUpdated':
+        return countReplies(e.channelId, e.messageId, { replyCount: e.replyCount, lastReplyAt: e.lastReplyAt });
       case 'channelSaved': {
         const known = state.channels.some((c) => c.id === e.channelId);
         if (known) {
           if (look && look.id === e.channelId) look.name = e.name;
           return set({ channels: state.channels.map((c) => (c.id === e.channelId ? { ...c, name: e.name } : c)) });
         }
-        addChannel({ id: e.channelId, name: e.name, unread: 0 });
+        addChannel({ id: e.channelId, name: e.name, unread: 0, muted: false });
         // 구독하기 전에 올라온 메시지가 있을 수 있다
         void readChannels();
         return;
@@ -466,7 +705,30 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     }
   };
 
+  /** 지워진 메시지를 목록에서 없앤다. 답글이 남은 것이면 삭제된 자리로 둔다 */
+  const dropGone = (m: ChatMessage) => {
+    const { channelId, parentId } = m;
+    if (parentId) {
+      const known = thread?.id === parentId ? thread : null;
+      known?.drop(m.id);
+      const root = session === null ? rootOf(channelId, parentId) : null;
+      // 이어져 있으면 서버가 남은 수를 알려 준다
+      if (!root) return;
+      const last = known?.last();
+      const replyCount = Math.max(0, root.replyCount - 1);
+      if (replyCount === 0 && root.deleted) return dropMessage(channelId, parentId);
+      return countReplies(channelId, parentId, { replyCount, lastReplyAt: last === undefined ? root.lastReplyAt : (last?.createdAt ?? null) });
+    }
+    const now = rootOf(channelId, m.id) ?? m;
+    if (now.replyCount === 0) return dropMessage(channelId, m.id);
+    const left = toDeleted(now);
+    if (thread?.id === m.id) thread.update(left);
+    const log = logs.get(channelId);
+    if (log) putMessages(channelId, log, mergeMessages(log.messages, [left]), []);
+  };
+
   const dropMessage = (channelId: string, messageId: string) => {
+    if (thread?.id === messageId) thread.vanish();
     const log = logs.get(channelId);
     if (!log) return;
     log.gone.add(messageId);
@@ -480,8 +742,8 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     follow();
   };
 
-  const realtime = createRealtime({
-    writer: me,
+  // 연결은 사이트 전체의 것을 함께 쓴다. 여기서 start · stop은 이 화면의 구독을 더하고 푸는 일이다(49-17)
+  const realtime = realtimeHub.join({
     onOpen(opened) {
       session = opened;
       follow();
@@ -492,11 +754,16 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     onClose() {
       session = null;
       for (const log of logs.values()) log.synced = false;
+      thread?.lost();
+    },
+    // 서버는 스레드에서 읽은 자리를 저장하지 않는다 — 보고 있는 답글의 알림이면 한 번 더 읽음을 보낸다(49-18)
+    onNotification(n) {
+      if (n.type === 'THREAD_REPLY' && n.parentId && n.messageId && thread?.id === n.parentId) threadMarks.again(n.parentId, n.messageId);
     },
     onEvent: (_destination, body) => onEvent(body),
     onLink: (link) => set({ link }),
+    // 누구인지(me)는 세션이 먼저 묻는다
     async mayRetry() {
-      await api.whoAmI();
       const failure = await readChannels();
       if (!failure) return true;
       if (isRefusal(failure)) return false;
@@ -508,15 +775,20 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     if (!running) return;
     if (!isVisible()) {
       if (look) look.away = { after: newestId(logs.get(look.id)?.messages ?? []) };
-      return marks.flush();
+      return flushMarks();
     }
     if (paused) return;
     // 끊겨 있으면 연결된 뒤에 새로 읽는다 — 그때까지 숨어 있던 자리를 기억한다
     if (realtime.isOpen()) {
       if (look) look.away = null;
-      if (state.stage === 'ready' && Date.now() - channelsReadAt >= CHAT.rereadGapMs) void readChannels();
+      if (state.stage === 'ready' && Date.now() - channelsReadAt >= CHAT.rereadGapMs) void rereadChannels();
     }
     readIfSeen();
+    thread?.readIfSeen();
+  };
+  /** 저절로 하는 읽기라 세션이 먼저 누구인지 확인한다(43-14) */
+  const rereadChannels = async () => {
+    if ((await realtimeHub.mayRead()) && running && !paused) await readChannels();
   };
 
   /* ---------- 시작과 끝 ---------- */
@@ -545,8 +817,31 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     if (mine !== run) return;
     entered = true;
     set({ stage: 'ready' });
+    void thread?.sync();
     if (look?.stage === 'loading') await openLooked();
     else readIfSeen();
+  };
+
+  /** 가장 새 20개를 새로 받아 맨 아래로 간다(49-19) */
+  const toLatest = async (): Promise<void> => {
+    const mine = look;
+    if (!mine || mine.stage !== 'ready' || mine.latest || paused) return;
+    if (logs.get(mine.id)?.newer != null) {
+      Object.assign(mine, { latest: true, atBottom: true });
+      set();
+      const failure = await readLatest(mine.id);
+      mine.latest = false;
+      if (look !== mine) return;
+      if (logs.get(mine.id)?.newer != null) {
+        mine.atBottom = false;
+        set();
+        if (failure) onTold?.({ kind: 'latestFailed', error: failure });
+        return;
+      }
+    }
+    Object.assign(mine, { atBottom: true, placing: false, bottomId: null, target: null, jump: mine.jump + 1 });
+    set();
+    readIfSeen();
   };
 
   let member = true;
@@ -574,22 +869,23 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
       running = true;
       run += 1;
       document.addEventListener('visibilitychange', onVisibility);
-      desk.deliverTo(receive);
-      desk.view(look?.id ?? null);
+      desk.deliverTo(delivered);
+      showFields();
       if (!paused) void load();
     },
     /** 화면을 떠남 — 남은 읽음을 보내고, 구독을 풀고, 끊는다. 보내던 메시지는 desk가 이어서 보낸다 */
     stop() {
       document.removeEventListener('visibilitychange', onVisibility);
-      if (!paused) marks.flush();
+      if (!paused) flushMarks();
       running = false;
       run += 1;
       realtime.stop();
       session = null;
       connectWait?.();
       desk.deliverTo(null);
-      desk.view(null);
-      if (look && (state.stage === 'left' || look.stage === 'deleted')) desk.forget(look.id);
+      desk.view([]);
+      if (look && (state.stage === 'left' || look.stage === 'deleted')) desk.forgetChannel(look.id);
+      if (thread?.stage() === 'gone') desk.forget(thread.id);
     },
     /** 안내 상자가 있는 동안(49-11) — 끊고 서버를 부르지 않는다. 보이던 대화는 둔다 */
     pause() {
@@ -625,18 +921,57 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
       if (mine === run) set({ reconnecting: false });
     },
 
-    /** 주소의 채널을 연다. 목록만 보는 화면이면 null */
-    open(channelId: string | null) {
-      if (look?.id === channelId || (!look && channelId === null)) return;
-      if (!paused) marks.flush();
+    /** 주소의 채널 · 스레드 · 메시지를 연다. 목록만 보는 화면이면 null */
+    open(channelId: string | null, at: ChatPlace = {}) {
+      const threadId = channelId === null ? null : (at.thread ?? null);
+      const message = at.message ?? null;
+      const target = threadId === null ? message : null;
       const before = look;
-      desk.view(channelId);
-      if (before?.stage === 'deleted') desk.forget(before.id);
-      if (channelId === null) look = null;
-      else lookAt(channelId);
+      const moved = (before?.id ?? null) !== channelId;
+      let reads = moved;
+      if (moved) {
+        if (!paused) flushMarks();
+        closeThread();
+        if (channelId === null) look = null;
+        else lookAt(channelId, target);
+      } else if (before && target !== null && target !== before.asked && before.stage !== 'deleted' && before.stage !== 'missing') {
+        // 같은 채널의 다른 메시지로
+        lookAt(before.id, target);
+        reads = true;
+      }
+      if (channelId === null || threadId === null || look?.stage === 'deleted' || look?.stage === 'missing') closeThread();
+      else openThread(channelId, threadId, message);
+      showFields();
+      if (moved && before?.stage === 'deleted') desk.forgetChannel(before.id);
       set();
-      if (!paused) void openLooked();
+      if (reads && !paused) void openLooked();
     },
+    /** 답글이 대화를 덮었나(1280 미만) */
+    setCovered(on: boolean) {
+      if (covered === on) return;
+      covered = on;
+      showFields();
+      readIfSeen();
+    },
+    /** 토스트로 말할 것을 받을 곳 */
+    tellTo(fn: (t: ChatTold) => void) {
+      onTold = fn;
+    },
+    /** 팀원 고르기의 팀원 전체. 한 번 받으면 채팅을 떠날 때까지 쓴다(49-16) */
+    loadMembers(): Promise<readonly ChatPerson[]> {
+      members ??= api.members(teamId).catch((err: unknown) => {
+        members = null;
+        onRefused(normalizeError(err));
+        throw err;
+      });
+      return members;
+    },
+    /** 답글 칸의 [다시 시도] */
+    retryThread: () => void thread?.sync(true),
+    setThreadAtBottom: (atBottom: boolean) => thread?.setAtBottom(atBottom),
+    loadOlderReplies: async (auto = false) => thread?.loadOlder(auto),
+    loadNewerReplies: async (auto = false) => thread?.loadNewer(auto),
+    toLatest,
     /** 대화 자리의 [다시 시도] */
     retryChannel() {
       if (look?.stage !== 'failed' || paused) return;
@@ -647,15 +982,17 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     /** 맨 아래의 가장 새 메시지가 화면에 들어왔나 — 스크롤할 때마다 알린다 */
     setAtBottom(atBottom: boolean) {
       if (!look || (look.atBottom === atBottom && !look.placing)) return;
-      Object.assign(look, { atBottom, placing: false, bottomId: atBottom ? null : newestId(logs.get(look.id)?.messages ?? []) });
+      Object.assign(look, { atBottom, placing: false, bottomId: atBottom ? null : look.atBottom ? newestId(logs.get(look.id)?.messages ?? []) : look.bottomId });
       set();
       readIfSeen();
     },
-    /** 옛 메시지 20개를 더. 실패한 뒤에는 회원이 [다시 시도]를 눌렀을 때만 부른다 */
-    async loadOlder(): Promise<void> {
+    /** 옛 메시지 20개를 더. 실패한 뒤에는 회원이 [다시 시도]를 눌렀을 때만 부른다. auto = 화면에 들어와 저절로 */
+    async loadOlder(auto = false): Promise<void> {
       const mine = look;
       const log = mine && logs.get(mine.id);
-      if (!mine || !log || mine.stage !== 'ready' || mine.older === 'loading' || log.cursor === null || paused) return;
+      const able = () => mine && log && look === mine && mine.stage === 'ready' && mine.older !== 'loading' && log.cursor !== null && !paused && running;
+      if (!able() || (auto && !(await realtimeHub.mayRead())) || !able()) return;
+      if (!mine || !log || log.cursor === null) return;
       const { cursor } = log;
       const at = run;
       mine.older = 'loading';
@@ -665,7 +1002,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
         mine.older = 'idle';
         // 그사이 목록을 바꿨으면 이 답은 이어지지 않는다
         if (at === run && logs.get(mine.id) === log && log.cursor === cursor) {
-          const older = page.messages.filter((m) => !log.gone.has(m.id));
+          const older = upToDate(log, page.messages);
           log.messages = mergeMessages(older, log.messages);
           log.cursor = page.nextCursor;
           if (mine.unreadLeft > 0) seekUnread(mine, older, mine.unreadLeft);
@@ -676,20 +1013,61 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
       }
       set();
     },
+    /** 아래가 끊어져 있을 때 새 메시지 쪽으로 20개를 더(49-19). 맨 아래에 닿으면 그동안 온 것을 붙인다 */
+    async loadNewer(auto = false): Promise<void> {
+      const mine = look;
+      const log = mine && logs.get(mine.id);
+      const able = () => mine && log && look === mine && mine.stage === 'ready' && mine.newer !== 'loading' && !mine.latest && log.newer !== null && !paused && running;
+      if (!able() || (auto && !(await realtimeHub.mayRead())) || !able()) return;
+      if (!mine || !log || log.newer === null) return;
+      const cursor = log.newer;
+      const at = run;
+      const connected = session;
+      const fresh = new Map<string, ChatMessage>();
+      log.inFlight.add(fresh);
+      mine.newer = 'loading';
+      set();
+      try {
+        const span = await api.messagesAt(mine.id, { newer: cursor });
+        mine.newer = 'idle';
+        if (at === run && logs.get(mine.id) === log && log.newer === cursor) {
+          log.messages = mergeMessages(log.messages, upToDate(log, span.messages));
+          log.newer = span.newerCursor;
+          if (log.newer === null) reachBottom(mine, log, fresh, connected);
+        }
+      } catch (err) {
+        mine.newer = 'failed';
+        onRefused(normalizeError(err));
+      }
+      landed(log, fresh);
+      set();
+      readIfSeen();
+    },
 
     /** 쓰던 글을 보낸다. 'sent'가 아니면 글은 입력칸에 그대로 있다 */
     send(): SendResult {
       if (!look || look.stage !== 'ready' || paused) return 'empty';
-      const result = desk.send({ id: look.id, name: look.name });
-      if (result === 'sent') {
+      const result = desk.send({ channelId: look.id, parentId: null, name: look.name });
+      if (result === 'sent' && logs.get(look.id)?.newer != null) void toLatest();
+      else if (result === 'sent') {
         Object.assign(look, { atBottom: true, placing: false, bottomId: null, jump: look.jump + 1 });
         set();
       }
       return result;
     },
-    /** 보내기가 거절당했다 — 팀이나 채널이 남았는지 확인한다(49-13) */
-    checkAfterSend: (e: AppError) => {
-      if (running && !paused) onRefused(e);
+    /** 답글을 보낸다. 끝까지 불러오지 않았으면 불러온 뒤 붙인다(49-15) */
+    sendReply(): SendResult {
+      const stage = thread?.stage();
+      if (!look || !thread || stage === 'gone' || !thread.root() || paused) return 'empty';
+      const result = desk.send({ channelId: look.id, parentId: thread.id, name: look.name });
+      if (result === 'sent') void thread.toEnd();
+      return result;
+    },
+    /** 보내기가 거절당했다 — 팀 · 채널 · 원래 메시지가 남았는지 확인한다(49-13) */
+    checkAfterSend: (e: AppError, parentId: string | null) => {
+      if (!running || paused) return;
+      onRefused(e);
+      if (isRefusal(e) && parentId !== null && thread?.id === parentId) void thread.sync(true);
     },
     /**
      * 내 메시지 수정. unchanged = 같은 글이라 서버를 부르지 않음, gone = 이미 삭제됨(목록에서 뺐고 고치던 글은 입력칸으로 옮겼다).
@@ -700,6 +1078,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
       if (content === message.content) return 'unchanged';
       try {
         const saved = await change(api.edit(message.id, content));
+        if (thread) thread.update(saved);
         const log = logs.get(message.channelId);
         if (log?.messages.some((m) => m.id === saved.id)) {
           if (log.inFlight.size) log.edits.set(saved.id, saved);
@@ -708,15 +1087,15 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
         return 'saved';
       } catch (err) {
         if ((err as AppError).code !== 'NOT_FOUND') throw err;
-        dropMessage(message.channelId, message.id);
-        desk.putBack(message.channelId, content);
+        dropGone(message);
+        desk.putBack(message, content);
         return 'gone';
       }
     },
     /** 고치는 중에 그 메시지가 삭제됐다는 소식이 왔다 — 고치던 글을 입력칸 앞에 옮긴다(49-9) */
-    putBack(channelId: string, text: string) {
+    putBack(message: ChatMessage, text: string) {
       const content = normalizeMessage(text);
-      if (content) desk.putBack(channelId, content);
+      if (content) desk.putBack(message, content);
     },
     /** 마지막 FORBIDDEN 뒤에 물어 아직 팀원인 것을 확인했나 — 팀을 다시 받아도 되는지(49-12) */
     isStillMember: () => member && state.stage === 'ready',
@@ -729,7 +1108,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
         if ((err as AppError).code !== 'NOT_FOUND') throw err;
         result = 'gone';
       }
-      dropMessage(message.channelId, message.id);
+      dropGone(message);
       return result;
     },
 
@@ -758,6 +1137,18 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
         return 'gone';
       }
     },
+    /** 이 채널의 알림을 끄거나 켠다(49-17). 안 읽은 수는 그대로 센다. gone = 이미 삭제된 채널(목록에서 뺐다) */
+    async setMuted(channelId: string, muted: boolean): Promise<'saved' | 'gone'> {
+      try {
+        const saved = await change(api.setMuted(channelId, muted));
+        set({ channels: state.channels.map((c) => (c.id === channelId ? { ...c, muted: saved.muted } : c)) });
+        return 'saved';
+      } catch (err) {
+        if ((err as AppError).code !== 'NOT_FOUND') throw err;
+        removeChannel(channelId);
+        return 'gone';
+      }
+    },
     /** 채널 삭제(팀장). 끝나면 화면이 맨 위 채널이나 목록으로 간다 */
     async deleteChannel(channelId: string): Promise<'deleted' | 'gone'> {
       deleting.add(channelId);
@@ -773,7 +1164,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
       }
       if (result === 'gone') deleting.delete(channelId);
       removeChannel(channelId);
-      if (result === 'deleted') desk.forget(channelId);
+      if (result === 'deleted') desk.forgetChannel(channelId);
       return result;
     },
   };

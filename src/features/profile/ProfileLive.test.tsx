@@ -94,13 +94,17 @@ describe('내 프로필 · 남의 프로필', () => {
   it('저절로 하는 조회 한 번에 백엔드 요청 2개. 그사이 나간 팀은 그 조회로 카드에서 사라진다', async () => {
     open('/profile/me');
     await profileReady();
-    await quiet();
+    // 실시간 연결이 이어지면 종의 숫자를 한 번 새로 읽는다(49-17). 그 뒤부터 센다
+    await pass(2 * S);
+    const bell = count('unreadNotificationCount');
+    expect(bell).toBe(2);
     const team = all['1']!.teams[0]!.name;
     expect(within(region('소속 팀')).getByText(team)).toBeInTheDocument();
     all['1']!.teams = all['1']!.teams.slice(1);
     const requests = watchRequests();
     await pass(131 * S);
     expect(requests()).toBe(2);
+    expect(count('unreadNotificationCount')).toBe(bell);
     expect(count('notices')).toBe(0);
     expect(region('소속 팀')).toHaveTextContent('공개된 소속 팀이 없어요.');
   });

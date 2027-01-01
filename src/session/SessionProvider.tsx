@@ -20,6 +20,7 @@ import { MSG } from '@/domain/messages';
 import { WRITE_HOLD_COPY, WRITE_RESUMED, type HoldReason } from '@/domain/writeHold';
 import type { SessionQueryQuery } from '@/gql/graphql';
 import { appError, normalizeError, type AppError } from '@/shared/api/errors';
+import { realtimeHub } from '@/shared/api/realtimeHub';
 import { sessionEvents } from '@/shared/api/sessionEvents';
 import { IdentityError, sessionIdentity } from '@/shared/api/sessionIdentity';
 import { tokenStore } from '@/shared/api/tokenStore';
@@ -456,21 +457,36 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [found, resume],
   );
 
-  /** 저절로 하는 가벼운 조회. 쓰는 중에 돌아왔을 때도 같은 것을 묻는다 */
-  const ping = useCallback(async (): Promise<void> => {
+  /** 저절로 묻는다 — 지금 회원이 맞고 이용 중이면 true. 아니면 화면을 옮기거나 보류하고 false. 묻지 못했으면 reject */
+  const confirm = useCallback(async (): Promise<boolean> => {
     const generationAtStart = generation.current;
     let token = tokenStore.get();
     while (token) {
-      const { who } = await check(token);
+      const checked = await check(token);
       // 묻는 사이 로그인 · 로그아웃 · 만료가 있었으면 그 결과를 따른다
-      if (generation.current !== generationAtStart) return;
+      if (generation.current !== generationAtStart) throw appError('INTERNAL');
       const stored = tokenStore.get();
-      if (stored === token) return settle(who, { auto: true });
+      if (stored === token) {
+        if (checked.who === 'unknown') throw checked.error;
+        settle(checked.who, { auto: true });
+        return checked.who === 'same';
+      }
       // 묻는 사이 다른 탭이 토큰을 바꿨다 — 옛 토큰의 답으로 새 로그인을 지우지 않게 다시 묻는다
       token = stored;
     }
     found('expired', { auto: true, signedOut: true });
+    return false;
   }, [check, found, settle]);
+
+  /** 저절로 하는 가벼운 조회. 쓰는 중에 돌아왔을 때도 같은 것을 묻는다. 실패는 말하지 않는다 */
+  const ping = useCallback(
+    () =>
+      confirm().then(
+        () => undefined,
+        () => undefined,
+      ),
+    [confirm],
+  );
 
   // 저장소의 토큰이 확인한 것과 다르면 요청을 보내기 전에 여기서 확인한다. 한꺼번에 여러 요청이 와도 한 번만 묻는다
   useEffect(() => {
@@ -519,7 +535,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [onExpired, onSuspended]);
 
   const holding = hold !== null;
-  const autoCheck = useAutoCheckScheduler(state.status === 'ACTIVE' && !holding, ping);
+  const live = state.status === 'ACTIVE' && !holding;
+  const autoCheck = useAutoCheckScheduler(live, ping);
+
+  // 실시간 연결은 앱 전체에 하나다(흐름문구 49-17). 저절로 하는 조회와 같은 동안만 잇는다 — 로그인 · 정지 화면과 보류하는 동안에는 없다
+  const memberId = state.me?.id ?? null;
+  useEffect(() => {
+    if (!live || memberId === null) return;
+    realtimeHub.enable(memberId, confirm);
+    return () => realtimeHub.disable();
+  }, [live, memberId, confirm]);
 
   // 보류하는 동안 돌아오면(탭이 다시 보임 · 나란히 둔 창으로 옮겨 옴) 바로 한 번 묻는다. 5초 규칙은 쓰지 않는다(43-14 ④)
   // 상자가 보이는 순간부터 듣는다(useEffect면 그 사이 돌아온 것을 놓친다)

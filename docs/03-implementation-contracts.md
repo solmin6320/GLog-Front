@@ -72,15 +72,16 @@ export function SearchInput(p: { value: string; onChange: (v: string) => void; o
 export function RadioCard(p: { name: string; value: string; checked: boolean; onChange: (v: string) => void; title: ReactNode; description?: ReactNode; disabled?: boolean }): JSX.Element; // .radio-c, 실제 input[type=radio]
 export function Switch(p: { checked: boolean; onChange: (v: boolean) => void; label: string; description?: ReactNode; disabled?: boolean }): JSX.Element; // role=switch
 
-export type Column<T> = { key: string; header: ReactNode; render: (row: T) => ReactNode; align?: 'left' | 'right'; width?: string };
+export type Column<T> = { key: string; header: ReactNode; render: (row: T) => ReactNode; align?: 'left' | 'right'; width?: string; num?: true };  // num: 숫자 칸만 숫자 폭을 맞춘다
 export function DataTable<T>(p: { columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; rowTone?: (row: T) => 'me' | 'focus' | undefined; empty?: ReactNode; caption?: string; footer?: ReactNode }): JSX.Element; // .tb, 좁은 화면 가로 스크롤
 export function RowList(p: { children: ReactNode; ariaLabel?: string }): JSX.Element; // ul.rows
 export function RowItem(p: { children: ReactNode; right?: ReactNode; to?: string; alignTop?: boolean }): JSX.Element; // li, to면 행 전체 링크
 
 export function EmptyState(p: { title: string; body?: ReactNode; action?: ReactNode; icon?: IconName }): JSX.Element;
 export function Skeleton(p: { width?: number | string; height?: number | string; radius?: number }): JSX.Element;
+export function Hold(p: { width: number; height: number; children: ReactNode }): JSX.Element; // children은 숨겨 높이만 잡고 그 자리에 회색 줄
 export function ListSkeleton(p: { rows?: number }): JSX.Element;
-export function TableSkeleton(p: { rows?: number; cols?: number }): JSX.Element;
+export function TableSkeleton(p: { rows?: number; cols?: number; card?: readonly ('text' | 'badge' | 'photo' | 'button' | 'tall')[]; folded?: number }): JSX.Element; // 767 이하는 DataTable처럼 카드
 export function CardSkeleton(p: { height?: number }): JSX.Element;
 export function PageSkeleton(): JSX.Element; // 제목 + 카드 2 + 목록
 export function Spinner(p: { label: string }): JSX.Element; // AU-02 전용
