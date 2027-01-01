@@ -4,7 +4,7 @@ import { backend, backendError } from '@/test/backend';
 import { chatWorld, serveChat } from '@/test/fixtures/chat';
 import { server } from '@/test/server';
 import { BackendUnreachable } from './backend';
-import { isBridged, runBridged } from './operations';
+import { runBridged } from './operations';
 
 const AUTH = 'Bearer test.member';
 const SEND = { channelId: '11', content: '안녕', clientId: 'k' };
@@ -128,6 +128,48 @@ describe('답글과 앞뒤로 이어 읽기', () => {
   });
 });
 
-it('3단계 연산은 아직 등록하지 않았다', () => {
-  expect(isBridged('ChatCreateAttachmentUpload')).toBe(false);
+describe('3단계 — 첨부 · 이슈 소식', () => {
+  const FILE = { channelId: '11', contentType: 'application/pdf', size: 820, fileName: '회의/록.pdf' };
+  const world = () => {
+    const w = chatWorld();
+    serveChat(w);
+    return w;
+  };
+  type Upload = { attachmentId: string; kind: string; name: string; uploadUrl: string; requiredHeaders: { name: string; value: string }[] };
+  const create = async (vars: Record<string, unknown> = FILE) => ((await runBridged('ChatCreateAttachmentUpload', vars, AUTH)) as { data: { createChatAttachmentUpload: Upload } }).data.createChatAttachmentUpload;
+
+  it('올릴 주소와 서버가 고친 이름, 실어야 할 헤더를 받는다', async () => {
+    world();
+    expect(await create()).toMatchObject({
+      __typename: 'ChatAttachmentUpload',
+      kind: 'FILE',
+      name: '회의_록.pdf',
+      requiredHeaders: [
+        { __typename: 'ChatAttachmentHeader', name: 'content-type', value: 'application/octet-stream' },
+        { name: 'if-none-match', value: '*' },
+      ],
+    });
+    expect(await create({ ...FILE, contentType: 'image/png', fileName: 'a.png' })).toMatchObject({ kind: 'IMAGE', name: 'a.png' });
+  });
+
+  it('글 없이 첨부만 보낸다. 붙인 차례대로 오고, 같은 첨부는 두 번 쓸 수 없다', async () => {
+    const w = world();
+    const ids = [(await create()).attachmentId, (await create({ ...FILE, contentType: 'image/png', fileName: 'a.png' })).attachmentId];
+    for (const id of ids) w.stored.add(id);
+    const sent = (await runBridged('ChatSendMessage', { ...SEND, content: '', attachmentIds: ids }, AUTH)) as { data: { sendChatMessage: { content: string; attachments: { id: string; kind: string }[] } } };
+    expect(sent.data.sendChatMessage).toMatchObject({ content: '', attachments: [{ __typename: 'ChatAttachment', id: ids[0], kind: 'FILE', name: '회의_록.pdf', size: 820 }, { id: ids[1], kind: 'IMAGE' }] });
+    expect(await codeOf('ChatSendMessage', { ...SEND, clientId: 'k2', attachmentIds: ids })).toBe('CHAT_ATTACHMENT_INVALID');
+  });
+
+  it('올리지 않은 첨부는 거절된다', async () => {
+    world();
+    expect(await codeOf('ChatSendMessage', { ...SEND, attachmentIds: [(await create()).attachmentId] })).toBe('CHAT_ATTACHMENT_INVALID');
+  });
+
+  it('이슈 소식은 쓴 사람이 없고 레포와 이슈가 있다', async () => {
+    const w = world();
+    w.issue('11', { repo: 'dongari/web', issueNumber: 3, issueUrl: null }, '#3 이슈를 열었어요.');
+    const r = await runBridged('ChatMessagesQuery', { channelId: '11' }, AUTH);
+    expect(r).toMatchObject({ data: { chatMessages: { items: [{ author: null, bot: { __typename: 'ChatBot', repo: 'dongari/web', issueNumber: 3, issueUrl: null }, content: '#3 이슈를 열었어요.' }] } } });
+  });
 });

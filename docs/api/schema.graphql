@@ -728,6 +728,8 @@ type Team {
   exemptionRequests: [PersonalExemptionRequest!]!
   "내가 안 읽은 채팅 수. 모든 채널의 합(흐름문구 49-4). 지금 팀원이 아니면 null, 채널이 없으면 0. 실시간으로 오지 않는다"
   unreadChatCount: Int
+  "이 팀이 연결할 수 있는 레포 수(흐름문구 35-4)"
+  repoLinkLimit: Int!
 }
 
 "이름 · 아이디 · 사진만 있는 회원. 현황판처럼 사진을 주지 않는 조회가 캐시의 Member를 비워도 이 값은 그대로다"
@@ -1472,7 +1474,7 @@ type Query {
 
 
 # ---------------------------------------------------------------------
-# 14-1. 팀 채팅 (CT-01 · CT-02, 흐름문구 49절 1 · 2단계) — 첨부 · 이슈 소식은 3단계
+# 14-1. 팀 채팅 (CT-01 · CT-02, 흐름문구 49절)
 # ---------------------------------------------------------------------
 
 extend type Query {
@@ -1506,8 +1508,10 @@ type ChatMessage {
   channelId: ID!
   "답글이면 최상위 메시지 id"
   parentId: ID
-  "삭제된 자리이거나 모르는 회원이면 null"
+  "삭제된 자리 · 이슈 소식 · 모르는 회원이면 null"
   author: TeamPerson
+  "이슈 소식이면 그 레포와 이슈. 글은 content에 있다(흐름문구 49-23)"
+  bot: ChatBot
   "글자 그대로. 삭제된 자리는 빈 문자열"
   content: String!
   "보낼 때 부른 팀원(쓴 사람은 빠진다). 수정으로 새로 부른 사람은 들어 있지 않다"
@@ -1522,8 +1526,50 @@ type ChatMessage {
   editedAt: DateTime
   "답글이 남은 삭제 메시지"
   deleted: Boolean!
+  "사진과 파일, 붙인 차례대로. 삭제된 자리는 비어 있다"
+  attachments: [ChatAttachment!]!
   "보낼 때 화면이 준 값. 채널 사람 모두에게 보이므로 author.id와 함께 본다"
   clientId: String
+}
+
+type ChatBot {
+  "주인/레포"
+  repo: String!
+  issueNumber: Int
+  issueUrl: String
+}
+
+"IMAGE = png · jpg · gif · webp, FILE = 그 밖의 모두(내려받기만)"
+enum ChatAttachmentKind {
+  IMAGE
+  FILE
+}
+
+type ChatAttachment {
+  id: ID!
+  kind: ChatAttachmentKind!
+  "서버가 고친 이름(100자까지). 늘 있다"
+  name: String!
+  "바이트"
+  size: Int!
+  "저장소(S3) 주소. 1시간. 읽을 때마다 새로 온다. FILE은 이 이름으로 내려받게 서명돼 있다"
+  url: String!
+}
+
+type ChatAttachmentUpload {
+  attachmentId: ID!
+  kind: ChatAttachmentKind!
+  "서버가 고친 이름"
+  name: String!
+  "저장소(S3) 주소. 이 주소로 파일을 PUT한다. 5분"
+  uploadUrl: String!
+  "PUT에 그대로 실어야 하는 헤더"
+  requiredHeaders: [ChatAttachmentHeader!]!
+}
+
+type ChatAttachmentHeader {
+  name: String!
+  value: String!
 }
 
 type ChatMessagePage {
@@ -1539,9 +1585,17 @@ extend type Mutation {
   4000자. clientId는 메시지마다 새로 만드는 값(영문 · 숫자 · - · _ 1~64자).
   같은 값으로 다시 보내면 저장하지 않고 처음 메시지를 돌려준다(다른 채널 · 다른 스레드에 쓰면 VALIDATION_FAILED).
   parentId = 답글을 달 최상위 메시지. 회원당 1분 30번 · 하루 1000번, 넘으면 RATE_LIMITED
+  attachmentIds = 저장소에 올린 첨부 4개까지. 있으면 content가 비어도 된다. 하나라도 틀리면 메시지를 저장하지 않는다:
+  CHAT_ATTACHMENT_INVALID · CHAT_ATTACHMENT_EXECUTABLE · CHAT_ATTACHMENT_UNAVAILABLE. 어느 것인지는 오지 않는다
   """
-  sendChatMessage(channelId: ID!, content: String!, clientId: String!, parentId: ID): ChatMessage!
-  "쓴 사람만"
+  sendChatMessage(channelId: ID!, content: String!, clientId: String!, parentId: ID, attachmentIds: [ID!]): ChatMessage!
+  """
+  사진 · 파일을 올릴 주소(흐름문구 49-21). contentType은 file.type 그대로(빈 글자도 된다), FILE은 fileName이 있어야 한다.
+  IMAGE 10MB · FILE 25MB, 아니면 VALIDATION_FAILED. 실행 파일 확장자는 CHAT_ATTACHMENT_EXECUTABLE.
+  회원당 1분 20개(RATE_LIMITED) · 하루 200MB(CHAT_ATTACHMENT_DAILY_LIMIT_EXCEEDED) · 보내지 않은 것 20개(CHAT_ATTACHMENT_PENDING_LIMIT_EXCEEDED)
+  """
+  createChatAttachmentUpload(channelId: ID!, contentType: String!, size: Int!, fileName: String): ChatAttachmentUpload!
+  "쓴 사람만. 첨부가 있으면 content가 비어도 된다. 첨부는 바뀌지 않는다"
   editChatMessage(messageId: ID!, content: String!): ChatMessage!
   "쓴 사람만"
   deleteChatMessage(messageId: ID!): Boolean!
@@ -1559,8 +1613,43 @@ extend type Mutation {
   createChatChannel(teamId: ID!, name: String!): ChatChannel!
   "팀장만"
   renameChatChannel(channelId: ID!, name: String!): ChatChannel!
-  "팀장만. 메시지도 모두 사라진다"
+  "팀장만. 메시지와 이 채널에 연결한 레포도 모두 사라진다"
   deleteChatChannel(channelId: ID!): Boolean!
+}
+
+# ---------------------------------------------------------------------
+# 14-2. 레포 연결 (TM-06, 흐름문구 49-24 · 35-4) — 지금 그 팀의 팀장만(관리자도 팀장이 아니면 FORBIDDEN)
+# ---------------------------------------------------------------------
+
+extend type Query {
+  "연결한 순서, 전부"
+  teamRepoLinks(teamId: ID!): [TeamRepoLink!]!
+}
+
+type TeamRepoLink {
+  id: ID!
+  "주인/레포. 입력한 그대로"
+  repoFullName: String!
+  "이슈 소식이 올라가는 채널"
+  channel: TeamRepoLinkChannel!
+  "GitHub 웹훅의 Payload URL"
+  webhookUrl: String!
+  "GitHub 웹훅의 Secret"
+  webhookSecret: String!
+}
+
+type TeamRepoLinkChannel {
+  id: ID!
+  name: String!
+}
+
+extend type Mutation {
+  "repoFullName이 '주인/레포' 꼴이 아니면 VALIDATION_FAILED, 이미 연결했으면 CONFLICT, 상한이면 TEAM_REPO_LIMIT_EXCEEDED, 채널이 없으면 NOT_FOUND"
+  linkTeamRepo(teamId: ID!, repoFullName: String!, channelId: ID!): TeamRepoLink!
+  changeTeamRepoChannel(linkId: ID!, channelId: ID!): TeamRepoLink!
+  "비밀값을 새로 만든다. 옛 값은 바로 쓸 수 없다"
+  regenerateTeamRepoSecret(linkId: ID!): TeamRepoLink!
+  unlinkTeamRepo(linkId: ID!): Boolean!
 }
 
 # ---------------------------------------------------------------------

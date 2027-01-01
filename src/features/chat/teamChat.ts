@@ -14,20 +14,23 @@ import {
   isMine,
   joinsUp,
   mergeMessages,
+  withNewUrls,
   type ChatMessage,
   type ChatPerson,
   type MessagePage,
   type MessageSpan,
 } from '@/domain/chatMessages';
+import type { Picked } from '@/domain/chatFiles';
 import { CHAT } from '@/domain/chatRules';
 import { normalizeMessage } from '@/domain/chatText';
+import type { ChatNotice } from '@/domain/messages';
 import { chatTopics, parseChatEvent } from '@/shared/api/chatEvents';
-import { normalizeError, type AppError } from '@/shared/api/errors';
+import { appError, normalizeError, type AppError } from '@/shared/api/errors';
 import type { RealtimeLink, RealtimeSession } from '@/shared/api/realtime';
 import { realtimeHub } from '@/shared/api/realtimeHub';
 import { isBigintId } from '@/shared/lib/ids';
 import type { ChatChannel } from './api';
-import type { MemberChat, SendResult } from './desk';
+import type { MemberChat, SendPlace, SendResult } from './desk';
 import { createReadMarks } from './readMarks';
 import { createThread, type GoTo, type MoreState, type Thread, type ThreadView } from './thread';
 
@@ -144,7 +147,7 @@ type Look = {
 
 const INITIAL: TeamChatState = { stage: 'loading', error: null, channels: [], link: 'ok', reconnecting: false, channel: null, thread: null };
 /** 답글이 남은 메시지를 지운 자리 (서버의 ChatMessageViews와 같은 모양) */
-const toDeleted = (m: ChatMessage): ChatMessage => ({ ...m, author: null, content: '', mentions: [], mentionAll: false, editedAt: null, deleted: true });
+const toDeleted = (m: ChatMessage): ChatMessage => ({ ...m, author: null, bot: null, content: '', mentions: [], mentionAll: false, editedAt: null, deleted: true, attachments: [] });
 
 const isVisible = () => document.visibilityState === 'visible';
 const newestId = (list: readonly ChatMessage[]) => list[list.length - 1]?.id ?? null;
@@ -175,6 +178,8 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
   /** 끊긴 동안 내가 보내 답글 수에 더한 답글 */
   const counted = new Set<string>();
   let members: Promise<readonly ChatPerson[]> | null = null;
+  /** 첨부의 주소를 새로 받는 중인 메시지 — 사진 여러 장이 함께 깨져도 한 번만 묻는다 */
+  const renewing = new Map<string, Promise<ChatMessage | null>>();
   let onTold: ((t: ChatTold) => void) | null = null;
 
   const marking = (send: (id: string, to: string) => Promise<void>) =>
@@ -856,6 +861,36 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     }
   };
 
+  /** 지금 쓸 수 있는 입력칸. 아니면 null */
+  const fieldOf = (reply: boolean): SendPlace | null => {
+    if (!look || paused) return null;
+    if (!reply) return look.stage === 'ready' ? { channelId: look.id, parentId: null, name: look.name } : null;
+    return thread && thread.stage() !== 'gone' && thread.root() ? { channelId: look.id, parentId: thread.id, name: look.name } : null;
+  };
+
+  const renew = async (message: ChatMessage, auto: boolean): Promise<ChatMessage | null> => {
+    if (paused || (auto && !(await realtimeHub.mayRead()))) throw appError('NO_ANSWER');
+    let now: ChatMessage;
+    try {
+      now = await change(api.message(message.id));
+    } catch (err) {
+      if ((err as AppError).code !== 'NOT_FOUND') throw err;
+      dropGone(message);
+      onTold?.({ kind: 'messageGone' });
+      return null;
+    }
+    if (now.deleted) {
+      dropGone(message);
+      onTold?.({ kind: 'messageGone' });
+      return null;
+    }
+    const log = logs.get(now.channelId);
+    if (log) log.messages = withNewUrls(log.messages, now);
+    thread?.renew(now);
+    set();
+    return now;
+  };
+
   return {
     subscribe(fn: () => void) {
       listeners.add(fn);
@@ -895,6 +930,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
       realtime.stop();
       session = null;
       connectWait?.();
+      desk.stopUploads();
       set({ link: 'ok', reconnecting: false });
     },
     resume() {
@@ -1046,8 +1082,9 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
 
     /** 쓰던 글을 보낸다. 'sent'가 아니면 글은 입력칸에 그대로 있다 */
     send(): SendResult {
-      if (!look || look.stage !== 'ready' || paused) return 'empty';
-      const result = desk.send({ channelId: look.id, parentId: null, name: look.name });
+      const place = fieldOf(false);
+      if (!look || !place) return 'empty';
+      const result = desk.send(place);
       if (result === 'sent' && logs.get(look.id)?.newer != null) void toLatest();
       else if (result === 'sent') {
         Object.assign(look, { atBottom: true, placing: false, bottomId: null, jump: look.jump + 1 });
@@ -1057,11 +1094,36 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
     },
     /** 답글을 보낸다. 끝까지 불러오지 않았으면 불러온 뒤 붙인다(49-15) */
     sendReply(): SendResult {
-      const stage = thread?.stage();
-      if (!look || !thread || stage === 'gone' || !thread.root() || paused) return 'empty';
-      const result = desk.send({ channelId: look.id, parentId: thread.id, name: look.name });
+      const place = fieldOf(true);
+      if (!thread || !place) return 'empty';
+      const result = desk.send(place);
       if (result === 'sent') void thread.toEnd();
       return result;
+    },
+    /** 고른 사진과 파일을 입력칸에 붙인다(49-20). 붙이지 못한 것이 있으면 그 말 */
+    attach(picked: Picked, reply = false): ChatNotice | null {
+      const place = fieldOf(reply);
+      return place && desk.attach(place, picked);
+    },
+    removeFile(key: string, reply = false) {
+      const place = fieldOf(reply);
+      if (place) desk.removeFile(place, key);
+    },
+    retryFile(key: string, reply = false) {
+      const place = fieldOf(reply);
+      if (place) desk.retryFile(place, key);
+    },
+    /**
+     * 첨부의 보는 주소를 새로 받아 목록에도 옮긴다(49-22). null = 이미 지워졌다 — 말하고 목록에서 뺐다. 그 밖의 실패는 AppError로 던진다.
+     * auto = 사진이 깨져서 저절로
+     */
+    renewFiles(message: ChatMessage, auto = false): Promise<ChatMessage | null> {
+      let work = renewing.get(message.id);
+      if (!work) {
+        work = renew(message, auto).finally(() => renewing.delete(message.id));
+        renewing.set(message.id, work);
+      }
+      return work;
     },
     /** 보내기가 거절당했다 — 팀 · 채널 · 원래 메시지가 남았는지 확인한다(49-13) */
     checkAfterSend: (e: AppError, parentId: string | null) => {
@@ -1088,7 +1150,7 @@ export function createTeamChat({ api, desk, memberId: me }: MemberChat, teamId: 
       } catch (err) {
         if ((err as AppError).code !== 'NOT_FOUND') throw err;
         dropGone(message);
-        desk.putBack(message, content);
+        if (content) desk.putBack(message, content);
         return 'gone';
       }
     },

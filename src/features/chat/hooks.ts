@@ -5,7 +5,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import { buildTimeline, type PendingMessage, type TimelineItem } from '@/domain/chatMessages';
-import { CHAT_MSG, chatSendFailure, messageFor, MSG } from '@/domain/messages';
+import type { Picked } from '@/domain/chatFiles';
+import { CHAT_FILE_MSG, CHAT_MSG, chatSendFailure, chatUploadFailure, messageFor, MSG, type ChatNotice } from '@/domain/messages';
 import { useViewer, useWriteHold } from '@/session';
 import { useToast } from '@/shared/ui';
 import { memberChat, type DeskChannel, type SendResult } from './desk';
@@ -30,6 +31,7 @@ export type TeamChatApi = Pick<
   | 'edit'
   | 'putBack'
   | 'isStillMember'
+  | 'renewFiles'
   | 'remove'
   | 'createChannel'
   | 'renameChannel'
@@ -43,8 +45,14 @@ export type TeamChatApi = Pick<
 
 /** 입력칸 하나가 하는 일 */
 export type FieldApi = {
-  /** 입력칸의 글을 보낸다. 오프라인이면 토스트로 말하고 글은 그대로 둔다 */
+  /** 입력칸의 글과 붙인 것을 보낸다. 오프라인이거나 붙인 것이 아직 준비되지 않았으면 토스트로 말하고 그대로 둔다 */
   send(): SendResult;
+  /** 고른 사진과 파일을 붙인다. 바로 올라가기 시작한다. 붙이지 못한 것은 토스트로 말한다 */
+  attach(picked: Picked): void;
+  /** [취소] · [빼기] */
+  removeFile(key: string): void;
+  /** [다시 시도] */
+  retryFile(key: string): void;
   write(text: string): void;
   /** 입력칸의 compositionstart · compositionend — 조합 중에는 돌려놓는 글을 끼워 넣지 않는다 */
   setComposing(on: boolean): void;
@@ -64,6 +72,14 @@ export type TeamChatView = TeamChatState & {
   /** 열지 않은 채널의 안 읽은 수의 합 — 휴대폰 [뒤로] */
   unreadElsewhere: number;
   actions: TeamChatApi;
+};
+
+/** [보내기]를 눌렀는데 보내지 않은 까닭(49-21). 빈 글과 긴 글은 입력칸이 말한다 */
+const NOT_SENT: Partial<Record<SendResult, ChatNotice>> = {
+  offline: { tone: 'error', text: MSG.network },
+  uploading: { tone: 'info', text: CHAT_FILE_MSG.stillUploading },
+  uploadFailed: { tone: 'info', text: CHAT_FILE_MSG.hasFailed },
+  tooManyFiles: { tone: 'info', text: CHAT_FILE_MSG.tooMany },
 };
 
 const NO_CHANNEL = '';
@@ -91,6 +107,11 @@ export function useTeamChat(teamId: string, channelId: string | null, { thread: 
       if (notice) toast[notice.tone](notice.text);
       chat.checkAfterSend(f.error, f.place.parentId);
     });
+    desk.refusalsTo(({ place, error }) => {
+      const notice = chatUploadFailure(error);
+      if (notice) toast[notice.tone](notice.text);
+      chat.checkAfterSend(error, place.parentId);
+    });
     chat.tellTo((t) => {
       if (t.kind === 'messageGone') toast.info(CHAT_MSG.messageGone);
       else toast.error(messageFor(t.error));
@@ -117,30 +138,35 @@ export function useTeamChat(teamId: string, channelId: string | null, { thread: 
   const last = readLastChannel(memberId, teamId);
   const defaultChannelId = (state.channels.find((c) => c.id === last) ?? state.channels[0])?.id ?? null;
 
+  const say = useCallback((notice: ChatNotice | null | undefined) => void (notice && toast[notice.tone](notice.text)), [toast]);
   const told = useCallback(
     (result: SendResult): SendResult => {
-      if (result === 'offline') toast.error(MSG.network);
+      say(NOT_SENT[result]);
       return result;
     },
-    [toast],
+    [say],
   );
   const actions = useMemo<TeamChatApi>(
     () => ({
       ...chat,
       send: () => told(chat.send()),
+      attach: (picked) => say(chat.attach(picked)),
       write: (text) => {
         if (channelId) desk.write({ channelId, parentId: null }, text);
       },
       setComposing: (on) => desk.setComposing(channelId ?? NO_CHANNEL, on),
       reply: {
         send: () => told(chat.sendReply()),
+        attach: (picked) => say(chat.attach(picked, true)),
+        removeFile: (key) => chat.removeFile(key, true),
+        retryFile: (key) => chat.retryFile(key, true),
         write: (text) => {
           if (channelId && threadId) desk.write({ channelId, parentId: threadId }, text);
         },
         setComposing: (on) => desk.setComposing(threadId ?? NO_CHANNEL, on),
       },
     }),
-    [chat, desk, told, channelId, threadId],
+    [chat, desk, say, told, channelId, threadId],
   );
 
   const messages = state.channel?.messages;

@@ -1,10 +1,10 @@
 /**
- * 팀 채팅 GraphQL 문서와 그것을 부르는 함수 (흐름문구 49절 1 · 2단계). 연산 이름은 `Chat…`으로 시작한다.
+ * 팀 채팅 GraphQL 문서와 그것을 부르는 함수 (흐름문구 49절). 연산 이름은 `Chat…`으로 시작한다.
  * 채팅 상태는 실시간 소식과 합쳐야 해서 Apollo 캐시가 아니라 teamChat.ts가 들고 있다 → 모두 no-cache다.
  * 모든 요청에 쓰는 회원을 싣는다(writeAs) — 이 탭의 회원이 바뀐 뒤에 남은 채팅이 새 회원의 토큰으로 묻지 않게.
  */
 import type { ApolloClient, OperationVariables, TypedDocumentNode } from '@apollo/client';
-import type { ChatMessage, ChatPerson, MessagePage, MessageSpan } from '@/domain/chatMessages';
+import type { ChatAttachment, ChatMessage, ChatPerson, MessagePage, MessageSpan } from '@/domain/chatMessages';
 import { graphql } from '@/gql';
 import { appError, normalizeError } from '@/shared/api/errors';
 import { writeAs } from '@/shared/api/sessionIdentity';
@@ -21,6 +21,11 @@ export const ChatMessageFields = graphql(`
       githubLogin
       profileImageUrl
     }
+    bot {
+      repo
+      issueNumber
+      issueUrl
+    }
     content
     mentions {
       id
@@ -34,6 +39,13 @@ export const ChatMessageFields = graphql(`
     createdAt
     editedAt
     deleted
+    attachments {
+      id
+      kind
+      name
+      size
+      url
+    }
     clientId
   }
 `);
@@ -99,9 +111,24 @@ const ChatTeamMembersQuery = graphql(`
 `);
 
 const ChatSendMessage = graphql(`
-  mutation ChatSendMessage($channelId: ID!, $content: String!, $clientId: String!, $parentId: ID) {
-    sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId, parentId: $parentId) {
+  mutation ChatSendMessage($channelId: ID!, $content: String!, $clientId: String!, $parentId: ID, $attachmentIds: [ID!]) {
+    sendChatMessage(channelId: $channelId, content: $content, clientId: $clientId, parentId: $parentId, attachmentIds: $attachmentIds) {
       ...ChatMessageFields
+    }
+  }
+`);
+
+const ChatCreateAttachmentUpload = graphql(`
+  mutation ChatCreateAttachmentUpload($channelId: ID!, $contentType: String!, $size: Int!, $fileName: String) {
+    createChatAttachmentUpload(channelId: $channelId, contentType: $contentType, size: $size, fileName: $fileName) {
+      attachmentId
+      kind
+      name
+      uploadUrl
+      requiredHeaders {
+        name
+        value
+      }
     }
   }
 `);
@@ -182,6 +209,9 @@ export type ChatChannel = { id: string; name: string; unread: number; muted: boo
 /** 어디를 읽을지. older · newer = 앞 답의 olderCursor · newerCursor, around = 그 메시지(스레드면 답글)를 가운데 둔 20개쯤 */
 export type SpanAt = { older: string } | { newer: string } | { around: string };
 
+/** 저장소에 올릴 자리 하나. name = 서버가 고친 이름 */
+export type UploadTarget = { attachmentId: string; kind: ChatAttachment['kind']; name: string; uploadUrl: string; requiredHeaders: readonly { name: string; value: string }[] };
+
 /** 실패는 모두 AppError로 던진다 */
 export type ChatApi = {
   channels(teamId: string): Promise<ChatChannel[]>;
@@ -195,8 +225,10 @@ export type ChatApi = {
   thread(messageId: string, at?: SpanAt): Promise<MessageSpan>;
   /** 메시지 하나. 답글이 남은 삭제 메시지는 deleted, 흔적 없이 지워졌으면 NOT_FOUND */
   message(messageId: string): Promise<ChatMessage>;
-  /** parentId = 답글을 달 원래 메시지 */
-  send(m: { channelId: string; content: string; clientId: string; parentId?: string | null }): Promise<ChatMessage>;
+  /** parentId = 답글을 달 원래 메시지. attachmentIds = 다 올린 첨부, 붙인 차례 */
+  send(m: { channelId: string; content: string; clientId: string; parentId?: string | null; attachmentIds?: readonly string[] }): Promise<ChatMessage>;
+  /** 이 파일을 올릴 주소(49-21). 첨부는 이 채널에만 붙일 수 있다 */
+  createUpload(channelId: string, file: File): Promise<UploadTarget>;
   edit(messageId: string, content: string): Promise<ChatMessage>;
   remove(messageId: string): Promise<void>;
   markRead(channelId: string, messageId: string): Promise<void>;
@@ -209,6 +241,13 @@ export type ChatApi = {
 };
 
 const toChannel = (c: { id: string; name: string; unreadCount: number; muted: boolean }): ChatChannel => ({ id: c.id, name: c.name, unread: c.unreadCount, muted: c.muted });
+
+type Answered = Omit<ChatMessage, 'attachments'> & { attachments: readonly Omit<ChatAttachment, 'receivedAt'>[] };
+/** 첨부의 주소는 받은 때부터 1시간이다 */
+const received = (m: Answered): ChatMessage => {
+  const receivedAt = Date.now();
+  return { ...m, attachments: m.attachments.map((a) => ({ ...a, receivedAt })) };
+};
 
 type Cursors = { after: string | null; before: string | null; around: string | null };
 const cursors = (o: Partial<Cursors>): Cursors => ({ after: null, before: null, around: null, ...o });
@@ -252,22 +291,24 @@ export function createChatApi(client: ApolloClient, memberId: string): ChatApi {
     },
     async messages(channelId, after) {
       const { items, nextCursor } = (await ask(ChatMessagesQuery, { channelId, ...cursors({ after: after ?? null }) })).chatMessages;
-      return { messages: [...items].reverse(), nextCursor };
+      return { messages: items.map(received).reverse(), nextCursor };
     },
     // 서버는 채널은 최신순, 답글은 오래된 순으로 주고 next · prev의 방향도 서로 반대다. 여기서 오래된 것 · 새것으로 맞춘다
     async messagesAt(channelId, at) {
       const where = 'around' in at ? { around: at.around } : 'older' in at ? { after: at.older } : { before: at.newer };
       const { items, nextCursor, prevCursor } = (await ask(ChatMessagesQuery, { channelId, ...cursors(where) })).chatMessages;
-      return { messages: [...items].reverse(), olderCursor: nextCursor, newerCursor: prevCursor };
+      return { messages: items.map(received).reverse(), olderCursor: nextCursor, newerCursor: prevCursor };
     },
     async thread(messageId, at) {
       const where = !at ? {} : 'around' in at ? { around: at.around } : 'older' in at ? { before: at.older } : { after: at.newer };
       const { items, nextCursor, prevCursor } = (await ask(ChatThreadQuery, { messageId, ...cursors(where) })).chatThread;
-      return { messages: items, olderCursor: prevCursor, newerCursor: nextCursor };
+      return { messages: items.map(received), olderCursor: prevCursor, newerCursor: nextCursor };
     },
-    message: async (id) => (await ask(ChatMessageQuery, { id })).chatMessage,
-    send: async (m) => (await change(ChatSendMessage, { ...m, parentId: m.parentId ?? null })).sendChatMessage,
-    edit: async (messageId, content) => (await change(ChatEditMessage, { messageId, content })).editChatMessage,
+    message: async (id) => received((await ask(ChatMessageQuery, { id })).chatMessage),
+    send: async ({ channelId, content, clientId, parentId = null, attachmentIds = [] }) =>
+      received((await change(ChatSendMessage, { channelId, content, clientId, parentId, attachmentIds: attachmentIds.length ? [...attachmentIds] : null })).sendChatMessage),
+    createUpload: async (channelId, file) => (await change(ChatCreateAttachmentUpload, { channelId, contentType: file.type, size: file.size, fileName: file.name })).createChatAttachmentUpload,
+    edit: async (messageId, content) => received((await change(ChatEditMessage, { messageId, content })).editChatMessage),
     async remove(messageId) {
       await change(ChatDeleteMessage, { messageId });
     },

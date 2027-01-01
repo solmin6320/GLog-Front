@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clientIdFor, EMPTY_DRAFT, restoreToDraft, settleDraft } from './chatDraft';
-import { applyLatest, buildTimeline, findUnreadStart, firstUnreadAfter, isDeliveryOf, mergeMessages, messageTime, type ChatMessage, type PendingMessage } from './chatMessages';
+import { applyLatest, buildTimeline, findUnreadStart, firstUnreadAfter, isDeliveryOf, mergeMessages, messageTime, withNewUrls, type ChatMessage, type PendingMessage } from './chatMessages';
 import { mentionBefore, mentionOptions, mentionText, splitBody } from './chatMentions';
 import { CHAT, reconnectDelay } from './chatRules';
 import { checkChannelName, checkMessage, messageCounter, messageLength, normalizeMessage, splitLinks } from './chatText';
@@ -20,6 +20,8 @@ const msg = (id: string, author: string | null = '2', o: Partial<ChatMessage> = 
   editedAt: null,
   deleted: false,
   clientId: null,
+  bot: null,
+  attachments: [],
   ...o,
 });
 const ids = (list: readonly ChatMessage[]) => list.map((m) => m.id);
@@ -38,6 +40,8 @@ describe('글자 규칙 (49-8, 서버와 같게)', () => {
 
   it('비었는지와 4000자를 본다', () => {
     expect(checkMessage(' \n ')).toBe('empty');
+    // 사진이나 파일이 있으면 글이 없어도 된다(49-21)
+    expect(checkMessage(' \n ', 1)).toBe('ok');
     expect(checkMessage(ch(7))).toBe('empty');
     expect(checkMessage(' ' + '😀'.repeat(4000) + ' ')).toBe('ok');
     expect(checkMessage('가'.repeat(4001))).toBe('tooLong');
@@ -194,24 +198,57 @@ describe('그릴 차례 (49-5)', () => {
   });
 
   it('보내는 중인 줄은 맨 아래에 있고, 그 메시지가 목록에 있으면 그리지 않는다', () => {
-    const pending = (clientId: string, content: string): PendingMessage => ({ clientId, channelId: '11', content, createdAt: '2026-10-01T00:01:00.000Z', slow: false });
+    const pending = (clientId: string, content: string): PendingMessage => ({ clientId, channelId: '11', content, createdAt: '2026-10-01T00:01:00.000Z', slow: false, attachments: [] });
     const list = [msg('a', ME, { clientId: 'k1' })];
     expect(kinds(list, { pending: [pending('k1', '하나'), pending('k2', '둘')] })).toEqual(['2026년 10월 1일 목요일', 'a', '둘+']);
     expect(kinds([msg('a', '2', { clientId: 'k1' })], { pending: [pending('k1', '하나')] })).toEqual(['2026년 10월 1일 목요일', 'a', '하나']);
   });
 });
 
+describe('사진과 파일의 주소 (49-22)', () => {
+  const MIN = 60_000;
+  const file = (url: string, receivedAt: number) => ({ id: 'f', kind: 'IMAGE' as const, name: 'a.png', size: 1, url, receivedAt });
+  const urlOf = (list: readonly ChatMessage[]) => list[0]!.attachments[0]!.url;
+  const at = (url: string, receivedAt: number, o: Partial<ChatMessage> = {}) => msg('a', '2', { attachments: [file(url, receivedAt)], ...o });
+
+  it('다시 읽어도 먼저 받은 주소를 쓴다 — 사진이 다시 그려지지 않는다. 50분이 넘었으면 새 주소다', () => {
+    expect(urlOf(mergeMessages([at('old', 0)], [at('new', 50 * MIN)]))).toBe('old');
+    expect(urlOf(mergeMessages([at('new', 50 * MIN)], [at('old', 0)]))).toBe('old');
+    expect(urlOf(mergeMessages([at('old', 0)], [at('new', 50 * MIN + 1)]))).toBe('new');
+  });
+
+  it('고친 글은 옮기고 주소는 그대로다. 지워진 자리에는 첨부가 없다', () => {
+    const edited = mergeMessages([at('old', 0)], [at('new', 1, { content: '고침', editedAt: '2026-10-01T10:00:00' })]);
+    expect([edited[0]!.content, urlOf(edited)]).toEqual(['고침', 'old']);
+    expect(mergeMessages([at('old', 0)], [msg('a', null, { deleted: true })])[0]!.attachments).toEqual([]);
+  });
+
+  it('깨져서 새로 받은 주소는 바로 쓴다', () => {
+    expect(urlOf(withNewUrls([at('old', 0)], at('new', 1)))).toBe('new');
+  });
+});
+
+it('이슈 소식은 남의 메시지이고 이어 쓴 것으로 묶지 않는다', () => {
+  const bot = { repo: 'dongari/web', issueNumber: 1, issueUrl: null };
+  const items = buildTimeline({ messages: [msg('a', null, { bot }), msg('b', null, { bot })], pending: [], unreadLine: null, me: ME });
+  expect(items.flatMap((i) => (i.kind === 'message' ? [[i.mine, i.continued]] : []))).toEqual([
+    [false, false],
+    [false, false],
+  ]);
+  expect(findUnreadStart([msg('a', null, { bot })], 1, ME)).toBe('a');
+});
+
 describe('입력칸으로 돌려놓기 (49-8)', () => {
-  const unsent = (clientId: string, content: string) => ({ clientId, content });
+  const unsent = (clientId: string, content: string, files: string[] = []) => ({ clientId, content, files });
   const newId = () => 'new';
 
   it('혼자 돌아왔고 고치지 않았으면 같은 clientId, 고치면 새 값', () => {
     const { draft, alone } = restoreToDraft(EMPTY_DRAFT, [unsent('k', '안녕')]);
     expect({ text: draft.text, alone }).toEqual({ text: '안녕', alone: true });
-    expect(clientIdFor(draft, newId)).toBe('k');
-    expect(clientIdFor({ ...draft, text: ' 안녕\n' }, newId)).toBe('k');
-    expect(clientIdFor({ ...draft, text: '안녕!' }, newId)).toBe('new');
-    expect(clientIdFor(EMPTY_DRAFT, newId)).toBe('new');
+    expect(clientIdFor(draft, [], newId)).toBe('k');
+    expect(clientIdFor({ ...draft, text: ' 안녕\n' }, [], newId)).toBe('k');
+    expect(clientIdFor({ ...draft, text: '안녕!' }, [], newId)).toBe('new');
+    expect(clientIdFor(EMPTY_DRAFT, [], newId)).toBe('new');
   });
 
   it('쓰던 글이 있으면 앞에 놓고 빈 줄 하나를 둔다. clientId는 잊는다', () => {
@@ -223,9 +260,23 @@ describe('입력칸으로 돌려놓기 (49-8)', () => {
 
   it('뒤늦게 그 메시지가 나타나면 그대로인 글만 비운다', () => {
     const { draft } = restoreToDraft(EMPTY_DRAFT, [unsent('k', '안녕')]);
-    expect(settleDraft(draft, 'k')).toEqual(EMPTY_DRAFT);
-    expect(settleDraft({ ...draft, text: '안녕!' }, 'k')).toEqual({ text: '안녕!', resend: null });
-    expect(settleDraft(draft, 'other')).toBe(draft);
+    expect(settleDraft(draft, [], 'k')).toEqual(EMPTY_DRAFT);
+    expect(settleDraft({ ...draft, text: '안녕!' }, [], 'k')).toEqual({ text: '안녕!', resend: null });
+    expect(settleDraft(draft, [], 'other')).toBe(draft);
+  });
+
+  it('붙인 것이 바뀌었으면 글이 같아도 새 clientId다(49-21)', () => {
+    const { draft, alone } = restoreToDraft(EMPTY_DRAFT, [unsent('k', '', ['a', 'b'])]);
+    expect({ draft, alone }).toEqual({ draft: { text: '', resend: { clientId: 'k', content: '', files: ['a', 'b'] } }, alone: true });
+    expect(clientIdFor(draft, ['a', 'b'], newId)).toBe('k');
+    for (const files of [['a'], ['b', 'a'], ['a', 'b', 'c'], []]) expect(clientIdFor(draft, files, newId)).toBe('new');
+    expect(settleDraft(draft, ['a'], 'k')).toEqual(EMPTY_DRAFT);
+  });
+
+  it('글 없이 보낸 것은 글 사이에 빈 줄을 만들지 않는다. 새로 붙인 것이 있으면 혼자가 아니다', () => {
+    expect(restoreToDraft({ text: '쓰던 글', resend: null }, [unsent('k', '', ['a']), unsent('j', '둘')])).toMatchObject({ draft: { text: '둘\n\n쓰던 글' }, inserted: 3 });
+    expect(restoreToDraft({ text: '쓰던 글', resend: null }, [unsent('k', '', ['a'])])).toMatchObject({ draft: { text: '쓰던 글' }, inserted: 0 });
+    expect(restoreToDraft(EMPTY_DRAFT, [unsent('k', '안녕')], true)).toMatchObject({ draft: { resend: null }, alone: false });
   });
 });
 

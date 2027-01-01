@@ -1360,6 +1360,46 @@ const teamRemoveImage: Op = async ({ teamId }, auth) => {
   return { removeTeamImage: { __typename: 'Team', id: d.removeTeamImage.id, imageUrl: d.removeTeamImage.imageUrl } };
 };
 
+/* 레포 연결 (흐름문구 49-24 · 35-4). 채널은 폼과 줄의 고르기가 함께 쓴다 */
+
+type BackendRepoLink = { id: string; repoFullName: string; channel: { id: string; name: string }; webhookUrl: string; webhookSecret: string };
+const REPO_LINK_FIELDS = 'id repoFullName channel { id name } webhookUrl webhookSecret';
+const toRepoLink = (l: BackendRepoLink) => ({ __typename: 'TeamRepoLink', ...l, channel: { __typename: 'TeamRepoLinkChannel', ...l.channel } });
+
+const teamRepoLinksQuery: Op = async ({ teamId }, auth) => {
+  const d = await askTeam<{ teamRepoLinks: BackendRepoLink[]; team: { id: string; repoLinkLimit: number }; teamChannels: { id: string; name: string }[] }>(
+    `query($t: ID!) { teamRepoLinks(teamId: $t) { ${REPO_LINK_FIELDS} } team(id: $t) { id repoLinkLimit } teamChannels(teamId: $t) { id name } }`,
+    { t: teamId },
+    auth,
+  );
+  return { teamRepoLinks: d.teamRepoLinks.map(toRepoLink), team: { __typename: 'Team', ...d.team }, teamChannels: d.teamChannels.map((c) => ({ __typename: 'ChatChannel', ...c })) };
+};
+
+const teamLinkRepo: Op = async ({ teamId, repoFullName, channelId }, auth) => {
+  const d = await askTeam<{ linkTeamRepo: BackendRepoLink }>(
+    `mutation($t: ID!, $r: String!, $c: ID!) { linkTeamRepo(teamId: $t, repoFullName: $r, channelId: $c) { ${REPO_LINK_FIELDS} } }`,
+    { t: teamId, r: repoFullName, c: channelId },
+    auth,
+  );
+  return { linkTeamRepo: toRepoLink(d.linkTeamRepo) };
+};
+
+const teamChangeRepoChannel: Op = async ({ linkId, channelId }, auth) => {
+  const d = await askTeam<{ changeTeamRepoChannel: BackendRepoLink }>(
+    `mutation($l: ID!, $c: ID!) { changeTeamRepoChannel(linkId: $l, channelId: $c) { ${REPO_LINK_FIELDS} } }`,
+    { l: linkId, c: channelId },
+    auth,
+  );
+  return { changeTeamRepoChannel: toRepoLink(d.changeTeamRepoChannel) };
+};
+
+const teamRegenerateRepoSecret: Op = async ({ linkId }, auth) => {
+  const d = await askTeam<{ regenerateTeamRepoSecret: BackendRepoLink }>(`mutation($l: ID!) { regenerateTeamRepoSecret(linkId: $l) { ${REPO_LINK_FIELDS} } }`, { l: linkId }, auth);
+  return { regenerateTeamRepoSecret: toRepoLink(d.regenerateTeamRepoSecret) };
+};
+
+const teamUnlinkRepo: Op = ({ linkId }, auth) => askTeam(`mutation($l: ID!) { unlinkTeamRepo(linkId: $l) }`, { l: linkId }, auth);
+
 /**
  * 팀 이름 · 설명 (흐름문구 44-7). isPublic은 싣지 않는다 — 옛 공개 값이 그새 바뀐 값을 덮지 않게. 설명을 지울 때는 null이 아니라 빈 글자다.
  * 서버는 거절한 칸을 주지 않는다. 이름이 비었다는 코드(TEAM_NAME_REQUIRED)만 이름 칸으로 가른다
@@ -2149,6 +2189,11 @@ export const BRIDGED: Record<string, Op> = {
   TeamCreateImageUpload: teamCreateImageUpload,
   TeamSetImage: teamSetImage,
   TeamRemoveImage: teamRemoveImage,
+  TeamRepoLinksQuery: teamRepoLinksQuery,
+  TeamLinkRepo: teamLinkRepo,
+  TeamChangeRepoChannel: teamChangeRepoChannel,
+  TeamRegenerateRepoSecret: teamRegenerateRepoSecret,
+  TeamUnlinkRepo: teamUnlinkRepo,
   TeamDelete: teamDelete,
   TeamLeave: teamLeave,
   TeamExemptionQuery: teamExemptionQuery,

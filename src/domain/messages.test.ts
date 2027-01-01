@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAT_CHANNEL_NAME_ERRORS, CHAT_MSG, channelNameError, chatSendFailure, josa, messageFor, MSG, RATE_LIMIT_COPY, rateLimitMessage, TEAM_REPO_LIMIT_COPY, teamImageLater, teamImageRetry, type TeamImageFailure, type WriteKind } from './messages';
+import { CHAT_CHANNEL_NAME_ERRORS, CHAT_MSG, channelNameError, chatSendFailure, chatUploadFailure, josa, messageFor, MSG, RATE_LIMIT_COPY, rateLimitMessage, TEAM_REPO_LIMIT_COPY, teamImageLater, teamImageRetry, type TeamImageFailure, type WriteKind } from './messages';
 
 const ALL_CODES = [
   'UNAUTHENTICATED', 'ACCOUNT_SUSPENDED', 'FORBIDDEN', 'NOT_FOUND', 'POST_DELETED',
@@ -8,6 +8,8 @@ const ALL_CODES = [
   'JUDGMENT_NOT_CORRECTABLE', 'SYSTEM_NOTICE_UNDELETABLE', 'PREVIEW_STALE', 'RECALC_BUSY', 'INTERNAL', 'NETWORK',
   'RATE_LIMITED', 'TEAM_REPO_LIMIT_EXCEEDED',
   'CHAT_CHANNEL_NAME_REQUIRED', 'CHAT_CHANNEL_NAME_DUPLICATE', 'CHAT_CHANNEL_LIMIT_EXCEEDED',
+  'CHAT_ATTACHMENT_INVALID', 'CHAT_ATTACHMENT_EXECUTABLE', 'CHAT_ATTACHMENT_DAILY_LIMIT_EXCEEDED', 'CHAT_ATTACHMENT_PENDING_LIMIT_EXCEEDED',
+  'CHAT_ATTACHMENT_UNAVAILABLE', 'CHAT_ATTACHMENT_UPLOAD_FAILED',
 ];
 
 /** 문구 규칙 (요구사항 5-4): 한 문장 40자 · 기술 용어 금지 · 해요체 */
@@ -75,8 +77,8 @@ describe('MSG', () => {
 });
 
 describe('messageFor', () => {
-  it('27개 코드 모두 문구가 있고 규칙을 지킨다', () => {
-    expect(ALL_CODES).toHaveLength(27);
+  it('33개 코드 모두 문구가 있고 규칙을 지킨다', () => {
+    expect(ALL_CODES).toHaveLength(33);
     for (const code of ALL_CODES) {
       const text = messageFor({ code });
       expect(text, code).toBeTruthy();
@@ -120,7 +122,7 @@ describe('쓰기 빈도 제한 문구 (흐름문구 35-2 · 35-3 · 29-12 ③, 3
     ['createTeam', '팀을 너무 자주 만들었어요. 잠시 뒤에 다시 만들어 주세요.'],
     ['editChatMessage', '메시지를 너무 자주 수정했어요. 잠시 뒤에 다시 수정해 주세요.'],
     ['deleteChatMessage', '메시지를 너무 자주 삭제했어요. 잠시 뒤에 다시 삭제해 주세요.'],
-    ['createChatAttachmentUpload', '이미지를 너무 자주 올렸어요. 잠시 뒤에 다시 올려 주세요.'],
+    ['createChatAttachmentUpload', '사진과 파일을 너무 자주 올렸어요. 잠시 뒤에 다시 올려 주세요.'],
   ];
 
   it.each(DAILY)('하루 상한이 있는 %s: r 1 · 30 · 60 · 없음 · 숫자 아님 → 1분 문구, 61 · 3600 · 86399 · 86400 → 하루 문구', (kind, minute, day) => {
@@ -182,10 +184,10 @@ describe('쓰기 빈도 제한 문구 (흐름문구 35-2 · 35-3 · 29-12 ③, 3
 
   it('팀 레포 연결 20개 (35-4): 서버 문구와 같은 글자 · 해제 안내 · {n}/20', () => {
     expect(messageFor({ code: 'TEAM_REPO_LIMIT_EXCEEDED' })).toBe('레포는 팀당 20개까지 연결할 수 있어요.');
-    expect(TEAM_REPO_LIMIT_COPY.reached).toBe('레포는 팀당 20개까지 연결할 수 있어요.');
+    expect(TEAM_REPO_LIMIT_COPY.reached(20)).toBe('레포는 팀당 20개까지 연결할 수 있어요.');
     expect(TEAM_REPO_LIMIT_COPY.unlinkHint).toBe('연결을 해제하면 새 레포를 연결할 수 있어요.');
-    expect(TEAM_REPO_LIMIT_COPY.count(7)).toBe('7/20');
-    expect(TEAM_REPO_LIMIT_COPY.countLabel(7)).toBe('연결한 레포 7개, 최대 20개');
+    expect(TEAM_REPO_LIMIT_COPY.count(7, 20)).toBe('7/20');
+    expect(TEAM_REPO_LIMIT_COPY.countLabel(7, 20)).toBe('연결한 레포 7개, 최대 20개');
   });
 });
 
@@ -227,4 +229,23 @@ describe('팀 채팅 문구 (흐름문구 49-8 · 49-12 · 49-13)', () => {
     expect(channelNameError('VALIDATION_FAILED')).toBe('채널 이름을 다시 확인해 주세요.');
     expect(channelNameError('CHAT_CHANNEL_LIMIT_EXCEEDED')).toBeNull();
   });
+});
+
+describe('사진과 파일의 오류 (49-21)', () => {
+  it.each([
+    ['CHAT_ATTACHMENT_EXECUTABLE', 'error', '실행 파일은 올릴 수 없어요.'],
+    ['VALIDATION_FAILED', 'error', '올릴 수 없는 파일이에요.'],
+    ['RATE_LIMITED', 'info', '사진과 파일을 너무 자주 올렸어요. 잠시 뒤에 다시 올려 주세요.'],
+    ['CHAT_ATTACHMENT_DAILY_LIMIT_EXCEEDED', 'info', '오늘 올릴 수 있는 양을 넘었어요. 내일 다시 올려 주세요.'],
+    ['CHAT_ATTACHMENT_PENDING_LIMIT_EXCEEDED', 'info', '올리고 보내지 않은 것이 너무 많아요. 내일 다시 올려 주세요.'],
+    ['CHAT_ATTACHMENT_UNAVAILABLE', 'error', '지금은 사진과 파일을 올릴 수 없어요. 조금 뒤에 다시 시도해 주세요.'],
+  ])('올릴 때 %s', (code, tone, text) => expect(chatUploadFailure({ code })).toEqual({ tone, text }));
+
+  it.each(['NETWORK', 'INTERNAL', 'UNAUTHENTICATED', 'ACCOUNT_SUSPENDED', 'NOT_FOUND', 'FORBIDDEN'])('올릴 때 %s는 토스트가 없다', (code) => expect(chatUploadFailure({ code })).toBeNull());
+
+  it.each([
+    ['CHAT_ATTACHMENT_EXECUTABLE', '실행 파일이 있어 보내지 못했어요. 빼고 다시 보내 주세요.'],
+    ['CHAT_ATTACHMENT_UNAVAILABLE', '지금은 사진과 파일을 보낼 수 없어요. 조금 뒤에 다시 보내 주세요.'],
+    ['CHAT_ATTACHMENT_INVALID', '사진이나 파일을 확인하지 못했어요. 다시 올려 주세요.'],
+  ])('보낼 때 %s', (code, text) => expect(chatSendFailure({ code, kind: 'rejected', alone: true, away: false, channel: '일반' })).toEqual({ tone: 'error', text }));
 });

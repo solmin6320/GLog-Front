@@ -48,10 +48,16 @@ const CLASSIFICATION: Record<string, string> = {
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   GRASS_FETCH_FAILED: 'INTERNAL_ERROR',
   TEAM_IMAGE_UNAVAILABLE: 'INTERNAL_ERROR',
+  CHAT_ATTACHMENT_UNAVAILABLE: 'INTERNAL_ERROR',
 };
 
 /** 실서버가 함께 보내는 사용자 문구 (GLog-Backend common/exception/ErrorCode.java 그대로) */
 const SERVER_MESSAGES: Record<string, string> = {
+  CHAT_ATTACHMENT_UNAVAILABLE: "지금은 사진과 파일을 올릴 수 없어요. 조금 뒤에 다시 시도해 주세요.",
+  CHAT_ATTACHMENT_INVALID: "사진이나 파일을 확인하지 못했어요. 다시 올려 주세요.",
+  CHAT_ATTACHMENT_EXECUTABLE: "실행 파일은 올릴 수 없어요.",
+  CHAT_ATTACHMENT_PENDING_LIMIT_EXCEEDED: "올리고 보내지 않은 것이 너무 많아요. 내일 다시 올려 주세요.",
+  CHAT_ATTACHMENT_DAILY_LIMIT_EXCEEDED: "오늘 올릴 수 있는 양을 넘었어요. 내일 다시 올려 주세요.",
   UNAUTHENTICATED: "로그인이 만료됐어요. 다시 로그인해 주세요.",
   ACCOUNT_SUSPENDED: "이용이 정지된 계정이에요.",
   FORBIDDEN: "이 페이지에 들어올 권한이 없어요.",

@@ -4,17 +4,38 @@
  */
 import { formatFullDate } from '@/shared/lib/format';
 import { kstPartsOf, parseServerDateTime } from '@/shared/lib/kst';
+import { isUrlOld } from './chatFiles';
 import { CHAT } from './chatRules';
 
 export type ChatPerson = { id: string; nickname: string; githubLogin: string; profileImageUrl: string | null };
+
+/** 사진 · 파일 하나 (49-22) */
+export type ChatAttachment = {
+  id: string;
+  /** IMAGE = 그림으로 보인다, FILE = 내려받기만 */
+  kind: 'IMAGE' | 'FILE';
+  /** 늘 있다 */
+  name: string;
+  /** 바이트 */
+  size: number;
+  /** 저장소 주소. 1시간 뒤에는 열리지 않는다 */
+  url: string;
+  /** 주소를 받은 때(이 기기의 시각) */
+  receivedAt: number;
+};
+
+/** 이슈 소식 (49-23) */
+export type ChatBot = { repo: string; issueNumber: number | null; issueUrl: string | null };
 
 export type ChatMessage = {
   id: string;
   channelId: string;
   /** 답글이면 원래(최상위) 메시지 id */
   parentId: string | null;
-  /** 삭제된 자리이거나 모르는 회원이면 null */
+  /** 삭제된 자리 · 이슈 소식 · 모르는 회원이면 null */
   author: ChatPerson | null;
+  /** 이슈 소식이면 있다 */
+  bot: ChatBot | null;
   content: string;
   /** 보낼 때 부른 팀원 — 쓴 사람과 수정으로 새로 부른 사람은 없다 */
   mentions: readonly ChatPerson[];
@@ -27,9 +48,14 @@ export type ChatMessage = {
   editedAt: string | null;
   /** 답글이 남은 삭제 메시지 — '삭제된 메시지예요.' */
   deleted: boolean;
+  /** 붙인 차례 */
+  attachments: readonly ChatAttachment[];
   /** 보낼 때 화면이 준 값. 채널 사람 모두에게 보이므로 author.id와 함께 본다 */
   clientId: string | null;
 };
+
+/** 보내는 중인 줄에 보이는 사진과 파일. previewUrl = 이 기기에서 만든 그림의 주소, 파일이면 null */
+export type PendingAttachment = { key: string; kind: ChatAttachment['kind']; name: string; size: number; previewUrl: string | null };
 
 /** 보내는 중인 줄 */
 export type PendingMessage = {
@@ -40,6 +66,7 @@ export type PendingMessage = {
   createdAt: string;
   /** 0.3초가 넘었다 — '보내는 중'을 보인다 */
   slow: boolean;
+  attachments: readonly PendingAttachment[];
 };
 
 const byId = (a: ChatMessage, b: ChatMessage) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -52,11 +79,29 @@ export const isDeliveryOf = (m: ChatMessage, clientId: string, me: string): bool
 /** 안 읽음으로 세는 메시지 — 내 것이 아니고 삭제되지 않은 것(서버 unreadCounts와 같은 기준) */
 const countsAsUnread = (m: ChatMessage, me: string) => !m.deleted && !isMine(m, me);
 
+/**
+ * 보는 주소는 읽을 때마다 새로 온다. 목록을 다시 읽을 때마다 사진이 다시 그려지지 않게 먼저 받은 주소를 쓴다.
+ * 그것이 오래됐으면 새 주소를 쓴다
+ */
+export function keepUrls(known: ChatMessage, m: ChatMessage): ChatMessage {
+  if (!known.attachments.length || !m.attachments.length) return m;
+  const attachments = m.attachments.map((b) => {
+    const a = known.attachments.find((x) => x.id === b.id);
+    if (!a) return b;
+    const [first, second] = a.receivedAt <= b.receivedAt ? [a, b] : [b, a];
+    return isUrlOld(first, second.receivedAt) ? second : first;
+  });
+  return { ...m, attachments };
+}
+
+/** 사진이 깨졌거나 주소가 오래돼 새로 받았다 — 첨부만 새것으로 바꾼다 */
+export const withNewUrls = (list: readonly ChatMessage[], m: ChatMessage): ChatMessage[] => list.map((x) => (x.id === m.id ? { ...x, attachments: m.attachments } : x));
+
 /** 같은 메시지 둘 중 나중 것. 늦게 온 옛 조회의 답이 실시간으로 받은 수정 · 삭제를 되돌리지 않게 한다 */
 function newer(a: ChatMessage, b: ChatMessage): ChatMessage {
   if (a.deleted !== b.deleted) return a.deleted ? a : b;
   const at = (m: ChatMessage) => (m.editedAt ? parseServerDateTime(m.editedAt) : 0);
-  return at(a) > at(b) ? a : b;
+  return at(a) > at(b) ? keepUrls(b, a) : keepUrls(a, b);
 }
 
 /** id로 합친다. 같은 메시지는 한 줄이다 */
