@@ -17,7 +17,7 @@ export function isKeyboardOpen(v: VisualViewport): boolean {
 /**
  * 창 높이에 맞춘 화면(팀 채팅)이 부른다. 떠 있는 동안 `documentElement`에 아래를 적고, 떠날 때 지운다.
  *   --vvh           보이는 높이. 앱 틀(AppLayout)이 이 높이로 선다. 키보드가 열리면 입력칸이 바로 그 위에 온다
- *   data-view-low   보이는 높이 480 미만. 채팅 CSS는 768 이상에서만 본다: `:global(html[data-view-low]) .head { … }`
+ *   data-view-low   보이는 높이 480 미만. `:global(html[data-view-low]) .head { … }`. 채팅의 여백은 768 이상에서만, 붙인 것의 한 줄은 모든 폭에서 본다
  *   data-view-tiny  키보드가 열렸고 360 미만. 사이트 헤더를 숨긴다(AppLayout이 한다)
  * 확대한 동안(배율 ≠ 1)은 마지막 값을 둔다. `visualViewport`가 없으면 아무것도 적지 않는다 — 높이는 100dvh다.
  */

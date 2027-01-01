@@ -994,6 +994,10 @@
 :global(html[data-view-tiny]) .form .input {
   max-height: min(calc(22px * 4 + 22px), max(var(--tap), calc(var(--vvh, 100dvh) - 84px)));
 }
+/* 붙인 것이 있으면 그 한 줄(85)만큼 더 낮춘다 */
+:global(html[data-view-tiny]) .withFiles .input {
+  max-height: min(calc(22px * 4 + 22px), max(var(--tap), calc(var(--vvh, 100dvh) - 169px)));
+}
 /* 안내 상자가 있으면 한 줄만. 320에서 상자가 위쪽 토스트에 덮이거나 입력칸이 키보드에 가리지 않는 높이다 */
 :global(html[data-view-tiny]) .underBox .input {
   max-height: var(--tap);

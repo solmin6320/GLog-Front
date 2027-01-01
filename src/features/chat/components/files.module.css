@@ -291,9 +291,9 @@ a.file:active:not([aria-busy]) {
 [data-narrow] .upBad {
   width: 100%;
 }
-/* 키보드가 열려 낮다 — 한 줄만 보이고 나머지는 밀어서 본다.
+/* 낮은 화면(보이는 높이 480 미만) — 한 줄만 보이고 나머지는 밀어서 본다. 쌓이면 대화가 없어지고 입력칸이 화면 밖으로 밀린다.
    위 17 · 오른쪽 18은 [빼기]의 누름 44가 나간 만큼이다. 미는 칸은 밖을 자르므로 입력칸 묶음의 여백까지 넓혀 둔다 */
-:global(html[data-view-tiny]) .tray {
+:global(html[data-view-low]) .tray {
   max-height: 91px;
   margin: -6px -8px 0 0;
   padding: 17px 18px 10px 0;
