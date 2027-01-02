@@ -1,0 +1,434 @@
+/* AD-01 GitHub 호출 기록 (시각규격 41절). 새 색 · 새 토큰 없음 */
+
+.section {
+  margin-top: 28px;
+}
+/* [기록 보기]로 왔을 때 붙어 있는 헤더에 제목이 가리지 않게 */
+.section h2 {
+  scroll-margin-top: calc(var(--header-h) + 16px);
+}
+
+/* 위쪽 알림: 처리 대기 요약 아래 28 가운데 16을 당겨 12 아래에 둔다 (767 이하 28 → 16) */
+.notice {
+  margin: -16px 0 28px;
+}
+/* 요약 아래에 '지금 처리할 일이 없어요.'(아래 24)가 있으면 8로 붙지 않게 */
+section:has(> p) + .notice {
+  margin-top: -12px;
+}
+
+/* 먼저 보이는 숫자 두 개 */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+}
+.stat {
+  min-width: 0;
+}
+.stat + .stat {
+  padding-left: 32px;
+  border-left: 1px solid var(--line-2);
+}
+.numberPill {
+  display: inline-block;
+  margin-left: 10px;
+  vertical-align: top;
+  letter-spacing: normal;
+}
+.statMeter {
+  margin-top: 10px;
+}
+.when {
+  margin-top: 8px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  text-wrap: balance; /* 시각규격 21절 */
+}
+.about {
+  margin-top: 16px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+
+/* 가로 막대 — 넉넉함 --h3 · 빠듯함 --amber · 다 씀 --red. 배지에 글자와 아이콘이 있다 */
+.meter {
+  display: block;
+  height: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--gauge-off);
+  overflow: hidden;
+}
+.meter i {
+  display: block;
+  width: calc(var(--v) * 100%);
+  min-width: 3px;
+  height: 100%;
+}
+.meter i,
+.bar {
+  background: var(--h3);
+}
+.meter .low,
+.hour .low {
+  background: var(--amber);
+}
+.meter .full,
+.hour .full {
+  background: var(--red);
+}
+
+/* 날 목록 + 고른 날의 24시간. 960 이상 두 단 */
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px 32px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line-2);
+}
+@media (min-width: 960px) {
+  .body {
+    grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+  }
+}
+.col {
+  min-width: 0;
+}
+.subtitle {
+  margin: 0 0 10px;
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+
+.days {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -10px;
+  padding: 0;
+  list-style: none;
+}
+.day {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 70px 58px;
+  grid-template-areas: 'date meter hour count';
+  align-items: center;
+  gap: 0 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  text-align: left;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 빠듯하거나 다 쓴 날이 하루라도 있으면 모든 줄에 배지 칸을 둔다 — 막대 길이를 서로 견줄 수 있게 */
+.withPills .day {
+  grid-template-columns: 92px minmax(0, 1fr) 66px 70px 58px;
+  grid-template-areas: 'date meter pill hour count';
+}
+@media (hover: hover) {
+  .day:hover {
+    background: var(--hover-veil);
+  }
+}
+.day[aria-pressed='true'] {
+  background: var(--green-tint);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.day:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.date {
+  grid-area: date;
+  white-space: nowrap;
+}
+.date b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.day .meter {
+  grid-area: meter;
+}
+.dayPill {
+  grid-area: pill;
+  justify-self: end;
+}
+.dayPill > span {
+  height: 22px;
+  padding: 0 8px;
+}
+.dayHour {
+  grid-area: hour;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--ink-3);
+}
+.dayCount {
+  grid-area: count;
+  text-align: right;
+  white-space: nowrap;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+.dayNone {
+  grid-column: 2 / -1;
+  grid-row: 1;
+  color: var(--ink-3);
+}
+
+/* 24시간 막대 — 왼쪽 42는 기준선의 수. 칸 간격은 버튼 안쪽 여백이라 손가락 자리가 끊기지 않는다 */
+.plot {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  height: 150px;
+  margin: 16px 0 0 42px;
+  border-bottom: 1px solid var(--line);
+  /* 세로는 보통 스크롤, 가로는 문지르기(손가락 · 펜). 두 손가락 확대는 그대로 둔다 */
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (min-width: 960px) {
+  .plot {
+    height: 186px;
+  }
+}
+.line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc((1 - var(--v)) * 100%);
+  border-top: 1px dashed var(--future-line);
+  pointer-events: none;
+}
+.lineTop {
+  border-top: 1px solid var(--line);
+}
+.line > span {
+  position: absolute;
+  right: calc(100% + 6px);
+  top: -8px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hour {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+  padding: 0 1.5px;
+  border: 0;
+  border-radius: 4px 4px 0 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.hour:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.hourPicked {
+  background: var(--hover-veil);
+}
+.bar {
+  display: block;
+  width: 100%;
+  max-width: 18px;
+  height: calc(var(--v) * 100%);
+  min-height: 3px;
+  border-radius: 3px 3px 0 0;
+}
+/* 0번: 낮은 회색 줄 — '기록 없음'과 섞이지 않게 */
+.zero {
+  display: block;
+  width: 100%;
+  max-width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink-4);
+}
+.peak {
+  position: absolute;
+  bottom: calc(var(--v) * 100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* 막대의 초점 선이 숫자를 지나지 않게 — 초점이 보이는 동안만 바탕을 깔고 선 위에 올린다.
+   위아래 여백은 두지 않는다: 맨 위에 있는 숫자가 선의 윗변을 지운다 */
+.plot:has(.hour:focus-visible) .peak {
+  z-index: 1;
+  padding: 0 2px;
+  background: var(--surface);
+}
+.none {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+/* 아직 오지 않은 시간: 바닥의 점선 */
+.future {
+  align-self: end;
+  height: 0;
+  margin-bottom: -1px;
+  border-top: 1.5px dashed var(--future-line);
+}
+.axis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 6px 0 0 42px;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+/* 고른 시간 줄 — 막대 한 칸이 좁아(375에서 11) ‹ › 버튼이 모든 폭에 있다 */
+.pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--tap);
+  margin-top: 10px;
+}
+.pickText {
+  min-width: 0;
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.pickText b {
+  display: block;
+  color: var(--ink);
+}
+.pickText span {
+  white-space: nowrap;
+}
+
+.notes {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-2);
+}
+.notes > p {
+  margin: 0;
+  text-wrap: balance; /* 시각규격 21절 */
+}
+.notes > p + p {
+  margin-top: 4px;
+}
+
+@media (max-width: 767px) {
+  .notice {
+    margin: -12px 0 24px;
+  }
+  .stats {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .stat + .stat {
+    padding: 16px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line-2);
+  }
+  /* 날 줄: 글자 한 줄 아래에 막대 */
+  .day,
+  .withPills .day {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-areas: 'date pill hour count' 'meter meter meter meter';
+    gap: 6px 8px;
+    padding: 5px 10px;
+  }
+  .dayCount {
+    min-width: 52px;
+  }
+  .dayNone {
+    grid-column: 4;
+  }
+  .pickText span {
+    display: block;
+    font-size: var(--fs-xs);
+  }
+  .pickText .dot {
+    display: none;
+  }
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .day {
+    min-height: var(--tap);
+  }
+}
+
+/* 뼈대: 실제 카드를 숨겨 자리를 잡고 조각마다 회색 줄을 놓는다 */
+.skeleton :is(.bone, .number > div > div) {
+  position: relative;
+  visibility: hidden;
+}
+.skeleton :is(.bone, .number > div > div)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 16%;
+  width: min(100%, var(--bone, 190px));
+  height: 68%;
+  background: var(--line-2);
+  visibility: visible;
+}
+.skeleton .about {
+  --bone: 560px;
+}
+.skeleton .days {
+  --bone: 100%;
+}
+.skeleton .plot {
+  --bone: 100%;
+  border-color: transparent;
+}
+/* .bone을 함께 쓴 까닭: 위의 :is()는 안에서 가장 센 선택자의 무게라 클래스 하나로는 진다 */
+.skeleton .plot.bone::after {
+  top: 0;
+  height: 100%;
+  border-radius: var(--radius);
+}
+.skeleton .pick.bone::after {
+  content: none;
+}
+.skeleton .meter {
+  background: var(--line-2);
+}
+.skeleton .meter i,
+.skeleton .axis,
+.skeleton .notes {
+  visibility: hidden;
+}

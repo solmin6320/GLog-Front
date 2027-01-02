@@ -341,7 +341,7 @@
 }
 
 /* '고른 날' · '고른 달' 줄 — 눈금과 바닥 줄 사이. 767 이하와 손가락이 주 입력인 기기에서만 보인다(아래 미디어 조건).
-   줄 높이 44 = 버튼(보이는 32)의 누름 자리. 글자는 늘 두 줄이라 고른 것을 바꿔도 카드 높이가 그대로다 */
+   줄 높이 44 = 버튼(보이는 32, SlotStepper)의 누름 자리. 글자는 늘 두 줄이라 고른 것을 바꿔도 카드 높이가 그대로다 */
 .dayRow {
   display: none;
   position: relative;
@@ -350,26 +350,6 @@
   gap: 4px;
   height: var(--tap);
   margin-top: 8px;
-}
-.dayRow .dayBtn {
-  position: relative;
-  flex: none;
-  width: var(--control-sm);
-  padding: 0;
-}
-.dayRow .dayBtn::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: var(--tap);
-  height: var(--tap);
-  transform: translate(-50%, -50%);
-}
-.dayRow .dayBtn[aria-disabled='true'] {
-  border-color: var(--line);
-  opacity: 0.55;
-  cursor: not-allowed;
 }
 .dayText {
   min-width: 0;
