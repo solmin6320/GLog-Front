@@ -408,12 +408,13 @@ section:has(> p) + .notice {
   --bone: 100%;
   border-color: transparent;
 }
-.skeleton .plot::after {
+/* .bone을 함께 쓴 까닭: 위의 :is()는 안에서 가장 센 선택자의 무게라 클래스 하나로는 진다 */
+.skeleton .plot.bone::after {
   top: 0;
   height: 100%;
   border-radius: var(--radius);
 }
-.skeleton .pick::after {
+.skeleton .pick.bone::after {
   content: none;
 }
 .skeleton .meter {
