@@ -1200,14 +1200,35 @@ type RecalcPreview {
   basis: String
 }
 
-"면제 기간 소급 등록 · 수정 · 삭제 미리보기 (제안 — 인수인계의 신설 5개에 없던 것)"
+"면제 기간 소급 등록 · 옮기기 · 삭제 미리보기"
 type ExemptionPeriodPreview {
-  weekStart: Date!
-  "이미 판정된 주인가. false면 재계산 없음 → 바로 등록"
+  "판정이 바뀌거나 면제로 남는 회원이 있는가. false면 보일 것이 없다 → 바로 등록 · 저장"
   isRetroactive: Boolean!
-  affectedMemberCount: Int!
-  changes: [RecalcPreview!]!
+  "판정이 바뀌는 회원 모두. 경고 수가 그대로인 회원도 든다"
+  changes: [ExemptionPeriodImpact!]!
+  "지우거나 옮길 때, 처음부터 면제라 판정하지 않아 면제로 남는 회원 수"
+  keptNotJudged: Int!
+  "지우거나 옮길 때, 승인된 개인 면제가 있어 면제로 남는 회원 수"
+  keptPersonal: Int!
   basis: String
+}
+
+type ExemptionPeriodImpact {
+  member: Member!
+  "바뀌는 판정. 옮기기는 두 주까지(옛 주 먼저)"
+  judgments: [JudgmentStatusChange!]!
+  "둘 다 null = 보류 중인 주가 있어 경고 수를 비교하지 않는다"
+  warningCountBefore: Int
+  warningCountAfter: Int
+  penaltyChange: PenaltyChange!
+  "벌칙 이행 체크 이전 주차라 기록만 바뀌고 경고 수는 그대로(E-58)"
+  frozenByFulfillment: Boolean!
+}
+
+type JudgmentStatusChange {
+  weekStart: Date!
+  before: JudgmentStatus!
+  after: JudgmentStatus!
 }
 
 "AD-01 ②-1 ⑤ 벌칙 대상. 경고가 붙은 팀은 비공개여도 실명"
@@ -1474,12 +1495,11 @@ type Query {
   ): AdminMemberConnection!
   "AD-01 ②-3 ⑤"
   exemptionPeriods(first: Int = 20, after: String): ExemptionPeriodConnection!
-  "AD-01 ②-3 ⑥ 과거 주간 등록 · 수정 · 삭제 전 미리보기 (제안). 수정이면 periodId, 삭제면 removing: true"
-  exemptionPeriodPreview(
-    weekStart: Date!
-    periodId: ID
-    removing: Boolean = false
-  ): ExemptionPeriodPreview!
+  """
+  AD-01 ②-3 ⑥ 등록 · 수정 · 삭제 전 미리보기. 등록은 weekStart만, 수정은 둘 다, 삭제는 periodId만 준다.
+  수정에서 옮길 주가 이미 면제 기간이면 EXEMPTION_DUPLICATE
+  """
+  exemptionPeriodPreview(periodId: ID, weekStart: Date): ExemptionPeriodPreview!
   "AD-01 ②-3 ⑦"
   personalExemptionRequests(
     status: PersonalExemptionStatus = PENDING
@@ -1797,7 +1817,7 @@ type Mutation {
   "과거 주간이면 exemptionPeriodPreview를 먼저 거친다(AD-01 ②-3 ⑥, E-45)"
   createExemptionPeriod(input: ExemptionPeriodInput!): ExemptionPeriod!
   updateExemptionPeriod(id: ID!, input: ExemptionPeriodInput!): ExemptionPeriod!
-  "[미결] 이미 판정된 주의 면제 기간을 지우면 그 주를 어떻게 판정할지 명세에 없다(계약서 9장 C-05)"
+  "이미 판정된 주면 면제 전 판정으로 돌아간다. exemptionPeriodPreview를 먼저 거친다"
   deleteExemptionPeriod(id: ID!, expectedBasis: String): ID!
   "AD-01 ②-3 ⑦ [승인]. 소급이면 미리보기 후 (추측)"
   approvePersonalExemption(requestId: ID!, expectedBasis: String): PersonalExemptionRequest!

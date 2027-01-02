@@ -7,6 +7,7 @@ import type {
   AdminExemptionsPeriodsQueryQuery,
   AdminExemptionsRequestsQueryQuery,
 } from '@/gql/graphql';
+import { toBadge } from '@/domain/badges';
 import { formatWeekRange } from '@/shared/lib/format';
 import { addDays, type DateString } from '@/shared/lib/kst';
 
@@ -58,16 +59,67 @@ export const COPY = {
 
   /** 영향 미리보기형 (공통 요소) */
   previewFailed: '미리보기를 불러오지 못했어요.',
-  retroLead: '판정이 끝난 주간이라 그 주 이후 모든 주차의 연속 통과와 경고 차감이 다시 계산돼요.',
+  createLead: ['판정이 끝난 주간이에요.', '그 주 이후 모든 주차의 연속 통과와 경고 차감이 다시 계산돼요.'],
+  deleteLead: ['이 주의 판정이 면제 전 결과로 돌아가요.', '그 주 이후 모든 주차의 연속 통과와 경고 차감도 다시 계산돼요.'],
+  moveLead: ['앞의 주는 면제 전 결과로 돌아가고, 새 주는 면제가 돼요.', '그 뒤 모든 주차의 연속 통과와 경고 차감도 다시 계산돼요.'],
+  /** 옛 주에서는 아무도 바뀌지 않을 때 */
+  moveNewOnlyLead: ['새 주는 면제가 돼요.', '그 뒤 모든 주차의 연속 통과와 경고 차감도 다시 계산돼요.'],
+  /** 아직 끝나지 않은 주를 지울 때 */
+  deletePlain: '삭제하면 이 주도 평소처럼 판정해요.',
   /** E-45 (M-14 해요체) */
   approveRetroLead: '이 회원의 이후 경고가 다시 계산돼요. 진행할까요?',
-  affected: (n: number) => `판정이 바뀌는 회원 ${n}명`,
-  /** 판정이 바뀌어도 경고 수가 그대로인 회원(통과 → 면제 등)은 목록에 넣지 않는다 */
-  changedCaption: (n: number) => `그중 경고 수나 벌칙 대상이 바뀌는 회원 ${n}명`,
-  noChange: '경고 수나 벌칙 대상이 바뀌는 회원은 없어요.',
+  affected: (n: number) => (n > 0 ? `판정이 바뀌는 회원 ${n}명` : '판정이 바뀌는 회원이 없어요.'),
+  entersPenalty: (n: number) => `새로 벌칙 대상이 되는 회원이 ${n}명 있어요.`,
+  moved: (n: number) => (n > 0 ? `경고 수나 벌칙 대상이 바뀌는 회원 ${n}명` : '경고 수나 벌칙 대상이 바뀌는 회원은 없어요.'),
+  showRest: (n: number) => `경고가 그대로인 회원 ${n}명 보기`,
+  hideRest: '접기',
   /** E-58 · E-59 */
-  frozen: '이미 벌칙을 이행한 주간이에요. 기록만 고치고 경고 수는 그대로 둬요.',
+  frozen: ['이미 벌칙을 이행한 주간이에요.', '기록만 고치고 경고 수는 그대로 둬요.'],
 } as const;
+
+/* ---------- 면제 기간 미리보기 ---------- */
+
+type PeriodImpactRow = PeriodPreview['changes'][number];
+type Judgment = PeriodImpactRow['judgments'][number];
+const judgmentLabel = (status: Judgment['after']) => toBadge({ kind: 'judgment', status, context: 'admin' })?.label ?? status;
+
+/** '면제 → 미달', 주가 둘이면 '9/7 ~ 9/13 면제 → 미달' */
+export const judgmentChangeText = (j: Judgment, withWeek: boolean): string =>
+  `${withWeek ? `${formatWeekRange(j.weekStart)} ` : ''}${judgmentLabel(j.before)} → ${judgmentLabel(j.after)}`;
+
+/** '통과로 9명 · 미달로 3명'. 그 주에 바뀌는 회원이 없으면 null */
+export function judgmentCounts(changes: readonly PeriodImpactRow[], weekStart: DateString): string | null {
+  const after = changes.flatMap((c) => c.judgments.filter((j) => j.weekStart === weekStart).map((j) => j.after));
+  const parts = (['PASS', 'FAIL', 'EXEMPT'] as const)
+    .map((status) => ({ status, n: after.filter((x) => x === status).length }))
+    .filter((x) => x.n > 0)
+    .map((x) => `${judgmentLabel(x.status)}로 ${x.n}명`);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/** '면제로 남는 회원 4명: 처음부터 면제 3명 · 개인 면제 1명'. 없으면 null */
+export function keptText({ keptNotJudged, keptPersonal }: Pick<PeriodPreview, 'keptNotJudged' | 'keptPersonal'>): string | null {
+  const total = keptNotJudged + keptPersonal;
+  if (total === 0) return null;
+  const parts = [keptNotJudged > 0 ? `처음부터 면제 ${keptNotJudged}명` : null, keptPersonal > 0 ? `개인 면제 ${keptPersonal}명` : null];
+  return `면제로 남는 회원 ${total}명: ${parts.filter(Boolean).join(' · ')}`;
+}
+
+/** 보류 중인 주가 있으면 경고 수를 비교할 수 없다 */
+const isUnknown = (c: PeriodImpactRow) => c.warningCountBefore === null || c.warningCountAfter === null;
+const entersPenalty = (c: PeriodImpactRow) => c.penaltyChange === 'ENTER';
+
+/**
+ * 서버는 판정이 바뀌는 회원을 모두 준다. 경고 수나 벌칙 대상까지 바뀌는 회원(moved)만 세고, 비교할 수 없는 회원은 줄만 남긴다.
+ * rows = 보일 줄(벌칙 대상 진입 → 서버 차례 → 보류), rest = 경고가 그대로인 회원
+ */
+export function splitImpacts(changes: readonly PeriodImpactRow[]) {
+  const known = changes.filter((c) => !isUnknown(c));
+  const isMoved = (c: PeriodImpactRow) => c.warningCountBefore !== c.warningCountAfter || c.penaltyChange !== 'NONE';
+  const moved = known.filter(isMoved);
+  const rows = [...moved.filter(entersPenalty), ...moved.filter((c) => !entersPenalty(c)), ...changes.filter(isUnknown)];
+  return { movedCount: moved.length, enterCount: changes.filter(entersPenalty).length, rows, rest: known.filter((c) => !isMoved(c)) };
+}
 
 /** 고를 수 있는 주: 지난 8주 ~ 앞으로 16주 (월 ~ 일 단위만, ACC-ADM-04) */
 export const WEEKS_BACK = 8;

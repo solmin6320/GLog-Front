@@ -7,7 +7,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MSG } from '@/domain/messages';
 import { isMonday } from '@/shared/lib/kst';
-import { backend } from '@/test/backend';
+import { backend, backendError } from '@/test/backend';
 import { adminBaseline, exemptionWorld, installExemptions, type ExemptionWorld } from '@/test/fixtures/admin';
 import { renderRoute as renderRouteRaw, type RenderRouteOptions } from '@/test/render';
 
@@ -154,7 +154,7 @@ describe('AD-01 ②-3 ⑥ 면제 기간 등록', () => {
     const dialog = await openRegister(user, '2026-09-21', '태풍 휴교');
 
     const preview = await within(dialog).findByRole('region', { name: '재계산 미리보기' });
-    expect(preview).toHaveTextContent('판정이 끝난 주간이라 그 주 이후 모든 주차의 연속 통과와 경고 차감이 다시 계산돼요.');
+    expect(preview).toHaveTextContent('판정이 끝난 주간이에요. 그 주 이후 모든 주차의 연속 통과와 경고 차감이 다시 계산돼요.');
     expect(preview).toHaveTextContent(/판정이 바뀌는 회원 \d+명/);
     expect(within(dialog).getByText('9/21 ~ 9/27 · 태풍 휴교')).toBeInTheDocument();
     expect(mutationsSent()).toEqual([]);
@@ -166,12 +166,12 @@ describe('AD-01 ②-3 ⑥ 면제 기간 등록', () => {
     expect(mutationsSent()).toEqual([]);
   });
 
-  it('ACC-ADM-05: 미리보기에서 [등록하기] → 반영되고 그 주 판정이 면제로 바뀐다', async () => {
+  it('ACC-ADM-05: 미리보기에서 [등록] → 반영되고 그 주 판정이 면제로 바뀐다', async () => {
     const { user } = renderRoute('/admin/exemptions');
     await ready();
     const dialog = await openRegister(user, '2026-09-21', '태풍 휴교');
     await within(dialog).findByRole('region', { name: '재계산 미리보기' });
-    await user.click(within(dialog).getByRole('button', { name: '등록하기' }));
+    await user.click(within(dialog).getByRole('button', { name: '등록' }));
 
     expect(await screen.findByText('등록했어요.')).toBeInTheDocument();
     expect(mutationsSent()).toEqual(['createExemptionPeriod']);
@@ -216,16 +216,117 @@ describe('AD-01 ②-3 ⑤ 면제 기간 삭제', () => {
     expect(mutationsSent()).toEqual(['deleteExemptionPeriod']);
   });
 
-  it('ACC-ADM-06: 판정이 끝난 주도 미리보기 없이 확인만 — 서버는 기간을 지워도 판정을 되돌리지 않는다. [취소]면 그대로', async () => {
+  const openDelete = async (user: ReturnType<typeof renderRoute>['user']) => {
+    await user.click(within(rowIn('전체 면제 기간', '2학기 개강 주간')).getByRole('button', { name: '삭제: 9/7 ~ 9/13 면제' }));
+    return screen.findByRole('dialog', { name: '면제 기간을 삭제할까요?' });
+  };
+
+  it('ACC-ADM-06: 지난 주 → 누가 어떻게 바뀌는지 먼저 보인다. [취소]면 그대로', async () => {
     const { user } = renderRoute('/admin/exemptions');
     await ready();
-    await user.click(within(rowIn('전체 면제 기간', '2학기 개강 주간')).getByRole('button', { name: '삭제: 9/7 ~ 9/13 면제' }));
-    const dialog = await screen.findByRole('dialog', { name: '면제 기간을 삭제할까요?' });
-    expect(await within(dialog).findByRole('button', { name: '삭제' })).toBeInTheDocument();
-    expect(within(dialog).queryByRole('region', { name: '재계산 미리보기' })).not.toBeInTheDocument();
+    const dialog = await openDelete(user);
+    const preview = within(await within(dialog).findByText('판정이 바뀌는 회원 2명').then((x) => x.closest('section') as HTMLElement));
+    expect(preview.getByText('이 주의 판정이 면제 전 결과로 돌아가요.')).toBeInTheDocument();
+    expect(preview.getByText('통과로 1명 · 미달로 1명')).toBeInTheDocument();
+    expect(preview.getByText('면제로 남는 회원 4명: 처음부터 면제 3명 · 개인 면제 1명')).toBeInTheDocument();
+    expect(preview.getByText('새로 벌칙 대상이 되는 회원이 1명 있어요.')).toBeInTheDocument();
+    expect(preview.getByText('경고 2회 → 3회')).toBeInTheDocument();
+    expect(backend.calls('previewExemptionPeriodChange').map((c) => c.args)).toEqual([{ id: '1', weekStart: null }]);
     await user.click(within(dialog).getByRole('button', { name: '취소' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(rowIn('전체 면제 기간', '2학기 개강 주간')).toBeInTheDocument();
+    expect(mutationsSent()).toEqual([]);
+  });
+
+  it('ACC-ADM-06: 미리보기를 받지 못하면 지울 수 없고 [다시 시도]만 된다', async () => {
+    backend.on('previewExemptionPeriodChange', () => {
+      throw backendError('INTERNAL_ERROR');
+    });
+    const { user } = renderRoute('/admin/exemptions');
+    await ready();
+    const dialog = await openDelete(user);
+    expect(await within(dialog).findByText('미리보기를 불러오지 못했어요.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '삭제' })).toBeDisabled();
+
+    installExemptions(ew);
+    await user.click(within(dialog).getByRole('button', { name: '다시 시도' }));
+    expect(await within(dialog).findByText('판정이 바뀌는 회원 2명')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: '삭제' }));
+    expect(await screen.findByText('삭제했어요.')).toBeInTheDocument();
+    expect(mutationsSent()).toEqual(['deleteExemptionPeriod']);
+  });
+
+  it('지난 주인데 미리보기가 모두 비면 바뀌는 회원이 없다고 한다 — 평소처럼 판정한다고 하지 않는다', async () => {
+    ew.periodChange = { items: [], keptNotJudged: 0, keptPersonal: 0 };
+    const { user } = renderRoute('/admin/exemptions');
+    await ready();
+    const dialog = await openDelete(user);
+    expect(await within(dialog).findByText('판정이 바뀌는 회원이 없어요.')).toBeInTheDocument();
+    expect(within(dialog).queryByText('삭제하면 이 주도 평소처럼 판정해요.')).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '삭제' })).toBeEnabled();
+  });
+});
+
+/* ---------- ⑥ 옮기기 ---------- */
+
+describe('AD-01 ②-3 ⑥ 면제 기간 옮기기', () => {
+  /** 9/7 기간의 [수정] → 주를 바꿔 [저장]까지 */
+  const moveTo = async (user: ReturnType<typeof renderRoute>['user'], weekStart: string) => {
+    await user.click(within(rowIn('전체 면제 기간', '2학기 개강 주간')).getByRole('button', { name: '수정: 9/7 ~ 9/13 면제' }));
+    const dialog = await screen.findByRole('dialog', { name: '면제 기간 수정' });
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: '주간' }), weekStart);
+    await user.click(within(dialog).getByRole('button', { name: '저장' }));
+    return dialog;
+  };
+
+  it('옛 주와 새 주의 바뀌는 판정을 함께 보이고, 한 번 더 [저장]해야 옮긴다', async () => {
+    const { user } = renderRoute('/admin/exemptions');
+    await ready();
+    const dialog = await moveTo(user, '2026-09-21');
+    expect(await within(dialog).findByText('9/7 ~ 9/13 → 9/21 ~ 9/27 · 2학기 개강 주간')).toBeInTheDocument();
+    expect(within(dialog).getByText('앞의 주는 면제 전 결과로 돌아가고, 새 주는 면제가 돼요.')).toBeInTheDocument();
+    expect(within(dialog).getByText('9/7 ~ 9/13 · 통과로 1명 · 미달로 1명')).toBeInTheDocument();
+    expect(within(dialog).getByText('9/21 ~ 9/27 · 면제로 2명')).toBeInTheDocument();
+    expect(within(dialog).getByText('9/7 ~ 9/13 면제 → 미달')).toBeInTheDocument();
+    expect(within(dialog).getByText('9/21 ~ 9/27 미달 → 면제')).toBeInTheDocument();
+    expect(backend.calls('previewExemptionPeriodChange').map((c) => c.args)).toEqual([{ id: '1', weekStart: '2026-09-21' }]);
+    expect(backend.calls('previewExemptionPeriod')).toHaveLength(0);
+    expect(mutationsSent()).toEqual([]);
+
+    await user.click(within(dialog).getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('저장했어요.')).toBeInTheDocument();
+    expect(mutationsSent()).toEqual(['updateExemptionPeriod']);
+  });
+
+  it('옮길 주가 이미 면제 기간이면 미리보기 전에 그 자리에서 막힌다', async () => {
+    const { user } = renderRoute('/admin/exemptions');
+    await ready();
+    const dialog = await moveTo(user, '2026-10-19');
+    expect(await within(dialog).findByText('이미 면제 기간으로 등록된 주간이에요.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: '주간' })).toHaveValue('2026-10-19');
+    expect(mutationsSent()).toEqual([]);
+  });
+
+  it('미리보기를 받지 못하면 저장으로 넘어가지 않는다', async () => {
+    backend.on('previewExemptionPeriodChange', () => {
+      throw backendError('INTERNAL_ERROR');
+    });
+    const { user } = renderRoute('/admin/exemptions');
+    await ready();
+    const dialog = await moveTo(user, '2026-09-21');
+    await waitFor(() => expect(backend.calls('previewExemptionPeriodChange')).toHaveLength(1));
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: '저장' })).not.toHaveAttribute('aria-disabled'));
+    expect(within(dialog).getByRole('combobox', { name: '주간' })).toHaveValue('2026-09-21');
+    expect(mutationsSent()).toEqual([]);
+  });
+
+  it('그새 없어진 기간이면 알리고 창을 닫는다', async () => {
+    const { user } = renderRoute('/admin/exemptions');
+    await ready();
+    ew.periods = ew.periods.filter((p) => p.id !== '1');
+    await moveTo(user, '2026-09-21');
+    expect(await screen.findByText('이미 처리됐거나 없는 항목이에요.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(mutationsSent()).toEqual([]);
   });
 });
@@ -333,7 +434,7 @@ describe('AD-01 ②-3 ⑦ 개인 면제 요청', () => {
     await waitFor(() => expect(preview).toHaveTextContent(/경고\s*\d+회 → \d+회/));
     expect(mutationsSent()).toEqual([]);
 
-    await user.click(within(dialog).getByRole('button', { name: '승인하기' }));
+    await user.click(within(dialog).getByRole('button', { name: '승인' }));
     expect(await screen.findByText('승인했어요.')).toBeInTheDocument();
     expect(mutationsSent()).toEqual(['approvePersonalExemption']);
     expect(backend.calls('approvePersonalExemption')[0]?.args).toEqual({ id: '4' });
