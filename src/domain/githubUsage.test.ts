@@ -55,12 +55,18 @@ describe('상태의 경계 (51-2)', () => {
   });
 
   it('기준선: 몫과 그 60%. 소수는 버리고, 몫이 0이면 가장 많은 수 하나', () => {
-    expect(usageLines({ budget: 3000, scale: 3000 })).toEqual([
+    expect(usageLines(view())).toEqual([
       { value: 3000, ratio: 1 },
       { value: 1800, ratio: 0.6 },
     ]);
-    expect(usageLines({ budget: 7, scale: 7 })[1]!.value).toBe(4);
-    expect(usageLines({ budget: 0, scale: 419 })).toEqual([{ value: 419, ratio: 1 }]);
+    expect(usageLines(view({ budget: 7, rest: 1 }))[1]!.value).toBe(4);
+    expect(usageLines(view({ budget: 0, rest: zeros, set: { '01-02 06': { g: 417, r: 2 } } }))).toEqual([{ value: 419, ratio: 1 }]);
+  });
+
+  it('몫이 0이고 7일이 모두 0번이면(또는 응답이 비면) 선이 없다. 몫이 있으면 모두 0번이어도 그대로다', () => {
+    expect(usageLines(view({ budget: 0, rest: zeros }))).toEqual([]);
+    expect(usageLines(toUsageView({ hourlyBudget: 0, hours: [] }, '2027-01-02T15:20:00+09:00'))).toEqual([]);
+    expect(usageLines(view({ rest: zeros })).map((l) => l.value)).toEqual([3000, 1800]);
   });
 });
 
@@ -175,9 +181,10 @@ describe('알림 고르기 (51-1)', () => {
 });
 
 describe('글', () => {
-  it('#2 첫째 숫자 아래', () => {
+  it('#2 · #4 첫째 숫자 아래', () => {
     expect(currentText(view({ set: { [NOW]: 476 } }))).toBe('오후 3시 ~ 4시. 2,524번 남았어요.');
     expect(currentText(view({ set: { [NOW]: 2140 } }))).toBe('오후 3시 ~ 4시. 몫을 아끼려고 잔디를 새로 받는 간격을 늘렸어요.');
+    expect(currentText(view({ set: { [NOW]: 3000 } }))).toBe('오후 3시 ~ 4시. 오후 4시까지 자동 갱신과 [새로고침]을 쉬어요.');
   });
 
   it('막대 읽기 이름과 제목', () => {

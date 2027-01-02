@@ -84,6 +84,15 @@ describe('보이는 것', () => {
     expect(notice()).toBeNull();
   });
 
+  it('#15 몫이 0이고 모두 0번: 맨 위 선과 숫자 없이 낮은 줄만 남는다', async () => {
+    await open({ budget: 0, rest: { b: 0, g: 0, r: 0 } });
+    expect(section()).toHaveTextContent('최근 7일에 부른 시간이 없어요.');
+    expect(section().querySelector('.plot')).toHaveTextContent(/^$/);
+    expect(section().querySelectorAll('.line')).toHaveLength(0);
+    expect(section().querySelectorAll('.zero')).toHaveLength(bars().length);
+    expect(pickedText()).toMatch(/GraphQL 0번 · REST 0번$/);
+  });
+
   it('응답이 비면 숫자는 —, 날 줄은 모두 기록 없음이고 고른 시간 줄이 없다', async () => {
     backend.on('adminGitHubUsage', adminOnly(() => ({ hourlyBudget: 3000, hours: [] })));
     renderRoute('/admin');

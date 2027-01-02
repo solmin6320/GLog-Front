@@ -115,10 +115,10 @@ export function toUsageView({ hourlyBudget, hours }: UsageInput, now: DateTimeSt
 /** 막대 길이 0 ~ 1. 몫을 넘은 시간은 끝에서 멈춘다 */
 export const usageRatio = (value: number, view: Pick<UsageView, 'scale'>) => Math.min(1, value / view.scale);
 
-/** 그래프의 가로선: 몫(위 끝)과 넉넉함의 끝(40% 남는 수). 몫이 0이면 가장 많은 수 하나 */
-export function usageLines({ budget, scale }: Pick<UsageView, 'budget' | 'scale'>): { value: number; ratio: number }[] {
+/** 그래프의 가로선: 몫(위 끝)과 넉넉함의 끝(40% 남는 수). 몫이 0이면 가장 많은 수 하나이고, 그것도 0이면 견줄 것이 없어 선이 없다 */
+export function usageLines({ budget, scale, peak }: Pick<UsageView, 'budget' | 'scale' | 'peak'>): { value: number; ratio: number }[] {
   const top = { value: scale, ratio: 1 };
-  if (budget <= 0) return [top];
+  if (budget <= 0) return peak && peak.value > 0 ? [top] : [];
   const value = Math.floor((budget * (100 - WARN_PERCENT)) / 100);
   return [top, { value, ratio: value / budget }];
 }
