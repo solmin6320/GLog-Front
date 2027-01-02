@@ -1475,6 +1475,15 @@ describe('백엔드 #110: 관리자 경로 · 초대한 사람 · 기한 지난 
     expect(next.data).toMatchObject({ adminTeams: { pageInfo: { hasNextPage: false, endCursor: null } } });
   });
 
+  it('GitHub 호출 기록: adminGitHubUsage를 서버 값 그대로 넘긴다', async () => {
+    const usage = { hourlyBudget: 3000, hours: [{ hour: '2027-01-02T15:00:00', budgetCalls: 476, graphqlCalls: 430, restCalls: 96 }] };
+    on('adminGitHubUsage', () => ok({ adminGitHubUsage: usage }));
+    const r = await runBridged('AdminGitHubUsageQuery', {}, AUTH);
+    expect(r.data).toEqual({
+      adminGitHubUsage: { __typename: 'AdminGitHubUsage', hourlyBudget: 3000, hours: [{ __typename: 'AdminGitHubUsageHour', ...usage.hours[0] }] },
+    });
+  });
+
   it('T11 LOOKUP_EXPIRED 면제는 지난 판정 · 관리자 표에 그대로 넘어간다', async () => {
     on(
       'myJudgmentHistory',

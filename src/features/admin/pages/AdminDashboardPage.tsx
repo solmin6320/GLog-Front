@@ -1,12 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { AdminDashboardSummaryQuery, AdminDashboardWeekQuery } from '@/features/admin/dashboard/api';
+import { toUsageView, usageNotice } from '@/domain/githubUsage';
+import { AdminDashboardSummaryQuery, AdminDashboardWeekQuery, AdminGitHubUsageQuery } from '@/features/admin/dashboard/api';
 import { CorrectionPanel, type PanelTarget } from '@/features/admin/dashboard/CorrectionPanel';
 import { AdminTeamsSection } from '@/features/admin/dashboard/AdminTeamsSection';
 import { DashboardKpis } from '@/features/admin/dashboard/DashboardKpis';
+import { GitHubUsageNotice, GitHubUsageSection } from '@/features/admin/dashboard/GitHubUsageSection';
 import { JudgmentResults } from '@/features/admin/dashboard/JudgmentResults';
 import { JUDGMENT_PAGE_SIZE, RESULT_FILTER, weekOptions, type HeldRow } from '@/features/admin/dashboard/model';
+import { useCalmInsert } from '@/features/admin/dashboard/useCalmInsert';
 import { useRerunHeld } from '@/features/admin/dashboard/useRerunHeld';
 import s from '@/features/admin/dashboard/Dashboard.module.css';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
@@ -49,6 +52,23 @@ export default function AdminDashboardPage() {
   const shownWeek = week ?? list.data?.adminJudgmentWeek.weekStart ?? latest ?? addDays(clock.currentWeekStart, -7);
 
   const rerun = useRerunHeld();
+
+  // GitHub 호출 기록 (흐름문구 51절) — 따로 묻는다. 늦거나 실패해도 위의 둘과 전체 팀은 그대로다
+  const usageQ = useQuery(AdminGitHubUsageQuery);
+  const usageData = usageQ.data?.adminGitHubUsage;
+  const usage = useMemo(() => (usageData ? toUsageView(usageData, clock.now) : null), [usageData, clock.now]);
+  // 다시 묻는 동안 error가 비므로 따로 기억한다 — [다시 시도]가 뼈대로 바뀌어 커서를 잃지 않게
+  const [usageFailed, setUsageFailed] = useState(false);
+  if (usageQ.error && !usageFailed) setUsageFailed(true);
+  if (!usageQ.error && usage && usageFailed) setUsageFailed(false);
+  const notice = usage ? usageNotice(usage) : null;
+  const belowNotice = useRef<HTMLDivElement>(null);
+  const noticeShown = useCalmInsert(notice !== null, !!list.data || !!list.error, belowNotice);
+  const usageTitle = useRef<HTMLHeadingElement>(null);
+  const goToUsage = () => {
+    usageTitle.current?.scrollIntoView({ block: 'start' });
+    usageTitle.current?.focus({ preventScroll: true });
+  };
 
   /* ---------- URL ---------- */
 
@@ -113,33 +133,45 @@ export default function AdminDashboardPage() {
         <DashboardKpis summary={summary} currentWeekStart={clock.currentWeekStart} />
       )}
 
-      <SectionHeader title="판정 결과" />
-      <div className={fix ? `${s.grid} ${s.withPanel}` : s.grid}>
-        <div className={s.listCol}>
-          <JudgmentResults
-            currentWeekStart={clock.currentWeekStart}
-            today={clock.today}
-            filters={{ weekValue: shownWeek, q, result }}
-            weekOptions={weekOptions(clock.currentWeekStart, [shownWeek, latest])}
-            onChange={changeFilters}
-            list={list}
-            held={held}
-            fix={fix}
-            onFix={openFix}
-            running={rerun.running}
-            onRetryOne={(id) => void rerun.retryOne(id)}
-            onRetryAll={(n) => void rerun.retryAll(n)}
-          />
-        </div>
-        {fix ? (
-          <div className={s.panelCol}>
-            <CorrectionPanel key={fix} target={target} onClose={closeFix} onCorrected={closeFix} />
-          </div>
-        ) : null}
-      </div>
+      {notice && noticeShown ? <GitHubUsageNotice notice={notice} onGo={goToUsage} /> : null}
 
-      {/* ⑧ 전체 팀 — 맨 아래. 위 주차 · 검색 · 결과 필터와 상관없다 (Q-18, 사용자 결정 2026-12-12 Q1 = A) */}
-      <AdminTeamsSection />
+      <div ref={belowNotice}>
+        <SectionHeader title="판정 결과" />
+        <div className={fix ? `${s.grid} ${s.withPanel}` : s.grid}>
+          <div className={s.listCol}>
+            <JudgmentResults
+              currentWeekStart={clock.currentWeekStart}
+              today={clock.today}
+              filters={{ weekValue: shownWeek, q, result }}
+              weekOptions={weekOptions(clock.currentWeekStart, [shownWeek, latest])}
+              onChange={changeFilters}
+              list={list}
+              held={held}
+              fix={fix}
+              onFix={openFix}
+              running={rerun.running}
+              onRetryOne={(id) => void rerun.retryOne(id)}
+              onRetryAll={(n) => void rerun.retryAll(n)}
+            />
+          </div>
+          {fix ? (
+            <div className={s.panelCol}>
+              <CorrectionPanel key={fix} target={target} onClose={closeFix} onCorrected={closeFix} />
+            </div>
+          ) : null}
+        </div>
+
+        <GitHubUsageSection
+          view={usage}
+          failed={usageFailed}
+          loading={usageQ.loading}
+          onRetry={() => void usageQ.refetch().catch(() => undefined)}
+          titleRef={usageTitle}
+        />
+
+        {/* ⑧ 전체 팀 — 맨 아래. 위 주차 · 검색 · 결과 필터와 상관없다 (Q-18, 사용자 결정 2026-12-12 Q1 = A) */}
+        <AdminTeamsSection />
+      </div>
     </>
   );
 }

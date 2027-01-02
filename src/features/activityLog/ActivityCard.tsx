@@ -1,8 +1,6 @@
 import {
   Fragment,
   type CSSProperties,
-  type KeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useEffect,
   useId,
@@ -42,6 +40,8 @@ import { paths } from '@/shared/lib/paths';
 import { Button, Card, Foot, InfoBox, LinkButton, Modal, Skeleton, useSlideMark, VisuallyHidden } from '@/shared/ui';
 // 전환 버튼은 Segmented 모양 그대로, 역할만 토글 버튼 묶음(28-2) — 칸 · 눌림 클래스를 그대로 쓴다 (16-5 V7)
 import seg from '@/shared/ui/Segmented/Segmented.module.css';
+import { SlotStepper } from '../SlotStepper';
+import { useSlotPicker } from '../useSlotPicker';
 import { ActivityLogQuery, MemberActivityLogQuery } from './api';
 import s from './activityLog.module.css';
 
@@ -400,18 +400,6 @@ function useMotion(motion: Motion, view: ActivityView): Motion {
   return motion;
 }
 
-type Tip = { index: number; source: 'hover' | 'pin' | 'focus' | 'touch' } | null;
-
-/** 누른 채 이만큼 지나면(ms) 움직이지 않아도 말풍선을 연다 — 그 전에 세로로 움직이면 스크롤이라 말풍선이 깜박이지 않는다 */
-const HOLD_MS = 150;
-/** 가로 · 세로를 정하는 움직임(px) */
-const TOUCH_SLOP = 6;
-/** 손을 뗀 뒤 브라우저가 이어 보내는 focus · click을 같은 터치로 보는 시간(ms) */
-const TOUCH_ECHO_MS = 700;
-
-/** 손가락 · 펜 동작 하나. wait 방향을 아직 모름 · hold 멈춘 채 누름 · scrub 문지르기 · scroll 세로 스크롤(이번 동작은 끝까지 넘긴다) */
-type Touch = { id: number; x: number; y: number; mode: 'wait' | 'hold' | 'scrub' | 'scroll'; before: number; timer: number };
-
 function Chart({
   view,
   shortTicks,
@@ -432,143 +420,14 @@ function Chart({
   const ticks = tickLabels(view, shortTicks);
   const hintId = useId();
   const actRef = useRef<HTMLDivElement>(null);
-  const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const hitsRef = useRef<HTMLDivElement>(null);
-  const rowRef = useRef<HTMLDivElement>(null);
-  const touch = useRef<Touch | null>(null);
-  const touchEndedAt = useRef(-Infinity);
-  /** 마우스가 들어왔지만 아직 움직임을 보지 못한 열 */
-  const enteredAt = useRef<number | null>(null);
-  const [tip, setTip] = useState<Tip>(null);
-  /** 화면 읽기에 읽힐 칸 — 이전 · 다음 버튼으로 바꿀 때만 채운다. 문지르기 · 키보드는 비운다(키보드는 열 이름이 읽힌다) */
-  const [said, setSaid] = useState<string | null>(null);
-  const select = (i: number) => {
-    setSaid(null);
-    onSelect(i);
-  };
-
-  // 누름으로 연 툴팁은 카드 밖을 누르면 닫힌다(저절로 닫히지 않는다, 16-5)
-  useEffect(() => {
-    if (tip?.source !== 'pin') return;
-    const onDown = (e: PointerEvent) => {
-      const card = actRef.current?.closest('[data-card]');
-      if (card && e.target instanceof Node && !card.contains(e.target)) setTip(null);
-    };
-    document.addEventListener('pointerdown', onDown);
-    return () => document.removeEventListener('pointerdown', onDown);
-  }, [tip?.source]);
-
-  // 가로로 정해진 동작 동안 세로 스크롤을 막는다 — touch-action: pan-y는 도중에 아래로 꺾으면 스크롤로 넘어가는 브라우저가 있다.
-  // React의 touchmove는 passive라 직접 단다
-  useEffect(() => {
-    const el = hitsRef.current;
-    if (!el) return;
-    const onTouchMove = (e: TouchEvent) => {
-      if (touch.current?.mode === 'scrub' && e.cancelable) e.preventDefault();
-    };
-    el.addEventListener('touchmove', onTouchMove, { passive: false });
-    return () => {
-      el.removeEventListener('touchmove', onTouchMove);
-      window.clearTimeout(touch.current?.timer);
-      touch.current = null;
-    };
-  }, []);
-
-  const indexAt = (clientX: number) => {
-    const el = hitsRef.current;
-    if (!el) return selected;
-    const box = el.getBoundingClientRect();
-    return slotIndexAt(clientX - box.left, box.width, parseFloat(getComputedStyle(el).columnGap) || 0, columns, view.nowIndex);
-  };
-  const scrubTo = (clientX: number) => {
-    const i = indexAt(clientX);
-    select(i);
-    setTip((t) => (t?.source === 'touch' && t.index === i ? t : { index: i, source: 'touch' }));
-  };
-  const onPointerDown = (e: ReactPointerEvent) => {
-    if (e.pointerType === 'mouse' || !e.isPrimary) return;
-    window.clearTimeout(touch.current?.timer);
-    const x = e.clientX;
-    const timer = window.setTimeout(() => {
-      if (touch.current?.mode !== 'wait') return;
-      touch.current.mode = 'hold';
-      scrubTo(x);
-    }, HOLD_MS);
-    touch.current = { id: e.pointerId, x, y: e.clientY, mode: 'wait', before: selected, timer };
-  };
-  const onPointerMove = (e: ReactPointerEvent) => {
-    const t = touch.current;
-    if (!t || t.id !== e.pointerId || t.mode === 'scroll') return;
-    if (t.mode !== 'scrub') {
-      const dx = Math.abs(e.clientX - t.x);
-      const dy = Math.abs(e.clientY - t.y);
-      if (Math.max(dx, dy) < TOUCH_SLOP) return;
-      window.clearTimeout(t.timer);
-      if (dy > dx) {
-        undoHold(t);
-        t.mode = 'scroll';
-        return;
-      }
-      t.mode = 'scrub';
-      // 펜은 저절로 붙잡히지 않는다 — 그래프 밖으로 나가도 이어서 받는다
-      hitsRef.current?.setPointerCapture?.(e.pointerId);
-    }
-    scrubTo(e.clientX);
-  };
-  /** 누르고 있다가 스크롤로 바뀌면 고른 날을 되돌린다 */
-  const undoHold = (t: Touch) => {
-    if (t.mode !== 'hold') return;
-    select(t.before);
-    setTip(null);
-  };
-  const onPointerEnd = (e: ReactPointerEvent) => {
-    const t = touch.current;
-    if (!t || t.id !== e.pointerId) return;
-    window.clearTimeout(t.timer);
-    touch.current = null;
-    touchEndedAt.current = e.timeStamp;
-    if (t.mode === 'scroll') return;
-    if (e.type === 'pointercancel' && t.mode !== 'scrub') {
-      undoHold(t);
-      return;
-    }
-    // 취소 이벤트의 좌표는 0일 수 있어 마지막으로 고른 날을 그대로 둔다
-    const i = e.type === 'pointercancel' ? null : indexAt(e.clientX);
-    if (i !== null) select(i);
-    // 손을 떼면 말풍선은 닫고 띠 · '고른 날' 줄이 남는다. 그 줄이 없는 화면(터치되는 마우스 PC)에서는 말풍선을 그대로 둔다
-    const rowShown = rowRef.current !== null && getComputedStyle(rowRef.current).display !== 'none';
-    setTip((prev) => (rowShown ? null : i !== null ? { index: i, source: 'pin' } : prev && { ...prev, source: 'pin' }));
-  };
-  /** 터치에 이어 브라우저가 보내는 focus · click인가 — 고르기는 위에서 끝났으므로 넘긴다 */
-  const isTouchEcho = (timeStamp: number) => touch.current !== null || timeStamp - touchEndedAt.current < TOUCH_ECHO_MS;
-
-  const step = (to: number) => {
-    const i = Math.max(0, Math.min(view.nowIndex, to));
-    setTip(null);
-    onSelect(i);
-    setSaid(slotSentence(view.slots[i]!));
-  };
-
-  const move = (to: number) => {
-    const i = Math.max(0, Math.min(n - 1, to));
-    select(i);
-    btnRefs.current[i]?.focus();
-  };
-  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
-    if (e.key === 'ArrowRight') move(i + 1);
-    else if (e.key === 'ArrowLeft') move(i - 1);
-    else if (e.key === 'Home') move(0);
-    else if (e.key === 'End') move(n - 1);
-    else if (e.key === 'Escape') {
-      // 툴팁만 닫고 포커스는 둔다. 열린 대화상자는 없으니 Esc를 여기서 끝낸다
-      if (tip) {
-        setTip(null);
-        e.stopPropagation();
-      }
-      return;
-    } else return;
-    e.preventDefault();
-  };
+  const { tip, hitsRef, rowRef, step, spoken, closeHover, hitsProps, hitRef, hitProps } = useSlotPicker({
+    count: n,
+    lastIndex: view.nowIndex,
+    selected,
+    onSelect,
+    indexAt: (x, width, gap) => slotIndexAt(x, width, gap, columns, view.nowIndex),
+    sentence: (i) => slotSentence(view.slots[i]!),
+  });
 
   // 다시 받은 값에서 해 · 주가 바뀌면 열려 있던 칸이 없을 수 있다
   const tipSlot = tip ? view.slots[tip.index] : undefined;
@@ -581,9 +440,7 @@ function Chart({
         className={`${s.act} ${view.period === 'THIS_WEEK' ? s.week : s.year} ${view.period === 'THIS_YEAR' && shortTicks ? s.short : ''}`}
         data-motion={motion}
         style={vars}
-        onPointerLeave={(e) => {
-          if (e.pointerType === 'mouse' && tip?.source === 'hover') setTip(null);
-        }}
+        onPointerLeave={closeHover}
       >
         <div role="group" aria-label={copy.chartGroup} aria-describedby={hintId} className={s.grid}>
           <div aria-hidden="true">
@@ -601,54 +458,14 @@ function Chart({
               </div>
             </div>
           </div>
-          <div
-            ref={hitsRef}
-            className={s.hits}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerEnd}
-            onPointerCancel={onPointerEnd}
-            // 길게 누르면 뜨는 메뉴가 문지르기를 끊지 않게
-            onContextMenu={(e) => {
-              if (touch.current) e.preventDefault();
-            }}
-          >
+          <div ref={hitsRef} className={s.hits} {...hitsProps}>
             {view.slots.map((d, i) => (
               <button
                 key={d.key}
-                ref={(el) => {
-                  btnRefs.current[i] = el;
-                }}
+                ref={hitRef(i)}
                 type="button"
                 className={`${s.hit} ${tip?.index === i ? s.hitOn : ''} ${i === selected ? s.hitPicked : ''}`}
-                tabIndex={i === selected ? 0 : -1}
-                aria-label={slotSentence(d)}
-                onKeyDown={(e) => onKeyDown(e, i)}
-                onFocus={(e) => {
-                  if (isTouchEcho(e.timeStamp)) return;
-                  select(i);
-                  setTip((t) => (t?.source === 'pin' && t.index === i ? t : { index: i, source: 'focus' }));
-                }}
-                onBlur={(e) => {
-                  const next = e.relatedTarget;
-                  if (next instanceof HTMLElement && btnRefs.current.includes(next as HTMLButtonElement)) return;
-                  setTip((t) => (t?.source === 'focus' ? null : t));
-                }}
-                onPointerEnter={(e) => {
-                  if (e.pointerType === 'mouse') enteredAt.current = i;
-                }}
-                // 가만히 둔 마우스 밑에서 스크롤되거나 말풍선이 비켜도 브라우저는 '들어옴'을 보낸다(움직임은 보내지 않는다).
-                // 그때 말풍선이 키보드 초점을 떠나지 않게, 들어온 뒤 실제로 움직였을 때 한 번만 올림으로 본다
-                onPointerMove={(e) => {
-                  if (e.pointerType !== 'mouse' || enteredAt.current !== i) return;
-                  enteredAt.current = null;
-                  setTip((t) => (t?.source === 'pin' ? t : { index: i, source: 'hover' }));
-                }}
-                onClick={(e) => {
-                  if (isTouchEcho(e.timeStamp)) return;
-                  select(i);
-                  setTip((t) => (t?.source === 'pin' && t.index === i ? null : { index: i, source: 'pin' }));
-                }}
+                {...hitProps(i)}
               />
             ))}
           </div>
@@ -658,64 +475,52 @@ function Chart({
         </VisuallyHidden>
         {tip && tipSlot ? <Tooltip slot={tipSlot} index={tip.index} actRef={actRef} /> : null}
       </div>
-      <PickedSlot rowRef={rowRef} view={view} selected={selected} said={said} onStep={step} />
+      <PickedSlot rowRef={rowRef} view={view} selected={selected} spoken={spoken} onStep={step} />
     </>
   );
 }
 
 /**
  * '고른 날' · '고른 달' 줄 — ‹ 이름 · 세 종류 › (사용자 결정 2026-12-22). 767 이하와 손가락이 주 입력인 기기에서만 보인다(CSS).
- * 끝에 닿은 버튼은 aria-disabled로 두어 초점을 잃지 않는다. 읽힐 문장(said)이 있는 동안 보이는 글자는 숨겨 두 번 읽히지 않게 한다.
- * 뒤에서 값이 바뀌면 문장을 비운다 — 새 값은 보이는 글자로만 읽는다
  */
 function PickedSlot({
   rowRef,
   view,
   selected,
-  said,
+  spoken,
   onStep,
 }: {
   rowRef: React.RefObject<HTMLDivElement | null>;
   view: ActivityView;
   selected: number;
-  said: string | null;
+  spoken: string | null;
   onStep: (to: number) => void;
 }) {
   const slot = view.slots[selected]!;
   const copy = ACTIVITY_COPY.period[view.period];
-  const speaking = said === slotSentence(slot) ? said : null;
-  const button = (icon: 'chevL' | 'chevR', label: string, enabled: boolean, to: number) => (
-    <Button
-      variant="outline"
-      size="sm"
-      icon={icon}
-      className={s.dayBtn}
-      aria-label={label}
-      aria-disabled={enabled ? undefined : true}
-      onClick={() => {
-        if (enabled) onStep(to);
-      }}
-    />
-  );
   return (
-    <div ref={rowRef} className={s.dayRow} role="group" aria-label={copy.pickGroup}>
-      {button('chevL', copy.prev, selected > 0, selected - 1)}
-      <p className={s.dayText} aria-hidden={speaking !== null ? true : undefined}>
-        <b>{slotTitle(slot)}</b>{' '}
-        <span>
-          {slotCounts(slot).map((t, i) => (
-            <Fragment key={t}>
-              {i > 0 ? <span className={s.dot}> · </span> : null}
-              {t}
-            </Fragment>
-          ))}
-        </span>
-      </p>
-      {button('chevR', copy.next, selected < view.nowIndex, selected + 1)}
-      <p className="visually-hidden" aria-live="polite">
-        {speaking}
-      </p>
-    </div>
+    <SlotStepper
+      rowRef={rowRef}
+      className={s.dayRow}
+      textClassName={s.dayText}
+      label={copy.pickGroup}
+      prev={copy.prev}
+      next={copy.next}
+      index={selected}
+      lastIndex={view.nowIndex}
+      spoken={spoken}
+      onStep={onStep}
+    >
+      <b>{slotTitle(slot)}</b>{' '}
+      <span>
+        {slotCounts(slot).map((t, i) => (
+          <Fragment key={t}>
+            {i > 0 ? <span className={s.dot}> · </span> : null}
+            {t}
+          </Fragment>
+        ))}
+      </span>
+    </SlotStepper>
   );
 }
 

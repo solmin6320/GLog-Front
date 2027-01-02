@@ -1647,6 +1647,25 @@ const adminTeamsQuery: Op = async ({ after }, auth) => {
   };
 };
 
+/** AD-01 GitHub 호출 기록 (기능명세서 9장). 서버 모양 그대로 — 묶기 · 상태는 src/domain/githubUsage.ts */
+type BackendUsage = { hourlyBudget: number; hours: { hour: string; budgetCalls: number; graphqlCalls: number; restCalls: number }[] };
+
+const adminGitHubUsageQuery: Op = async (_v, auth) => {
+  const d = await ask<{ adminGitHubUsage: BackendUsage }>(
+    `{ adminGitHubUsage { hourlyBudget hours { hour budgetCalls graphqlCalls restCalls } } }`,
+    {},
+    auth,
+  );
+  const u = d.adminGitHubUsage;
+  return {
+    adminGitHubUsage: {
+      __typename: 'AdminGitHubUsage',
+      hourlyBudget: u.hourlyBudget,
+      hours: u.hours.map((h) => ({ __typename: 'AdminGitHubUsageHour', ...h })),
+    },
+  };
+};
+
 const adminCorrectionPreview: Op = async ({ judgmentId, newStatus }, auth) => {
   const d = await ask<{ previewJudgmentCorrection: { member: Brief; currentStatus: string; impact: Impact } }>(
     `query($j: ID!, $s: AdminCorrectionStatus!) { previewJudgmentCorrection(judgmentId: $j, status: $s) { member { ${BRIEF} } currentStatus impact { ${IMPACT} } } }`,
@@ -2277,6 +2296,7 @@ export const BRIDGED: Record<string, Op> = {
   AdminDashboardSummaryQuery: adminDashboardSummaryQuery,
   AdminDashboardWeekQuery: adminDashboardWeekQuery,
   AdminTeamsQuery: adminTeamsQuery,
+  AdminGitHubUsageQuery: adminGitHubUsageQuery,
   AdminDashboardCorrectionPreviewQuery: adminCorrectionPreview,
   AdminDashboardCorrectJudgment: adminCorrectJudgment,
   AdminDashboardRerunHeld: adminRerunHeld,
