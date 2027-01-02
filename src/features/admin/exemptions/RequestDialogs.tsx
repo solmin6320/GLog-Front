@@ -84,7 +84,7 @@ export function ApproveDialog({ request, onClose }: { request: RequestRow; onClo
           tone="red"
           icon="alert"
           action={
-            <Button variant="outline" size="sm" onClick={() => preview.refetch().catch(() => undefined)}>
+            <Button variant="outline" size="sm" icon="refresh" onClick={() => preview.refetch().catch(() => undefined)}>
               다시 시도
             </Button>
           }

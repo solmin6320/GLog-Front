@@ -73,7 +73,11 @@ export function GrassHeatmap({ days: given, joinedOn = null }: { days: Day[]; jo
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.scrollLeft = el.scrollWidth;
+    let atEnd = true;
+    const toEnd = () => {
+      el.scrollLeft = el.scrollWidth;
+    };
+    toEnd();
     const hideCovered = () => {
       const overflowing = el.scrollWidth > el.clientWidth;
       const edge = el.getBoundingClientRect().left + STICKY_LEFT;
@@ -90,9 +94,23 @@ export function GrassHeatmap({ days: given, joinedOn = null }: { days: Day[]; jo
         hideCovered();
       });
     };
-    el.addEventListener('scroll', onScroll, { passive: true });
+    const onScrolled = () => {
+      atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
+      onScroll();
+    };
+    // 폭이 바뀌면(태블릿을 돌림 · 창을 줄임) 오늘을 보고 있었을 때만 다시 오늘로
+    const onResize = () => {
+      if (atEnd) toEnd();
+      hideCovered();
+    };
+    el.addEventListener('scroll', onScrolled, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onResize);
+    if (observer) observer.observe(el);
+    else window.addEventListener('resize', onResize);
     return () => {
-      el.removeEventListener('scroll', onScroll);
+      observer?.disconnect();
+      window.removeEventListener('resize', onResize);
+      el.removeEventListener('scroll', onScrolled);
       cancelAnimationFrame(frame);
     };
   }, [ref, days.length]);

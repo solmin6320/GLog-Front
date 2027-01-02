@@ -4,7 +4,8 @@
   padding: 0;
   min-width: 0;
 }
-.typeSet:disabled {
+/* 탭만 흐리게 — 왜 못 바꾸는지 말하는 글은 읽혀야 한다 */
+.typeSet:disabled [role='tablist'] {
   opacity: 0.6;
 }
 .banners {

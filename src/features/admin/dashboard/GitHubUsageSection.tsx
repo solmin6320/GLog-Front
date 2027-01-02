@@ -82,7 +82,7 @@ function FailedBox({ loading, onRetry, titleRef }: { loading: boolean; onRetry: 
       tone="red"
       icon="alert"
       action={
-        <Button ref={retryRef} variant="outline" size="sm" loading={loading} onClick={onRetry}>
+        <Button ref={retryRef} variant="outline" size="sm" icon="refresh" loading={loading} onClick={onRetry}>
           {USAGE_COPY.retry}
         </Button>
       }

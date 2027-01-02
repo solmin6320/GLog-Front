@@ -84,7 +84,7 @@ export function AdminTeamsSection() {
         tone="red"
         icon="alert"
         action={
-          <Button variant="outline" size="sm" loading={list.loading} onClick={list.refetch}>
+          <Button variant="outline" size="sm" icon="refresh" loading={list.loading} onClick={list.refetch}>
             다시 시도
           </Button>
         }

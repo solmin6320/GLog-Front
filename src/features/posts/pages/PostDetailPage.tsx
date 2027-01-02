@@ -22,7 +22,7 @@ import {
   VisuallyHidden,
   useConfirm,
 } from '@/shared/ui';
-import { PostDelete, PostDetailQuery, removePostFromLists } from '../api';
+import { COMMENT_PAGE, PostDelete, PostDetailQuery, removePostFromLists } from '../api';
 import { Comments } from '../components/Comments';
 import { NotRecordBadge } from '../components/PostListItem';
 import { isFilled, POST_TYPE_LABEL, SECTION_LABEL } from '../postText';
@@ -31,8 +31,6 @@ import s from './PostDetailPage.module.css';
 
 type PostNode = Extract<NonNullable<PostDetailQueryQuery['post']>, { __typename: 'Post' }>;
 type CommentNode = PostNode['comments']['nodes'][number];
-
-const COMMENT_PAGE = 50;
 
 /**
  * BD-03 글 상세 (화면설계서 5-1-8 · W-12). postId 형식이 틀리면 부르지 않고 404(요구사항 3-2).
