@@ -1,6 +1,6 @@
 /*
  * 디자인 토큰 — 목업 v2 :root 값이 원천이다 (docs/design/mockup-v2.reference.css).
- * 접근성 보정(M-16)은 --line-input · --ink-placeholder 두 값뿐이다.
+ * 접근성 보정(M-16)은 --line-input · --ink-4 · --ink-placeholder 세 값뿐이다. 앞의 둘은 쓰는 바탕(--surface · --canvas · --green-tint) 모두에서 3:1을 넘는 가장 옅은 값이다.
  */
 :root {
   --outer: #e2e7e3;
@@ -9,11 +9,11 @@
   --surface-2: #f7f9f7;
   --line: #dce2de;
   --line-2: #e9edea;
-  --line-input: #87928b;
+  --line-input: #859089;
   --ink: #17201b;
   --ink-2: #3f4a44;
   --ink-3: #66716b;
-  --ink-4: #98a29c;
+  --ink-4: #859089;
   --ink-placeholder: #66716b;
 
   --green: #1e6b3c;
