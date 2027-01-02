@@ -126,6 +126,14 @@ describe('vercel.json', () => {
     expect(sources('connect-src').filter((x) => /github/.test(x))).toEqual(['https://api.github.com', 'https://raw.githubusercontent.com']);
     expect(sources('script-src')).toEqual(["'self'", expect.stringMatching(/^'sha256-/)]);
   });
+  it('이름에 해시가 붙은 파일만 오래 둔다. 없는 파일에 index.html을 주지 않아 잘못된 내용이 저장되지 않는다', () => {
+    const { headers, rewrites } = JSON.parse(vercel) as { rewrites: { source: string; destination: string }[]; headers: { source: string; headers: { key: string; value: string }[] }[] };
+    expect(headers.filter((h) => h.headers.some((x) => x.key === 'Cache-Control'))).toEqual([{ source: '/assets/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] }]);
+    expect(rewrites).toHaveLength(1);
+    const toApp = new RegExp(`^${rewrites[0]!.source}$`);
+    expect(['/', '/teams/1', '/profile/1/repos/assets/tree/assets/a.js', '/assets'].map((p) => toApp.test(p))).toEqual([true, true, true, true]);
+    expect(toApp.test('/assets/index-abc.js')).toBe(false);
+  });
   it('레포 · 조직 · 프로젝트 보기 주소에만 noindex가 있다', () => {
     const rules = (JSON.parse(vercel) as { headers: { source: string; headers: { key: string; value: string }[] }[] }).headers.filter((h) => h.headers.some((x) => x.key === 'X-Robots-Tag'));
     expect(rules).toEqual(['repos', 'orgs', 'projects'].map((x) => ({ source: `/profile/:userId/${x}/:path*`, headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] })));

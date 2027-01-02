@@ -1,8 +1,10 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { addDays } from '@/shared/lib/kst';
 import { GrassHeatmap } from './GrassHeatmap';
 
 describe('GrassHeatmap', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('서버가 2주치만 줘도 1년(365칸)을 그리고, 받지 못한 날은 "잔디 못 불러옴"(기여 없음과 다른 칸)', () => {
     const days = Array.from({ length: 14 }, (_, i) => ({ date: addDays('2026-10-18', i), count: i === 13 ? 3 : 0, level: i === 13 ? 2 : 0 }));
     const { container } = render(<GrassHeatmap days={days} />);
@@ -85,6 +87,27 @@ describe('GrassHeatmap', () => {
     const rows = container.querySelector('.rows');
     expect(rows).toHaveAttribute('aria-hidden', 'true');
     expect([...(rows?.children ?? [])].map((el) => el.textContent)).toEqual(['월', '화', '수', '목', '금', '토', '일']);
+  });
+
+  // QA 2027-01-02 12-21: 태블릿을 돌리거나 창을 줄이면 최근 몇 주가 보이지 않았다
+  it('오늘을 보고 있었으면 폭이 바뀌어도 오늘이 보인다. 왼쪽으로 밀어 둔 자리는 지킨다', () => {
+    vi.stubGlobal('ResizeObserver', undefined); // 없으면 window resize로 대신한다
+    const days = Array.from({ length: 365 }, (_, i) => ({ date: addDays('2025-10-02', i), count: 0, level: 0 }));
+    render(<GrassHeatmap days={days} />);
+    const box = screen.getByRole('region', { name: '잔디 기록' });
+    let width = 600;
+    Object.defineProperty(box, 'scrollWidth', { configurable: true, get: () => 800 });
+    Object.defineProperty(box, 'clientWidth', { configurable: true, get: () => width });
+    box.scrollLeft = 200;
+    fireEvent.scroll(box);
+    width = 320;
+    fireEvent(window, new Event('resize'));
+    expect(box.scrollLeft).toBe(800); // 브라우저는 끝(480)에서 멈춘다
+    box.scrollLeft = 100;
+    fireEvent.scroll(box);
+    width = 600;
+    fireEvent(window, new Event('resize'));
+    expect(box.scrollLeft).toBe(100);
   });
 
   it('마지막 열에는 월 라벨을 달지 않는다 — 라벨이 히트맵 밖으로 넘쳐 가로 스크롤이 생기지 않게 (QA 2026-12-08 D1)', () => {
