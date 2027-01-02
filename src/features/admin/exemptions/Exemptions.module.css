@@ -118,10 +118,26 @@
   font-weight: 700;
   color: var(--ink);
 }
+.impact .affected {
+  margin-bottom: 4px;
+}
+.count {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+.enterNote {
+  margin-top: 10px;
+}
 .listCaption {
-  margin: 0 0 8px;
+  margin: 12px 0 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
+}
+.listCaption + .previewTable {
+  margin-top: 8px;
 }
 .muted {
   margin: 0;
@@ -136,15 +152,15 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  padding: 4px 14px;
+  overflow: hidden;
 }
 .previewRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line-2);
   font-size: var(--fs-md);
 }
 .previewRow:last-child {
@@ -154,10 +170,52 @@
   color: var(--ink-2);
 }
 .previewRow dd {
+  flex: none;
+  max-width: 60%;
   margin: 0;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+.previewRow .name {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.judgment,
+.onHold,
+.penalty {
+  display: block;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+}
+.judgment,
+.onHold {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.judgment {
+  font-variant-numeric: tabular-nums;
+}
+.name + .judgment,
+.judgment + .judgment,
+.penalty {
+  margin-top: 2px;
+}
+.penalty {
+  font-weight: 600;
+}
+.rest {
+  margin-top: 10px;
+}
+.rest .previewTable {
+  margin-top: 8px;
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .impact {
+    padding-bottom: 8px;
+  }
 }
 .release {
   color: var(--green);

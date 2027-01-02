@@ -14,6 +14,7 @@ import {
 } from './api';
 import { PeriodImpact } from './ImpactSummary';
 import { COPY, PERIOD_REASON_MAX, exemptionsRefetch, weekOptions, type PeriodPreview, type PeriodRow } from './model';
+import { useGoneHandler } from './useGoneHandler';
 import s from './Exemptions.module.css';
 
 const validateReason = validateRequiredText('사유', PERIOD_REASON_MAX);
@@ -22,11 +23,12 @@ type Errors = { week?: string | null; reason?: string | null };
 
 /**
  * ⑥ 면제 기간 등록 · 수정 (ACC-ADM-04 · 05).
- * [등록]을 누르면 먼저 미리보기 쿼리로 중복 주 · 소급 여부를 확인한다. 판정이 끝난 주면 영향 미리보기 단계를 거치고,
- * 거기서 [취소]하면 뮤테이션은 한 건도 나가지 않는다. 반영 때는 미리보기의 basis를 expectedBasis로 싣는다.
+ * [등록] · [저장]을 누르면 먼저 미리보기 쿼리로 바뀌는 판정이 있는지 묻는다. 바뀌거나 면제로 남는 회원이 있으면 영향 미리보기 단계를 거치고,
+ * 거기서 [취소]하면 뮤테이션은 한 건도 나가지 않는다. 미리보기를 받지 못하면 저장으로 넘어가지 않는다. 반영 때는 미리보기의 basis를 expectedBasis로 싣는다.
  */
 export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose: () => void }) {
   const client = useApolloClient();
+  const gone = useGoneHandler(onClose);
   const clock = useClock();
   const formId = useId();
   const editing = period !== undefined;
@@ -50,7 +52,9 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
       return r.data?.exemptionPeriodPreview;
     },
     {
+      errorOverrides: { NOT_FOUND: COPY.gone },
       onError: (e) => {
+        if (e.code === 'NOT_FOUND') gone();
         if (e.code !== 'EXEMPTION_DUPLICATE') return false;
         setPreview(null);
         setErrors({ week: COPY.duplicate });
@@ -84,10 +88,7 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
           setErrors({ week: COPY.duplicate });
           return true;
         }
-        if (e.code === 'NOT_FOUND') {
-          client.refetchQueries({ include: exemptionsRefetch() }).catch(() => undefined);
-          onClose();
-        }
+        if (e.code === 'NOT_FOUND') gone();
         return false;
       },
     },
@@ -118,6 +119,7 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
     if (await commit.run(preview.basis)) onClose();
   };
 
+  const moving = editing && period.weekStart !== weekStart;
   const verb = editing ? '저장' : '등록';
 
   return (
@@ -133,7 +135,7 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
               이전
             </Button>
             <Button onClick={() => void confirmPreview()} loading={commit.pending}>
-              {verb}하기
+              {verb}
             </Button>
           </>
         ) : (
@@ -151,9 +153,10 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
       {preview ? (
         <>
           <p className={s.lead}>
+            {moving ? `${formatWeekRange(period.weekStart)} → ` : null}
             {formatWeekRange(weekStart)} · {trimBlank(reason)}
           </p>
-          <PeriodImpact p={check.pending ? undefined : preview} />
+          <PeriodImpact p={check.pending ? undefined : preview} from={period?.weekStart} to={weekStart} />
           {stale ? (
             <div className={s.notes}>
               <InfoBox tone="warn" icon="alert" role="alert">
@@ -198,16 +201,16 @@ export function PeriodDialog({ period, onClose }: { period?: PeriodRow; onClose:
 }
 
 /**
- * ⑤ [삭제] (ACC-ADM-06). 판정이 끝난 주면 영향 미리보기형, 아니면 단순 확인형으로 같은 다이얼로그를 쓴다.
- * 어느 쪽인지는 미리보기의 isRetroactive가 정한다.
+ * ⑤ [삭제] (ACC-ADM-06). 지난 주이거나 면제가 풀리는 회원이 있으면 영향 미리보기형, 아니면 단순 확인형이다.
+ * 지난 주인데 미리보기가 빌 수 있다: 정정된 판정은 서버가 세지 않는다. 미리보기를 받지 못하면 지울 수 없다.
  */
 export function DeletePeriodDialog({ period, onClose }: { period: PeriodRow; onClose: () => void }) {
-  const client = useApolloClient();
+  const gone = useGoneHandler(onClose);
   const preview = useQuery(AdminExemptionsPeriodPreviewQuery, {
-    variables: { weekStart: period.weekStart, periodId: period.id, removing: true },
+    variables: { periodId: period.id },
     fetchPolicy: 'network-only',
   });
-  const p = preview.loading ? undefined : preview.data?.exemptionPeriodPreview;
+  const p = preview.loading || preview.error ? undefined : preview.data?.exemptionPeriodPreview;
   const [stale, setStale] = useState(false);
 
   const [remove] = useMutation(AdminExemptionsDeletePeriod);
@@ -223,10 +226,7 @@ export function DeletePeriodDialog({ period, onClose }: { period: PeriodRow; onC
           preview.refetch().catch(() => undefined);
           return true;
         }
-        if (e.code === 'NOT_FOUND') {
-          client.refetchQueries({ include: exemptionsRefetch() }).catch(() => undefined);
-          onClose();
-        }
+        if (e.code === 'NOT_FOUND') gone();
         return false;
       },
     },
@@ -272,10 +272,10 @@ export function DeletePeriodDialog({ period, onClose }: { period: PeriodRow; onC
         </InfoBox>
       ) : !p ? (
         <Skeleton height={16} />
-      ) : p.isRetroactive ? (
-        <PeriodImpact p={p} />
+      ) : p.isRetroactive || period.isPast ? (
+        <PeriodImpact p={p} from={period.weekStart} />
       ) : (
-        <p className={s.muted}>삭제하면 이 주도 평소처럼 판정해요.</p>
+        <p className={s.muted}>{COPY.deletePlain}</p>
       )}
       {stale ? (
         <div className={s.notes}>

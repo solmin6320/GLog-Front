@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
+import { useMutation, useQuery } from '@apollo/client/react';
 import { MSG } from '@/domain/messages';
 import { useWriteField } from '@/session';
 import { useAction } from '@/shared/api';
@@ -9,18 +9,10 @@ import { Button, InfoBox, Modal, TextArea } from '@/shared/ui';
 import { AdminExemptionsApprovalPreviewQuery, AdminExemptionsApprove, AdminExemptionsReject } from './api';
 import { ApprovalImpact } from './ImpactSummary';
 import { COPY, REJECT_REASON_MAX, exemptionsRefetch, requestLine, type RequestRow } from './model';
+import { useGoneHandler } from './useGoneHandler';
 import s from './Exemptions.module.css';
 
 const validateRejectReason = validateRequiredText('거절 사유', REJECT_REASON_MAX);
-
-/** 처리 중 사라진 요청이면 목록을 다시 받고 닫는다 */
-function useGoneHandler(onClose: () => void) {
-  const client = useApolloClient();
-  return () => {
-    client.refetchQueries({ include: exemptionsRefetch() }).catch(() => undefined);
-    onClose();
-  };
-}
 
 /**
  * ⑦ [승인] — 판정이 끝난 주의 요청(소급, ACC-ADM-09 · E-45). 미리보기 쿼리 → 영향 미리보기형 확인 →
@@ -70,7 +62,7 @@ export function ApproveDialog({ request, onClose }: { request: RequestRow; onClo
             취소
           </Button>
           <Button onClick={() => void submit()} disabled={p === undefined} loading={action.pending}>
-            승인하기
+            승인
           </Button>
         </>
       }

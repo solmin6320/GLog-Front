@@ -25,23 +25,27 @@ export const AdminExemptionsPeriodsQuery = graphql(`
   }
 `);
 
-/** ⑥ 등록 · 수정 · 삭제 전 영향 미리보기 (계산만 한다). 수정이면 periodId, 삭제면 removing */
+/** ⑥ 등록 · 수정 · 삭제 전 영향 미리보기 (계산만 한다). 등록은 weekStart만, 수정은 둘 다, 삭제는 periodId만 */
 export const AdminExemptionsPeriodPreviewQuery = graphql(`
-  query AdminExemptionsPeriodPreviewQuery($weekStart: Date!, $periodId: ID, $removing: Boolean) {
-    exemptionPeriodPreview(weekStart: $weekStart, periodId: $periodId, removing: $removing) {
-      weekStart
+  query AdminExemptionsPeriodPreviewQuery($periodId: ID, $weekStart: Date) {
+    exemptionPeriodPreview(periodId: $periodId, weekStart: $weekStart) {
       isRetroactive
-      affectedMemberCount
+      keptNotJudged
+      keptPersonal
       basis
       changes {
         member {
           id
           nickname
         }
+        judgments {
+          weekStart
+          before
+          after
+        }
         warningCountBefore
         warningCountAfter
         penaltyChange
-        affectedWeekCount
         frozenByFulfillment
       }
     }
