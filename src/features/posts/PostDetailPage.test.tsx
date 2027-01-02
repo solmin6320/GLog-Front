@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach } from 'vitest';
 import { backend, rateLimited } from '@/test/backend';
 import { boardFixture, installBoard, POST_ID, serveBoardMutations, type BoardFixture } from '@/test/fixtures/posts';
@@ -263,6 +263,26 @@ describe('BD-03 글 상세', () => {
     await user.click(screen.getByRole('button', { name: '등록' }));
     await waitFor(() => expect(backend.calls('createComment')).toHaveLength(1));
     expect(backend.calls('createComment')[0]?.args).toMatchObject({ content: '좋아요' });
+  });
+
+  // QA 2027-01-02 N9-4: 칸이 비면 [등록]이 꺼져 커서가 사라졌다
+  it('키보드로 [등록]하면 커서가 댓글 칸으로 돌아온다. 다른 곳으로 옮긴 커서는 빼앗지 않는다', async () => {
+    const { user } = renderRouteB(postPath('redisTtl'), { as: 'plain' });
+    await title('Redis TTL이 적용되지 않던 문제');
+    const box = screen.getByRole('textbox', { name: '댓글' });
+    await user.type(box, '첫째');
+    await user.tab();
+    expect(screen.getByRole('button', { name: '등록' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(box).toHaveValue(''));
+    expect(box).toHaveFocus();
+
+    await user.type(box, '둘째');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    const other = screen.getAllByRole('link', { name: '한동관' })[0]!;
+    act(() => other.focus());
+    await waitFor(() => expect(box).toHaveValue(''));
+    expect(other).toHaveFocus();
   });
 
   it('댓글 버튼: 일반 회원은 본인 댓글에만 [수정][삭제]', async () => {

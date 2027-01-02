@@ -277,7 +277,8 @@ describe('따로 묻는다', () => {
     await user.click(retry);
     await waitFor(() => expect(retry).toHaveAttribute('aria-busy', 'true'));
     expect(retry).toHaveFocus();
-    await waitFor(() => expect(backend.calls().slice(before).map((c) => c.field)).toEqual(['adminGitHubUsage']));
+    // 안 읽은 알림 수는 실시간 연결 때 따로 묻는다
+    await waitFor(() => expect(backend.calls().slice(before).map((c) => c.field).filter((f) => f !== 'unreadNotificationCount')).toEqual(['adminGitHubUsage']));
     await g.release();
     expect(await screen.findByRole('group', { name: '고른 시간' })).toBeInTheDocument();
     expect(title()).toHaveFocus();

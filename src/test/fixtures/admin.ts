@@ -524,6 +524,14 @@ export type ExemptionWorld = {
   currentWeekStart: string;
   /** 소급 미리보기 영향값. 없으면 기본(경고 2 → 1). 보류(onHold) 사례는 테스트가 넣는다 */
   retroImpact?: ImpactFx;
+  /** 지우기 · 옮기기 미리보기를 통째로 바꾼다. 없으면 판정이 끝난 주마다 박지훈 미달 · 이민수 통과 */
+  periodChange?: PeriodChangeFx;
+};
+type PeriodStatusFx = 'PASS' | 'FAIL' | 'EXEMPT';
+export type PeriodChangeFx = {
+  items: { member: { id: string; nickname: string; githubLogin: string }; changes: { weekStart: string; currentStatus: PeriodStatusFx; newStatus: PeriodStatusFx }[]; impact: ImpactFx }[];
+  keptNotJudged: number;
+  keptPersonal: number;
 };
 
 /** 면제 기간 9/7(지난 주) · 10/19 · 10/26, 대기 요청 2건(한지우 → 조성민 9/28 · 한동관 → 김철수 10/5) */
@@ -561,6 +569,19 @@ export function installExemptions(ew: ExemptionWorld = exemptionWorld()) {
     retroactive: judged(weekStart),
     items: judged(weekStart) ? members.map((member) => ({ member, currentStatus: 'FAIL', impact: ew.retroImpact ?? retroImpact })) : [],
   });
+  /** 면제가 풀리는 주(from)와 새로 걸리는 주(to). 판정이 끝나지 않은 주는 바뀌는 것이 없다 */
+  const periodChange = (from: string, to: string | null): PeriodChangeFx => {
+    const changesOf = (before: 'PASS' | 'FAIL') => [
+      ...(judged(from) ? [{ weekStart: from, currentStatus: 'EXEMPT' as const, newStatus: before }] : []),
+      ...(to && judged(to) ? [{ weekStart: to, currentStatus: before, newStatus: 'EXEMPT' as const }] : []),
+    ];
+    const flat: ImpactFx = { onHold: false, warningCountBefore: 0, warningCountAfter: 0, entersPenalty: false, leavesPenalty: false, recordOnly: false, affectedWeeks: 2 };
+    const items = [
+      { member: JIHOON, changes: changesOf('FAIL'), impact: { ...flat, warningCountBefore: 2, warningCountAfter: 3, entersPenalty: true } },
+      { member: brief('3', '이민수', 'minsu-lee'), changes: changesOf('PASS'), impact: flat },
+    ].filter((x) => x.changes.length > 0);
+    return { items, keptNotJudged: judged(from) ? 3 : 0, keptPersonal: judged(from) ? 1 : 0 };
+  };
   const findRequest = (id: unknown) => {
     const r = ew.requests.find((x) => x.id === String(id));
     if (!r) throw backendError('NOT_FOUND');
@@ -570,6 +591,16 @@ export function installExemptions(ew: ExemptionWorld = exemptionWorld()) {
   backend
     .on('exemptionPeriods', adminOnly(() => ({ items: [...ew.periods].sort((a, b) => b.weekStart.localeCompare(a.weekStart)).map(periodOut), nextCursor: null })))
     .on('previewExemptionPeriod', adminOnly<{ weekStart: string }>(({ weekStart }) => retro(weekStart, [JIHOON, brief('3', '이민수', 'minsu-lee')])))
+    .on(
+      'previewExemptionPeriodChange',
+      adminOnly<{ id: string; weekStart?: string | null }>(({ id, weekStart = null }) => {
+        const p = ew.periods.find((x) => x.id === String(id));
+        if (!p) throw backendError('NOT_FOUND');
+        if (weekStart === p.weekStart) return { items: [], keptNotJudged: 0, keptPersonal: 0 };
+        if (ew.periods.some((x) => x.weekStart === weekStart)) throw backendError('EXEMPTION_PERIOD_DUPLICATE');
+        return ew.periodChange ?? periodChange(p.weekStart, weekStart);
+      }),
+    )
     .on(
       'createExemptionPeriod',
       adminOnly<{ input: { weekStart: string; reason: string } }>(({ input }) => {
@@ -584,6 +615,7 @@ export function installExemptions(ew: ExemptionWorld = exemptionWorld()) {
       adminOnly<{ id: string; input: { weekStart: string; reason: string } }>(({ id, input }) => {
         const p = ew.periods.find((x) => x.id === String(id));
         if (!p) throw backendError('NOT_FOUND');
+        if (ew.periods.some((x) => x !== p && x.weekStart === input.weekStart)) throw backendError('EXEMPTION_PERIOD_DUPLICATE');
         Object.assign(p, input);
         return periodOut(p);
       }),

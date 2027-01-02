@@ -10,7 +10,7 @@ import { useAction } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib/format';
 import { isBlankText, LIMITS, trimBlank } from '@/shared/lib/validators';
 import { Avatar, Button, LoadMore, SectionHeader, useConfirm } from '@/shared/ui';
-import { PostAddComment, PostDeleteComment, PostDetailQuery, PostUpdateComment } from '../api';
+import { COMMENT_PAGE, PostAddComment, PostDeleteComment, PostDetailQuery, PostUpdateComment } from '../api';
 import { useProfilePath } from '../useProfilePath';
 import s from './Comments.module.css';
 
@@ -57,7 +57,7 @@ export function Comments({
           ))}
         </ul>
       )}
-      <LoadMore hasMore={hasMore} loading={loadingMore} error={loadMoreError} onLoadMore={onLoadMore} endText={null} />
+      <LoadMore hasMore={hasMore} loading={loadingMore} error={loadMoreError} onLoadMore={onLoadMore} endText={comments.length > COMMENT_PAGE ? undefined : null} />
       <CommentForm postId={postId} onPostGone={onPostGone} />
     </section>
   );
@@ -221,7 +221,10 @@ function CommentForm({ postId, onPostGone }: { postId: string; onPostGone: () =>
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (guard.intercept() || !text || add.pending) return;
-    if (await add.run(text)) setValue('');
+    if (!(await add.run(text))) return;
+    // 칸을 비우면 [등록]이 꺼진다. 키보드로 눌렀으면 커서를 칸으로 돌린다 (채팅과 같은 규칙)
+    if (document.activeElement?.id === guard.saveId) document.getElementById(guard.fieldId)?.focus();
+    setValue('');
   };
   return (
     <>

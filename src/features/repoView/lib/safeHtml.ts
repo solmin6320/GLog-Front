@@ -38,7 +38,7 @@ const MARKDOWN_CONFIG = {
   ALLOWED_TAGS: TAGS,
   ALLOWED_ATTR: (
     'href target rel src alt width height loading decoding referrerpolicy align colspan rowspan start open type checked disabled ' +
-    'id class data-h data-ext data-hidden data-scroll'
+    'id class data-h data-ext data-hidden data-scroll aria-label'
   ).split(' '),
   ALLOW_DATA_ATTR: false,
   ALLOW_ARIA_ATTR: false,
@@ -48,6 +48,9 @@ const CODE_CONFIG = { ALLOWED_TAGS: ['span'], ALLOWED_ATTR: ['class'], ALLOW_DAT
 
 /** highlight.js가 만드는 이름만. 우리 화면의 클래스는 들어올 수 없다 */
 const CODE_CLASS = /^hljs-[a-z_-]+(?: (?:hljs-[a-z_-]+|[a-z]+_{1,2}))*$/;
+
+/** 할 일 네모의 읽기 이름. 한 일인지는 '선택됨'이 말한다 */
+const TASK_LABEL = '할 일';
 
 const VALUE_RULES: Record<string, (value: string, el: Element) => boolean> = {
   class: (v) => CODE_CLASS.test(v),
@@ -61,6 +64,7 @@ const VALUE_RULES: Record<string, (value: string, el: Element) => boolean> = {
   colspan: (v) => /^\d{1,3}$/.test(v),
   rowspan: (v) => /^\d{1,3}$/.test(v),
   start: (v) => /^-?\d{1,9}$/.test(v),
+  'aria-label': (v, el) => el.nodeName === 'INPUT' && v === TASK_LABEL,
 };
 
 const purify = createDOMPurify(window as unknown as WindowLike);
@@ -242,7 +246,10 @@ export function safeMarkdown({ html, codes }: RenderResult, mark: string, ctx: L
   const slugs = lowerHeadings(root);
   rewriteImages(root, ctx);
   rewriteLinks(root, ctx, slugs);
-  for (const input of root.querySelectorAll('input')) input.setAttribute('disabled', '');
+  for (const input of root.querySelectorAll('input')) {
+    input.setAttribute('disabled', '');
+    input.setAttribute('aria-label', TASK_LABEL);
+  }
   fillCode(root, codes, mark);
   frameWide(root);
   return purify.sanitize(root.innerHTML, MARKDOWN_CONFIG) as string as SafeHtmlString;

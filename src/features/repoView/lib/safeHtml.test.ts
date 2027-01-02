@@ -28,6 +28,7 @@ function expectSafe(box: HTMLElement) {
   const bad: string[] = [];
   for (const el of box.querySelectorAll('*')) {
     for (const { name, value } of el.attributes) {
+      if (el.localName === 'input' && name === 'aria-label' && value === '할 일') continue; // 우리가 붙인 이름
       if (!ATTRS.has(name) || (VALUES[name] && !VALUES[name].test(value))) bad.push(`${el.localName}[${name}="${value}"]`);
     }
     if (el.localName === 'a' && el.getAttribute('target') && el.getAttribute('rel') !== 'noopener noreferrer nofollow') bad.push('a[rel]');
@@ -216,10 +217,17 @@ describe('그리는 규칙 (흐름문구 41-10 · 시각규격 28절 6항)', () 
     expect([...box.querySelectorAll('img')].map((i) => i.getAttribute('src')!.split('/').at(-1))).toEqual(['light.png', 'b.png']);
   });
 
+  it('글쓴이가 적은 aria-label은 지운다', () => {
+    const box = draw('<p aria-label="속임">a</p><input type="checkbox" aria-label="속임">');
+    expect([...box.querySelectorAll('[aria-label]')].filter((x) => x.getAttribute('aria-label') !== '할 일')).toEqual([]);
+  });
+
   it('할 일 네모 · 표 맞춤 · details · kbd · align은 남는다', () => {
     const box = draw('- [x] a\n- [ ] b\n\n|a|b|\n|:-:|-:|\n|1|2|\n\n<details open><summary>s</summary>\n\nx\n</details>\n\n<p align="center"><kbd>K</kbd><sub>1</sub></p>');
     expect(box.querySelectorAll('input[type=checkbox][disabled]')).toHaveLength(2);
     expect(box.querySelectorAll('input[checked]')).toHaveLength(1);
+    // 읽기 이름은 우리가 붙인 것만 (QA 2027-01-02 N9-5)
+    expect([...box.querySelectorAll('[aria-label]')].map((i) => [i.localName, i.getAttribute('aria-label')])).toEqual([['input', '할 일'], ['input', '할 일']]);
     expect(box.querySelector('[data-scroll] > table th')).toHaveAttribute('align', 'center');
     expect(box.querySelector('details')).toHaveAttribute('open');
     expect(box.querySelector('p[align=center] kbd')).toHaveTextContent('K');

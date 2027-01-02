@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import { Sentences } from '@/features/Sentences';
 import { useDocumentTitle } from '@/layouts/useDocumentTitle';
-import { useAction, usePagedList, type PagedList } from '@/shared/api';
+import { DEFAULT_PAGE_SIZE, useAction, usePagedList, type PagedList } from '@/shared/api';
 import { formatWeekRange } from '@/shared/lib/format';
 import type { PersonalExemptionStatus } from '@/gql/graphql';
 import { Button, DataTable, EmptyState, Icon, LoadMore, QueryBoundary, Select, StatusBadge, TableSkeleton, type Column } from '@/shared/ui';
@@ -151,7 +151,7 @@ function PeriodsSection({
               <div className={s.table}>
                 <DataTable columns={columns} rows={list.nodes} rowKey={(r) => r.id} caption={COPY.periodsTitle} />
               </div>
-              <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.loadMoreError} onLoadMore={list.loadMore} endText={null} />
+              <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.loadMoreError} onLoadMore={list.loadMore} endText={list.nodes.length > DEFAULT_PAGE_SIZE ? undefined : null} />
             </>
           )
         }
@@ -294,7 +294,7 @@ function RequestsSection({
               <div className={s.table}>
                 <DataTable columns={columns} rows={list.nodes} rowKey={(r) => r.id} caption={COPY.requestsTitle} />
               </div>
-              <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.loadMoreError} onLoadMore={list.loadMore} endText={null} />
+              <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.loadMoreError} onLoadMore={list.loadMore} endText={list.nodes.length > DEFAULT_PAGE_SIZE ? undefined : null} />
             </>
           )
         }

@@ -35,6 +35,12 @@
 .link:focus-visible {
   outline: none;
 }
+/* 초점 테두리는 줄 전체라 제목 아래의 태그 · 작성자 줄까지 하단 탭 위로 올린다 */
+@media (max-width: 767px) {
+  .link {
+    scroll-margin-bottom: 96px;
+  }
+}
 .mark {
   background: var(--mark);
   color: inherit;

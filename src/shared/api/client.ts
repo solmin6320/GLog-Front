@@ -18,6 +18,8 @@ const VALUE_OBJECTS = [
   'LiveWeekState',
   'RecalcPreview',
   'ExemptionPeriodPreview',
+  'ExemptionPeriodImpact',
+  'JudgmentStatusChange',
   'TeamWeekRow',
   'PostSection',
   'CategoryWarningCount',

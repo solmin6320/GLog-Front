@@ -54,7 +54,7 @@ export function JudgmentHistory({ list: all }: { list: PagedList<WeeklyHistoryQu
       <>
         {/* 이어진 같은 제외 · 면제 주는 한 행으로 (Q5 = A). [더 보기]는 묶기 전 주 수로 센다 */}
         <DataTable caption="지난 판정" columns={COLUMNS} rows={groupJudgmentWeeks(list.nodes)} rowKey={(g) => g.key} />
-        <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.loadMoreError} onLoadMore={list.loadMore} endText={null} />
+        <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.loadMoreError} onLoadMore={list.loadMore} endText={list.nodes.length > WEEK_STEP ? undefined : null} />
         {list.nodes.some((r) => r.status === 'HOLD') ? <Foot><Sentences items={WEEKLY_COPY.holdNote} /></Foot> : null}
         {/* 인증일이 '—'인 미달 주 — 확인 중 각주 다음 (흐름문구 25-5 W8) */}
         {list.nodes.some(isUnloadedFail) ? <Foot><Sentences items={FAIL_UNLOADED_NOTE} /></Foot> : null}

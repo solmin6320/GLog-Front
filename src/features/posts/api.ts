@@ -5,6 +5,9 @@
 import type { ApolloCache, Reference } from '@apollo/client';
 import { graphql } from '@/gql';
 
+/** 댓글 한 쪽 */
+export const COMMENT_PAGE = 50;
+
 /* ---------- BD-01 목록 ---------- */
 
 export const PostListQuery = graphql(`

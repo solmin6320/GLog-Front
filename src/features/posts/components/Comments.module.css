@@ -112,3 +112,10 @@
   min-height: 46px;
   flex: none;
 }
+/* 16보다 작으면 iOS가 누르는 순간 화면을 확대한다 — 다른 입력칸과 같게 */
+@media (max-width: 767px) {
+  .editInput,
+  .input {
+    font-size: var(--fs-lg);
+  }
+}

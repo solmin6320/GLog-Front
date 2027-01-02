@@ -19,6 +19,12 @@ html {
   overflow-y: scroll;
   scrollbar-gutter: stable;
 }
+/* 키보드로 옮긴 초점이 고정된 하단 탭(56) 뒤에 숨지 않게 (WCAG 2.4.11) */
+@media (max-width: 767px) {
+  html {
+    scroll-padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}
 
 body {
   font-family: var(--sans);

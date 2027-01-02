@@ -77,8 +77,10 @@ export default function AuthCallbackPage() {
     };
   }, [code, completeLogin, navigate]);
 
-  // code가 없으면 교환하지 않는다
-  const failure: Failure | null = code ? exchangeError : failureWithoutCode(sp.get('error'), state);
+  // code가 없으면 교환하지 않는다. 까닭 없이 온 것이면 이미 로그인한 회원인지 확인하는 동안 실패라고 하지 않는다
+  const noCode = failureWithoutCode(sp.get('error'), state);
+  const checking = status === 'LOADING' && noCode === 'failed' && !sp.get('error');
+  const failure: Failure | null = code ? exchangeError : checking ? null : noCode;
   const copy = failure ? FAILURE[failure] : null;
   useDocumentTitle(copy ? copy.docTitle : '로그인 처리 중');
 

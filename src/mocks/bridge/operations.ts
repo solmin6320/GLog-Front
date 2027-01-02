@@ -1834,6 +1834,8 @@ const adminFulfillPenalty: Op = async ({ memberId }, auth) => {
 
 type BackendPeriod = { id: string; weekStart: string; weekEnd: string; reason: string };
 const PERIOD_FIELDS = 'id weekStart weekEnd reason';
+/** 같은 주가 이미 있음: 서버 EXEMPTION_PERIOD_DUPLICATE = 화면 계약 EXEMPTION_DUPLICATE (그 자리 안내) */
+const PERIOD_ALIASES = { EXEMPTION_PERIOD_DUPLICATE: 'EXEMPTION_DUPLICATE' };
 const toPeriod = (p: BackendPeriod) => ({ __typename: 'ExemptionPeriod', ...p, isPast: p.weekEnd < todayKst() });
 
 const adminPeriodsQuery: Op = async ({ after }, auth) => {
@@ -1845,23 +1847,55 @@ const adminPeriodsQuery: Op = async ({ after }, auth) => {
   return { exemptionPeriods: { __typename: 'ExemptionPeriodConnection', nodes: d.exemptionPeriods.items.map(toPeriod), pageInfo: cursorPage(d.exemptionPeriods.nextCursor) } };
 };
 
-type RetroPreview = { weekStart: string; retroactive: boolean; items: { member: Brief; impact: Impact }[] };
-const RETRO_FIELDS = `weekStart retroactive items { member { ${BRIEF} } impact { ${IMPACT} } }`;
+type RetroPreview = { weekStart: string; retroactive: boolean; items: { member: Brief; currentStatus: string; impact: Impact }[] };
+const RETRO_FIELDS = `weekStart retroactive items { member { ${BRIEF} } currentStatus impact { ${IMPACT} } }`;
 
-/** 기간 삭제는 판정을 되돌리지 않아(서버 규칙) 영향이 없다 */
-const adminPeriodPreview: Op = async ({ weekStart, removing }, auth) => {
-  if (removing) {
-    return { exemptionPeriodPreview: { __typename: 'ExemptionPeriodPreview', weekStart, isRetroactive: false, affectedMemberCount: 0, changes: [], basis: null } };
+type PeriodChange = { weekStart: string; currentStatus: string; newStatus: string };
+type PeriodChangePreview = { items: { member: Brief; changes: PeriodChange[]; impact: Impact }[]; keptNotJudged: number; keptPersonal: number };
+
+const toPeriodImpact = (member: Brief, changes: PeriodChange[], impact: Impact) => {
+  const { warningCountBefore, warningCountAfter, penaltyChange, frozenByFulfillment } = toPreview(member, impact);
+  return {
+    __typename: 'ExemptionPeriodImpact',
+    member: briefOf(member),
+    judgments: changes.map((c) => ({ __typename: 'JudgmentStatusChange', weekStart: c.weekStart, before: c.currentStatus, after: c.newStatus })),
+    warningCountBefore,
+    warningCountAfter,
+    penaltyChange,
+    frozenByFulfillment,
+  };
+};
+
+/** 등록은 previewExemptionPeriod, 이미 있는 기간을 옮기거나(weekStart) 지우는(weekStart 없음) 것은 previewExemptionPeriodChange */
+const adminPeriodPreview: Op = async ({ periodId, weekStart }, auth) => {
+  if (periodId == null) {
+    const d = await ask<{ previewExemptionPeriod: RetroPreview }>(`query($w: String!) { previewExemptionPeriod(weekStart: $w) { ${RETRO_FIELDS} } }`, { w: weekStart }, auth);
+    const p = d.previewExemptionPeriod;
+    return {
+      exemptionPeriodPreview: {
+        __typename: 'ExemptionPeriodPreview',
+        isRetroactive: p.retroactive,
+        changes: p.items.map((c) => toPeriodImpact(c.member, [{ weekStart: p.weekStart, currentStatus: c.currentStatus, newStatus: 'EXEMPT' }], c.impact)),
+        keptNotJudged: 0,
+        keptPersonal: 0,
+        basis: null,
+      },
+    };
   }
-  const d = await ask<{ previewExemptionPeriod: RetroPreview }>(`query($w: String!) { previewExemptionPeriod(weekStart: $w) { ${RETRO_FIELDS} } }`, { w: weekStart }, auth);
-  const p = d.previewExemptionPeriod;
+  const d = await askAliased<{ previewExemptionPeriodChange: PeriodChangePreview }>(
+    PERIOD_ALIASES,
+    `query($id: ID!, $w: String) { previewExemptionPeriodChange(id: $id, weekStart: $w) { items { member { ${BRIEF} } changes { weekStart currentStatus newStatus } impact { ${IMPACT} } } keptNotJudged keptPersonal } }`,
+    { id: periodId, w: weekStart ?? null },
+    auth,
+  );
+  const { items, keptNotJudged, keptPersonal } = d.previewExemptionPeriodChange;
   return {
     exemptionPeriodPreview: {
       __typename: 'ExemptionPeriodPreview',
-      weekStart: p.weekStart,
-      isRetroactive: p.retroactive,
-      affectedMemberCount: p.items.length,
-      changes: p.items.map((c) => toPreview(c.member, c.impact)),
+      isRetroactive: items.length + keptNotJudged + keptPersonal > 0,
+      changes: items.map((c) => toPeriodImpact(c.member, c.changes, c.impact)),
+      keptNotJudged,
+      keptPersonal,
       basis: null,
     },
   };
@@ -1872,9 +1906,8 @@ const periodWrite =
   async ({ id, input }, auth) => {
     const i = input as { weekStart: string; reason: string };
     const field = kind === 'create' ? 'createExemptionPeriod' : 'updateExemptionPeriod';
-    // 같은 주가 이미 있음: 서버 EXEMPTION_PERIOD_DUPLICATE = 화면 계약 EXEMPTION_DUPLICATE (그 자리 안내)
     const d = await askAliased<Record<string, BackendPeriod>>(
-      { EXEMPTION_PERIOD_DUPLICATE: 'EXEMPTION_DUPLICATE' },
+      PERIOD_ALIASES,
       kind === 'create'
         ? `mutation($in: ExemptionPeriodInput!) { createExemptionPeriod(input: $in) { ${PERIOD_FIELDS} } }`
         : `mutation($id: ID!, $in: ExemptionPeriodInput!) { updateExemptionPeriod(id: $id, input: $in) { ${PERIOD_FIELDS} } }`,

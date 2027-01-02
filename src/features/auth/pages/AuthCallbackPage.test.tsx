@@ -30,6 +30,18 @@ describe('AU-02 로그인 콜백 실패 화면', () => {
     expect(document.querySelector('svg[data-art]')).toHaveAttribute('data-art', 'wilted');
   });
 
+  // QA 2027-01-02 N8-1: 주소를 직접 열거나 즐겨찾기로 온 때
+  it('로그인한 회원이 code 없이 오면 확인하는 동안 실패라고 하지 않고 홈으로 간다', async () => {
+    const { router } = renderRoute('/auth/callback', { as: 'member' });
+    const seen: string[] = [];
+    const watch = new MutationObserver(() => seen.push(document.body.textContent ?? ''));
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    expect(screen.queryByText('로그인에 실패했어요.')).toBeNull();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    watch.disconnect();
+    expect(seen.some((t) => t.includes('로그인에 실패했어요.'))).toBe(false);
+  });
+
   it('코드 교환이 서버 오류로 실패하면 일반 실패, 탭 제목이 "로그인 처리 중"으로 남지 않는다', async () => {
     backend.on('exchangeAuthCode', () => {
       throw backendError('INTERNAL');

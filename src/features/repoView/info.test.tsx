@@ -437,7 +437,7 @@ describe('조직 레포', () => {
     release();
     await waitFor(() => expect(panel().getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['언어', '기여자3명', '배포']));
     expect(button).not.toBeInTheDocument();
-    expect(within(sectionOf('언어')).getByRole('heading')).toHaveFocus();
+    await waitFor(() => expect(within(sectionOf('언어')).getByRole('heading')).toHaveFocus());
     expect(within(sectionOf('언어')).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Go75%', 'Shell25%']);
     expect(sectionOf('배포').textContent).toBe('배포Production실패 · 9월 2일');
     expect(paths(github).slice(4).sort()).toEqual(Object.keys(rest(ORG_API)).sort());

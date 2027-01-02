@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import type { TeamManagedContentsQueryQuery } from '@/gql/graphql';
-import { usePagedList } from '@/shared/api';
+import { DEFAULT_PAGE_SIZE, usePagedList } from '@/shared/api';
 import { paths } from '@/shared/lib/paths';
 import { useIsAdmin } from '@/session';
 import { Button, CategoryChip, Hint, InfoBox, LinkButton, ListSkeleton, LoadMore, RowItem, RowList, SectionHeader } from '@/shared/ui';
@@ -71,7 +71,7 @@ export function TeamContentsSection({ teamId }: { teamId: string }) {
       <SectionHeader id="manage-contents-heading" title="팀 글 관리" />
       {body}
       {list.nodes.length > 0 ? (
-        <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.loadMoreError} onLoadMore={list.loadMore} endText={null} />
+        <LoadMore hasMore={list.hasMore} loading={list.loadingMore} error={list.loadMoreError} onLoadMore={list.loadMore} endText={list.nodes.length > DEFAULT_PAGE_SIZE ? undefined : null} />
       ) : null}
       <Hint>{isAdmin ? TEAM_COPY.deleteAsAdmin : TEAM_COPY.deleteAskAdmin}</Hint>
     </section>
