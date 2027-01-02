@@ -276,6 +276,13 @@ section:has(> p) + .notice {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* 막대의 초점 선이 숫자를 지나지 않게 — 초점이 보이는 동안만 바탕을 깔고 선 위에 올린다.
+   위아래 여백은 두지 않는다: 맨 위에 있는 숫자가 선의 윗변을 지운다 */
+.plot:has(.hour:focus-visible) .peak {
+  z-index: 1;
+  padding: 0 2px;
+  background: var(--surface);
+}
 .none {
   display: grid;
   place-items: center;
